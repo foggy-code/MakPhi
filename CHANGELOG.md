@@ -112,13 +112,13 @@ le immagini costruite in quel periodo si chiamano tutte `bioloom:4.2.0` ma hanno
 
 ### Aggiunto
 - Pipeline fino a 100.000 sequenze, anche da file; scala delle pipeline a centinaia di migliaia di elementi
-  (`7803321`).
-- QMEAN su tutte le coppie della pipeline, nei report dello ZIP; l'avviso email aspetta la fine dei QMEAN (`6187f58`).
-- Monomero, omo- o etero-oligomero nella Libreria template (`9ca9480`).
-- Lunghezza massima della sequenza come impostazione (`bfa2972`).
-- ZIP della pipeline con una cartella per sequenza e QMEAN nei CSV (`308dfd4`).
-- QMEAN automatico a fine modellazione e pipeline (`d570a45`).
-- MODELLER in parallelo: i modelli di un job costruiti da più processi (`4d0858b`).
+  (`6a3dfa0`).
+- QMEAN su tutte le coppie della pipeline, nei report dello ZIP; l'avviso email aspetta la fine dei QMEAN (`5450d20`).
+- Monomero, omo- o etero-oligomero nella Libreria template (`8f58453`).
+- Lunghezza massima della sequenza come impostazione (`d17803c`).
+- ZIP della pipeline con una cartella per sequenza e QMEAN nei CSV (`bb979f2`).
+- QMEAN automatico a fine modellazione e pipeline (`e26dcb1`).
+- MODELLER in parallelo: i modelli di un job costruiti da più processi (`95b9b91`).
 - Impronta del codice in `versions.bioloom()`, nel manifest di riproducibilità, nell'ambiente dei job e nelle voci
   della cache; avviso `rerun_version_code` quando la riesecuzione usa la stessa versione con codice diverso.
 - Ambiente di calcolo (versioni di BioLoom, impronta, strumenti, Python, librerie) registrato all'avvio di ogni job
@@ -139,10 +139,10 @@ le immagini costruite in quel periodo si chiamano tutte `bioloom:4.2.0` ma hanno
 - Questo registro delle modifiche e i tag `v4.1.0` e `v4.2.0`.
 
 ### Modificato
-- QMEAN: tutti i posti del servizio e una sola ricerca HHblits per sequenza (`83d8994`); calcoli contemporanei e
-  profili HHblits riusati (`044f594`).
-- Podman: rimozione dei container con attesa, `aggiorna` non lascia BioLoom spento (`06f7032`); profilo seccomp su
-  misura per Podman 2.x (`6773e84`) e MMseqs2 con Podman 2.x e libseccomp 2.4 (`5a6772f`).
+- QMEAN: tutti i posti del servizio e una sola ricerca HHblits per sequenza (`2f7c633`); calcoli contemporanei e
+  profili HHblits riusati (`aecb75a`).
+- Podman: rimozione dei container con attesa, `aggiorna` non lascia BioLoom spento (`6d4a6e3`); profilo seccomp su
+  misura per Podman 2.x (`6467acd`) e MMseqs2 con Podman 2.x e libseccomp 2.4 (`7a286cc`).
 - Il numero di worker di MODELLER (`modeller_workers`) non entra più nel confronto delle riesecuzioni.
 - Stima del tempo di costruzione lineare più quadratica nei residui, dalle misure ripetute fino a 4000 residui: prima
   era lineare e sottostimava di 13 volte a 4000 residui, e l'avviso `timeout_risk` non scattava sui job lunghi.
@@ -155,33 +155,33 @@ le immagini costruite in quel periodo si chiamano tutte `bioloom:4.2.0` ma hanno
 
 ## [4.2.0] - 2026-10-11
 
-Merge `a9a30a9` (versione portata a 4.2.0 in `95bb798`, 10 ottobre).
+Merge `9ee1474` (versione portata a 4.2.0 in `dc0f976`, 10 ottobre).
 
 ### Aggiunto
 - Versione unica (`programma/launcher/VERSION` e `versione.sh`), impronta del codice nell'immagine, comando
-  `aggiorna` dell'avviatore, licenza MIT (`95bb798`, `a9a30a9`).
-- Avvio su server Linux con Podman senza compose (`5f417ce`).
-- Avviso per email alla fine delle pipeline, con il server di posta solo da file (`1c77e2b`, `661f97b`).
-- Acque catalitiche scelte una per una ed esempi con HETATM (`a6b50a6`).
-- Grafici PostScript di PROCHECK come impostazione (`878fe5c`).
-- Pipeline grandi, fino a 50.000 sequenze e 256 in parallelo (`156f00b`).
-- Editor PIR interattivo, allineamento sequenza-struttura, pannelli richiudibili (`079d444`, `ec6cb1d`).
-- Report completo e pipeline sequenze × template; un'unica tabella delle metriche nello ZIP (`b947fbb`, `7cdec67`).
-- Eliminazione dei progetti e pulizia di massa dei job (`184e3b0`).
-- Risorse di HHblits nell'uscita del QMEAN locale (`0b4a34c`).
+  `aggiorna` dell'avviatore, licenza MIT (`dc0f976`, `9ee1474`).
+- Avvio su server Linux con Podman senza compose (`3015cc1`).
+- Avviso per email alla fine delle pipeline, con il server di posta solo da file (`80b711b`, `a3c7e6c`).
+- Acque catalitiche scelte una per una ed esempi con HETATM (`e5d4d34`).
+- Grafici PostScript di PROCHECK come impostazione (`376d7c9`).
+- Pipeline grandi, fino a 50.000 sequenze e 256 in parallelo (`c0e627b`).
+- Editor PIR interattivo, allineamento sequenza-struttura, pannelli richiudibili (`e326e5a`, `e159886`).
+- Report completo e pipeline sequenze × template; un'unica tabella delle metriche nello ZIP (`9d985e4`, `4d2e769`).
+- Eliminazione dei progetti e pulizia di massa dei job (`fe7a5df`).
+- Risorse di HHblits nell'uscita del QMEAN locale (`482a001`).
 
 ### Modificato
-- Cartella più chiara: codice in `programma/`, manuale in `Guida/` (`e2fd66f`).
-- ProSA un computer alla volta (licenza legata all'indirizzo di rete) (`95bb798`).
+- Cartella più chiara: codice in `programma/`, manuale in `Guida/` (`d523966`).
+- ProSA un computer alla volta (licenza legata all'indirizzo di rete) (`dc0f976`).
 
 ### Corretto
-- Cookie `Secure` dietro proxy e documentazione allineata al codice (`b5d9905`).
-- L'avviso del disordine coperto cita anche l'errore del predittore (`a5f5e4d`).
-- Avviatore Windows: avvio anche senza il disco di UniClust collegato (`c4f0f74`).
+- Cookie `Secure` dietro proxy e documentazione allineata al codice (`fdaff88`).
+- L'avviso del disordine coperto cita anche l'errore del predittore (`a1779d4`).
+- Avviatore Windows: avvio anche senza il disco di UniClust collegato (`b23279f`).
 
 ## [4.1.0] - 2026-09-29
 
-Prima versione di BioLoom v4 (`a22084a`), riscrittura in Docker, e piano di evoluzione F0–F9 completato fra il 30
+Prima versione di BioLoom v4 (`ac0a352`), riscrittura in Docker, e piano di evoluzione F0–F9 completato fra il 30
 settembre e il 2 ottobre 2026: integrazione continua e test nel container (F0); cache di ricerca e allineamento,
 ripresa delle pipeline (F1.1, F2.1); profilazione dei tempi, budget di CPU, coda con priorità e stima del tempo
 residuo (F1.2–F1.4, F2.2–F2.4); qualità per residuo e consenso (F3, F6); confronto strutturale e report HTML (F4);
