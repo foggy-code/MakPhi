@@ -26,7 +26,7 @@ Dalla cartella principale, in Bash (su Windows: Git Bash).
   - `api/`: rotte REST
   - `services/`: casi d'uso (modellazione, pipeline, QMEAN, esportazioni)
   - `engines/`: chiamate ai programmi esterni
-  - `domain/`: logica scientifica pura, senza job, database o rete
+  - `domain/`: logica scientifica pura, senza job, database o rete (da `core/` solo `AppError`)
   - `core/`: job, database SQLite, budget di CPU, cache, sicurezza
 - `programma/backend/tests/`: pytest; `programma/frontend/src/`: interfaccia, con i test accanto ai file
 - `programma/docker/`, `programma/launcher/`: immagini, `compose.yml`, avviatori
