@@ -833,7 +833,8 @@ il processo e li restituisce quando termina: `True` (predefinito) = 1, un numero
 
 | Processo | Slot |
 |---|---|
-| MODELLER (allineamento, modelli, loop, DOPE) | 1: gli script non usano `parallel.Job`, un thread |
+| MODELLER (allineamento, modelli in serie, loop, DOPE) | 1: un thread |
+| MODELLER con modelli in parallelo (`run_script(workers=N)`) | da 1 a N, uno per worker: al suo turno il processo prende gli slot liberi e parte con altrettanti worker |
 | PROCHECK, ProSA II, TM-align, US-align, `blastp` (`-num_threads` predefinito 1), Clustal Omega (`--threads` predefinito 1), MAFFT (`--thread` predefinito 0 = un thread), MUSCLE 3, `mmseqs createdb`, fpocket, PDB2PQR (Python), APBS (binario ufficiale senza OpenMP) | 1 |
 | MMseqs2 `easy-search` e `createindex`, MUSCLE 5 (di suo userebbe tutti i processori), rifinitura con OpenMM (thread della piattaforma CPU) | da 1 a core − 1, uno per thread: al suo turno il processo prende gli slot liberi e parte con altrettanti thread (`--threads`/`-threads`) |
 | `blastdbcmd -entry all` (estrazione di pdbaa per MMseqs2) | 0: I/O |
