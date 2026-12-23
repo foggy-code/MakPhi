@@ -14,6 +14,14 @@ della cache.
 
 Le versioni fino a 4.2.0 sono ricostruite dalla storia git (21 ottobre 2026): prima non c'era un registro.
 
+## [Non rilasciato]
+
+### Sicurezza
+- PDB2PQR 3.8.0 (prima 3.7.1): non richiede più docutils, che esce dall'immagine con le sue due vulnerabilità note
+  (CVE-2026-144963, CVE-2026-144966). Cariche, raggi e potenziali per residuo sono identici a quelli della 3.7.1 sulle
+  sei strutture confrontate (1AKE, 1CRN, 1HHO, 1UBQ, 3PTB, 4INS).
+- react-router 7.18.8 (prima 7.18.4), senza le vulnerabilità GHSA-2rq8-3rm6-2w8f e GHSA-qhgm-jj2j-75wj.
+
 ## [5.0.1] - 2026-10-28
 
 Prima versione da archiviare su Zenodo con un DOI (metadati in `.zenodo.json` e `CITATION.cff`).

@@ -127,10 +127,9 @@ Nella venv `/opt/venv`, con i testi delle licenze in `/opt/venv/lib/python3.12/s
 | Pacchetto | Versione | Licenza | Sito |
 |---|---|---|---|
 | charset-normalizer | 3.5.2 | `MIT` | <https://github.com/jawah/charset_normalizer> |
-| docutils | 0.17.1 | pubblico dominio; parti `BSD-2-Clause` e licenza Python (`COPYING.txt`) | <https://docutils.sourceforge.io> |
 | mmcif-pdbx | 2.1.0 | `CC0-1.0` | <https://github.com/Electrostatics/mmcif_pdbx> |
 | openmm | 8.6.1 | `MIT AND LGPL-3.0-or-later` (sotto) | <https://openmm.org> |
-| pdb2pqr | 3.7.1 | `BSD-3-Clause` | <https://github.com/Electrostatics/pdb2pqr> |
+| pdb2pqr | 3.8.0 | `BSD-3-Clause` | <https://github.com/Electrostatics/pdb2pqr> |
 | pdbfixer | 1.12.0 | `MIT` | <https://github.com/openmm/pdbfixer> |
 | propka | 3.5.1 | `LGPL-2.1-only` | <https://github.com/jensengroup/propka> |
 | requests | 2.34.2 | `Apache-2.0` | <https://requests.readthedocs.io> |
@@ -228,9 +227,9 @@ Dipendenze di produzione di `programma/frontend/package.json` e quelle che richi
 |---|---|---|---|---|
 | react, react-dom | 19.3.0 | `MIT` | Meta Platforms, Inc. e affiliate | <https://react.dev> |
 | scheduler (di react-dom) | 0.28.0 | `MIT` | Meta Platforms, Inc. e affiliate | <https://react.dev> |
-| react-router-dom, react-router | 7.18.4 | `MIT` | React Training LLC 2015-2019, Remix Software Inc. 2020-2021 | <https://reactrouter.com> |
+| react-router-dom, react-router | 7.18.8 | `MIT` | React Training LLC 2015-2019, Remix Software Inc. 2020-2021 | <https://reactrouter.com> |
 | cookie (di react-router) | 1.1.1 | `MIT` | 2012-2014 Roman Shtylman, 2015 Douglas Christopher Wilson | <https://github.com/jshttp/cookie> |
-| set-cookie-parser (di react-router) | 2.7.2 | `MIT` | 2015 Nathan Friedly | <https://github.com/nfriedly/set-cookie-parser> |
+| set-cookie-parser (di react-router) | 2.7.3 | `MIT` | 2015 Nathan Friedly | <https://github.com/nfriedly/set-cookie-parser> |
 | 3dmol | 2.5.5 | `BSD-3-Clause` | 2014 University of Pittsburgh e collaboratori; incorpora codice di GLmol (`MIT` o `LGPL-3.0`, qui `MIT`), Three.js e jQuery (`MIT`) e lo shader FXAA di Simon Rodriguez (`MIT`) | <https://3dmol.org> |
 | iobuffer (di 3dmol) | 5.4.0 | `MIT` | 2015 Michaël Zasso | <https://github.com/image-js/iobuffer> |
 | netcdfjs (di 3dmol) | 3.0.0 | `MIT` | 2016 cheminfo | <https://github.com/cheminfo/netcdfjs> |
