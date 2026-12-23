@@ -125,7 +125,7 @@ Aggiunti per tasche, elettrostatica e rifinitura (versioni fissate in `programma
 |---|---|---|---|
 | fpocket | 4.2.3 | MIT | compilato dalla release ufficiale (non è fra i pacchetti di Ubuntu 24.04) |
 | APBS | 3.4.1 | BSD 3 clausole; il binario contiene FETK (LGPL 2.1 o successiva) | binario ufficiale verificato con SHA-256 (il pacchetto di Ubuntu porterebbe circa 340 MB di dipendenze) |
-| PDB2PQR | 3.7.1 | BSD 3 clausole | pip |
+| PDB2PQR | 3.8.0 | BSD 3 clausole | pip |
 | PROPKA | 3.5.1 | LGPL 2.1 | pip (usato da PDB2PQR) |
 | OpenMM | 8.6.1 | MIT (librerie, piattaforme Reference e CPU) e LGPL 3.0 o successiva (plugin della piattaforma OpenCL, presenti nell'immagine ma non usati) | pip |
 | PDBFixer | 1.12.0 | MIT | pip |

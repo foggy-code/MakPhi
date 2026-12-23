@@ -2652,7 +2652,7 @@ senza questi strumenti, continua a funzionare.
   Ile61, Gln62, Lys63; 19 sfere, circa 324 Å³) è l'unica sopra 0,5 (0,535), poi la 4 (0,498). Il volume è una stima
   Monte Carlo e varia di qualche Å³ fra esecuzioni; tasche e residui no. 0,4 s.
 
-**Elettrostatica (PDB2PQR 3.7.1 + PROPKA 3.5.1 + APBS 3.4.1, `electrostatics`, priorità 0).**
+**Elettrostatica (PDB2PQR 3.8.0 + PROPKA 3.5.1 + APBS 3.4.1, `electrostatics`, priorità 0).**
 
 | Passo | Scelta | Fonte |
 |---|---|---|
@@ -2777,7 +2777,7 @@ La mappa si scarica da `/api/jobs/{id}/files/potential.dx?download=true`.
 |---|---|---|---|
 | fpocket 4.2.3 (MIT) | compilato dalla release ufficiale nello stadio `tools-build` (senza `-pg` e senza `data/`) | non è nei pacchetti di Ubuntu 24.04 | 1,9 MB |
 | APBS 3.4.1 (BSD) | binario ufficiale della release GitHub, verificato con SHA-256 | il pacchetto `apbs` di Ubuntu (stessa versione) porta circa 340 MB di dipendenze (OpenMPI con ROCm/LLVM, MathJax); il binario usa solo libc e libstdc++ | 29,9 MB |
-| PDB2PQR 3.7.1 (BSD), PROPKA 3.5.1 (LGPL 2.1), OpenMM 8.6.1 (MIT/LGPL), PDBFixer 1.12.0 (MIT) | pip nella venv dell'applicazione da `backend/requirements-tools.lock` (con le dipendenze non già fissate), `pip check` | PDB2PQR e OpenMM 8.6 di PyPI sono le versioni correnti; i pacchetti di Ubuntu (OpenMM 8.0, PDBFixer 1.9) sono legati al numpy di sistema | 107 MB |
+| PDB2PQR 3.8.0 (BSD), PROPKA 3.5.1 (LGPL 2.1), OpenMM 8.6.1 (MIT/LGPL), PDBFixer 1.12.0 (MIT) | pip nella venv dell'applicazione da `backend/requirements-tools.lock` (con le dipendenze non già fissate), `pip check` | PDB2PQR e OpenMM 8.6 di PyPI sono le versioni correnti; i pacchetti di Ubuntu (OpenMM 8.0, PDBFixer 1.9) sono legati al numpy di sistema | 107 MB |
 
 Totale: circa 139 MB in più nei livelli dell'immagine (makphi:4.1.0 869 MB, immagine di sviluppo 1,04 GB; contenuto
 compresso 215 → 244 MB). I test di questi strumenti si saltano, con il motivo, nelle immagini che non li hanno.
