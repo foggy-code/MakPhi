@@ -32,9 +32,9 @@ def test_water_candidates_suggest_the_waters_on_the_zinc():
     assert [(w["chain"], w["resnum"]) for w in found["waters"]] == [("A", "201"), ("A", "202")]
     assert found["others"] == 0 and found["criteria"] == {"hbond": 3.5, "structural": 3}
     for w in found["waters"]:
-        assert w["class"] == "water" and w["label"] == "acqua" and not w["default"] and w["transferable"]
-        assert w["suggested"] and w["why"] == "coordina ZN A101"
-        assert w["metals"] == ["ZN A101 (Zn, 2,10 Å)"] and w["bfactor"] == 20.0 and w["occupancy"] == 1.0
+        assert w["class"] == "water" and w["label"] == "water" and not w["default"] and w["transferable"]
+        assert w["suggested"] and w["why"] == "coordinates ZN A101"
+        assert w["metals"] == ["ZN A101 (Zn, 2.10 Å)"] and w["bfactor"] == 20.0 and w["occupancy"] == 1.0
     # le acque non sono fra i gruppi eteroatomici
     assert [g["resname"] for g in ligands.candidates(_model(ZN_PDB))] == ["ZN"]
 
@@ -75,8 +75,8 @@ def _bridge_pdb(tmp_path: Path, partner: str) -> Path:
 def test_bridging_water_is_suggested_only_with_a_real_ligand(tmp_path):
     by_num = {w["resnum"]: w for w in ligands.water_candidates(_model(_bridge_pdb(tmp_path, "LIG")))["waters"]}
     bridge = by_num["301"]
-    assert bridge["role"] == "bridge" and bridge["suggested"] and bridge["why"] == "a ponte fra la proteina e LIG"
-    assert bridge["partners"] == ["Lys A48 NZ 2,80 Å"] and bridge["groups"] == ["LIG A401 O1 2,70 Å"]
+    assert bridge["role"] == "bridge" and bridge["suggested"] and bridge["why"] == "bridging the protein and LIG"
+    assert bridge["partners"] == ["Lys A48 NZ 2.80 Å"] and bridge["groups"] == ["LIG A401 O1 2.70 Å"]
     # le acque sullo Zn restano prima nell'elenco
     assert [w["role"] for w in ligands.water_candidates(_model(_bridge_pdb(tmp_path, "LIG")))["waters"]][:3] == [
         "metal", "metal", "bridge"]
@@ -90,9 +90,9 @@ def test_waters_are_transferred_only_when_chosen():
     assert [ligands.group_key(r)[2] for r in ligands.select(model, ["A"], None)] == ["ZN"]
     chosen = ligands.select(model, ["A"], ZN_AND_WATER)
     assert [ligands.group_key(r) for r in chosen] == [("A", "101", "ZN"), ("A", "201", "HOH")]
-    with pytest.raises(AppError, match="HOH A999 non è tra le acque") as err:
+    with pytest.raises(AppError, match="HOH A999 is not among the waters") as err:
         ligands.select(model, ["A"], [("A", "999", "HOH")])
-    assert err.value.code == "ligand_not_found" and "disponibili: ZN A101" in str(err.value)
+    assert err.value.code == "ligand_not_found" and "available heteroatom groups: ZN A101" in str(err.value)
 
 
 def test_selector_keeps_only_the_chosen_waters(tmp_path):
@@ -164,7 +164,7 @@ def test_the_same_water_of_two_templates_shares_the_column():
                PirEntry("WB_A", "structureX", ["FIRST", "A", "LAST", "A"], HUMAN_UB),
                PirEntry("yeast", "sequence", [], YEAST_UB)]
     out, notes = ligands.pir_with_ligands(entries, templates)
-    assert [e.sequence[-1] for e in out] == [".", ".", "."] and "un solo HOH nel modello" in notes[0]
+    assert [e.sequence[-1] for e in out] == [".", ".", "."] and "a single HOH in the model" in notes[0]
     assert [r[-2:] for r in ligands.modeller_pir(out, templates).splitlines() if r.endswith("*")] == ["w*"] * 3
 
 
@@ -195,14 +195,14 @@ def test_transferred_water_is_verified_with_the_template_site(tmp_path):
     assert contexts[("A", "201")]["group"]["class"] == "water"
     result = ligands.evaluate(model, contexts=contexts, waters=True)
     zn, water = result["groups"]
-    assert water["class"] == "water" and water["label"] == "acqua" and water["status"] == "buono"
+    assert water["class"] == "water" and water["label"] == "water" and water["status"] == "good"
     assert water["water"]["metals"] == [{"label": "Zn A101", "distance": 2.1}]
     assert water["template"] == {"code": "ZN_A", "group": "HOH A201"} and water["clashes"] == []
-    assert water["summary"].startswith("Coordina Zn A101 (2,10 Å)")
+    assert water["summary"].startswith("Coordinates Zn A101 (2.10 Å)")
     # lo Zn conta l'acqua trasferita fra i donatori: resta da aggiungere solo quella non trasferita
     metal = zn["metals"][0]
     assert metal["coordination_number"] == 2 and metal["template_site"]["waters"] == 1
-    assert "Numero di coordinazione 2 (3 con 1 acqua del template, non trasferita), tipico per Zn 4–6." in zn["reasons"]
+    assert "Coordination number 2 (3 with 1 template water, not transferred), typical for Zn 4–6." in zn["reasons"]
     # l'analisi di qualità (senza `waters`) non verifica le acque
     assert [g["resname"] for g in ligands.evaluate(model)["groups"]] == ["ZN"]
 
@@ -218,9 +218,9 @@ def test_water_that_lost_its_metal_is_flagged(tmp_path):
     moved.write_text("\n".join(lines) + "\n", encoding="utf-8")
     _info, model, contexts, _notes = _site(tmp_path, moved)
     water = next(g for g in ligands.evaluate(model, contexts=contexts, waters=True)["groups"] if g["class"] == "water")
-    assert water["status"] == "da controllare"
-    assert "Nel template l'acqua coordinava Zn A101; nel modello non coordina nessun metallo." in water["reasons"]
-    assert any(r.startswith("Nessun legame H entro 3,5 Å e nessun metallo coordinato") for r in water["reasons"])
+    assert water["status"] == "to be checked"
+    assert "In the template the water coordinated Zn A101; in the model it coordinates no metal." in water["reasons"]
+    assert any(r.startswith("No H-bond within 3.5 Å and no coordinated metal") for r in water["reasons"])
 
 
 # ---------------------------------------------------------------------------------------------- API
@@ -257,7 +257,7 @@ def test_yeast_model_keeps_the_zinc_and_its_catalytic_water(client):
     res = done["result"]
     assert [(g["resname"], g["class"]) for g in res["ligands"]["transferred"]] == [("ZN", "metal"), ("HOH", "water")]
     assert res["templates"][0]["waters"] == 1 and res["templates"][0]["ligands"] == 1
-    assert not any("Il modello migliore contiene" in w for w in res["warnings"])
+    assert not any("The best model contains" in w for w in res["warnings"])
     # PIR di MakPhi con i '.', file per MODELLER con la 'w'
     template_row, target_row = [e.sequence for e in sequences.parse_pir(res["alignment"])]
     assert template_row.endswith("..") and target_row.endswith("..")
@@ -275,4 +275,4 @@ def test_yeast_model_keeps_the_zinc_and_its_catalytic_water(client):
     assert abs(distance - 2.1) < 0.4
     water = next(g for g in res["ligands"]["verification"]["groups"] if g["class"] == "water")
     assert water["template"] == {"code": "ZNH_A", "group": "HOH A201"} and water["water"]["metals"]
-    assert water["status"] in ("buono", "da controllare")
+    assert water["status"] in ("good", "to be checked")

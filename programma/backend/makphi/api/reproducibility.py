@@ -25,13 +25,13 @@ from .compute import _project
 from .deps import get_core
 from .jobs import send_temp, temp_download
 
-router = APIRouter(prefix="/api/jobs", tags=["Riproducibilità"])
+router = APIRouter(prefix="/api/jobs", tags=["Reproducibility"])
 
 
 class RerunIn(BaseModel):
-    """Corpo dei controlli preventivi di una riesecuzione (`kind: "rerun"`)."""
+    """Body of the preflight checks of a rerun (`kind: "rerun"`)."""
     project_id: Optional[str] = None
-    package_id: str = Field(..., min_length=32, max_length=32, description="Pacchetto caricato con /rerun/inspect")
+    package_id: str = Field(..., min_length=32, max_length=32, description="Package uploaded with /rerun/inspect")
 
 
 def _access_secret(request: Request) -> tuple[str, ...]:
@@ -42,8 +42,8 @@ def _access_secret(request: Request) -> tuple[str, ...]:
 
 @router.get("/{job_id}/package", response_class=FileResponse)
 def job_package(job_id: str, request: Request, core: Core = Depends(get_core)) -> FileResponse:
-    """Pacchetto di riproducibilità del job: manifest (versioni, parametri, semi, impostazioni, input remoti,
-    checksum), input, output, script MODELLER, log, LEGGIMI. Mai chiavi di licenza, email o percorsi locali."""
+    """Reproducibility package of the job: manifest (versions, parameters, seeds, settings, remote inputs,
+    checksums), inputs, outputs, MODELLER scripts, log, README. Never license keys, email addresses or local paths."""
     core.jobs.get(job_id, include_result=False)  # 404 prima di creare il file temporaneo
     dest = temp_download(core, ".zip")
     try:
@@ -56,7 +56,7 @@ def job_package(job_id: str, request: Request, core: Core = Depends(get_core)) -
 
 @router.post("/rerun/inspect")
 async def inspect_package(file: UploadFile = File(...), core: Core = Depends(get_core)) -> dict:
-    """Verifica un pacchetto caricato e ne restituisce l'anteprima; il pacchetto resta disponibile 24 ore."""
+    """Verifies an uploaded package and returns its preview; the package stays available for 24 hours."""
     package_id = await anyio.to_thread.run_sync(core.repro.stage, file.file)
     try:
         return await anyio.to_thread.run_sync(core.repro.inspect, package_id)
@@ -68,10 +68,10 @@ async def inspect_package(file: UploadFile = File(...), core: Core = Depends(get
 @router.post("/rerun")
 async def rerun_package(file: Optional[UploadFile] = File(None), package_id: Optional[str] = Form(None),
                         project_id: Optional[str] = Form(None), core: Core = Depends(get_core)) -> dict:
-    """Riesegue il calcolo di un pacchetto (caricato ora o con /rerun/inspect) e confronta i risultati."""
+    """Reruns the computation of a package (uploaded now or with /rerun/inspect) and compares the results."""
     if (file is None) == (not package_id):
-        raise AppError("Carica il pacchetto nel campo «file» oppure indica il «package_id» di un pacchetto già "
-                       "caricato.", code="package_required")
+        raise AppError("Upload the package in the \"file\" field or specify the \"package_id\" of an already uploaded "
+                       "package.", code="package_required")
     project = _project(core, project_id or None)
     if file is not None:
         staged = await anyio.to_thread.run_sync(core.repro.stage, file.file)

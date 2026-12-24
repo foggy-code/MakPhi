@@ -100,7 +100,7 @@ def test_rcsb_retry_on_server_timeout(monkeypatch):
 
     def flaky(method, url, service, **kwargs):
         attempts["n"] += 1
-        err = RemoteServiceError("RCSB Search ha risposto con errore 500.")
+        err = RemoteServiceError("RCSB Search answered with error 500.")
         err.upstream_status = 500
         if attempts["n"] < 3:
             raise err

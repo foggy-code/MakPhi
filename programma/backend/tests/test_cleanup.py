@@ -138,7 +138,7 @@ def stubborn_remove(real, should_stick):
 # ----------------------------------------------------------------------------------------------- submit
 def test_submit_unknown_project_raises_notfound_and_leaves_no_trace(core):
     core.jobs.register("prova", lambda ctx, p: {})
-    with pytest.raises(NotFound, match="Progetto non trovato"):
+    with pytest.raises(NotFound, match="Project not found"):
         core.jobs.submit("prova", {"x": 1}, project_id="inesistente1")
     assert core.db.scalar("SELECT COUNT(*) FROM jobs") == 0
     assert not [p for p in core.jobs.jobs_dir.iterdir() if HEX16.match(p.name)]
@@ -495,10 +495,10 @@ def test_job_delete_keeps_job_intact_when_folder_is_in_use(client, core, monkeyp
         return real_replace(src, dst, *args, **kwargs)
 
     monkeypatch.setattr(jobs_module.os, "replace", replace_in_use)
-    with pytest.raises(Conflict, match="in uso"):
+    with pytest.raises(Conflict, match="in use"):
         core.jobs.delete(job)
     r = client.delete(f"/api/jobs/{job}")
-    assert r.status_code == 409 and "chiudili e riprova" in r.json()["error"]["message"]
+    assert r.status_code == 409 and "close them and try again" in r.json()["error"]["message"]
     assert core.jobs.get(job)["status"] == "failed"  # il job resta intero: riga e file
     assert (core.jobs.jobs_dir / job / "result.json").exists()
     assert not core.jobs._removing
@@ -590,7 +590,7 @@ def test_job_delete_treats_folder_left_in_tombstone_as_the_jobs(core):
         os.replace(core.jobs.jobs_dir / job_id, tomb_of(core, job_id))
     answers = [1, 0]  # condizione vera al controllo e falsa nel DELETE
     core.db.create_function("makphi_test_flip_tomb", 0, lambda: answers.pop(0) if answers else 0)
-    with pytest.raises(Conflict, match="non corrisponde più"):
+    with pytest.raises(Conflict, match="no longer matches"):
         core.jobs.delete(first, only_if=("makphi_test_flip_tomb()", ()))
     assert (core.jobs.jobs_dir / first / "result.json").exists() and not tomb_of(core, first).exists()
     assert core.jobs.delete(second) == Deleted(70, False)  # i suoi file erano nel tombstone: contano
@@ -605,7 +605,7 @@ def test_job_delete_with_two_folders_touches_neither_until_the_delete(core):
     (old / "model.pdb").write_bytes(b"y" * 30)
     answers = [1, 0]  # condizione vera al controllo e falsa nel DELETE
     core.db.create_function("makphi_test_flip_both", 0, lambda: answers.pop(0) if answers else 0)
-    with pytest.raises(Conflict, match="non corrisponde più"):
+    with pytest.raises(Conflict, match="no longer matches"):
         core.jobs.delete(job, only_if=("makphi_test_flip_both()", ()))
     assert (old / "model.pdb").exists() and (core.jobs.jobs_dir / job / "result.json").exists()
     assert core.jobs.delete(job) == Deleted(100, False)  # riuscito il DELETE, vanno via entrambe
@@ -627,7 +627,7 @@ def test_job_delete_retries_the_reverse_rename(core, monkeypatch):
     monkeypatch.setattr(jobs_module.os, "replace", busy_once)
     answers = [1, 0]
     core.db.create_function("makphi_test_flip_undo", 0, lambda: answers.pop(0) if answers else 0)
-    with pytest.raises(Conflict, match="non corrisponde più"):
+    with pytest.raises(Conflict, match="no longer matches"):
         core.jobs.delete(job, only_if=("makphi_test_flip_undo()", ()))
     assert failures and (core.jobs.jobs_dir / job / "result.json").exists() and not tomb_of(core, job).exists()
     monkeypatch.undo()
@@ -638,14 +638,14 @@ def test_job_delete_retries_the_reverse_rename(core, monkeypatch):
 def test_delete_only_if_rejects_job_that_no_longer_matches(client, core):
     first, second = make_jobs(core, 2, status="failed")
     assert client.put(f"/api/favorites/job/{first}").status_code == 200
-    with pytest.raises(Conflict, match="non corrisponde più"):
+    with pytest.raises(Conflict, match="no longer matches"):
         core.jobs.delete(first, only_if=(f"NOT {STARRED}", ()))
     assert core.jobs.get(first)["status"] == "failed" and (core.jobs.jobs_dir / first / "result.json").exists()
     assert not list(core.jobs.jobs_dir.glob(f"{TOMBSTONE_PREFIX}*"))
     # condizione vera al controllo e falsa nel DELETE: il rinomino della cartella si annulla
     answers = [1, 0]
     core.db.create_function("makphi_test_flip", 0, lambda: answers.pop(0) if answers else 0)
-    with pytest.raises(Conflict, match="non corrisponde più"):
+    with pytest.raises(Conflict, match="no longer matches"):
         core.jobs.delete(second, only_if=("makphi_test_flip()", ()))
     assert core.jobs.get(second)["status"] == "failed" and (core.jobs.jobs_dir / second / "result.json").exists()
     assert not list(core.jobs.jobs_dir.glob(f"{TOMBSTONE_PREFIX}*")) and not core.jobs._removing
@@ -746,7 +746,7 @@ def test_delete_project_active_job_beyond_first_500_conflicts_and_deletes_nothin
     assert r.status_code == 409
     error = r.json()["error"]
     assert error["code"] == "project_active_jobs" and error["details"] == {"active": 1, "jobs_deleted": 0}
-    assert "annullali prima di eliminarlo" in error["message"] and "già eliminati" not in error["message"]
+    assert "cancel them before deleting it" in error["message"] and "already deleted" not in error["message"]
     assert core.db.scalar("SELECT COUNT(*) FROM jobs WHERE project_id=?", (pid,)) == 601
     assert client.get(f"/api/projects/{pid}").status_code == 200
     core.db.execute("UPDATE jobs SET status='failed', finished_at=updated_at WHERE id=?", (oldest,))
@@ -772,7 +772,7 @@ def test_delete_project_job_started_mid_deletion_reports_jobs_already_deleted(cl
     assert r.status_code == 409
     error = r.json()["error"]
     assert error["code"] == "project_active_jobs" and error["details"] == {"active": 1, "jobs_deleted": 3}
-    assert "3 job già eliminati" in error["message"]
+    assert "3 jobs already deleted" in error["message"]
     assert client.get(f"/api/projects/{pid}").status_code == 200
     monkeypatch.setattr(core.jobs, "delete", real)
     core.db.execute("UPDATE jobs SET status='failed', finished_at=updated_at WHERE project_id=?", (pid,))
@@ -806,8 +806,8 @@ def test_delete_last_project_creates_replacement(client, core):
     assert r.status_code == 200, r.text
     out = r.json()
     replacement = out["replacement"]
-    assert out["jobs_deleted"] == 2 and replacement["name"] == "Nuovo progetto"
-    assert "primo avvio" not in replacement["description"]
+    assert out["jobs_deleted"] == 2 and replacement["name"] == "New project"
+    assert "first startup" not in replacement["description"]
     assert [p["id"] for p in client.get("/api/projects").json()] == [replacement["id"]]
     assert client.get(f"/api/projects/{replacement['id']}").json() == replacement  # stesso formato del GET
     assert_consistent(core)
@@ -823,7 +823,7 @@ def test_delete_project_busy_job_conflicts_after_partial_deletion(client, core, 
     assert r.status_code == 409
     error = r.json()["error"]
     assert error["code"] == "project_busy" and error["details"] == {"jobs_deleted": 2}
-    assert "Eliminati 2 job" in error["message"] and "non è stato eliminato" in error["message"]
+    assert "2 jobs deleted" in error["message"] and "was not deleted" in error["message"]
     assert client.get(f"/api/projects/{pid}").status_code == 200
     assert core.db.scalar("SELECT COUNT(*) FROM jobs WHERE project_id=?", (pid,)) == 3
     core.jobs._preparing.discard(ids[2])
@@ -859,7 +859,7 @@ def test_delete_project_retries_when_a_job_appears(client, core, monkeypatch):
     r = client.delete(f"/api/projects/{endless}")
     assert r.status_code == 409
     error = r.json()["error"]
-    assert error["code"] == "project_busy" and "continua a ricevere nuovi job" in error["message"]
+    assert error["code"] == "project_busy" and "keeps receiving new jobs" in error["message"]
     assert error["details"] == {"jobs_deleted": 2 * jobcleanup.PROJECT_PASSES}  # ogni passata: i job del suo inizio
     assert client.get(f"/api/projects/{endless}").status_code == 200
     monkeypatch.setattr(core.jobs, "delete", real)
@@ -923,7 +923,7 @@ def test_delete_two_last_projects_concurrently_keeps_exactly_one(core):
 
 
 def test_delete_project_stops_on_shutdown(client, core, monkeypatch):
-    pid = core.projects.create("Arresto")["id"]
+    pid = core.projects.create("shutting down")["id"]
     make_jobs(core, 3, project_id=pid)
     monkeypatch.setattr(core.cleanup, "stopping", lambda: True)
     r = client.delete(f"/api/projects/{pid}")
@@ -1038,7 +1038,7 @@ def test_cleanup_never_touches_active_jobs(client, core):
     for statuses in (["running"], ["failed", "queued"], ["cancelling"]):
         r = client.post("/api/jobs/cleanup", json={"scope": "all", "statuses": statuses})
         assert r.status_code == 400 and r.json()["error"]["code"] == "invalid_cleanup"
-        assert r.json()["error"]["message"] == "I job in coda o in esecuzione non si eliminano: annullali prima."
+        assert r.json()["error"]["message"] == "Queued or running jobs cannot be deleted: cancel them first."
     for statuses in ([], ["boh"]):
         r = client.post("/api/jobs/cleanup/preview", json={"scope": "all", "statuses": statuses})
         assert r.status_code == 400 and r.json()["error"]["code"] == "invalid_cleanup"

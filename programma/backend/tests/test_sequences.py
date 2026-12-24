@@ -50,7 +50,7 @@ def test_pir_roundtrip_and_validation():
     assert report["valid"], report
     bad = sequences.format_pir([sequences.target_entry("target", YEAST_UB[:-3]), entries[1]])
     report = sequences.validate_pir(bad)
-    assert not report["valid"] and "lunghezze" in report["errors"][0]
+    assert not report["valid"] and "lengths" in report["errors"][0]
 
 
 def test_pir_twilight_warning():
@@ -58,7 +58,7 @@ def test_pir_twilight_warning():
     text = sequences.format_pir([sequences.target_entry("t", far),
                                  sequences.template_entry("x", HUMAN_UB, "1", "A", "76", "A")])
     report = sequences.validate_pir(text)
-    assert report["valid"] and any("crepuscolare" in w for w in report["warnings"])
+    assert report["valid"] and any("twilight zone" in w for w in report["warnings"])
 
 
 def test_clustal_and_identity_matrix():

@@ -12,7 +12,7 @@ from pydantic import BaseModel
 
 from ..core import auth
 
-router = APIRouter(prefix="/api/auth", tags=["Accesso"])
+router = APIRouter(prefix="/api/auth", tags=["Access"])
 
 # Margine oltre l'attesa dopo una chiave sbagliata: asyncio può svegliarsi qualche millisecondo prima dell'istante
 # chiesto, e il tentativo successivo dello stesso client troverebbe l'indirizzo ancora fermo (429)
@@ -43,7 +43,7 @@ def _error(status: int, code: str, message: str) -> JSONResponse:
 
 
 def rate_limited(wait: float) -> JSONResponse:
-    return _error(429, "rate_limited", "Troppi tentativi d'accesso da questo indirizzo: riprova tra "
+    return _error(429, "rate_limited", "Too many access attempts from this address: try again in "
                                        f"{auth.wait_seconds(wait)} s.")
 
 
@@ -64,10 +64,10 @@ def _warn_untrusted_proxy(peer: str) -> None:
         if peer in _warned or len(_warned) >= PROXY_WARNINGS:
             return
         _warned.add(peer)
-    print(f"[MakPhi] Richieste inoltrate da un reverse proxy (X-Forwarded-For) arrivano da {peer}, che non è fra i "
-          "proxy fidati (MAKPHI_TRUSTED_PROXIES): il freno ai tentativi d'accesso tratta tutti i client come un unico "
-          "indirizzo, e chi sbaglia la chiave di continuo può bloccare l'accesso agli altri. Se è il tuo reverse proxy, "
-          f"scrivi MAKPHI_TRUSTED_PROXIES={peer} in server.env e riavvia MakPhi.", flush=True)
+    print(f"[MakPhi] Requests forwarded by a reverse proxy (X-Forwarded-For) come from {peer}, which is not among the "
+          "trusted proxies (MAKPHI_TRUSTED_PROXIES): the limit on access attempts treats all the clients as a single "
+          "address, and someone who keeps entering a wrong key can block access for the others. If it is your reverse "
+          f"proxy, write MAKPHI_TRUSTED_PROXIES={peer} in server.env and restart MakPhi.", flush=True)
 
 
 def authenticate(request: Request, cfg: auth.AuthConfig) -> tuple[bool, Optional[float]]:
@@ -91,14 +91,14 @@ def access_denied(request: Request, cfg: auth.AuthConfig) -> Optional[JSONRespon
     if wait is not None:
         return rate_limited(wait)
     if not ok:
-        return _error(401, "auth_required", "Accesso richiesto: inserisci la chiave d'accesso.")
+        return _error(401, "auth_required", "Access required: enter the access key.")
     return None
 
 
 @router.get("/status")
 def status(request: Request):
-    """Accesso protetto e sessione valida. Con la chiave come Bearer risponde attraverso il freno ai tentativi: non è
-    un modo per provare chiavi senza attese."""
+    """Protected access and valid session. With the key as Bearer it answers through the limit on attempts: it is
+    not a way to try keys without waiting."""
     cfg = _config(request)
     authenticated, wait = authenticate(request, cfg)
     if wait is not None:
@@ -108,9 +108,9 @@ def status(request: Request):
 
 @router.post("/login")
 async def login(body: LoginIn, request: Request):
-    """Una chiave sbagliata risponde 401 dopo un'attesa che cresce con gli errori recenti dello stesso indirizzo
-    (core/auth.LoginLimiter); un tentativo mentre un altro dello stesso indirizzo è in corso, o prima della fine di
-    quell'attesa, risponde subito 429 `rate_limited` con l'attesa."""
+    """A wrong key answers 401 after a wait that grows with the recent errors of the same address
+    (core/auth.LoginLimiter); an attempt while another one from the same address is in progress, or before the end of
+    that wait, immediately answers 429 `rate_limited` with the wait."""
     cfg = _config(request)
     if not cfg.enabled:
         return {"enabled": False, "authenticated": True}
@@ -123,7 +123,7 @@ async def login(body: LoginIn, request: Request):
         if not cfg.check_key(body.key):
             # l'indirizzo resta occupato durante l'attesa: le richieste in parallelo non la scavalcano
             await asyncio.sleep(limiter.failure(client) + WAIT_MARGIN)
-            return _error(401, "auth_failed", "Chiave d'accesso non corretta.")
+            return _error(401, "auth_failed", "Incorrect access key.")
         limiter.success(client)
     finally:
         limiter.end(client)
@@ -158,13 +158,13 @@ def logout() -> JSONResponse:
 
 @router.post("/logout-all")
 def logout_all(request: Request) -> JSONResponse:
-    """Chiude tutte le sessioni, su tutti i dispositivi, compresa questa (core/auth: epoca delle sessioni). Solo con
-    l'accesso protetto e una sessione valida (o la chiave come Bearer); gli script con la chiave continuano a
-    funzionare, i browser devono inserirla di nuovo."""
+    """Closes all the sessions, on all devices, including this one (core/auth: session epoch). Only with
+    protected access and a valid session (or the key as Bearer); scripts using the key keep working,
+    browsers must enter it again."""
     cfg = _config(request)
     if not cfg.enabled:
-        return _error(400, "auth_disabled", "L'accesso con chiave non è attivo su questa installazione: non ci sono "
-                                            "sessioni da chiudere.")
+        return _error(400, "auth_disabled", "Access with a key is not active on this installation: there are no "
+                                            "sessions to close.")
     denied = access_denied(request, cfg)  # la chiave come Bearer passa dal freno ai tentativi
     if denied is not None:
         return denied
@@ -172,10 +172,9 @@ def logout_all(request: Request) -> JSONResponse:
         cfg.revoke_all()
     except auth.EpochError as exc:
         # il percorso e l'errore del sistema vanno solo nel log, come per gli errori interni (app.unexpected)
-        print(f"[MakPhi] Sessioni non chiuse: {exc}", flush=True)
-        return _error(500, "session_epoch_error", "Sessioni non chiuse: non è stato possibile salvare l'epoca delle "
-                                                  "sessioni (dettagli nel log di MakPhi). Controlla i permessi della "
-                                                  "cartella dati.")
+        print(f"[MakPhi] Sessions not closed: {exc}", flush=True)
+        return _error(500, "session_epoch_error", "Sessions not closed: the session epoch could not be saved (details "
+                                                  "in the MakPhi log). Check the permissions of the data folder.")
     resp = JSONResponse({"ok": True})
     for name in (auth.COOKIE, auth.LEGACY_COOKIE):
         resp.delete_cookie(name, path="/")

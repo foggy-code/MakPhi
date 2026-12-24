@@ -50,7 +50,7 @@ def _package(c, job_id: str) -> bytes:
     r = c.get(f"/api/jobs/{job_id}/package")
     assert r.status_code == 200, r.text
     assert r.headers["content-type"] == "application/zip"
-    assert "makphi_riproducibile_" in r.headers["content-disposition"]
+    assert "makphi_reproducible_" in r.headers["content-disposition"]
     return r.content
 
 
@@ -110,7 +110,7 @@ def test_unsafe_member_names_are_rejected(name):
     assert repro.member_problem(name) is not None
 
 
-@pytest.mark.parametrize("name", ["manifest.json", "LEGGIMI.txt", "inputs/library/1UBQ.pdb", "inputs/",
+@pytest.mark.parametrize("name", ["manifest.json", "README.txt", "inputs/library/1UBQ.pdb", "inputs/",
                                   "outputs/qa_x.B99990001/procheck/model.sum", "scripts/model.py", "log/job.log",
                                   "inputs/library/AF-P0CG48-F1.meta.json"])
 def test_safe_member_names_are_accepted(name):
@@ -188,13 +188,13 @@ def test_manifest_seal_detects_any_change():
 
 
 def test_redactor_replaces_secrets_and_local_paths_only_at_path_boundaries():
-    r = repro.Redactor([FAKE_MODELLER_KEY, EMAIL, "abc"], [("/data", "<cartella dati>"), ("/home/utente", "~")])
+    r = repro.Redactor([FAKE_MODELLER_KEY, EMAIL, "abc"], [("/data", "<data folder>"), ("/home/utente", "~")])
     text = (f"chiave {FAKE_MODELLER_KEY.lower()} email {EMAIL.upper()} file /data/jobs/x.pdb e \"/data\" "
             "url https://data.rcsb.org/rest e /database/x, /home/utente/.bashrc, metadata/x abc")
     out = r.text(text)
     assert FAKE_MODELLER_KEY.lower() not in out.lower() and EMAIL.lower() not in out.lower()
     assert out.count(repro.REDACTED) == 2
-    assert "<cartella dati>/jobs/x.pdb" in out and '"<cartella dati>"' in out
+    assert "<data folder>/jobs/x.pdb" in out and '"<data folder>"' in out
     assert "https://data.rcsb.org/rest" in out and "/database/x" in out and "~/.bashrc" in out
     assert out.endswith("abc")  # segreti troppo corti: mai cercati
     assert r.leaks(text.encode()) == 2 and r.leaks(out.encode()) == 0
@@ -271,13 +271,13 @@ def test_compare_file_statuses():
 def test_score_tolerance_and_verdict():
     assert repro.within(-8000.0, -8000.007) and not repro.within(-8000.0, -8000.01)
     assert repro.within(0.0, 0.0009) and not repro.within(0.0, 0.002)
-    assert repro.verdict([{"status": "identical"}]) == "identico"
-    assert repro.verdict([{"status": "identical"}, {"status": "equivalent"}]) == "equivalente"
-    assert repro.verdict([{"status": "identical"}, {"status": "extra", "principal": False}]) == "equivalente"
-    assert repro.verdict([{"status": "different", "principal": False}]) == "equivalente"
-    assert repro.verdict([{"status": "missing", "principal": True}]) == "diverso"
+    assert repro.verdict([{"status": "identical"}]) == "identical"
+    assert repro.verdict([{"status": "identical"}, {"status": "equivalent"}]) == "equivalent"
+    assert repro.verdict([{"status": "identical"}, {"status": "extra", "principal": False}]) == "equivalent"
+    assert repro.verdict([{"status": "different", "principal": False}]) == "equivalent"
+    assert repro.verdict([{"status": "missing", "principal": True}]) == "different"
     rows = repro.metric_rows({"dope": -8000.0, "grade": "A"}, {"dope": -7990.0, "grade": "A"},
-                             [("dope", "DOPE"), ("grade", "Voto"), ("assente", "x")])
+                             [("dope", "DOPE"), ("grade", "Grade"), ("assente", "x")])
     assert [r["key"] for r in rows] == ["dope", "grade"] and rows[0]["delta"] == 10.0 and not rows[0]["within"]
     assert rows[1]["within"]
 
@@ -344,7 +344,7 @@ def test_quality_package_content_manifest_and_checksums(client_with_ubq):
     assert repro.validate_manifest(m) is m
     assert m["makphi"]["version"] == __version__ and m["job"]["id"] == job["id"] and m["job"]["kind"] == "quality"
     assert m["params"] == job["params"] and m["rerun"] == {"supported": True, "reason": None}
-    assert m["seeds"]["note"].startswith("calcolo deterministico")
+    assert m["seeds"]["note"].startswith("deterministic computation")
     assert set(m["settings"]["values"]) == set(service.RELEVANT_SETTINGS)
     assert "contact_email" not in json.dumps(m["settings"]) and "modeller_python" not in json.dumps(m)
     assert set(m["environment"]["tools"]) == {"dssp"} and m["environment"]["python"]
@@ -360,10 +360,10 @@ def test_quality_package_content_manifest_and_checksums(client_with_ubq):
     assert json.loads(files["outputs/result.json"])["grade"] == job["result"]["grade"]
     assert declared["outputs/result.json"]["job_path"] == "result.json"
     assert not any(p.startswith("outputs/") and p.endswith(("params.json", "job.log")) for p in files)
-    readme = files["LEGGIMI.txt"].decode()
+    readme = files["README.txt"].decode()
     assert "python programma/makphi.py rerun" in readme and "POST /api/jobs/rerun" in readme
     # ambiente registrato all'avvio del job, non all'esportazione
-    assert m["environment"]["detected"].startswith("all'avvio del job")
+    assert m["environment"]["detected"].startswith("at the start of the job")
     recorded = c.app.state.core.jobs.environment(job["id"])
     assert recorded["makphi"] == m["makphi"] and recorded["environment"]["tools"] == m["environment"]["tools"]
     assert ".environment.json" not in json.dumps(c.get(f"/api/jobs/{job['id']}").json().get("files"))
@@ -400,7 +400,7 @@ def test_package_never_contains_secrets_or_local_paths(tmp_path, monkeypatch):
     local = {str(tmp_path).encode(), json.dumps(str(tmp_path))[1:-1].encode(), tmp_path.as_posix().encode()}
     assert not [name for name, content in files.items() if any(path in content for path in local)]
     text = files["log/job.log"].decode()
-    assert repro.REDACTED in text and f"<cartella dati>{os.sep}jobs{os.sep}x.pdb" in text
+    assert repro.REDACTED in text and f"<data folder>{os.sep}jobs{os.sep}x.pdb" in text
     manifest = json.loads(files["manifest.json"])
     assert next(f for f in manifest["files"] if f["path"] == "log/job.log").get("redacted") is True
 
@@ -433,12 +433,12 @@ def test_export_errors_unsupported_and_active_jobs(client_with_ubq):
         running = core.jobs.submit("quality", {"source": {"type": "template", "id": "1UBQ"}})
         assert started.wait(30)
         r = c.get(f"/api/jobs/{running['id']}/package")
-        assert r.status_code == 409 and "completato" in r.json()["error"]["message"]
+        assert r.status_code == 409 and "completed" in r.json()["error"]["message"]
         other = core.jobs.submit("altro", {})
         wait_job(c, other["id"])
         r = c.get(f"/api/jobs/{other['id']}/package")
         assert r.status_code == 400 and r.json()["error"]["code"] == "package_unsupported"
-        assert "non è disponibile" in r.json()["error"]["message"]
+        assert "is not available" in r.json()["error"]["message"]
         assert c.get("/api/jobs/0000000000000000/package").status_code == 404
     finally:
         release.set()
@@ -459,7 +459,7 @@ def test_search_package_declares_remote_inputs_and_is_not_rerunnable(client, mon
     data = _package(client, job["id"])
     m = _manifest(data)
     assert m["remote"][0]["service"].startswith("RCSB PDB") and m["remote"][0]["date"] == done["finished_at"]
-    assert m["rerun"]["supported"] is False and "non è riproducibile localmente" in m["rerun"]["reason"]
+    assert m["rerun"]["supported"] is False and "cannot be reproduced locally" in m["rerun"]["reason"]
     assert _members(data)["inputs/sequences.fasta"].decode().startswith(">ub")
     summary = _inspect(client, data).json()
     assert summary["checks"][0]["code"] == "rerun_not_reproducible" and not summary["rerun"]["supported"]
@@ -479,7 +479,7 @@ def test_altered_manifest_or_wrong_checksum_are_rejected(client_with_ubq):
     altered = _rebuild(data, manifest=tweak_params, reseal=False)
     for r in (_inspect(c, altered), c.post("/api/jobs/rerun", files={"file": ("p.zip", altered, "application/zip")})):
         assert r.status_code == 400 and r.json()["error"]["code"] == "package_manifest_altered"
-        assert "modificato dopo l'esportazione" in r.json()["error"]["message"]
+        assert "modified after the export" in r.json()["error"]["message"]
 
     def tweak_input(files):
         files["inputs/library/1UBQ.pdb"] = files["inputs/library/1UBQ.pdb"].replace(b"  1.00 ", b"  0.50 ", 1)
@@ -583,16 +583,16 @@ def test_rerun_of_a_quality_job_is_identical(client_with_ubq):
     job = _quality(c)
     done = _rerun(c, _package(c, job["id"]))
     res = done["result"]
-    assert res["verdict"] == "identico", res
+    assert res["verdict"] == "identical", res
     assert res["kind"] == "quality" and res["original"]["job_id"] == job["id"]
     assert res["counts"]["different"] == 0 and res["counts"]["missing"] == 0 and res["counts"]["identical"] >= 1
     rows = {r["key"]: r for r in res["metrics"][0]["rows"]}
     assert rows["grade_score"]["original"] == job["result"]["grade"]["score"] and rows["grade_score"]["delta"] == 0
     names = {f["path"] for f in done["files"]}
-    assert {"package.zip", service.REPORT_TEXT, service.REPORT_JSON, "riesecuzione/result.json"} <= names
+    assert {"package.zip", service.REPORT_TEXT, service.REPORT_JSON, "rerun/result.json"} <= names
     report = c.get(f"/api/jobs/{done['id']}/files/{service.REPORT_TEXT}").text
-    assert "Esito: IDENTICO" in report and job["id"] in report
-    assert done["title"].startswith("Riesecuzione · ")
+    assert "Outcome: IDENTICAL" in report and job["id"] in report
+    assert done["title"].startswith("Rerun · ")
     # la riesecuzione non ha un pacchetto proprio
     r = c.get(f"/api/jobs/{done['id']}/package")
     assert r.status_code == 400 and r.json()["error"]["code"] == "package_unsupported"
@@ -603,7 +603,7 @@ def test_rerun_through_inspect_preflight_and_concurrent_launches(client_with_ubq
     data = _package(c, _quality(c)["id"])
     summary = _inspect(c, data).json()
     package_id = summary["package_id"]
-    assert len(package_id) == 32 and summary["kind_label"] == "analisi di qualità"
+    assert len(package_id) == 32 and summary["kind_label"] == "quality analysis"
     pre = c.post("/api/compute/preflight", json={"kind": "rerun", "params": {"package_id": package_id}}).json()
     assert pre["ok"], pre["checks"]
     assert pre["estimate"] and pre["estimate"]["basis"] == repro.RERUN_BASIS
@@ -619,7 +619,7 @@ def test_rerun_through_inspect_preflight_and_concurrent_launches(client_with_ubq
     assert all(r.status_code == 200 for r in responses) and len(set(ids)) == 2
     for job_id in ids:
         done = wait_job(c, job_id)
-        assert done["status"] == "completed" and done["result"]["verdict"] == "identico"
+        assert done["status"] == "completed" and done["result"]["verdict"] == "identical"
     assert c.delete(f"/api/jobs/rerun/{package_id}").status_code == 200
     assert c.post("/api/jobs/rerun", data={"package_id": package_id}).json()["error"]["code"] == "package_not_found"
     assert c.post("/api/jobs/rerun", data={}).json()["error"]["code"] == "package_required"
@@ -640,7 +640,7 @@ def test_different_versions_are_a_warning_not_an_error(client_with_ubq):
     assert pre.json()["ok"] and "rerun_version_makphi" in {x["code"] for x in pre.json()["checks"]}
     done = _rerun(c, _rebuild(data, manifest=older))
     assert any("MakPhi 4.0.0" in w for w in done["result"]["warnings"])
-    assert done["result"]["verdict"] == "identico"
+    assert done["result"]["verdict"] == "identical"
 
 
 def test_rerun_of_structural_alignment_and_analysis_with_packaged_inputs(client_with_ubq, tmp_path):
@@ -668,7 +668,7 @@ def test_rerun_of_structural_alignment_and_analysis_with_packaged_inputs(client_
     Path(c.app.state.core.paths.uploads / upload["source"]["file"]).unlink()
     c.delete(f"/api/jobs/{msa['id']}")
     results = [_rerun(c, data)["result"] for data in (pkg_align, pkg_analysis)]
-    assert [r["verdict"] for r in results] == ["identico", "identico"], results
+    assert [r["verdict"] for r in results] == ["identical", "identical"], results
     rows = {r["key"]: r for r in results[0]["metrics"][0]["rows"]}
     assert rows["tm_score"]["within"] and rows["tm_score"]["delta"] == 0
     rows = {r["key"]: r for r in results[1]["metrics"][0]["rows"]}
@@ -686,7 +686,7 @@ def test_cli_rerun_in_a_subprocess_with_a_temporary_data_folder(client_with_ubq,
     proc = subprocess.run([sys.executable, str(ROOT / "makphi.py"), "rerun", str(package), "--data", str(cli_data)],
                           capture_output=True, text=True, encoding="utf-8", timeout=600, env=env, cwd=str(tmp_path))
     assert proc.returncode == 0, proc.stdout[-2000:] + proc.stderr[-2000:]
-    assert "Esito: IDENTICO" in proc.stdout and "Job di riesecuzione" in proc.stdout
+    assert "Outcome: IDENTICAL" in proc.stdout and "Rerun job" in proc.stdout
     assert (cli_data / "makphi.db").is_file() and (cli_data / ".scratch").is_dir()
     jobs = [p for p in (cli_data / "jobs").iterdir() if p.is_dir() and not p.name.startswith(".")]
     assert len(jobs) == 1 and (jobs[0] / service.REPORT_TEXT).is_file() and (jobs[0] / "package.zip").is_file()
@@ -694,10 +694,10 @@ def test_cli_rerun_in_a_subprocess_with_a_temporary_data_folder(client_with_ubq,
     broken.write_bytes(_rebuild(data, change=lambda files: files.update({"outputs/result.json": b"{}"})))
     proc = subprocess.run([sys.executable, str(ROOT / "makphi.py"), "rerun", str(broken), "--data", str(cli_data)],
                           capture_output=True, text=True, encoding="utf-8", timeout=300, env=env, cwd=str(tmp_path))
-    assert proc.returncode == 2 and "Checksum SHA-256" in proc.stderr
+    assert proc.returncode == 2 and "SHA-256 checksum mismatch" in proc.stderr
 
 
-def test_cli_exit_codes_for_a_failed_or_different_rerun_with_italian_messages(client_with_ubq, tmp_path, monkeypatch,
+def test_cli_exit_codes_for_a_failed_or_different_rerun_with_clear_messages(client_with_ubq, tmp_path, monkeypatch,
                                                                             capsys):
     """Codice 2 e «Riesecuzione non riuscita: …» (mai lo stato in inglese) per un job fallito, codice 1 per un esito
     diverso: i due casi del docstring di cli.py che il test del sottoprocesso non esercita."""
@@ -708,17 +708,18 @@ def test_cli_exit_codes_for_a_failed_or_different_rerun_with_italian_messages(cl
     package.write_bytes(_package(c, _quality(c)["id"]))
 
     def failing(self, ctx, p):
-        raise AppError("MODELLER non è configurato: manca la chiave di licenza.", code="modeller_license_missing")
+        raise AppError("MODELLER is not configured: the license key is missing.", code="modeller_license_missing")
 
     monkeypatch.setattr(service.ReproducibilityService, "handle", failing)
     assert cli.rerun_main([str(package), "--data", str(tmp_path / "dati_1")]) == cli.EXIT_ERROR
     err = capsys.readouterr().err
-    assert "Riesecuzione non riuscita: MODELLER non è configurato" in err and "failed" not in err
+    assert "Rerun failed: MODELLER is not configured" in err and "not started" not in err
     monkeypatch.setattr(service.ReproducibilityService, "handle",
-                        lambda self, ctx, p: {"verdict": "diverso", "summary": "Diverso: 1 file oltre la tolleranza."})
+                        lambda self, ctx, p: {"verdict": "different", "summary": "Different: 1 file beyond the "
+                                                                               "tolerance."})
     assert cli.rerun_main([str(package), "--data", str(tmp_path / "dati_2")]) == cli.EXIT_DIFFERENT
-    assert "Diverso: 1 file oltre la tolleranza." in capsys.readouterr().out
-    assert cli.failure_text({"status": "cancelled", "error": None}) == "Riesecuzione annullata."
+    assert "Different: 1 file beyond the tolerance." in capsys.readouterr().out
+    assert cli.failure_text({"status": "cancelled", "error": None}) == "Rerun cancelled."
 
 
 @pytest.mark.modeller
@@ -747,20 +748,20 @@ def test_model_package_and_rerun_with_the_same_seed(client_with_ubq):
     rerun = _rerun(c, data)
     res = rerun["result"]
     # MODELLER è deterministico con lo stesso seme: modelli identici (a parte la data della riga EXPDTA)
-    assert res["verdict"] in ("identico", "equivalente"), res
+    assert res["verdict"] in ("identical", "equivalent"), res
     assert res["counts"]["different"] == 0 and res["counts"]["missing"] == 0
     for section in res["metrics"]:
         assert all(row["within"] for row in section["rows"]), section
     model_rows = {r["key"]: r for r in res["metrics"][1]["rows"]}
     assert model_rows["dope"]["delta"] == 0 and model_rows["ga341"]["within"]
-    assert "Allineamento usato da MODELLER" in json.dumps(res["metrics"][0])
+    assert "Alignment used by MODELLER" in json.dumps(res["metrics"][0])
 
     # un altro seme (manifest risigillato, come un pacchetto di un altro job): differenze quantificate
     def other_seed(manifest):
         manifest["params"]["options"]["seed"] = -1234
 
     changed = _rerun(c, _rebuild(data, manifest=other_seed))["result"]
-    assert changed["verdict"] == "diverso"
+    assert changed["verdict"] == "different"
 
     # pacchetto di una versione precedente (senza la modalità): riesecuzione seriale, quindi modelli diversi da
     # quelli costruiti in parallelo
@@ -768,8 +769,8 @@ def test_model_package_and_rerun_with_the_same_seed(client_with_ubq):
         manifest["seeds"].pop("modeller_parallel")
 
     serial = _rerun(c, _rebuild(data, manifest=older))
-    assert serial["result"]["verdict"] == "diverso"
-    assert "MODELLER in parallelo" not in c.get(f"/api/jobs/{serial['id']}/log").json()["text"]
+    assert serial["result"]["verdict"] == "different"
+    assert "MODELLER in parallel" not in c.get(f"/api/jobs/{serial['id']}/log").json()["text"]
     moved = [s for s in changed["structures"] if s["path"].endswith(".pdb") and "yeast_ub.B9999" in s["path"]]
     assert moved and all(s["coordinates"]["rmsd"] > repro.COORD_TOLERANCE for s in moved)
     assert any(not row["within"] for section in changed["metrics"][1:] for row in section["rows"])
@@ -780,7 +781,7 @@ def test_model_package_and_rerun_with_the_same_seed(client_with_ubq):
     packaged = _package(c, quality["id"])
     assert f"inputs/jobs/{job['id']}/{best}" in _members(packaged)
     c.delete(f"/api/jobs/{job['id']}")
-    assert _rerun(c, packaged)["result"]["verdict"] == "identico"
+    assert _rerun(c, packaged)["result"]["verdict"] == "identical"
 
 
 @pytest.mark.modeller
@@ -795,7 +796,7 @@ def test_loop_package_and_rerun(client_with_ubq):
     m = _manifest(data)
     assert m["seeds"]["modeller_rand_seed"] == -8123 and "scripts/loop.py" in _members(data)
     res = _rerun(c, data)["result"]
-    assert res["verdict"] == "identico", res
+    assert res["verdict"] == "identical", res
     assert all(row["within"] for section in res["metrics"] for row in section["rows"])
 
 
@@ -809,7 +810,7 @@ def test_align2d_package_and_rerun(client_with_ubq):
     data = _package(c, job["id"])
     assert "scripts/align.py" in _members(data)
     res = _rerun(c, data)["result"]
-    assert res["verdict"] == "identico", res
+    assert res["verdict"] == "identical", res
     assert res["metrics"][0]["rows"][0]["within"]
 
 
@@ -831,7 +832,7 @@ def test_same_template_with_two_chains_packages_both_prepared_copies(client):
     assert {"inputs/library/UBQ_DIMER.pdb", "inputs/templates/UBQ_DIMER_A.pdb",
             "inputs/templates/UBQ_DIMER_B.pdb"} <= set(files)
     res = _rerun(c, data)["result"]
-    assert res["verdict"] == "identico", res
+    assert res["verdict"] == "identical", res
 
 
 @requires_openmm
@@ -853,7 +854,7 @@ def test_refine_package_and_rerun_is_identical_with_one_openmm_thread(client_wit
     assert {"openmm", "pdbfixer"} <= set(m["environment"]["tools"])
     assert m["environment"]["tools"]["openmm"]["version"] and m["seeds"]["openmm_seed"] == 20240611
     res = _rerun(c, _package(c, job["id"]))["result"]
-    assert res["verdict"] == "identico", res["summary"]
+    assert res["verdict"] == "identical", res["summary"]
     rows = {r["key"]: r for r in res["metrics"][0]["rows"]}
     assert rows["before"]["delta"] == 0 and rows["after"]["delta"] == 0 and rows["rmsd"]["within"]
 
@@ -874,7 +875,7 @@ def test_mutate_package_and_rerun_with_the_same_seeds(client_with_ubq):
     files = _members(data)
     assert "inputs/library/1UBQ.pdb" in files and "outputs/1UBQ_K48R.pdb" in files and "scripts/mutate.py" in files
     res = _rerun(c, data)["result"]
-    assert res["verdict"] in ("identico", "equivalente"), res["summary"]
+    assert res["verdict"] in ("identical", "equivalent"), res["summary"]
     assert res["scientific"] is None  # senza energia il calcolo è deterministico: nessuna tolleranza scientifica
     rows = {r["key"]: r for r in res["metrics"][0]["rows"]}
     assert rows["class"]["original"] == job["result"]["assessment"]["code"] and rows["class"]["within"]
@@ -908,7 +909,7 @@ def test_alascan_of_a_pocket_package_carries_the_pockets_and_reruns(client, monk
     assert next(f for f in _manifest(data)["files"] if f["path"].endswith("pockets.json"))["role"] == "job_result"
     client.delete(f"/api/jobs/{pockets['id']}")
     res = _rerun(client, data)["result"]
-    assert res["verdict"] in ("identico", "equivalente"), res["summary"]
+    assert res["verdict"] in ("identical", "equivalent"), res["summary"]
     rows = {r["key"]: r for r in res["metrics"][0]["rows"]}
     assert rows["counts"]["within"] and rows["A:I30A:class"]["within"] and rows["A:L43A:delta_dope"]["delta"] == 0
 
@@ -933,12 +934,12 @@ def test_prediction_package_documents_the_remote_input_and_is_not_rerunnable(cli
     data = _package(c, job["id"])
     m = _manifest(data)
     [esm] = m["remote"]
-    assert esm["service"].startswith("ESMFold") and esm["date"] and "76 residui" in esm["what"]
-    assert m["rerun"]["supported"] is False and "servizio remoto" in m["rerun"]["reason"]
+    assert esm["service"].startswith("ESMFold") and esm["date"] and "76 residues" in esm["what"]
+    assert m["rerun"]["supported"] is False and "remote service" in m["rerun"]["reason"]
     assert {"outputs/prediction_esmfold.pdb", "inputs/library/1UBQ.pdb", "outputs/result.json"} <= set(_members(data))
     summary = _inspect(c, data).json()
     assert summary["checks"][0]["code"] == "rerun_not_reproducible" and summary["kind_label"] == \
-        "confronto con una predizione"
+        "comparison with a prediction"
     r = c.post("/api/jobs/rerun", files={"file": ("p.zip", data, "application/zip")})
     assert r.status_code == 400 and r.json()["error"]["code"] == "rerun_not_reproducible"
 
@@ -954,27 +955,27 @@ def test_scientific_tolerance_of_a_refinement_rerun():
                 {"path": "result.json", "status": "different", "role": "output", "principal": True}]
 
     def metrics(after: float) -> list[dict]:
-        return [{"title": "Rifinitura", "rows": repro.metric_rows(
+        return [{"title": "Refinement", "rows": repro.metric_rows(
             {"before": -396.07, "after": -12431.37}, {"before": -395.47, "after": after},
-            (("before", "Energia prima (kJ/mol)"), ("after", "Energia dopo (kJ/mol)")))}]
+            (("before", "Energy before (kJ/mol)"), ("after", "Energy after (kJ/mol)")))}]
 
     near = repro.scientific_check("refine", files(0.01), metrics(-12392.2))  # rumore misurato: 0,020 Å, 41 kJ/mol
-    assert near["within"] and repro.verdict(files(0.01), near) == "compatibile"
+    assert near["within"] and repro.verdict(files(0.01), near) == "compatible"
     assert files(0.01)[0]["coordinates"]["backbone_rmsd"] == pytest.approx(0.01, abs=1e-4)
     assert [c["within"] for c in near["checks"]] == [True, True, True] and near["checks"][2]["limit"] == 62.2
     backbone = repro.scientific_check("refine", files(0.08), metrics(-12392.2))
-    assert not backbone["within"] and repro.verdict(files(0.08), backbone) == "diverso"
+    assert not backbone["within"] and repro.verdict(files(0.08), backbone) == "different"
     energy = repro.scientific_check("refine", files(0.01), metrics(-12300.0))  # 131 kJ/mol: un altro minimo
-    assert not energy["within"] and repro.verdict(files(0.01), energy) == "diverso"
+    assert not energy["within"] and repro.verdict(files(0.01), energy) == "different"
     missing = files(0.01) + [{"path": "1UBQ_refined.pdb.quality.json", "status": "missing", "principal": True}]
-    assert repro.verdict(missing, repro.scientific_check("refine", missing, metrics(-12392.2))) == "diverso"
+    assert repro.verdict(missing, repro.scientific_check("refine", missing, metrics(-12392.2))) == "different"
     # tipi senza tolleranze scientifiche (o mutagenesi senza energia: deterministica)
     assert repro.scientific_check("quality", files(0.01), []) is None
     assert repro.scientific_check("mutate", files(0.01), [], {"energy": False}) is None
-    assert repro.verdict(files(0.01), None) == "diverso"
-    assert repro.verdict([{"status": "identical"}], near) == "identico"
-    text = repro.report_text({"verdict": "compatibile", "scientific": near, "files": files(0.01)})
-    assert "Esito: COMPATIBILE" in text and "Tolleranze scientifiche" in text and "0,020 Å" in text
+    assert repro.verdict(files(0.01), None) == "different"
+    assert repro.verdict([{"status": "identical"}], near) == "identical"
+    text = repro.report_text({"verdict": "compatible", "scientific": near, "files": files(0.01)})
+    assert "Outcome: COMPATIBLE" in text and "Scientific tolerances" in text and "0.020 Å" in text
 
 
 def test_scientific_tolerance_of_a_mutagenesis_with_energy_keeps_the_class():
@@ -990,9 +991,9 @@ def test_scientific_tolerance_of_a_mutagenesis_with_energy_keeps_the_class():
     rerun = {**base, "energy": {**base["energy"], "mutant": -12130.0}}
     metrics = service.ReproducibilityService._metrics("mutate", base, rerun)
     same = repro.scientific_check("mutate", files, metrics, {"energy": True})
-    assert same["within"] and repro.verdict(files, same) == "compatibile"
+    assert same["within"] and repro.verdict(files, same) == "compatible"
     flipped = service.ReproducibilityService._metrics("mutate", base, {**rerun, "assessment": {"code": "uncertain"}})
-    assert repro.verdict(files, repro.scientific_check("mutate", files, flipped, {"energy": True})) == "diverso"
+    assert repro.verdict(files, repro.scientific_check("mutate", files, flipped, {"energy": True})) == "different"
 
 
 def test_unsupported_rerun_kind_in_a_resealed_manifest_is_refused(client_with_ubq):
@@ -1033,7 +1034,7 @@ def test_manifest_of_an_unexpected_shape_is_a_reasoned_refusal(client_with_ubq):
         bad = _rebuild(data, manifest=tweak)
         r = _inspect(c, bad)
         assert r.status_code == 400 and r.json()["error"]["code"] == "package_manifest_invalid", (name, r.text)
-        assert "Manifest del pacchetto non valido" in r.json()["error"]["message"]
+        assert "Invalid package manifest" in r.json()["error"]["message"]
         r = c.post("/api/jobs/rerun", files={"file": ("p.zip", bad, "application/zip")})
         assert r.status_code == 400 and r.json()["error"]["code"] == "package_manifest_invalid", name
         package_id = c.app.state.core.repro.stage(io.BytesIO(bad))
@@ -1064,7 +1065,7 @@ def test_rerun_registration_and_packaged_compute_never_downloads(client, tmp_pat
     registration = core.jobs._handlers["rerun"]
     assert registration.priority == 1 and registration.pool == "cpu"
     before = dict(core.jobs._handlers)
-    sandbox = service.PackagedCompute(core.compute, tmp_path / "pacchetto")
+    sandbox = service.PackagedCompute(core.compute, tmp_path / "package")
     assert core.jobs._handlers == before  # gli handler di sempre, senza registrarne altri
     monkeypatch.setattr(remote, "rcsb_download", lambda *a, **k: pytest.fail("nessun download dalla riesecuzione"))
     ctx = SimpleNamespace(check=lambda: None, log=lambda _m: None)
@@ -1075,8 +1076,8 @@ def test_rerun_registration_and_packaged_compute_never_downloads(client, tmp_pat
                 {"type": "job", "job_id": "abc", "file": "/etc/passwd"}):
         with pytest.raises(AppError):
             sandbox.resolve_structure(bad)
-    (tmp_path / "pacchetto" / "inputs" / "jobs" / "abc").mkdir(parents=True)
-    (tmp_path / "pacchetto" / "inputs" / "jobs" / "abc" / "m.pdb").write_text((DATA / "1UBQ.pdb").read_text())
+    (tmp_path / "package" / "inputs" / "jobs" / "abc").mkdir(parents=True)
+    (tmp_path / "package" / "inputs" / "jobs" / "abc" / "m.pdb").write_text((DATA / "1UBQ.pdb").read_text())
     path, label = sandbox.resolve_structure({"type": "job", "job_id": "abc", "file": "m.pdb"})
     assert path.name == "m.pdb" and label == "m"
 
@@ -1091,4 +1092,4 @@ def test_staged_packages_expire_with_the_scratch_cleanup(client_with_ubq):
     core.housekeeping.run()
     assert not staged.exists()
     r = c.post("/api/jobs/rerun", data={"package_id": summary["package_id"]})
-    assert r.status_code == 404 and "24 ore" in r.json()["error"]["message"]
+    assert r.status_code == 404 and "24 hours" in r.json()["error"]["message"]

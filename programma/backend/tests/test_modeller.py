@@ -136,7 +136,7 @@ def test_end_to_end_modeling(client_with_ubq):
     assert best["dope"] < -6000 and best["quality"]["grade"] in ("A", "B")
     # a.very_fast() non perturba le coordinate iniziali: i due modelli sono uguali, e il risultato lo dice
     assert res["models"][0]["dope"] == res["models"][1]["dope"]
-    assert any("i 2 modelli sono identici" in w for w in res["warnings"])
+    assert any("the 2 models are identical" in w for w in res["warnings"])
     report = c.get(f"/api/jobs/{job['id']}/quality/{best['file']}").json()
     assert report["dope"]["profile"] and report["residues"][0]["dope"] is not None
     # consenso del modello: GA341 di MODELLER già nel rapporto salvato, e la rotta lo ricalcola uguale

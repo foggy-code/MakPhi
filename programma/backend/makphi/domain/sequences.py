@@ -88,16 +88,16 @@ def invalid_positions(sequence: str, kind: str = "protein", allow_gaps: bool = F
     return [{"position": i + 1, "char": c} for i, c in enumerate(upper) if c not in alphabet]
 
 
-def validate_sequence(sequence: str, kind: str = "auto", name: str = "sequenza") -> tuple[str, str]:
+def validate_sequence(sequence: str, kind: str = "auto", name: str = "sequence") -> tuple[str, str]:
     """Restituisce (sequenza pulita, tipo). Solleva AppError con le posizioni non valide."""
     seq = clean_sequence(sequence)
     if not seq:
-        raise AppError(f"La {name} è vuota.", code="empty_sequence")
+        raise AppError(f"The {name} is empty.", code="empty_sequence")
     resolved = detect_kind(seq) if kind == "auto" else kind
     bad = invalid_positions(seq, resolved)
     if bad:
         chars = "".join(sorted({b["char"] for b in bad}))
-        raise AppError(f"La {name} contiene caratteri non validi per {resolved}: {chars}",
+        raise AppError(f"The {name} contains characters not valid for {resolved}: {chars}",
                        code="invalid_sequence", details={"invalid": bad[:50], "kind": resolved})
     return seq, resolved
 
@@ -144,7 +144,7 @@ def alignment_stats(a: str, b: str) -> dict:
     from Bio.Align import substitution_matrices
 
     if len(a) != len(b):
-        raise AppError("Le sequenze allineate hanno lunghezze diverse.", code="alignment_length_mismatch")
+        raise AppError("The aligned sequences have different lengths.", code="alignment_length_mismatch")
     blosum = substitution_matrices.load("BLOSUM62")
     matches = similar = gaps = cols = 0
     for x, y in zip(a.upper(), b.upper()):
@@ -306,32 +306,32 @@ def validate_pir(text: str) -> dict:
     warnings: list[str] = []
     entries = parse_pir(text)
     if not entries:
-        return {"valid": False, "errors": ["Nessun blocco '>P1;' trovato."], "warnings": [], "entries": []}
+        return {"valid": False, "errors": ["No '>P1;' block found."], "warnings": [], "entries": []}
     targets = [e for e in entries if e.kind == "sequence"]
     templates = [e for e in entries if e.is_template]
     if len(targets) != 1:
-        errors.append(f"Serve esattamente una sequenza bersaglio ('sequence:'), trovate {len(targets)}.")
+        errors.append(f"Exactly one target sequence ('sequence:') is required, {len(targets)} found.")
     if not templates:
-        errors.append("Nessun template ('structureX:') nell'allineamento.")
+        errors.append("No template ('structureX:') in the alignment.")
     codes = [e.code for e in entries]
     if len(set(codes)) != len(codes):
-        errors.append("Codici duplicati nell'allineamento.")
+        errors.append("Duplicate codes in the alignment.")
     allowed = PROTEIN_EXTENDED | GAPS | {"/"}
     for e in entries:
         if not e.code or sanitize_code(e.code, default="") != e.code:
-            errors.append(f"Codice '{e.code}' non valido: usa solo lettere, numeri, '_' e '-'.")
+            errors.append(f"Invalid code '{e.code}': use only letters, numbers, '_' and '-'.")
         bad = sorted({c for c in e.sequence if c not in allowed})
         if bad:
-            errors.append(f"{e.code}: caratteri non ammessi {''.join(bad)}.")
+            errors.append(f"{e.code}: characters not allowed {''.join(bad)}.")
         if not any(c.isalpha() for c in e.sequence):
-            errors.append(f"{e.code}: sequenza vuota.")
+            errors.append(f"{e.code}: empty sequence.")
     lengths = {e.code: len(e.sequence) for e in entries}
     if len(set(lengths.values())) > 1:
-        errors.append("Le sequenze hanno lunghezze allineate diverse: " +
+        errors.append("The sequences have different aligned lengths: " +
                       ", ".join(f"{k}={v}" for k, v in lengths.items()))
     chain_counts = {e.code: len(e.chains()) for e in entries}
     if len(set(chain_counts.values())) > 1:
-        errors.append("Numero di catene ('/') diverso tra le voci: " +
+        errors.append("Different number of chains ('/') between the entries: " +
                       ", ".join(f"{k}={v}" for k, v in chain_counts.items()))
     elif targets and max(chain_counts.values()) > 1 and not errors:
         # più catene (F5.3): MODELLER tollera i '/' in colonne diverse, ma allora residui di una catena del bersaglio
@@ -339,23 +339,23 @@ def validate_pir(text: str) -> dict:
         breaks = [i for i, c in enumerate(targets[0].sequence) if c == "/"]
         shifted = [t.code for t in templates if [i for i, c in enumerate(t.sequence) if c == "/"] != breaks]
         if shifted:
-            warnings.append(f"Separatori di catena ('/') di {', '.join(shifted)} in colonne diverse da quelle del "
-                            "bersaglio: una catena del bersaglio è allineata in parte a un'altra catena del template.")
+            warnings.append(f"Chain separators ('/') of {', '.join(shifted)} in different columns from those of the "
+                            "target: one target chain is partly aligned to another chain of the template.")
     if targets and templates and not errors:
         tgt = targets[0].sequence
         for t in templates:
             pairs = [(x, y) for x, y in zip(tgt, t.sequence) if x.isalpha() and y.isalpha()]
             ident = 100.0 * sum(1 for x, y in pairs if x == y) / len(pairs) if pairs else 0.0
             if ident < 25:
-                warnings.append(f"Identità con {t.code} del {ident:.1f}%: zona crepuscolare (< 25%), "
-                                f"il modello potrebbe essere poco affidabile.")
+                warnings.append(f"Identity with {t.code} of {ident:.1f}%: twilight zone (< 25%), the model could be "
+                                "unreliable.")
             covered = sum(1 for x, y in zip(tgt, t.sequence) if x.isalpha() and y.isalpha())
             tgt_len = sum(1 for x in tgt if x.isalpha())
             if tgt_len and covered / tgt_len < 0.5:
-                warnings.append(f"{t.code} copre solo il {100 * covered / tgt_len:.0f}% del bersaglio.")
+                warnings.append(f"{t.code} covers only {100 * covered / tgt_len:.0f}% of the target.")
         for t in templates:
             if len(t.fields) < 4 or not t.fields[1]:
-                warnings.append(f"{t.code}: intervallo di residui/catena non specificato (verranno usati FIRST/LAST).")
+                warnings.append(f"{t.code}: residue/chain range not specified (FIRST/LAST will be used).")
     return {
         "valid": not errors,
         "errors": errors,

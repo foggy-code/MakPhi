@@ -71,14 +71,14 @@ def test_parse_notation_forms():
 
 
 @pytest.mark.parametrize("text,fragment", [
-    ("", "almeno una mutazione"),
-    ("A:K48", "Mutazione non valida"),
-    ("48R", "Mutazione non valida"),
-    ("A:K48K", "non cambia il residuo"),
-    ("A:K48B", "Amminoacido non valido"),
-    ("A:XYZ48ARG", "Amminoacido non valido"),
-    ("A::K48R", "Mutazione non valida"),
-    (", ".join(f"A:K{i}R" for i in range(1, 12)), "Troppe mutazioni"),
+    ("", "at least one mutation"),
+    ("A:K48", "Invalid mutation"),
+    ("48R", "Invalid mutation"),
+    ("A:K48K", "does not change the residue"),
+    ("A:K48B", "Invalid amino acid"),
+    ("A:XYZ48ARG", "Invalid amino acid"),
+    ("A::K48R", "Invalid mutation"),
+    (", ".join(f"A:K{i}R" for i in range(1, 12)), "Too many mutations"),
 ], ids=["vuota", "senza-nuovo", "senza-originale", "identica", "lettera-ignota", "tre-lettere-ignote",
         "due-punti", "troppe"])
 def test_parse_notation_errors(text, fragment):
@@ -92,10 +92,10 @@ def test_resolve_checks_the_structure(tmp_path):
     muts = mutations.resolve(mutations.parse("K48R, A:I30P"), ubq)  # una sola catena: si può omettere
     assert [m.label for m in muts] == ["A:K48R", "A:I30P"] and muts[0].to_dict()["mut_name"] == "ARG"
     cases = {
-        "A:E48R": "il residuo originale non corrisponde: A48 è LYS (K), non GLU (E)",
-        "B:K48R": "Catena B non presente nella struttura (catene: A)",
-        "A:K200R": "Residuo 200 non presente nella catena A (residui 1–76)",
-        "A:K48R, A:K48A": "compare in più mutazioni",
+        "A:E48R": "the original residue does not match: A48 is LYS (K), not GLU (E)",
+        "B:K48R": "Chain B not present in the structure (chains: A)",
+        "A:K200R": "Residue 200 not present in chain A (residues 1–76)",
+        "A:K48R, A:K48A": "appears in more than one mutation",
     }
     for text, fragment in cases.items():
         with pytest.raises(AppError) as err:
@@ -103,11 +103,11 @@ def test_resolve_checks_the_structure(tmp_path):
         assert fragment in err.value.message, text
     with pytest.raises(AppError) as err:  # un ligando non è un amminoacido
         mutations.resolve(mutations.parse("A:H101A"), _model(DATA / "ubq_zn.pdb"))
-    assert "ZN A101 non è un amminoacido" in err.value.message
+    assert "ZN A101 is not an amino acid" in err.value.message
     dimer = _model(DATA / "ubq_dimer.pdb")
     with pytest.raises(AppError) as err:
         mutations.resolve(mutations.parse("K48R"), dimer)
-    assert "Indica la catena di «K48R»: la struttura ne ha 2 (A, B)" in err.value.message
+    assert "Specify the chain of \"K48R\": the structure has 2 (A, B)" in err.value.message
     assert mutations.resolve(mutations.parse("B:K48R"), dimer)[0].chain == "B"
 
 
@@ -159,7 +159,7 @@ def test_resolve_chain_without_identifier(tmp_path):
         assert m.chain == " " and m.label == "K48R" and m.site == "_:48"
     with pytest.raises(AppError) as err:
         mutations.resolve(mutations.parse("A:K48R"), blank)
-    assert "Catena A non presente nella struttura (catene: _)" in err.value.message
+    assert "Chain A not present in the structure (chains: _)" in err.value.message
     mse = _model(ubq_variant(tmp_path / "mse.pdb", hetatm={1: "MSE"}))
     assert mutations.resolve(mutations.parse("A:M1A"), mse)[0].wt == "M"  # selenometionina = metionina
 
@@ -275,8 +275,8 @@ def test_indicators_of_a_crude_core_mutation(tmp_path):
     codes = {s["code"]: s["level"] for s in mutations.site_signals(ind)}
     assert codes == {"buried_apolar_lost": "moderate", "core_nonconservative": "moderate"}
     out = mutations.classify([ind])
-    assert out["code"] == "destabilizing" and out["label"] == "probabilmente destabilizzante"
-    assert out["summary"] == "Probabilmente destabilizzante: 2 segnali moderati." and out["binding"] is None
+    assert out["code"] == "destabilizing" and out["label"] == "probably destabilizing"
+    assert out["summary"] == "Probably destabilizing: 2 moderate signals." and out["binding"] is None
 
 
 def test_indicators_of_a_proline_in_the_helix(tmp_path):
@@ -287,7 +287,7 @@ def test_indicators_of_a_proline_in_the_helix(tmp_path):
     ind = mutations.site_indicators(mutations.Mutation("A", "30", "I", "P"), wt, mut, quality.MAX_ASA)
     assert ind["helix_propensity"] == 2.75
     lost = ind["interactions"]["lost"]
-    assert {"partner": "VAL A26", "role": "NH della catena principale"}.items() <= \
+    assert {"partner": "VAL A26", "role": "backbone NH"}.items() <= \
         next(x for x in lost if x["type"] == "hbond").items()
     signals = {s["code"]: s for s in mutations.site_signals(ind)}
     assert signals["proline_helix"]["level"] == "strong" and "Pace & Scholtz 1998" in signals["proline_helix"]["text"]
@@ -301,7 +301,7 @@ def test_indicators_of_an_exposed_mutation(tmp_path):
     ind = mutations.site_indicators(mutations.Mutation("A", "48", "K", "A"), wt, mut, quality.MAX_ASA)
     assert not ind["core"] and ind["rsa_wt"] == pytest.approx(0.40, abs=0.01)  # RSA misurata su 1UBQ
     out = mutations.classify([ind], {"delta": 10.0, "delta_eq": 0.1})
-    assert out["code"] == "neutral" and out["summary"].startswith("Probabilmente neutra")
+    assert out["code"] == "neutral" and out["summary"].startswith("Probably neutral")
 
 
 def _ind(**over) -> dict:
@@ -316,7 +316,7 @@ def _ind(**over) -> dict:
     return base
 
 
-def _hb(role="catena laterale", kind="hbond", inter=False) -> dict:
+def _hb(role="side chain", kind="hbond", inter=False) -> dict:
     return {"type": kind, "partner": "GLU A20", "role": role, "atom": "NZ", "inter_chain": inter, "distance": 2.9}
 
 
@@ -337,7 +337,7 @@ def test_classification_rules():
         "code"] == "neutral"
     # filamento: prolina con l'NH legato forte, glicina moderata
     strand_pro = _ind(ss="E", mut="P", interactions={"wild_type": 1, "mutant": 0, "gained": [],
-                                                    "lost": [_hb("NH della catena principale")]})
+                                                    "lost": [_hb("backbone NH")]})
     assert {s["code"]: s["level"] for s in mutations.site_signals(strand_pro)}["proline_strand"] == "strong"
     assert mutations.site_signals(_ind(ss="E", mut="G"))[0]["code"] == "strand_breaker"
     # disolfuro perso: forte
@@ -350,7 +350,7 @@ def test_classification_rules():
     # legami idrogeno: esposto 1 informativo, 2 moderato; sepolto 1 moderato
     assert mutations.site_signals(_ind(interactions={"wild_type": 1, "mutant": 0, "gained": [],
                                                      "lost": [_hb()]}))[0]["level"] == "info"
-    two = _ind(interactions={"wild_type": 2, "mutant": 0, "gained": [], "lost": [_hb(), _hb("catena principale")]})
+    two = _ind(interactions={"wild_type": 2, "mutant": 0, "gained": [], "lost": [_hb(), _hb("backbone")]})
     assert mutations.site_signals(two)[0]["level"] == "moderate"
     buried = _ind(core=True, rsa_wt=0.05, blosum62=1, interactions={"wild_type": 1, "mutant": 0, "gained": [],
                                                                       "lost": [_hb()]})
@@ -377,7 +377,7 @@ def test_multiple_sites_name_their_signals():
     b = _ind(label="A:L30K", core=True, rsa_wt=0.02, wt="L", mut="K", blosum62=-2)
     out = mutations.classify([a, b])
     assert out["code"] == "destabilizing" and {s["site"] for s in out["signals"]} == {"A:A20G", "A:L30K"}
-    assert out["reasons"][0].startswith("A:A20G: Nell'α-elica GLY")
+    assert out["reasons"][0].startswith("A:A20G: In the α-helix GLY")
 
 
 def test_dope_and_energy_signals():
@@ -398,10 +398,10 @@ def test_dope_and_energy_signals():
 def test_numbers_in_the_reasons_round_like_the_interface():
     """I numeri dei motivi si arrotondano come la tabella accanto (fmtNum, Intl in it-IT): metà lontano da zero
     sulla rappresentazione decimale (ΔDOPE −22,5 della riga A:Q49A: −23 nella colonna, prima −22 nel motivo)."""
-    assert mutations.dope_signal(-0.225, -22.5)["text"].startswith("ΔDOPE −23 (−0,23 residui equivalenti)")
+    assert mutations.dope_signal(-0.225, -22.5)["text"].startswith("ΔDOPE −23 (−0.23 equivalent residues)")
     assert [mutations._n(v, d) for v, d in ((-22.5, 0), (-23.5, 0), (22.5, 0), (0.125, 2), (1.005, 2), (2.675, 2),
                                             (305.4, 0), (-3, 0), (-0.4, 0), (-0.04, 1), (0.0, 1))] == \
-        ["−23", "−24", "23", "0,13", "1,01", "2,68", "305", "−3", "0", "0,0", "0,0"]
+        ["−23", "−24", "23", "0.13", "1.01", "2.68", "305", "−3", "0", "0.0", "0.0"]
 
 
 def test_energy_terms_and_dope_summary():
@@ -421,19 +421,19 @@ def test_energy_terms_and_dope_summary():
 def test_binding_effect_and_hotspots():
     site = _ind(interface={"delta": 60.0, "rsa_complex": 0.1, "lost_inter_chain": 1})
     b = mutations.binding_effect([site], {"interchain_delta_eq": 0.8})
-    assert b["hotspot"] == "probabile" and "Bogan & Thorn 1998" in b["text"]
+    assert b["hotspot"] == "probable" and "Bogan & Thorn 1998" in b["text"]
     exposed = _ind(interface={"delta": 20.0, "rsa_complex": 0.5, "lost_inter_chain": 0})
-    assert mutations.binding_effect([exposed], {"interchain_delta_eq": 0.8})["hotspot"] == "possibile"
+    assert mutations.binding_effect([exposed], {"interchain_delta_eq": 0.8})["hotspot"] == "possible"
     assert mutations.binding_effect([exposed], {"interchain_delta_eq": 0.1})["hotspot"] is None
     assert mutations.binding_effect([_ind()], {}) is None
     # coperto del tutto nel complesso (SASA arrotondata a 0,0: RSA 0): il centro dell'"O-ring", sepolto
     covered = _ind(interface={"delta": 80.0, "rsa_complex": 0.0, "lost_inter_chain": 1})
     b = mutations.binding_effect([covered], {"interchain_delta_eq": 1.0})
-    assert b["hotspot"] == "probabile" and "residuo sepolto nel complesso" in b["text"]
+    assert b["hotspot"] == "probable" and "residue buried in the complex" in b["text"]
     # RSA ignota (ASA massima non nota): non sepolto
     unknown = _ind(interface={"delta": 80.0, "rsa_complex": None, "lost_inter_chain": 1})
     b = mutations.binding_effect([unknown], {"interchain_delta_eq": 1.0})
-    assert b["hotspot"] == "possibile" and "sepolto" not in b["text"]
+    assert b["hotspot"] == "possible" and "sepolto" not in b["text"]
 
 
 def test_fragments_for_the_energy_reference():
@@ -466,26 +466,26 @@ def test_scan_residues_and_plan(tmp_path):
     ubq = _model(DATA / "1UBQ.pdb")
     assert mutations.parse_residues("A:30, 43, A:I30, A:46-48", ubq) == [
         ("A", "30"), ("A", "43"), ("A", "46"), ("A", "47"), ("A", "48")]
-    for text, fragment in (("", "Indica i residui"), ("A:L30", "è ILE, non L"), ("A:99", "non presente"),
-                           ("A:80-90", "Nessun residuo fra 80 e 90"), ("C:30", "Catena C non presente")):
+    for text, fragment in (("", "Specify the residues"), ("A:L30", "is ILE, not L"), ("A:99", "not present"),
+                           ("A:80-90", "No residue between 80 and 90"), ("C:30", "Chain C not present")):
         with pytest.raises(AppError) as err:
             mutations.parse_residues(text, ubq)
         assert fragment in err.value.message and err.value.code == "invalid_scan", text
     muts, skipped = mutations.scan_plan(ubq, [("A", "30"), ("A", "10"), ("A", "37"), ("A", "46"), ("A", "48")])
     assert [m.label for m in muts] == ["A:I30A", "A:K48A"]
     assert [(s["resnum"], s["reason"].split(":")[0]) for s in skipped] == [
-        ("10", "glicina"), ("37", "prolina"), ("46", "già alanina")]
+        ("10", "glycine"), ("37", "proline"), ("46", "already alanine")]
     with pytest.raises(AppError) as err:
         mutations.scan_plan(ubq, [("A", "10")])
-    assert "Nessun residuo da scandire" in err.value.message
+    assert "No residue to scan" in err.value.message
     everything = [("A", str(i)) for i in range(1, 77)]
     with pytest.raises(AppError) as err:
         mutations.scan_plan(ubq, everything)
-    assert "Troppi residui per la scansione" in err.value.message and f"al massimo {mutations.MAX_SCAN}" in \
+    assert "Too many residues for the scan" in err.value.message and f"at most {mutations.MAX_SCAN}" in \
         err.value.message
     with pytest.raises(AppError) as err:
         mutations.scan_plan(ubq, everything[:30], energy=True)
-    assert f"al massimo {mutations.MAX_SCAN_ENERGY} con l'energia" in err.value.message
+    assert f"at most {mutations.MAX_SCAN_ENERGY} with the OpenMM energy" in err.value.message
 
 
 def test_scan_order_and_csv():
@@ -498,7 +498,7 @@ def test_scan_order_and_csv():
                                  row("A:S20A", "uncertain", 10.0, 0.3), row("A:L43A", "destabilizing", 122.9, 2.9)])
     assert [r["label"] for r in rows] == ["A:L43A", "A:I30A", "A:S20A", "A:K48A"]
     table = list(csv.reader(io.StringIO(scan_csv(rows))))
-    assert table[0][0] == "mutazione" and table[1][:2] == ["A:L43A", "probabilmente destabilizzante"]
+    assert table[0][0] == "mutation" and table[1][:2] == ["A:L43A", "probably destabilizing"]
 
 
 # ------------------------------------------------------------------------------------------ varianti di UniProt
@@ -536,8 +536,8 @@ def test_parse_uniprot_variants():
     out = remote.parse_uniprot_variants(UNIPROT_JSON, "P12345")
     assert out["sequence"] == UNIPROT_SEQ and out["diseases"] == {"TESTD": "Malattia di prova"}
     assert [(v["position"], v["original"], v["variation"], v["category"]) for v in out["variants"]] == [
-        (2, "A", "V", "naturale"), (35, "V", "A", "naturale"), (53, "K", "R", "malattia"), (68, "K", "A", "mutagenesi"),
-        (68, "K", "R", "mutagenesi"), (200, "W", "C", "naturale")]
+        (2, "A", "V", "natural"), (35, "V", "A", "natural"), (53, "K", "R", "disease"), (68, "K", "A", "mutagenesis"),
+        (68, "K", "R", "mutagenesis"), (200, "W", "C", "natural")]
     k53 = next(v for v in out["variants"] if v["position"] == 53)
     assert k53["diseases"] == ["Malattia di prova"] and k53["ids"] == ["dbSNP:rs1"]
 
@@ -548,33 +548,34 @@ def test_map_variants_onto_the_structure_numbering():
     parsed = remote.parse_uniprot_variants(UNIPROT_JSON)
     out = mutations.map_variants(parsed["variants"], parsed["sequence"], _model(DATA / "1UBQ.pdb"))
     assert out["chain"] == "A" and out["offset"] == 5 and out["identity"] == pytest.approx(98.7, abs=0.1)
-    assert "Numerazione di UniProt = numerazione della struttura + 5." in out["notes"]
+    assert "UniProt numbering = numbering of the structure + 5." in out["notes"]
     rows = {(r["position"], r["variation"]): r for r in out["variants"]}
     assert rows[(53, "R")]["applicable"] and rows[(53, "R")]["notation"] == "A:K48R" and rows[(53, "R")]["resnum"] == "48"
     assert rows[(68, "A")]["notation"] == "A:K63A" and rows[(68, "R")]["notation"] == "A:K63R"
-    assert rows[(35, "A")]["applicable"] is False and rows[(35, "A")]["reason"] == "nella struttura c'è ILE (I), non VAL"
-    assert rows[(2, "V")]["reason"] == "posizione non presente nella struttura"
-    assert rows[(200, "C")]["reason"] == "posizione fuori dalla sequenza di UniProt"
+    assert rows[(35, "A")]["applicable"] is False and rows[(35, "A")]["reason"] == ("the structure has ILE "
+                                                                                    "(I), not VAL")
+    assert rows[(2, "V")]["reason"] == "position not present in the structure"
+    assert rows[(200, "C")]["reason"] == "position outside the UniProt sequence"
     assert out["applicable"] == 3
     # la notazione si applica davvero alla struttura
     assert mutations.resolve(mutations.parse(rows[(53, "R")]["notation"]), _model(DATA / "1UBQ.pdb"))
     with pytest.raises(AppError) as err:
         mutations.map_variants(parsed["variants"], "W" * 90, _model(DATA / "1UBQ.pdb"))
-    assert err.value.code == "invalid_variants" and "non corrisponde alla sequenza di UniProt" in err.value.message
+    assert err.value.code == "invalid_variants" and "does not match the UniProt sequence" in err.value.message
 
 
 def test_map_variants_of_a_repeated_sequence():
     """Poliubiquitina (come UBB, P0CG47): tre copie identiche dell'ubiquitina. L'allineamento globale sceglierebbe una
     copia qualunque; la mutagenesi annotata sulla prima copia (K48R, K63R) deve arrivare comunque al residuo 48 e 63."""
     seq = HUMAN_UB * 3 + "C"
-    variants = [{"type": "mutagenesi", "category": "mutagenesi", "position": p, "original": "K", "variation": "R",
+    variants = [{"type": "mutagenesis", "category": "mutagenesis", "position": p, "original": "K", "variation": "R",
                  "description": "", "diseases": [], "ids": [], "evidences": 0, "feature_id": ""}
                 for p in (48, 63, 76 + 48, 152 + 63)]
     out = mutations.map_variants(variants, seq, _model(DATA / "1UBQ.pdb"))
     assert [(s["start"], s["end"]) for s in out["segments"]] == [(1, 76), (77, 152), (153, 228)]
     assert [v["notation"] for v in out["variants"]] == ["A:K48R", "A:K63R", "A:K48R", "A:K63R"]
     assert [v["segment"] for v in out["variants"]] == [1, 1, 2, 3] and out["offset"] is None
-    assert any("3 tratti ripetuti" in n for n in out["notes"])
+    assert any("3 repeated segments" in n for n in out["notes"])
 
 
 class FakeUniProt:
@@ -624,14 +625,14 @@ def test_routes_validate_before_queueing(client_with_ubq):
         assert PRIORITY[kind] == prio and reg.priority == prio and reg.pool == "cpu"
     r = c.post("/api/mutate", json={"source": UBQ, "mutations": "A:E48R"})
     assert r.status_code == 400 and r.json()["error"]["code"] == "invalid_mutation"
-    assert "A48 è LYS (K), non GLU (E)" in r.json()["error"]["message"]
+    assert "A48 is LYS (K), not GLU (E)" in r.json()["error"]["message"]
     assert c.post("/api/mutate", json={"source": UBQ, "mutations": "A:K48R", "seed": -1}).status_code == 422
     assert c.post("/api/mutate", json={"source": {"type": "template", "id": "9ZZZ"}, "mutations": "K48R"}
                   ).status_code == 404
     r = c.post("/api/alascan", json={"source": UBQ, "selection": {"mode": "residues", "residues": "A:10"}})
-    assert r.status_code == 400 and "Nessun residuo da scandire" in r.json()["error"]["message"]
+    assert r.status_code == 400 and "No residue to scan" in r.json()["error"]["message"]
     r = c.post("/api/alascan", json={"source": UBQ, "selection": {"mode": "interface"}})
-    assert r.status_code == 400 and "una sola catena" in r.json()["error"]["message"]
+    assert r.status_code == 400 and "single protein chain" in r.json()["error"]["message"]
     r = c.post("/api/alascan", json={"source": UBQ, "selection": {"mode": "pocket"}})
     assert r.status_code == 400 and r.json()["error"]["code"] == "invalid_scan"
     r = c.post("/api/alascan", json={"source": UBQ, "selection": {"mode": "pocket", "pocket_job": "abc123", "pocket": 1}})
@@ -665,7 +666,7 @@ def test_pocket_scan_refuses_pockets_of_a_replaced_file(client, monkeypatch, tmp
             overwrite=True)  # stesso id, altro file
     r = client.post("/api/alascan", json=params)
     assert r.status_code == 400 and r.json()["error"]["code"] == "invalid_scan"
-    assert "versione precedente del file" in r.json()["error"]["message"]
+    assert "earlier version of the file" in r.json()["error"]["message"]
     assert client.get("/api/jobs?kind=alascan").json() == []
 
 
@@ -702,15 +703,15 @@ def test_preflight_mutate(client_with_ubq, env, monkeypatch):
     out = _preflight(c, "mutate", {"source": UBQ, "mutations": "A:K48R"})
     assert out["ok"] and _codes(out) == ["estimated_time"]
     assert out["estimate"]["seconds"] == pytest.approx(rules.mutation_estimate(76, energy=False, mutations=1)["seconds"])
-    assert "76 residui, 1 sostituzione" in out["estimate"]["detail"]
+    assert "76 residues, 1 substitution" in out["estimate"]["detail"]
     # stesso errore della rotta di avvio
     bad = _preflight(c, "mutate", {"source": UBQ, "mutations": "A:E48R"})
     assert not bad["ok"] and bad["checks"][0]["code"] == "invalid_mutation"
-    assert "A48 è LYS (K), non GLU (E)" in bad["checks"][0]["message"]
+    assert "A48 is LYS (K), not GLU (E)" in bad["checks"][0]["message"]
     assert _codes(_preflight(c, "mutate", {"source": UBQ, "mutations": "A:K48R", "seed": 5}), "error") == \
         ["validation_error"]
     # energia: senza OpenMM avviso, con OpenMM informazione
-    monkeypatch.setattr(preflight_module.refine_engine, "missing", lambda: "Rifinitura energetica non disponibile.")
+    monkeypatch.setattr(preflight_module.refine_engine, "missing", lambda: "Energy refinement not available.")
     out = _preflight(c, "mutate", {"source": UBQ, "mutations": "A:K48R", "energy": True})
     assert _codes(out, "warning") == ["mutation_energy_unavailable"]
     monkeypatch.setattr(preflight_module.refine_engine, "missing", lambda: None)
@@ -741,11 +742,11 @@ def test_preflight_alascan(client_with_ubq, env):
     out = _preflight(c, "alascan", {"source": UBQ, "selection": {"mode": "residues", "residues": "A:30, A:10, A:48"}})
     assert out["ok"] and _codes(out) == ["scan_skipped", "estimated_time"]
     assert "GLY A10" in out["checks"][0]["message"]
-    assert "2 residui in alanina su 76" in out["estimate"]["detail"]
+    assert "2 residues to alanine out of 76" in out["estimate"]["detail"]
     too_many = _preflight(c, "alascan", {"source": UBQ, "selection": {"mode": "residues", "residues": "A:1-76"}})
     assert not too_many["ok"] and too_many["checks"][0]["code"] == "invalid_scan"
     single = _preflight(c, "alascan", {"source": UBQ, "selection": {"mode": "interface"}})
-    assert "una sola catena" in single["checks"][0]["message"]
+    assert "single protein chain" in single["checks"][0]["message"]
 
 
 def test_estimates_and_bytes():
@@ -753,7 +754,7 @@ def test_estimates_and_bytes():
     assert one == pytest.approx(1.0 + 6 * (0.85 + 0.0046 * 76) + 0.76)
     assert rules.mutation_site_seconds(76, energy=True) == pytest.approx(one + 8 + 0.8 * 76)
     scan = rules.scan_estimate(76, 5, energy=False, lanes=2)
-    assert scan["seconds"] == pytest.approx(round(3 * one * 1.25, 1)) and "2 alla volta" in scan["detail"]
+    assert scan["seconds"] == pytest.approx(round(3 * one * 1.25, 1)) and "2 at a time" in scan["detail"]
     assert rules.scan_estimate(76, 1, energy=False, lanes=4)["seconds"] == pytest.approx(round(one, 1))
     results, scratch = rules.mutation_bytes(76)
     assert results == rules.MUTATION_BASE_BYTES + 76 * 2 * 880 + 76 * 2 * 2000 and scratch > results
@@ -774,7 +775,7 @@ def test_k48r_on_1ubq(client_with_ubq):
     c = client_with_ubq
     r = c.post("/api/mutate", json={"source": UBQ, "mutations": "A:lys48arg"})  # codici a tre lettere, minuscole
     assert r.status_code == 200, r.text
-    assert r.json()["title"] == "Mutagenesi · 1UBQ A:K48R" and r.json()["params"]["mutations"] == "A:K48R"
+    assert r.json()["title"] == "Mutagenesis · 1UBQ A:K48R" and r.json()["params"]["mutations"] == "A:K48R"
     job = wait_job(c, r.json()["id"], timeout=600)
     assert job["status"] == "completed", job.get("error")
     res = job["result"]
@@ -809,7 +810,7 @@ def test_k48r_on_1ubq(client_with_ubq):
     assert "REMARK 999 MAKPHI MUTANT OF 1UBQ A:K48R" in text and "NOT A DDG" in text
     assert c.get(f"/api/jobs/{job['id']}/quality/1UBQ_K48R.pdb").json()["structure"]["residues"] == 76
     html = c.get(f"/api/jobs/{job['id']}/report/1UBQ_K48R.pdb")
-    assert html.status_code == 200 and "Mutagenesi in silico" in html.text and "Feyfant E." in html.text
+    assert html.status_code == 200 and "In silico mutagenesis" in html.text and "Feyfant E." in html.text
     assert html.text.count("<section") == html.text.count("</section>")
     assert c.get(f"/api/jobs/{job['id']}/report/1UBQ_wt.pdb").status_code == 200
     assert c.get(f"/api/jobs/{job['id']}/report/mutate_input.pdb").status_code == 404
@@ -826,7 +827,7 @@ def test_proline_in_the_hydrophobic_core_helix(client_with_ubq):
     assert job["status"] == "completed", job.get("error")
     a = job["result"]["assessment"]
     assert a["code"] == "destabilizing" and a["signals"][0]["level"] == "strong"
-    assert any("Prolina in un'α-elica" in reason for reason in a["reasons"])
+    assert any("Proline in an α-helix" in reason for reason in a["reasons"])
     assert job["result"]["sites"][0]["core"] and job["result"]["dope"]["delta_eq"] > mutations.DOPE_MODERATE
 
 
@@ -836,7 +837,7 @@ def test_alanine_scan_of_three_residues(client_with_ubq):
     r = c.post("/api/alascan", json={"source": UBQ, "selection": {"mode": "residues",
                                                                   "residues": "A:48, A:30, A:43, A:10"}})
     assert r.status_code == 200, r.text
-    assert r.json()["title"] == "Scansione di alanina · 1UBQ (3 residui)"
+    assert r.json()["title"] == "Alanine scan · 1UBQ (3 residues)"
     job = wait_job(c, r.json()["id"], timeout=900)
     assert job["status"] == "completed", job.get("error")
     res = job["result"]
@@ -848,14 +849,14 @@ def test_alanine_scan_of_three_residues(client_with_ubq):
     assert scores[0] >= scores[1] > scores[2]
     assert [s["resnum"] for s in res["skipped"]] == ["10"] and res["summary"]["counts"]["destabilizing"] == 2
     files = {f["path"] for f in job["files"]}
-    assert {"siti/I30A/I30A_wt.pdb", "siti/I30A/I30A_ala.pdb", "alascan.csv", "mutate_input.pdb"} <= files
-    assert "siti/I30A/mutate_input.pdb" not in files
-    ala = _model(c.app.state.core.jobs.file_path(job["id"], "siti/L43A/L43A_ala.pdb"))
+    assert {"sites/I30A/I30A_wt.pdb", "sites/I30A/I30A_ala.pdb", "alascan.csv", "mutate_input.pdb"} <= files
+    assert "sites/I30A/mutate_input.pdb" not in files
+    ala = _model(c.app.state.core.jobs.file_path(job["id"], "sites/L43A/L43A_ala.pdb"))
     assert ala["A"][43].get_resname() == "ALA"
     table = list(csv.reader(io.StringIO(c.get(f"/api/jobs/{job['id']}/files/alascan.csv").text)))
     assert [row[0] for row in table[1:]] == labels
     html = c.get(f"/api/jobs/{job['id']}/report")
-    assert html.status_code == 200 and "Scansione di alanina" in html.text and "Kortemme T." in html.text
+    assert html.status_code == 200 and "Alanine scan" in html.text and "Kortemme T." in html.text
     assert html.text.count("<section") == html.text.count("</section>") and 'id="qualita"' not in html.text
 
 
@@ -886,7 +887,7 @@ def test_chain_without_identifier_and_a_break(client, tmp_path):
                                                             "mutations": "K33A"}).json()["id"], timeout=600)
     assert job["status"] == "completed", job.get("error")
     res = job["result"]
-    assert res["notation"] == "K33A" and any("Catena interrotta" in w for w in res["warnings"])
+    assert res["notation"] == "K33A" and any("Interrupted chain" in w for w in res["warnings"])
     text = client.get(f"/api/jobs/{job['id']}/files/{res['files']['mutant']}").text
     assert {ln[21] for ln in text.splitlines() if ln.startswith("ATOM")} == {" "}
     mut = _model(client.app.state.core.jobs.file_path(job["id"], res["files"]["mutant"]))
@@ -963,8 +964,8 @@ def test_k48r_energy_with_openmm(client_with_ubq):
     assert e["delta_folded"] < -500 and e["delta_reference"] < -500  # composizione diversa: si annulla nel ΔΔE
     assert job["result"]["assessment"]["code"] in ("neutral", "uncertain")
     files = {f["path"] for f in job["files"]}
-    assert {"openmm_selvatico/1UBQ_wt_min.pdb", "openmm_mutante/1UBQ_K48R_min.pdb"} <= files
-    assert job["result"]["files"]["mutant_minimized"] == "openmm_mutante/1UBQ_K48R_min.pdb"
+    assert {"openmm_wild_type/1UBQ_wt_min.pdb", "openmm_mutant/1UBQ_K48R_min.pdb"} <= files
+    assert job["result"]["files"]["mutant_minimized"] == "openmm_mutant/1UBQ_K48R_min.pdb"
 
 
 def test_engine_best_and_finalize(tmp_path):

@@ -98,7 +98,7 @@ def test_mapping_follows_the_row_not_the_numbering(ubq):
     assert by["76"]["column"] == len(row)
     assert all(r["row_aa"] == r["aa"] for r in res["residues"])
     assert res["chains"][0]["row"] == "long"
-    assert any("solo 2 sequenze" in w for w in res["warnings"])
+    assert any("only 2 sequences" in w for w in res["warnings"])
 
 
 def test_automatic_row_choice_and_no_match(ubq):
@@ -111,7 +111,7 @@ def test_automatic_row_choice_and_no_match(ubq):
     assert err.value.code == "conservation_no_match"
     # riga indicata con identità bassa: usata, con un avviso
     forced = conservation.compute(ubq, ["x", "y"], [unrelated, unrelated[::-1]], row="x")
-    assert forced["chains"][0]["row"] == "x" and any("omologo" in w for w in forced["warnings"])
+    assert forced["chains"][0]["row"] == "x" and any("homolog" in w for w in forced["warnings"])
 
 
 def test_multichain_mapping_and_selection():
@@ -165,10 +165,10 @@ def test_gap_only_rows(ubq):
     rows = [HUMAN_UB, "-" * len(HUMAN_UB), YEAST_UB]
     res = conservation.compute(ubq, ["human", "empty", "yeast"], rows)
     assert res["chains"][0]["row"] == "human"
-    with pytest.raises(AppError, match="solo gap") as err:
+    with pytest.raises(AppError, match="only gaps") as err:
         conservation.compute(ubq, ["human", "empty", "yeast"], rows, row="empty")
     assert err.value.code == "conservation_invalid"
-    with pytest.raises(AppError, match="non è nell'allineamento"):
+    with pytest.raises(AppError, match="is not in the alignment"):
         conservation.compute(ubq, ["human", "empty", "yeast"], rows, row="missing")
-    with pytest.raises(AppError, match="solo gap"):
+    with pytest.raises(AppError, match="only gaps"):
         conservation.validate(["a", "b"], ["---", "-.-"])

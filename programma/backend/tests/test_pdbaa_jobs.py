@@ -83,7 +83,7 @@ def test_pdbaa_jobs_share_one_exclusive_resource_in_the_same_pool(client):
     handlers = client.app.state.core.jobs._handlers
     for kind in KINDS:
         assert handlers[kind].pool == "io" and handlers[kind].resource({}) == PDBAA_FILES, kind
-    assert RESOURCE_STAGE[PDBAA_FILES].startswith("In coda")
+    assert RESOURCE_STAGE[PDBAA_FILES].startswith("Queued")
 
 
 def test_two_pdbaa_updates_never_run_together(client, ncbi):

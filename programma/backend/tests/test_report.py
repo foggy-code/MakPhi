@@ -34,8 +34,8 @@ from .test_consensus import UBQ_ZDOPE, _dope_profile, _fake_qmean
 SVG = re.compile(r"<svg\b.*?</svg>", re.S)
 NS = "{http://www.w3.org/2000/svg}"
 EVIL = "<script>alert('x')</script>\"&"
-SECTIONS = ("riepilogo", "bersaglio", "template", "allineamento", "parametri", "modelli", "qualita", "voto",
-            "consenso", "ramachandran", "profili", "struttura-secondaria", "clash", "avvisi", "legenda", "riferimenti")
+SECTIONS = ("summary", "target", "template", "alignment", "parameters", "models", "quality", "grade",
+            "consensus", "ramachandran", "profiles", "secondary-structure", "clash", "warnings", "legend", "references")
 MODELLER_HEADER = ("EXPDTA    THEORETICAL MODEL, MODELLER 10.8 2026/09/30 15:53:05\n"
                    "REMARK   6 MODELLER OBJECTIVE FUNCTION:       242.7604\n"
                    "REMARK   6 MODELLER BEST TEMPLATE % SEQ ID:  96.053\n")
@@ -193,24 +193,24 @@ def test_render_has_every_section(ubq_quality):
     for sid in SECTIONS:
         assert f'id="{sid}"' in text, sid
     # intestazione, bersaglio, template con identità/copertura, allineamento a blocchi, modelli
-    assert "Ubiquitine" in text and "MODELLER 10.8" in text and "30/09/2026 15:53 UTC" in text
-    assert "     1  MQIFVKTLTG KTITLEVESS" in text and "96,1%" in text and "100,0%" in text
+    assert "Ubiquitine" in text and "MODELLER 10.8" in text and "2026-09-30 15:53 UTC" in text
+    assert "     1  MQIFVKTLTG KTITLEVESS" in text and "96.1%" in text and "100.0%" in text
     assert text.count('<pre class="aln blk">') == 2  # 76 colonne: blocchi di 60 + 16
     assert '<tr class="best chosen">' in text
-    assert "rapido (predefiniti di AutoModel: autosched.normal, refine.very_fast)" in text
+    assert "fast (AutoModel defaults: autosched.normal, refine.very_fast)" in text
     # voto con penalità e consenso (voto 98,9; zDOPE −2,73 → 100; GA341 1 → 100, peso 0,5)
-    assert "98,9" in text and "99,6/100" in text
-    assert '<span class="tag ok">buona</span>' in text
+    assert "98.9" in text and "99.6/100" in text
+    assert '<span class="tag ok">good</span>' in text
     # riferimenti usati
     for ref in ("Šali A., Blundell T.L. (1993)", "Shen M.Y., Sali A. (2006)", "Melo F., Sánchez R., Sali A. (2002)",
                 "Lovell S.C. et al. (2003)", "Kabsch W., Sander C. (1983)"):
         assert ref in text
-    assert "Benkert" not in text.split('id="riferimenti"')[1]  # QMEAN non calcolato: nessuna fonte
+    assert "Benkert" not in text.split('id="references"')[1]  # QMEAN non calcolato: nessuna fonte
     # grafici: SVG ben formati, un punto di Ramachandran per residuo con φ e ψ (74 su 76 in 1UBQ), picco DOPE 73–76
     assert len(ubq_quality["ramachandran"]["points"]) == 74
     assert rama_points(text) == 74
-    assert flagged(text, "Energia DOPE per residuo (media mobile di MODELLER)") == 4
-    assert any(s.get("aria-label") == "Struttura secondaria per residuo" for s in svgs(text))
+    assert flagged(text, "DOPE energy per residue (MODELLER moving average)") == 4
+    assert any(s.get("aria-label") == "Secondary structure per residue" for s in svgs(text))
 
 
 def test_render_escapes_untrusted_text(ubq_quality):
@@ -240,10 +240,10 @@ def test_render_marks_alphafold_templates(ubq_quality):
                          {**data["templates"][0], "id": "AF-P69905-F1", "code": "AF-P69905-F1_A", "predicted": True,
                           "trim": None, "trim_off": True}]
     text = report.render(data)
-    assert text.count("modello predetto (AlphaFold DB), non una struttura sperimentale") == 2
-    assert "rimossi 15 residui (di cui 4 in frammenti isolati di meno di 5 residui), restano 61 di 76" in text
-    assert "pLDDT medio 85,1 → 92,4" in text and "tolti 1–5:A, 71–76:A" in text
-    assert "usato senza ritaglio dei residui a basso pLDDT" in text
+    assert text.count("predicted model (AlphaFold DB), not an experimental structure") == 2
+    assert "15 residues removed (including 4 in isolated fragments of fewer than 5 residues), 61 of 76 left" in text
+    assert "mean pLDDT 85.1 → 92.4" in text and "removed 1–5:A, 71–76:A" in text
+    assert "used without trimming the low-pLDDT residues" in text
     assert "Jumper J. et al. (2021)" in text and "Tunyasuvunakool K. et al. (2021)" in text and "<dt>pLDDT</dt>" in text
     # senza template predetti nessuna fonte di AlphaFold
     assert "Jumper" not in report.render(model_data(ubq_quality))
@@ -257,8 +257,8 @@ def test_render_embeds_a_valid_png(ubq_quality):
 
 def test_render_without_quality_report(ubq_quality):
     text = report.render(model_data(ubq_quality, quality=None, consensus=None))
-    assert "Analisi di qualità non calcolata" in text and 'id="ramachandran"' not in text
-    assert 'id="modelli"' in text and rama_points(text) == 0
+    assert "Quality analysis not computed" in text and 'id="ramachandran"' not in text
+    assert 'id="models"' in text and rama_points(text) == 0
 
 
 # ---------------------------------------------------------------------------------------------- job model (simulato)
@@ -307,16 +307,16 @@ def test_model_report_route(client_with_ubq):
     text = r.text
     for sid in SECTIONS:
         assert f'id="{sid}"' in text, sid
-    assert "MODELLER 10.8" in text and "MakPhi 5." in text and "file caricato" in text  # 1UBQ caricato nei test
-    assert "96,1%" in text and "Avviso del job di prova" in text and "optimization failed" in text
-    assert "99,6/100" in text and rama_points(text) == 74
-    assert flagged(text, "Energia DOPE per residuo (media mobile di MODELLER)") == 4
+    assert "MODELLER 10.8" in text and "MakPhi 5." in text and "uploaded file" in text  # 1UBQ caricato nei test
+    assert "96.1%" in text and "Avviso del job di prova" in text and "optimization failed" in text
+    assert "99.6/100" in text and rama_points(text) == 74
+    assert flagged(text, "DOPE energy per residue (MODELLER moving average)") == 4
     # inline, per aprirlo nel browser
     inline = c.get(f"/api/jobs/{job['id']}/report/{BEST}", params={"download": "false"})
     assert inline.headers["content-disposition"].startswith("inline;")
     # un modello senza rapporto di qualità: report dei soli risultati di MODELLER
     other = c.get(f"/api/jobs/{job['id']}/report/{SECOND}").text
-    assert "Analisi di qualità non calcolata" in other and rama_points(other) == 0
+    assert "Quality analysis not computed" in other and rama_points(other) == 0
     assert '<tr class="chosen">' in other and '<tr class="best">' in other
 
 
@@ -389,15 +389,15 @@ def test_loop_report(client_with_ubq):
                                           "end": 12, "models": 2}).json()
     assert wait_job(c, job["id"])["status"] == "completed"
     text = c.get(f"/api/jobs/{job['id']}/report/{name}").text
-    assert 'id="parametri"' in text and "DOPELoopModel" in text and "7:A – 12:A" in text
-    assert 'id="allineamento"' not in text and 'id="template"' not in text
+    assert 'id="parameters"' in text and "DOPELoopModel" in text and "7:A – 12:A" in text
+    assert 'id="alignment"' not in text and 'id="template"' not in text
     assert "MQIFVKTLTG" in text and rama_points(text) == 74
 
 
 # ---------------------------------------------------------------------------------------------- job refine (simulato)
 REFINED = "1UBQ_refined.pdb"
-REFINE_SECTIONS = ("riepilogo", "bersaglio", "rifinitura", "qualita", "voto", "ramachandran", "clash", "avvisi",
-                   "legenda", "riferimenti")
+REFINE_SECTIONS = ("summary", "target", "refinement", "quality", "grade", "ramachandran", "clash", "warnings",
+                   "legend", "references")
 
 
 def _energies(total: float) -> dict:
@@ -454,23 +454,23 @@ def test_refine_report(client_with_ubq):
     text = r.text
     for sid in REFINE_SECTIONS:
         assert f'id="{sid}"' in text, sid
-    for absent in ("template", "allineamento", "parametri", "modelli"):
+    for absent in ("template", "alignment", "parameters", "models"):
         assert f'id="{absent}"' not in text, absent
-    assert "Report del modello rifinito" in text and "Rifinitura energetica" in text and "Struttura rifinita" in text
-    assert "1UBQ (rifinito)" in text and "OpenMM 8.2" in text and "PDBFixer" in text
+    assert "Refined model report" in text and "Energy refinement" in text and "Refined structure" in text
+    assert "1UBQ (refined)" in text and "OpenMM 8.2" in text and "PDBFixer" in text
     # confronto prima/dopo, energia (iniziale, dopo la minimizzazione, dopo la dinamica, finale) e RMSD
-    assert "<th>Metrica</th>" in text and "Clashscore" in text and "Ramachandran favorite (%)" in text
-    assert "Da 71160,0 a −6000,0 kJ/mol (Δ −77160,0 kJ/mol, diminuita)" in text
-    assert "Dopo la dinamica" in text and "Solvatazione (OBC2)" in text and "12,50 kJ/mol" in text
-    assert "RMSD 0,214 Å dopo la sovrapposizione" in text and "(CA A40)" in text
+    assert "<th>Metric</th>" in text and "Clashscore" in text and "Ramachandran favored (%)" in text
+    assert "From 71160.0 to −6000.0 kJ/mol (Δ −77160.0 kJ/mol, decreased)" in text
+    assert "After the dynamics" in text and "Solvation (OBC2)" in text and "12.50 kJ/mol" in text
+    assert "RMSD 0.214 Å after the superposition" in text and "(CA A40)" in text
     # protocollo e preparazione
-    assert "AMBER ff14SB" in text and "k = 10,0 kcal·mol⁻¹·Å⁻²" in text and "0,5 ps a 300 K" in text
-    assert "629 idrogeni" in text and "ZN A101" in text and "MSE A1" in text and "A34/38" in text
+    assert "AMBER ff14SB" in text and "k = 10.0 kcal·mol⁻¹·Å⁻²" in text and "0.5 ps at 300 K" in text
+    assert "629 hydrogens" in text and "ZN A101" in text and "MSE A1" in text and "A34/38" in text
     assert "Avviso della rifinitura di prova" in text and rama_points(text) == 74
     for ref in ("Eastman P. et al. (2017)", "Maier J.A.", "Onufriev A., Bashford D., Case D.A. (2004)",
                 "Liu D.C., Nocedal J. (1989)", "Kabsch W. (1976)"):
         assert ref in text, ref
-    assert "<dt>Energia del campo di forza</dt>" in text and "<dt>RMSD della catena principale</dt>" in text
+    assert "<dt>Force field energy</dt>" in text and "<dt>Backbone RMSD</dt>" in text
     # solo il modello rifinito ha un report; il file va indicato
     assert c.get(f"/api/jobs/{job['id']}/report/input.pdb").status_code == 404
     r = c.get(f"/api/jobs/{job['id']}/report")
@@ -488,8 +488,8 @@ def test_quality_report_names_keep_the_model_number(client_with_ubq):
                                          "procheck": False, "prosa": False}).json()
         assert wait_job(c, q["id"])["status"] == "completed"
         names.append(c.get(f"/api/jobs/{q['id']}/report").headers["content-disposition"])
-    assert names == ['attachment; filename="report_qualita_yeast.B99990001.html"',
-                     'attachment; filename="report_qualita_yeast.B99990002.html"']
+    assert names == ['attachment; filename="report_quality_yeast.B99990001.html"',
+                     'attachment; filename="report_quality_yeast.B99990002.html"']
     # stessa regola per la scansione di alanina: si toglie solo l'estensione di un file di struttura
     stem = reports_service._label_stem
     assert stem("ubi_classica.B99990001") == "ubi_classica.B99990001" and stem("mio.modello") == "mio.modello"
@@ -501,16 +501,16 @@ def test_refine_report_without_quality_and_dynamics(ubq_quality):
     """Dati di render senza rapporto di qualità né dinamica: avviso senza «MODELLER», «nessuna» dinamica."""
     from makphi.domain import refinement
 
-    data = {"kind": "refine", "title": "Rifinitura · x", "job_id": "r1", "model": "x_refined.pdb",
-            "tools": [("MakPhi", "4.1.0"), ("OpenMM", "8.2")], "target": {"name": "x (rifinito)", "sequence": "MQ"},
+    data = {"kind": "refine", "title": "Refinement · x", "job_id": "r1", "model": "x_refined.pdb",
+            "tools": [("MakPhi", "4.1.0"), ("OpenMM", "8.2")], "target": {"name": "x (refined)", "sequence": "MQ"},
             "quality": None, "consensus": None, "warnings": [],
             "refine": {"protocol": refinement.protocol(0.0, False), "energy": {"before": 10.0, "after": 5.0,
                                                                               "delta": -5.0, "decreased": True},
                        "rmsd": {"atoms": 8, "rmsd": 0.1}, "comparison": [], "input": {"residues": 2}}}
     text = report.render(data)
-    assert "il report riporta solo i risultati della rifinitura" in text and "di MODELLER" not in text
-    assert "nessuna (solo minimizzazione)" in text and "nessun gruppo escluso" in text
-    assert "<title>Report rifinitura · Rifinitura · x</title>" in text
+    assert "the report contains only the results of the refinement" in text and "of MODELLER" not in text
+    assert "none (minimization only)" in text and "no group excluded" in text
+    assert "<title>Refinement report · Refinement · x</title>" in text
 
 
 # ---------------------------------------------------------------------------------------------- job quality
@@ -522,13 +522,13 @@ def test_quality_job_report(client_with_ubq, monkeypatch):
     assert wait_job(c, qjob["id"])["status"] == "completed"
     r = c.get(f"/api/jobs/{qjob['id']}/report")
     assert r.status_code == 200
-    assert r.headers["content-disposition"] == 'attachment; filename="report_qualita_1UBQ.html"'
+    assert r.headers["content-disposition"] == 'attachment; filename="report_quality_1UBQ.html"'
     text = r.text
-    assert "Report dell'analisi di qualità" in text and "Struttura analizzata" in text and "template 1UBQ" in text
-    for sid in ("riepilogo", "bersaglio", "qualita", "consenso", "ramachandran", "struttura-secondaria", "clash",
-                "legenda", "riferimenti"):
+    assert "Quality analysis report" in text and "Analyzed structure" in text and "template 1UBQ" in text
+    for sid in ("summary", "target", "quality", "consensus", "ramachandran", "secondary-structure", "clash",
+                "legend", "references"):
         assert f'id="{sid}"' in text, sid
-    for sid in ("template", "allineamento", "parametri", "modelli"):
+    for sid in ("template", "alignment", "parameters", "models"):
         assert f'id="{sid}"' not in text, sid
     assert rama_points(text) == 74 and "UBIQUITIN" in text
     assert "Šali A., Blundell" not in text  # niente MODELLER: né DOPE né modelli
@@ -537,8 +537,8 @@ def test_quality_job_report(client_with_ubq, monkeypatch):
     assert wait_job(c, qm["id"])["status"] == "completed"
     text = c.post(f"/api/jobs/{qjob['id']}/report", params={"qmean_job": qm["id"]},
                   json={"image_png_base64": b64(make_png())}).text
-    assert flagged(text, "QMEAN locale per residuo") == 7 and "QMEAN4 Z-score" in text
-    assert "Benkert P., Biasini M., Schwede T. (2011)" in text and "QMEAN 4.3.0 QMEAN (locale)" in text
+    assert flagged(text, "Local QMEAN per residue") == 7 and "QMEAN4 Z-score" in text
+    assert "Benkert P., Biasini M., Schwede T. (2011)" in text and "QMEAN 4.3.0 QMEAN (local)" in text
     assert "data:image/png;base64," in text
     # errori: un file per un job quality, un QMEAN di un altro job, un job di un tipo senza report
     r = c.get(f"/api/jobs/{qjob['id']}/report/modello.pdb")
@@ -595,22 +595,22 @@ def test_pipeline_zip_contains_one_report_per_completed_item(client_with_ubq, mo
     assert r.status_code == 200
     with zipfile.ZipFile(io.BytesIO(r.content)) as zf:
         names = set(zf.namelist())
-        assert {"report/a.html", "report/c.html", "modelli/a.pdb", "LEGGIMI.txt"} <= names
-        assert "report/b.html" not in names and "report/non_generati.txt" not in names
-        assert "report/" in zf.read("LEGGIMI.txt").decode() and "stampare in PDF" in zf.read("LEGGIMI.txt").decode()
+        assert {"report/a.html", "report/c.html", "models/a.pdb", "README.txt"} <= names
+        assert "report/b.html" not in names and "report/not_generated.txt" not in names
+        assert "report/" in zf.read("README.txt").decode() and "print to PDF" in zf.read("README.txt").decode()
         text = zf.read("report/a.html").decode()
     assert calls == ["a", "c"]  # uno per elemento completato, generati uno alla volta
     for sid in SECTIONS:
         assert f'id="{sid}"' in text, sid
     assert "data:image/png" not in text and rama_points(text) == 74
-    assert "scelto dall&#x27;utente" in text and "96,1%" in text and "template fisso" in text
-    assert "MODELLER 10.8" in text and "Pipeline di 3 sequenze · a" in text
-    # un elemento con i file illeggibili non ferma l'esportazione: il motivo finisce in report/non_generati.txt
+    assert "chosen by the user" in text and "96.1%" in text and "fixed template" in text
+    assert "MODELLER 10.8" in text and "Pipeline of 3 sequences · a" in text
+    # un elemento con i file illeggibili non ferma l'esportazione: il motivo finisce in report/not_generated.txt
     (core.jobs.workdir(job["id"]) / "items" / "0002_c" / "models.json").write_text("{rotto")
     with zipfile.ZipFile(io.BytesIO(c.get(f"/api/pipeline/{job['id']}/export.zip").content)) as zf:
         names = set(zf.namelist())
-        assert "report/a.html" in names and "report/c.html" not in names and "modelli/c.pdb" in names
-        assert zf.read("report/non_generati.txt").decode().splitlines()[2].startswith("c: ")
+        assert "report/a.html" in names and "report/c.html" not in names and "models/c.pdb" in names
+        assert zf.read("report/not_generated.txt").decode().splitlines()[2].startswith("c: ")
 
 
 def _pipeline_zip(c, job_id) -> dict[str, bytes]:
@@ -634,9 +634,9 @@ def test_pipeline_zip_names_are_unique_and_match_the_models(client_with_ubq, mon
     assert wait_job(c, job["id"])["status"] == "completed"
     files = _pipeline_zip(c, job["id"])
     for idx, name in enumerate(("abc", "abc-", "-abc")):
-        assert {f"modelli/{name}.pdb", f"qualita/{name}.quality.json", f"report/{name}.html"} <= set(files)
+        assert {f"models/{name}.pdb", f"quality/{name}.quality.json", f"report/{name}.html"} <= set(files)
         assert f"items/{idx:04d}_{name}/{name}.B99990001.pdb" in files[f"report/{name}.html"].decode()
-    assert files["modelli/abc-.pdb"] == (core.jobs.workdir(job["id"]) / "items" / "0001_abc-" /
+    assert files["models/abc-.pdb"] == (core.jobs.workdir(job["id"]) / "items" / "0001_abc-" /
                                          "abc-.B99990001.pdb").read_bytes()
 
 
@@ -665,8 +665,8 @@ def test_pipeline_zip_of_an_old_job_with_repeated_names(client_with_ubq, monkeyp
     for stem, folder in (("x", "0000_x"), ("x_2", "0001_x_2"), ("0002_x_2", "0002_x_2")):
         assert f"items/{folder}/" in files[f"report/{stem}.html"].decode()
         model = core.jobs.workdir(job["id"]) / "items" / folder / f"{folder[5:]}.B99990001.pdb"
-        assert files[f"modelli/{stem}.pdb"] == model.read_bytes()
-        assert f"qualita/{stem}.quality.json" in files
+        assert files[f"models/{stem}.pdb"] == model.read_bytes()
+        assert f"quality/{stem}.quality.json" in files
 
 
 def test_pipeline_item_report_route(client_with_ubq, monkeypatch):
@@ -680,7 +680,7 @@ def test_pipeline_item_report_route(client_with_ubq, monkeypatch):
     r = c.get(f"{base}/items/0000_a/a.B99990001.pdb")
     assert r.status_code == 200 and r.headers["content-disposition"] == \
         'attachment; filename="report_a.B99990001.html"'
-    assert "Scelta del template" in r.text and rama_points(r.text) == 74
+    assert "Template choice" in r.text and rama_points(r.text) == 74
     assert c.get(f"{base}/items/0001_b/b.B99990001.pdb").status_code == 409  # elemento fallito
     assert c.get(f"{base}/items/0000_x/a.B99990001.pdb").status_code == 404  # nome diverso dall'elemento
     assert c.get(f"{base}/items/0000_a/altro.pdb").status_code == 404
@@ -737,10 +737,10 @@ def test_report_of_a_real_model(client_with_ubq):
     text = r.text
     for sid in SECTIONS:
         assert f'id="{sid}"' in text, sid
-    assert re.search(r"MODELLER \d+\.\d+", text) and "96,1%" in text and b64(image) in text
+    assert re.search(r"MODELLER \d+\.\d+", text) and "96.1%" in text and b64(image) in text
     rep = c.get(f"/api/jobs/{job['id']}/quality/{best}").json()
     assert rama_points(text) == len(rep["ramachandran"]["points"]) > 70
-    assert flagged(text, "Energia DOPE per residuo (media mobile di MODELLER)") >= 1
+    assert flagged(text, "DOPE energy per residue (MODELLER moving average)") >= 1
     assert text.count('<tr class="') >= 2 and '<tr class="best chosen">' in text
 
 
@@ -804,7 +804,7 @@ def _site(**over) -> dict:
             "buried_delta": {"total": -70.0, "apolar": -60.0}, "ss": "H", "ss_position": 7, "ss_length": 12,
             "rama": None, "blosum62": -1, "helix_propensity": -0.41,
             "interactions": {"wild_type": 1, "mutant": 0, "gained": [], "lost": [
-                {"type": "hbond", "partner": "VAL A26", "role": "NH della catena principale", "atom": "N",
+                {"type": "hbond", "partner": "VAL A26", "role": "backbone NH", "atom": "N",
                  "inter_chain": True, "distance": 2.97}]},
             "clashes": {"wild_type": 0, "mutant": 0, "worst": None},
             "interface": {"delta": 40.0, "rsa_complex": 0.0, "lost_inter_chain": 1}}
@@ -836,19 +836,19 @@ def _scan_result() -> dict:
     mut = _mutation_result(energy=False)
     row = {"label": "A:I30A", "mutation": {"chain": "A", "resnum": "30"}, "site": mut["sites"][0], "dope": mut["dope"],
            "energy": None, "assessment": mut["assessment"]}
-    return {"rows": [row, {**row, "label": "A:L43A"}], "selection": {"detail": "2 residui indicati"},
+    return {"rows": [row, {**row, "label": "A:L43A"}], "selection": {"detail": "2 specified residues"},
             "skipped": [{"chain": "A", "resnum": "10", "resname": "GLY", "reason": "glicina"}],
             "summary": {"residues": 2, "skipped": 1, "counts": {"destabilizing": 2, "uncertain": 0, "neutral": 0},
                         "hotspots": 1},
-            "hotspots": [{"label": "A:I30A", "level": "probabile", "text": "Hot spot probabile"}], "interface": True,
+            "hotspots": [{"label": "A:I30A", "level": "probable", "text": "Hot spot probabile"}], "interface": True,
             "protocol": mut["protocol"], "caveat": mutations.CAVEAT}
 
 
 def _prediction_summary() -> dict:
-    plaus = {"status": "divergenze locali", "summary": "divergono in 31-37", "label": "ESMFold",
+    plaus = {"status": "local divergences", "summary": "diverge in 31-37", "label": "ESMFold",
              "lddt_confident": 0.87, "confident_residues": 76, "pairs": 76,
              "regions": [{"chain": "A", "start": "31", "end": "37", "divergent": 7, "length": 7, "lddt_mean": 0.24,
-                          "plddt_mean": 90.0, "confidence": "sicura", "consensus": ["DOPE"]}],
+                          "plddt_mean": 90.0, "confidence": "confident", "consensus": ["DOPE"]}],
              "notes": ["nota"], "limits": "limiti"}
     return {"job_id": "p1", "finished_at": "2026-10-01T10:00:00+00:00", "predictor": "esmfold", "label": "ESMFold",
             "origin": {"service": "https://api.esmatlas.com/x", "scale": "0-1"}, "plddt": {"mean": 90.0},
@@ -863,7 +863,7 @@ def _analysis_summary() -> dict:
             "interfaces": [{"chains": ["A", "B"], "area": 650.0, "counts": {"A": 18, "B": 17},
                             "interactions": {"hbonds": 6, "salt_bridges": 2}, "apolar_fraction": 0.58,
                             "residues": {"A": [cys], "B": [{**cys, "chain": "B"}]},
-                            "plausibility": {"level": "compatibile", "text": "area tipica", "limits": "limiti"}}]}
+                            "plausibility": {"level": "compatible", "text": "area tipica", "limits": "limiti"}}]}
 
 
 def _complex_info() -> dict:
@@ -874,7 +874,7 @@ def _complex_info() -> dict:
                            "comparison": [{"model_chains": ["A", "B"], "template_chains": ["A", "B"],
                                            "area_model": 640.0, "area_template": 650.0, "conserved_percent": 88.0,
                                            "conserved": 15, "template_residues": 17, "fnat": 0.82, "irms": 0.9,
-                                           "lrms": 1.8, "dockq": 0.79, "status": "alta",
+                                           "lrms": 1.8, "dockq": 0.79, "status": "high",
                                            "text": "interfaccia riprodotta"}]}}
 
 
@@ -938,12 +938,12 @@ def test_every_report_kind_is_well_formed(ubq_quality, name):
     bilanciate e mai annidate, id univoci, HTML ben formato (ogni elemento chiuso nell'ordine giusto)."""
     text = report.render(_report_case(name, ubq_quality))
     parser = _check_document(text)
-    expected = {"model-ligands-complex-prediction": {"ligandi", "complesso", "predizione", "analisi"},
-                "quality": {"analisi", "predizione"}, "refine": {"rifinitura"}, "mutate": {"mutagenesi"},
-                "alascan": {"scansione"}, "loop": {"parametri"}}.get(name, set())
+    expected = {"model-ligands-complex-prediction": {"ligands", "complex", "prediction", "analysis"},
+                "quality": {"analysis", "prediction"}, "refine": {"refinement"}, "mutate": {"mutagenesis"},
+                "alascan": {"scan"}, "loop": {"parameters"}}.get(name, set())
     assert expected <= set(parser.sections), (expected, parser.sections)
     if name == "quality-disorder":
-        assert "Disordine predetto dalla sequenza" in text
+        assert "Predicted disorder from the sequence" in text
 
 
 def test_document_sections_cannot_stay_open():
@@ -951,14 +951,14 @@ def test_document_sections_cannot_stay_open():
     id ripetuto o documento finito con una sezione aperta sono errori di programmazione."""
     doc = report._Doc()
     doc.section("a", "A")
-    with pytest.raises(report.ReportStructureError, match="ancora aperta"):
+    with pytest.raises(report.ReportStructureError, match="still open"):
         doc.section("b", "B")
-    with pytest.raises(report.ReportStructureError, match="ancora aperta"):
+    with pytest.raises(report.ReportStructureError, match="still open"):
         doc.html()
     doc.end()
-    with pytest.raises(report.ReportStructureError, match="senza una sezione aperta"):
+    with pytest.raises(report.ReportStructureError, match="without an open section"):
         doc.end()
-    with pytest.raises(report.ReportStructureError, match="ripetuta"):
+    with pytest.raises(report.ReportStructureError, match="repeated"):
         doc.section("a", "di nuovo A")
     assert doc.html() == '<section id="a"><h2>A</h2></section>'
 
@@ -1028,33 +1028,33 @@ def test_full_report_has_every_chart_and_table(ubq_quality, tmp_path, monkeypatc
     text = report.render(model_data(rep, analysis=analysis, pockets=pockets_info, electrostatics=electro,
                                     prediction=prediction))
     parser = _check_document(text)
-    assert {"modelli", "qualita", "analisi", "tasche", "elettrostatica", "predizione", "dati-residui"} <= \
+    assert {"models", "quality", "analysis", "pockets", "electrostatics", "prediction", "residue-data"} <= \
         set(parser.sections)
     labels = _labels(text)
-    for title in ("DOPE per modello (più basso è migliore)", "zDOPE per modello (sotto −1 simile a una struttura nativa)",
-                  report.TRACKS_TITLE, "Superficie accessibile relativa (RSA, %)", "B-factor per residuo (Å²)",
-                  "Composizione della struttura secondaria (% dei residui)",
-                  "Ramachandran secondo PROCHECK (% dei residui non Gly e non Pro)",
-                  "Conservazione per residuo (0–1)", "Druggability per tasca (≥ 0,5 probabilmente druggabile)",
-                  "Volume per tasca (Å³)", "Potenziale di superficie per residuo (kT/e)",
-                  "lDDT-Cα del modello rispetto alla predizione", "pLDDT della predizione (ESMFold)"):
+    for title in ("DOPE per model (lower is better)", "zDOPE per model (below −1 similar to a native structure)",
+                  report.TRACKS_TITLE, "Relative accessible surface (RSA, %)", "B-factor per residue (Å²)",
+                  "Composition of the secondary structure (% of the residues)",
+                  "Ramachandran according to PROCHECK (% of the non-Gly and non-Pro residues)",
+                  "Conservation per residue (0–1)", "Druggability per pocket (≥ 0.5 probably druggable)",
+                  "Volume per pocket (Å³)", "Surface potential per residue (kT/e)",
+                  "lDDT-Cα of the model with respect to the prediction", "pLDDT of the prediction (ESMFold)"):
         assert title in labels, title
-    assert any(label.startswith("ΔSASA dei residui d'interfaccia · catene A – B") for label in labels)
+    assert any(label.startswith("ΔSASA of the interface residues · chains A – B") for label in labels)
     # tasche: una barra per tasca, la 2 sola druggabile; tabella con tutti i residui che la rivestono
-    svg = next(s for s in svgs(text) if s.get("aria-label").startswith("Druggability per tasca"))
+    svg = next(s for s in svgs(text) if s.get("aria-label").startswith("Druggability per pocket"))
     bars = [r for r in svg.iter(f"{NS}rect") if r.get("class") == "bar"]
     assert len(bars) == 4 and [b.get("fill") for b in bars].count(report.BAR_COLOR["ok"]) == 1
     assert "MET A1, GLU A18, PRO A19, SER A57, ASN A60, ILE A61, GLN A62, LYS A63" in text
     # interazioni: un blocco per tipo con tutte le righe, conteggi come nel riepilogo
     s = analysis["summary"]
-    block = re.search(rf"<summary>Legami idrogeno \({s['hbonds']}\)</summary>(.*?)</details>", text, re.S).group(1)
+    block = re.search(rf"<summary>Hydrogen bonds \({s['hbonds']}\)</summary>(.*?)</details>", text, re.S).group(1)
     assert block.count("<tr") == s["hbonds"] + 1
-    assert f"<summary>Ponti salini ({s['salt_bridges']})</summary>" in text
+    assert f"<summary>Salt bridges ({s['salt_bridges']})</summary>" in text
     # tabella per residuo: 76 righe in un blocco richiudibile
-    block = re.search(r"<summary>Tabella completa \(76 residui\)</summary>(.*?)</details>", text, re.S).group(1)
+    block = re.search(r"<summary>Full table \(76 residues\)</summary>(.*?)</details>", text, re.S).group(1)
     assert block.count("<tr") == 77
     # elettrostatica: tabella completa dei residui
-    assert f"<summary>Tutti i residui ({len(electro['residues'])})</summary>" in text
+    assert f"<summary>All the residues ({len(electro['residues'])})</summary>" in text
     for ref in ("Le Guilloux V., Schmidtke P., Tufféry P. (2009)", "Baker N.A., Sept D.", "Capra J.A., Singh M.",
                 "McDonald I.K., Thornton J.M."):
         assert ref in text, ref
@@ -1063,7 +1063,7 @@ def test_full_report_has_every_chart_and_table(ubq_quality, tmp_path, monkeypatc
 
 
 def test_bar_chart_handles_negative_and_missing_values():
-    svg = report.bars_svg([("a", -3.0, "accent"), ("b", None, "ok"), (EVIL, 2.0, "nessuno")], title=EVIL)
+    svg = report.bars_svg([("a", -3.0, "accent"), ("b", None, "ok"), (EVIL, 2.0, "none")], title=EVIL)
     root = ET.fromstring(svg)
     bars = [r for r in root.iter(f"{NS}rect") if r.get("class") == "bar"]
     assert len(bars) == 2 and bars[1].get("fill") == report.BAR_COLOR["accent"]  # colore sconosciuto: predefinito
@@ -1101,12 +1101,12 @@ def test_report_route_includes_analysis_pockets_and_electrostatics(client_with_u
     qjob = c.post("/api/quality", json={"source": source, "dope": False, "procheck": False, "prosa": False}).json()
     assert wait_job(c, qjob["id"])["status"] == "completed"
     text = c.get(f"/api/jobs/{qjob['id']}/report").text
-    assert 'id="tasche"' not in text and 'id="elettrostatica"' not in text
+    assert 'id="pockets"' not in text and 'id="electrostatics"' not in text
     for path in ("/api/analysis", "/api/pockets", "/api/electrostatics"):
         done = wait_job(c, c.post(path, json={"source": source}).json()["id"])
         assert done["status"] == "completed", done.get("error")
     text = c.get(f"/api/jobs/{qjob['id']}/report").text
     _check_document(text)
-    for sid in ("analisi", "interazioni", "tasche", "elettrostatica", "dati-residui"):
+    for sid in ("analysis", "interactions", "pockets", "electrostatics", "residue-data"):
         assert f'id="{sid}"' in text, sid
-    assert "Druggability per tasca (≥ 0,5 probabilmente druggabile)" in _labels(text)
+    assert "Druggability per pocket (≥ 0.5 probably druggable)" in _labels(text)

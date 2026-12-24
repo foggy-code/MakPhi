@@ -249,7 +249,7 @@ def test_parallel_login_attempts_are_rejected_while_one_is_running(server):
     worker.join()
     assert parallel.status_code == 429
     error = parallel.json()["error"]
-    assert error["code"] == "rate_limited" and "riprova tra" in error["message"]
+    assert error["code"] == "rate_limited" and "try again in" in error["message"]
     assert results["first"].status_code == 401 and results["first"].json()["error"]["code"] == "auth_failed"
     ok = server.post("/api/auth/login", json={"key": ACCESS})  # finita l'attesa
     assert ok.status_code == 200 and auth.COOKIE in ok.cookies
@@ -282,7 +282,7 @@ def test_bearer_key_goes_through_the_limiter(server, monkeypatch):
     assert all(r.json()["error"]["code"] == "rate_limited" for r in results if r.status_code == 429)
     # durante l'attesa nemmeno la chiave giusta si confronta: la risposta non dice quale chiave è giusta
     r = server.get("/api/auth/status", headers={"Authorization": f"Bearer {ACCESS}"})
-    assert r.status_code == 429 and "riprova tra 1 s" in r.json()["error"]["message"] and len(compared) == 1
+    assert r.status_code == 429 and "try again in 1 s" in r.json()["error"]["message"] and len(compared) == 1
     clock.now += 0.6
     r = server.get("/api/auth/status", headers={"Authorization": f"Bearer {ACCESS}"})
     assert r.status_code == 200 and r.json() == {"enabled": True, "authenticated": True}
@@ -318,7 +318,7 @@ def test_bearer_key_on_protected_routes(server):
     # gli errori si sommano a quelli del login: la seconda chiave sbagliata fa attendere 1 s
     assert server.post("/api/auth/logout-all", headers={"Authorization": "Bearer ancora-sbagliata"}).status_code == 401
     r = server.post("/api/auth/login", json={"key": ACCESS})
-    assert r.status_code == 429 and "riprova tra 1 s" in r.json()["error"]["message"]
+    assert r.status_code == 429 and "try again in 1 s" in r.json()["error"]["message"]
     clock.now += 1.1
     assert server.post("/api/auth/login", json={"key": ACCESS}).status_code == 200
 
@@ -354,7 +354,7 @@ def test_client_address_behind_a_trusted_proxy():
     assert auth.client_address("172.18.0.1", "203.0.113.7", ()) == "172.18.0.1"
     assert auth.client_address("testclient", "203.0.113.7", trusted) == "testclient"
     assert auth.trusted_proxies("") == () and len(auth.trusted_proxies("::1 127.0.0.1;10.0.0.0/8")) == 3
-    with pytest.raises(auth.AccessKeyError, match="«caddy»"):
+    with pytest.raises(auth.AccessKeyError, match='"caddy"'):
         auth.trusted_proxies("172.18.0.1, caddy")
 
 
@@ -394,7 +394,7 @@ def test_login_limit_per_client_behind_a_trusted_proxy(tmp_path, monkeypatch, ca
     with pytest.raises(auth.AccessKeyError):
         with TestClient(app):
             pass
-    assert "ERRORE: MAKPHI_TRUSTED_PROXIES contiene «proxy.example.org»" in capsys.readouterr().out
+    assert "ERROR: MAKPHI_TRUSTED_PROXIES contains \"proxy.example.org\"" in capsys.readouterr().out
 
 
 def test_short_access_key_stops_the_startup(tmp_path, monkeypatch, capsys):
@@ -403,12 +403,12 @@ def test_short_access_key_stops_the_startup(tmp_path, monkeypatch, capsys):
     with pytest.raises(auth.AccessKeyError) as exc:
         auth.load(tmp_path)
     message = str(exc.value)
-    assert "15 caratteri" in message and "almeno 16" in message and "server.env" in message
+    assert "15 characters" in message and "at least 16" in message and "server.env" in message
     app = create_app(Paths(tmp_path / "data"), frontend_dist=None)
     with pytest.raises(auth.AccessKeyError):
         with TestClient(app):
             pass
-    assert "ERRORE: MAKPHI_ACCESS_KEY è troppo corta" in capsys.readouterr().out
+    assert "ERROR: MAKPHI_ACCESS_KEY is too short" in capsys.readouterr().out
     monkeypatch.setenv("MAKPHI_ACCESS_KEY", "x" * 16)
     cfg = auth.load(tmp_path)
     assert cfg.enabled and cfg.key == "x" * 16 and (tmp_path / "session_epoch").read_text().strip() == "0"
@@ -455,8 +455,8 @@ def test_logout_all_failure_does_not_show_the_path(server, monkeypatch, capsys):
     monkeypatch.setattr(server.app.state.auth, "revoke_all", fail)
     r = server.post("/api/auth/logout-all", headers={"Authorization": f"Bearer {ACCESS}"})
     assert r.status_code == 500 and r.json()["error"]["code"] == "session_epoch_error"
-    assert "segreto" not in r.text and "Errno" not in r.text and "dettagli nel log" in r.json()["error"]["message"]
-    assert "[MakPhi] Sessioni non chiuse: /data/segreto/session_epoch: [Errno 13]" in capsys.readouterr().out
+    assert "segreto" not in r.text and "Errno" not in r.text and "details in the" in r.json()["error"]["message"]
+    assert "[MakPhi] Sessions not closed: /data/segreto/session_epoch: [Errno 13]" in capsys.readouterr().out
 
 def test_epoch_zero_keeps_the_sessions_of_previous_versions():
     import hashlib
@@ -493,7 +493,7 @@ def test_damaged_epoch_file_closes_every_session(tmp_path, monkeypatch, capsys):
         assert restarted.epoch not in (0, 2), text
         assert not restarted.verify(stolen) and not restarted.verify(current)
         assert path.read_text(encoding="utf-8").strip() == str(restarted.epoch)  # salvata: vale anche al riavvio
-        assert "ne è stata scelta una nuova" in capsys.readouterr().out
+        assert "a new one was chosen" in capsys.readouterr().out
     # illeggibile (permessi): un'epoca nuova almeno in memoria
     real_read = Path.read_text
 
@@ -506,7 +506,7 @@ def test_damaged_epoch_file_closes_every_session(tmp_path, monkeypatch, capsys):
     restarted = auth.AuthConfig(enabled=True, key=ACCESS)
     restarted.attach(tmp_path)
     assert restarted.epoch != 0 and not restarted.verify(stolen) and not restarted.verify(current)
-    assert "illeggibile" in capsys.readouterr().out
+    assert "unreadable" in capsys.readouterr().out
     monkeypatch.undo()
     # file assente (prima creazione, o aggiornamento da una versione precedente): epoca 0, come prima
     path.unlink()
@@ -611,7 +611,7 @@ def test_test_email_rate_limit(mailer, monkeypatch):
     with pytest.raises(AppError) as exc:
         service.send_test("utente@example.org")
     assert exc.value.status == 429 and exc.value.code == "rate_limited"
-    assert exc.value.message == "È appena stata inviata un'email di prova: riprova tra 30 s."
+    assert exc.value.message == "A test email has just been sent: try again in 30 s."
     with pytest.raises(AppError) as bad:
         service.send_test("non-email")  # indirizzo non valido: errore suo, non conta
     assert bad.value.code == "invalid_email"
@@ -622,8 +622,8 @@ def test_test_email_rate_limit(mailer, monkeypatch):
     clock.now += 31
     with pytest.raises(AppError) as hourly:
         service.send_test("utente@example.org")
-    assert hourly.value.status == 429 and "Limite di 5 email di prova all'ora" in hourly.value.message
-    assert hourly.value.message.endswith("riprova tra 58 min.")  # la prima delle cinque esce dall'ora fra 3445 s
+    assert hourly.value.status == 429 and "Limit of 5 test emails per hour" in hourly.value.message
+    assert hourly.value.message.endswith("try again in 58 min.")  # la prima delle cinque esce dall'ora fra 3445 s
     clock.now += 3600
     assert service.send_test("utente@example.org")["sent"] and len(_Smtp.sent) == 6
 
@@ -652,7 +652,7 @@ def test_test_email_rate_limit_through_the_api(client, monkeypatch):
     assert client.post("/api/notify/test", json={"to": "utente@example.org"}).status_code == 200
     r = client.post("/api/notify/test", json={"to": "utente@example.org"})
     assert r.status_code == 429 and r.json()["error"]["code"] == "rate_limited"
-    assert "riprova tra" in r.json()["error"]["message"]
+    assert "try again in" in r.json()["error"]["message"]
 
 
 class _FinishedJobs:
@@ -700,19 +700,19 @@ def test_job_notices_are_rate_limited(tmp_path, monkeypatch):
     for i, to in enumerate(("vittima@example.org", "vittima@example.org", "Vittima@Example.org",
                             "vittima@example.org")):
         finish(f"a{i}", to)
-    until(lambda: len(jobs.notes) == 4, timeout=10, what="avvisi allo stesso indirizzo")
+    until(lambda: len(jobs.notes) == 4, timeout=10, what="notices to the same address")
     assert len(_Smtp.sent) == 3
-    assert dict(jobs.notes)["a3"] == ("Email di avviso a vittima@example.org non inviata: limite di 3 avvisi all'ora "
-                                      "allo stesso indirizzo raggiunto.")
+    assert dict(jobs.notes)["a3"] == ("Notice email to vittima@example.org not sent: limit of 3 notices per hour to "
+                                      "the same address reached.")
     for i in range(3):
         finish(f"b{i}", f"altro{i}@example.org", "failed")
     until(lambda: len(jobs.notes) == 7, timeout=10, what="avvisi ad altri indirizzi")
     assert len(_Smtp.sent) == 5
-    assert dict(jobs.notes)["b2"].endswith("limite di 5 avvisi all'ora per tutto il server raggiunto.")
+    assert dict(jobs.notes)["b2"].endswith("limit of 5 notices per hour for the whole server reached.")
     clock.now += 3601  # passata l'ora
     finish("c0", "vittima@example.org", "completed")
     until(lambda: len(jobs.notes) == 8, timeout=10, what="avviso dopo un'ora")
-    assert len(_Smtp.sent) == 6 and dict(jobs.notes)["c0"] == "Email di avviso inviata a vittima@example.org"
+    assert len(_Smtp.sent) == 6 and dict(jobs.notes)["c0"] == "Notice email sent to vittima@example.org"
 
 
 def test_subprocess_env_strips_case_insensitive_names():

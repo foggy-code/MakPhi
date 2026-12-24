@@ -54,7 +54,7 @@ def test_incomplete_entities_fall_back_to_sequence():
 
 
 def test_stoichiometry_many_entities():
-    assert composition.stoichiometry([1] * 30) == "30 entità"
+    assert composition.stoichiometry([1] * 30) == "30 entities"
     assert composition.stoichiometry([1, 3]) == "A3B"
 
 

@@ -368,7 +368,7 @@ def test_budget_wait_is_interrupted_and_frees_the_turn():
             budget.acquire(1, check=check)
             outcome["first"] = "slot"
         except JobCancelled:
-            outcome["first"] = "annullato"
+            outcome["first"] = "cancelled"
 
     first = threading.Thread(target=waiter)
     first.start()
@@ -379,7 +379,7 @@ def test_budget_wait_is_interrupted_and_frees_the_turn():
     cancel.set()
     budget.wake()
     first.join(5)
-    assert outcome["first"] == "annullato" and budget.waiting == 1
+    assert outcome["first"] == "cancelled" and budget.waiting == 1
     held.release()
     second.join(5)
     assert "second" in outcome and budget.used == 1  # il secondo è diventato il primo
@@ -488,13 +488,13 @@ def test_stage_while_waiting_for_cpu(make_manager, tmp_path):
         return {}
 
     def pipeline_like(ctx, p):
-        ctx.progress(0.2, "1 di 3 sequenze elaborate")
+        ctx.progress(0.2, "1 of 3 sequences processed")
         item = ctx.sub("a", ctx.workdir / "a", on_progress=lambda f, s: None)
         gated(item.sub("qa", item.workdir / "qa"), gates["elemento"])  # anche da un figlio senza fase dell'elemento
         return {}
 
     def silent_child(ctx, p):
-        ctx.progress(0.8, "Analisi di qualità del modello")
+        ctx.progress(0.8, "Quality analysis of the model")
         gated(ctx.sub("qa", ctx.workdir / "qa"), gates["silenzioso"])
         return {}
 
@@ -508,14 +508,14 @@ def test_stage_while_waiting_for_cpu(make_manager, tmp_path):
         jobs[kind] = mgr.submit(kind, {})["id"]
         until(lambda n=n: mgr.budget.waiting == n)  # in attesa in quest'ordine: partiranno così
     until(lambda: mgr.get(jobs["direct"])["stage"] == WAIT_STAGE)
-    until(lambda: mgr.get(jobs["pipeline_like"])["stage"] == "1 di 3 sequenze elaborate · in attesa di CPU libera")
+    until(lambda: mgr.get(jobs["pipeline_like"])["stage"] == "1 of 3 sequences processed · waiting for a free CPU")
     until(lambda: mgr.get(jobs["silent"])["stage"] == WAIT_STAGE)
     gates["tiene"].write_text("")
     until(lambda: mgr.get(jobs["direct"])["stage"] == "Calcolo di prova")  # primo arrivato: parte e torna la fase
     gates["diretto"].write_text("")
-    until(lambda: mgr.get(jobs["pipeline_like"])["stage"] == "1 di 3 sequenze elaborate")
+    until(lambda: mgr.get(jobs["pipeline_like"])["stage"] == "1 of 3 sequences processed")
     gates["elemento"].write_text("")
-    until(lambda: mgr.get(jobs["silent"])["stage"] == "Analisi di qualità del modello")
+    until(lambda: mgr.get(jobs["silent"])["stage"] == "Quality analysis of the model")
     gates["silenzioso"].write_text("")
     for job_id in (holder, *jobs.values()):
         assert wait(mgr, job_id)["status"] == "completed"
@@ -528,7 +528,7 @@ def test_stage_with_parallel_steps_of_the_same_job(make_manager, tmp_path):
     first, second = tmp_path / "primo", tmp_path / "secondo"
 
     def handler(ctx, p):
-        ctx.progress(0.5, "Validazione")
+        ctx.progress(0.5, "Validation")
         errors = []
 
         def step(gate):
@@ -550,9 +550,9 @@ def test_stage_with_parallel_steps_of_the_same_job(make_manager, tmp_path):
 
     mgr.register("parallel", handler)
     job_id = mgr.submit("parallel", {})["id"]
-    until(lambda: mgr.get(job_id)["stage"] == "Validazione · in attesa di CPU libera")
+    until(lambda: mgr.get(job_id)["stage"] == "Validation · waiting for a free CPU")
     first.write_text("")  # il primo passo finisce: il secondo prende lo slot
-    until(lambda: mgr.get(job_id)["stage"] == "Validazione")
+    until(lambda: mgr.get(job_id)["stage"] == "Validation")
     second.write_text("")
     assert wait(mgr, job_id)["status"] == "completed"
 
@@ -611,13 +611,13 @@ def test_resumed_job_keeps_its_place_by_creation(make_manager):
     assert wait(mgr, old)["status"] == "failed"
     blocking = mgr.submit("model", {})["id"]  # anche nello stesso secondo (created_at uguale) vale la creazione
     assert started.wait(5)
-    new = mgr.submit("pipeline", {"name": "nuova"})["id"]
+    new = mgr.submit("pipeline", {"name": "new"})["id"]
     resumed = mgr.with_eta(mgr.requeue(old))
     assert resumed["queue_position"] == 1 and mgr.with_eta(mgr.get(new))["queue_position"] == 2
     gate.set()
     assert wait(mgr, old)["status"] == "completed" and wait(mgr, new)["status"] == "completed"
     assert wait(mgr, blocking)["status"] == "completed"
-    assert order == ["vecchia", "nuova"]
+    assert order == ["vecchia", "new"]
 
 
 def test_cancelled_queued_job_leaves_the_queue_and_can_be_resumed(make_manager):
@@ -777,7 +777,7 @@ def test_queued_jobs_at_shutdown_are_marked_by_recover(tmp_path):
     try:
         assert other.recover() >= 1
         job = other.get(queued)
-        assert job["status"] == "failed" and job["stage"] == "Interrotto"
+        assert job["status"] == "failed" and job["stage"] == "Interrupted"
     finally:
         other.shutdown()
         db.close()
@@ -875,7 +875,7 @@ def test_pipeline_parallel_4_with_2_cpu_slots_finishes(tmp_path):
         done = wait(mgr, job["id"], timeout=90)
         assert done["status"] == "completed", done["error"]
         assert done["result"]["counts"] == {"completed": 8}
-        assert "4 in parallelo" in mgr.read_log(job["id"])["text"]
+        assert "4 in parallel" in mgr.read_log(job["id"])["text"]
         assert len(list(marks.glob("*.txt"))) == 24
         assert max_overlap(marks) == 2
         assert mgr.budget.used == 0 and mgr.budget.waiting == 0

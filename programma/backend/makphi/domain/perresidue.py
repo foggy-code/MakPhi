@@ -48,17 +48,17 @@ def qmean_local(residues: list[dict], local: Optional[list[dict]]) -> tuple[list
         try:
             per_chain[str(item.get("chain", ""))][int(item.get("index"))] = item.get("score")
         except (TypeError, ValueError, AttributeError):
-            return [None] * len(residues), "Punteggi QMEAN locali in un formato non riconosciuto: esclusi."
+            return [None] * len(residues), "Local QMEAN scores in an unrecognized format: excluded."
     problems = []
     for chain, scores in per_chain.items():
         idx = chains.get(chain)
         if idx is None:
-            problems.append(f"catena {chain or '?'} assente")
+            problems.append(f"chain {chain or '?'} missing")
         elif len(scores) != len(idx) or set(scores) != set(range(1, len(idx) + 1)):
-            problems.append(f"catena {chain}: {len(scores)} punteggi per {len(idx)} residui")
+            problems.append(f"chain {chain}: {len(scores)} scores for {len(idx)} residues")
     if problems:
-        return [None] * len(residues), ("Punteggi QMEAN locali non attribuibili ai residui della struttura ("
-                                        + "; ".join(problems) + "): esclusi dal consenso per residuo.")
+        return [None] * len(residues), ("Local QMEAN scores cannot be assigned to the residues of the structure ("
+                                        + "; ".join(problems) + "): excluded from the per-residue consensus.")
     for chain, scores in per_chain.items():
         for pos, i in enumerate(chains[chain], start=1):
             v = scores.get(pos)
@@ -78,8 +78,8 @@ def prosa_window(residues: list[dict], profile: Optional[list[dict]]) -> tuple[l
         return out, None
     indices = [int(p.get("index", 0)) for p in profile]
     if len(profile) != len(residues) or sorted(indices) != list(range(1, len(residues) + 1)):
-        return out, (f"Profilo ProSA ({len(profile)} righe) non attribuibile ai {len(residues)} residui della "
-                     "struttura: escluso dal consenso per residuo.")
+        return out, (f"ProSA profile ({len(profile)} rows) cannot be assigned to the {len(residues)} residues of the "
+                     "structure: excluded from the per-residue consensus.")
     for p in profile:
         v = p.get("energy_w10")
         out[int(p["index"]) - 1] = round(float(v), 4) if isinstance(v, (int, float)) else None

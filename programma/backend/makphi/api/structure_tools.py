@@ -22,7 +22,7 @@ from ..services.structure_tools import ELECTROSTATICS, POCKETS, StructureToolsSe
 from .compute import StructureSource, _label, _project
 from .deps import get_core
 
-router = APIRouter(prefix="/api", tags=["Tasche, elettrostatica e rifinitura"])
+router = APIRouter(prefix="/api", tags=["Pockets, electrostatics and refinement"])
 
 
 class PocketsIn(BaseModel):
@@ -33,16 +33,16 @@ class PocketsIn(BaseModel):
 class ElectrostaticsIn(BaseModel):
     project_id: Optional[str] = None
     source: StructureSource
-    forcefield: Literal["PARSE", "AMBER"] = Field(es.DEFAULT_FORCEFIELD, description="Cariche e raggi di PDB2PQR")
-    ph: float = Field(es.DEFAULT_PH, ge=0, le=14, description="pH per la protonazione con PROPKA")
+    forcefield: Literal["PARSE", "AMBER"] = Field(es.DEFAULT_FORCEFIELD, description="PDB2PQR charges and radii")
+    ph: float = Field(es.DEFAULT_PH, ge=0, le=14, description="pH for the protonation with PROPKA")
 
 
 class RefineIn(BaseModel):
     project_id: Optional[str] = None
     source: StructureSource
     md_ps: float = Field(0.0, ge=0, le=refinement.MD_MAX_PS,
-                         description="Dinamica a 300 K con le restrizioni dopo la minimizzazione (ps; 0 = nessuna)")
-    hydrogens: bool = Field(False, description="Idrogeni nel PDB rifinito")
+                         description="Dynamics at 300 K with the restraints after the minimization (ps; 0 = none)")
+    hydrogens: bool = Field(False, description="Hydrogens in the refined PDB")
 
 
 def _tools(core: Core) -> StructureToolsService:
@@ -54,7 +54,7 @@ def submit_pockets(body: PocketsIn, core: Core = Depends(get_core)) -> dict:
     params = body.model_dump()
     _tools(core).validate(POCKETS, params)  # errori subito, prima della coda
     return core.jobs.submit(POCKETS, params, project_id=_project(core, body.project_id),
-                            title=f"Tasche · {_label(body.source)}")
+                            title=f"Pockets · {_label(body.source)}")
 
 
 @router.post("/electrostatics")
@@ -62,16 +62,16 @@ def submit_electrostatics(body: ElectrostaticsIn, core: Core = Depends(get_core)
     params = body.model_dump()
     _tools(core).validate(ELECTROSTATICS, params)
     return core.jobs.submit(ELECTROSTATICS, params, project_id=_project(core, body.project_id),
-                            title=f"Elettrostatica · {_label(body.source)}")
+                            title=f"Electrostatics · {_label(body.source)}")
 
 
 @router.post("/refine")
 def submit_refine(body: RefineIn, core: Core = Depends(get_core)) -> dict:
     params = body.model_dump()
     RefineService(core.jobs, core.compute).validate(params)
-    md = f", dinamica {body.md_ps:g} ps" if body.md_ps else ""
+    md = f", dynamics {body.md_ps:g} ps" if body.md_ps else ""
     return core.jobs.submit(REFINE, params, project_id=_project(core, body.project_id),
-                            title=f"Rifinitura · {_label(body.source)}{md}")
+                            title=f"Refinement · {_label(body.source)}{md}")
 
 
 def _latest(kind: str, core: Core, type: str, id: Optional[str], job_id: Optional[str],
@@ -80,17 +80,17 @@ def _latest(kind: str, core: Core, type: str, id: Optional[str], job_id: Optiona
 
 
 @router.get("/pockets/latest")
-def latest_pockets(type: Literal["template", "job", "upload"] = Query(..., description="Tipo della sorgente"),
+def latest_pockets(type: Literal["template", "job", "upload"] = Query(..., description="Source type"),
                    id: Optional[str] = Query(None, max_length=200), job_id: Optional[str] = Query(None, max_length=64),
                    file: Optional[str] = Query(None, max_length=500), core: Core = Depends(get_core)) -> dict:
-    """Ricerca delle tasche completata più recente sulla struttura (null se non ce n'è una) e quella in corso."""
+    """Most recent completed pocket detection on the structure (null if there is none) and the one in progress."""
     return _latest(POCKETS, core, type, id, job_id, file)
 
 
 @router.get("/electrostatics/latest")
-def latest_electrostatics(type: Literal["template", "job", "upload"] = Query(..., description="Tipo della sorgente"),
+def latest_electrostatics(type: Literal["template", "job", "upload"] = Query(..., description="Source type"),
                           id: Optional[str] = Query(None, max_length=200),
                           job_id: Optional[str] = Query(None, max_length=64),
                           file: Optional[str] = Query(None, max_length=500), core: Core = Depends(get_core)) -> dict:
-    """Calcolo elettrostatico completato più recente sulla struttura (null se non ce n'è uno) e quello in corso."""
+    """Most recent completed electrostatics computation on the structure (null if there is none) and the one in progress."""
     return _latest(ELECTROSTATICS, core, type, id, job_id, file)

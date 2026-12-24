@@ -29,7 +29,7 @@ MAX_RECORDS = 100_000
 FORMAT_LABELS = {
     "fasta": "FASTA", "pir": "PIR (MODELLER)", "clustal": "Clustal", "stockholm": "Stockholm", "msf": "MSF",
     "genbank": "GenBank", "embl": "EMBL", "swiss": "UniProt/SwissProt", "pdb": "PDB", "mmcif": "mmCIF",
-    "raw": "testo semplice",
+    "raw": "plain text",
 }
 EXTENSION_HINTS = {
     ".aln": "clustal", ".clustal": "clustal", ".clw": "clustal", ".sto": "stockholm", ".stk": "stockholm",
@@ -45,9 +45,9 @@ def decode(data: bytes) -> str:
             with gzip.GzipFile(fileobj=io.BytesIO(data)) as gz:
                 data = gz.read(MAX_UNCOMPRESSED + 1)
         except OSError as exc:
-            raise AppError(f"File compresso non leggibile: {exc}", code="invalid_file") from exc
+            raise AppError(f"The compressed file cannot be read: {exc}", code="invalid_file") from exc
         if len(data) > MAX_UNCOMPRESSED:
-            raise AppError("File troppo grande una volta decompresso.", code="invalid_file", status=413)
+            raise AppError("File too large once decompressed.", code="invalid_file", status=413)
     if data.startswith(b"\xef\xbb\xbf"):
         text = data[3:].decode("utf-8", errors="replace")
     elif data.startswith((b"\xff\xfe", b"\xfe\xff")):
@@ -58,14 +58,14 @@ def decode(data: bytes) -> str:
         except UnicodeDecodeError:
             text = data.decode("cp1252", errors="replace")
     if "\x00" in text:
-        raise AppError("Il file sembra binario (non è un file di testo con sequenze).", code="invalid_file")
+        raise AppError("The file seems to be binary (it is not a text file with sequences).", code="invalid_file")
     return text.replace("\r\n", "\n").replace("\r", "\n")
 
 
 def detect_format(text: str, filename: str = "") -> str:
     lines = [ln for ln in text.split("\n") if ln.strip()]
     if not lines:
-        raise AppError("Il file è vuoto.", code="invalid_file")
+        raise AppError("The file is empty.", code="invalid_file")
     first = lines[0].lstrip()
     upper = first.upper()
     if re.search(r"^>(P1|F1|DL|DC|RL|RC|N1|N3|XX);", text, re.MULTILINE):
@@ -122,7 +122,7 @@ def _biopython_alignment(text: str, fmt: str) -> list[sequences.SeqRecord]:
     try:
         alignments = list(AlignIO.parse(io.StringIO(text), fmt))
     except Exception as exc:  # Biopython solleva ValueError e altri errori di formato
-        raise AppError(f"File {FORMAT_LABELS[fmt]} non valido: {exc}", code="invalid_file") from exc
+        raise AppError(f"Invalid {FORMAT_LABELS[fmt]} file: {exc}", code="invalid_file") from exc
     return [sequences.SeqRecord(r.id, str(r.seq).upper(), r.description if r.description != r.id else "")
             for aln in alignments for r in aln]
 
@@ -133,7 +133,7 @@ def _biopython_records(text: str, fmt: str, warnings: list[str]) -> list[sequenc
     try:
         parsed = list(SeqIO.parse(io.StringIO(text), fmt))
     except Exception as exc:
-        raise AppError(f"File {FORMAT_LABELS[fmt]} non valido: {exc}", code="invalid_file") from exc
+        raise AppError(f"Invalid {FORMAT_LABELS[fmt]} file: {exc}", code="invalid_file") from exc
     out = []
     for rec in parsed:
         seq = str(rec.seq).upper()
@@ -147,8 +147,8 @@ def _biopython_records(text: str, fmt: str, warnings: list[str]) -> list[sequenc
                     product = (feat.qualifiers.get("product") or [""])[0]
                     translations.append(sequences.SeqRecord(label, feat.qualifiers["translation"][0].upper(), product))
         if translations:
-            warnings.append(f"{rec.name}: record nucleotidico, usate le {len(translations)} traduzioni proteiche "
-                            "delle CDS annotate.")
+            warnings.append(f"{rec.name}: nucleotide record, the {len(translations)} protein translations of the "
+                            "annotated CDS were used.")
             out.extend(translations)
         else:
             out.append(sequences.SeqRecord(rec.name or rec.id, seq, rec.description or ""))
@@ -159,14 +159,14 @@ def _structure_chains(data: bytes, filename: str, fmt: str) -> list[sequences.Se
     from . import structure
 
     suffix = ".cif" if fmt == "mmcif" else ".pdb"
-    stem = re.sub(r"[^A-Za-z0-9_-]", "_", Path(filename).stem)[:30] or "struttura"
+    stem = re.sub(r"[^A-Za-z0-9_-]", "_", Path(filename).stem)[:30] or "structure"
     fd, tmp = tempfile.mkstemp(suffix=suffix)
     try:
         with os.fdopen(fd, "wb") as fh:
             fh.write(data if not data[:2] == b"\x1f\x8b" else gzip.decompress(data))
         model = structure.first_model(structure.load_structure(Path(tmp), stem))
         return [sequences.SeqRecord(f"{stem}_{c['chain']}", c["sequence"],
-                                    f"catena {c['chain']}, residui {c['first']}–{c['last']}")
+                                    f"chain {c['chain']}, residues {c['first']}–{c['last']}")
                 for c in structure.chain_summaries(model)]
     finally:
         os.remove(tmp)
@@ -174,7 +174,7 @@ def _structure_chains(data: bytes, filename: str, fmt: str) -> list[sequences.Se
 
 def _raw(text: str, filename: str) -> list[sequences.SeqRecord]:
     """Testo semplice: una sequenza per blocco (separati da righe vuote); numeri e spazi ignorati."""
-    stem = re.sub(r"[^A-Za-z0-9_-]", "_", Path(filename).stem)[:40] or "sequenza"
+    stem = re.sub(r"[^A-Za-z0-9_-]", "_", Path(filename).stem)[:40] or "sequence"
     blocks = [b for b in re.split(r"\n\s*\n", text) if b.strip()]
     records = []
     for block in blocks:
@@ -187,7 +187,7 @@ def _raw(text: str, filename: str) -> list[sequences.SeqRecord]:
 def parse_records(data: bytes, filename: str = "") -> dict:
     """Sequenze (o righe di un allineamento) contenute nel file, con formato riconosciuto e avvisi."""
     if len(data) > MAX_BYTES:
-        raise AppError(f"File troppo grande: massimo {MAX_BYTES // (1024 * 1024)} MB.", code="invalid_file",
+        raise AppError(f"File too large: maximum {MAX_BYTES // (1024 * 1024)} MB.", code="invalid_file",
                        status=413)
     text = decode(data)
     fmt = detect_format(text, filename)
@@ -208,11 +208,11 @@ def parse_records(data: bytes, filename: str = "") -> dict:
     empty = [r for r in records if not r.sequence.replace("-", "").replace(".", "").replace("/", "")]
     records = [r for r in records if r not in empty]
     if empty:
-        warnings.append(f"{len(empty)} record senza sequenza ignorati.")
+        warnings.append(f"{len(empty)} records without a sequence ignored.")
     if not records:
-        raise AppError(f"Nessuna sequenza trovata nel file ({FORMAT_LABELS[fmt]}).", code="invalid_file")
+        raise AppError(f"No sequence found in the file ({FORMAT_LABELS[fmt]}).", code="invalid_file")
     if len(records) > MAX_RECORDS:
-        warnings.append(f"Il file contiene {len(records)} sequenze: lette le prime {MAX_RECORDS}.")
+        warnings.append(f"The file contains {len(records)} sequences: the first {MAX_RECORDS} were read.")
         records = records[:MAX_RECORDS]
     aligned = fmt in ("clustal", "stockholm", "msf") or any(set("-.") & set(r.sequence) for r in records)
     out = []
@@ -224,7 +224,7 @@ def parse_records(data: bytes, filename: str = "") -> dict:
         out.append({"name": r.name, "description": r.description, "sequence": ungapped,
                     "aligned": r.sequence if aligned else None, "length": len(ungapped)})
     if unusual:
-        warnings.append(f"{unusual} sequenze contengono caratteri non amminoacidici: verranno segnalati all'uso.")
+        warnings.append(f"{unusual} sequences contain non-amino acid characters: they will be flagged when used.")
     return {"format": fmt, "format_label": FORMAT_LABELS[fmt], "aligned": aligned, "records": out,
             "warnings": warnings, "filename": Path(filename).name}
 

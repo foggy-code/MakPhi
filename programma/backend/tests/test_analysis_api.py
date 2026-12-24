@@ -52,7 +52,7 @@ def test_registration_priority(client):
 def test_analysis_job_on_1ubq(client_with_ubq):
     job = _analysis(client_with_ubq, {"source": UBQ})
     res = job["result"]
-    assert job["kind"] == "analysis" and job["title"] == "Analisi strutturale · 1UBQ"
+    assert job["kind"] == "analysis" and job["title"] == "Structural analysis · 1UBQ"
     assert res["label"] == "1UBQ" and len(res["source_sha256"]) == 64
     assert {k: v for k, v in res["source"].items() if v is not None} == UBQ
     assert res["structure"]["residues"] == 76 and res["structure"]["chains"] == 1
@@ -60,13 +60,13 @@ def test_analysis_job_on_1ubq(client_with_ubq):
     assert s["salt_bridges"] == 3 and s["disulfides"] == 0 and s["hbonds_backbone"] == 45
     assert res["interfaces"]["pairs"] == [] and res["conservation"] is None
     log = client_with_ubq.get(f"/api/jobs/{job['id']}/log").json()["text"]
-    assert "Analisi strutturale in" in log and "3 ponti salini" in log
+    assert "Structural analysis in" in log and "3 salt bridges" in log
 
 
 def test_conservation_from_aligned_text(client_with_ubq):
     job = _analysis(client_with_ubq, {"source": UBQ, "msa": {"text": _fasta(_aligned_rows())}})
     cons = job["result"]["conservation"]
-    assert cons["source"] == "allineamento fornito" and cons["sequences"] == 12
+    assert cons["source"] == "provided alignment" and cons["sequences"] == 12
     by = {r["resnum"]: r for r in cons["residues"]}
     assert by["1"]["score"] == 1.0 and by["20"]["score"] < 0.1
     assert cons["chains"][0]["row"] == "s0"
@@ -77,10 +77,10 @@ def test_conservation_from_unaligned_sequences(client_with_ubq):
     text = _fasta([HUMAN_UB, YEAST_UB, HUMAN_UB[5:], YEAST_UB[:60]])
     job = _analysis(client_with_ubq, {"source": UBQ, "msa": {"text": text, "tool": "builtin"}})
     cons = job["result"]["conservation"]
-    assert cons["source"].startswith("allineamento multiplo calcolato") and cons["sequences"] == 4
+    assert cons["source"].startswith("computed multiple alignment") and cons["sequences"] == 4
     assert cons["chains"][0]["identity"] == 100.0 and cons["chains"][0]["mapped"] == 76
     log = client_with_ubq.get(f"/api/jobs/{job['id']}/log").json()["text"]
-    assert "allineamento multiplo di 4 sequenze" in log
+    assert "multiple alignment of 4 sequences" in log
 
 
 def test_conservation_with_selenocysteine(client_with_ubq):
@@ -94,7 +94,7 @@ def test_conservation_with_selenocysteine(client_with_ubq):
     text = _fasta([seleno, YEAST_UB, HUMAN_UB[5:], YEAST_UB[:60]])
     job = _analysis(c, {"source": UBQ, "msa": {"text": text, "tool": "builtin", "row": "s0"}})
     cons = job["result"]["conservation"]
-    assert cons["source"].startswith("allineamento multiplo calcolato") and cons["chains"][0]["row"] == "s0"
+    assert cons["source"].startswith("computed multiple alignment") and cons["chains"][0]["row"] == "s0"
     assert {r["resnum"]: r for r in cons["residues"]}["11"]["row_aa"] == "U"
 
 
@@ -110,7 +110,7 @@ def test_row_by_the_name_in_the_file(client_with_ubq):
         assert job["result"]["conservation"]["chains"][0]["row"] == "sp_P0CG47_UBB_HUMAN", row
     r = c.post("/api/analysis", json={"source": UBQ, "msa": {"text": text, "row": "sp|Q00000|NOPE"}})
     assert r.status_code == 400 and r.json()["error"]["code"] == "conservation_invalid"
-    assert "non è nell'allineamento" in r.json()["error"]["message"] and "sp_P0CG47_UBB_HUMAN" in \
+    assert "is not in the alignment" in r.json()["error"]["message"] and "sp_P0CG47_UBB_HUMAN" in \
         r.json()["error"]["message"]
     # sequenze non allineate: i nomi restano quelli dei record nell'allineamento multiplo
     unaligned = f">sp|P0CG47|UBB_HUMAN\n{HUMAN_UB}\n>yeast\n{YEAST_UB[:60]}\n"
@@ -175,7 +175,7 @@ def test_conservation_failure_fails_the_job(client_with_ubq):
     unrelated = "ACDEFGHIKLMNPQRSTVWY" * 4
     r = client_with_ubq.post("/api/analysis", json={"source": UBQ, "msa": {"text": _fasta([unrelated, unrelated])}})
     job = wait_job(client_with_ubq, r.json()["id"])
-    assert job["status"] == "failed" and "Nessuna catena" in job["error"]
+    assert job["status"] == "failed" and "No chain" in job["error"]
 
 
 def test_latest_by_source_and_fingerprint(client_with_ubq):
@@ -288,19 +288,19 @@ def test_quality_report_includes_interfaces(client_with_ubq):
     qjob = c.post("/api/quality", json={"source": {"type": "template", "id": tid}, **params}).json()
     assert wait_job(c, qjob["id"])["status"] == "completed"
     before = c.get(f"/api/jobs/{qjob['id']}/report").text
-    assert 'id="analisi"' not in before
+    assert 'id="analysis"' not in before
     _analysis(c, {"source": {"type": "template", "id": tid}})
     html = c.get(f"/api/jobs/{qjob['id']}/report").text
-    assert 'id="analisi"' in html and "Interfacce fra catene" in html and 'id="disolfuri"' not in html
-    assert 'id="interazioni"' in html and "<summary>Legami idrogeno (" in html
-    assert '<span class="tag err">bassa</span>' in html and "Krissinel" in html and "Janin" in html
+    assert 'id="analysis"' in html and "Interfaces between chains" in html and 'id="disulfides"' not in html
+    assert 'id="interactions"' in html and "<summary>Hydrogen bonds (" in html
+    assert '<span class="tag err">low</span>' in html and "Krissinel" in html and "Janin" in html
     assert "GLN A62" in html or "A62" in html
     ujob = c.post("/api/quality", json={"source": UBQ, **params}).json()
     assert wait_job(c, ujob["id"])["status"] == "completed"
-    assert 'id="analisi"' not in c.get(f"/api/jobs/{ujob['id']}/report").text
+    assert 'id="analysis"' not in c.get(f"/api/jobs/{ujob['id']}/report").text
     _analysis(c, {"source": UBQ})
     text = c.get(f"/api/jobs/{ujob['id']}/report").text
-    assert 'id="interazioni"' in text and 'id="interfacce"' not in text and 'id="disolfuri"' not in text
+    assert 'id="interactions"' in text and 'id="interfaces"' not in text and 'id="disulfides"' not in text
 
 
 def test_report_lookup_for_job_models(client_with_ubq):
@@ -335,15 +335,15 @@ def test_report_section_render_and_escape():
                 "interfaces": [{"chains": ["A", "B"], "area": 812.4, "buried": 1624.8, "apolar_fraction": 0.61,
                                 "counts": {"A": 20, "B": 21}, "interactions": {"hbonds": 7, "salt_bridges": 2},
                                 "residues": {"A": [{"chain": "A", "resnum": "5", "resname": "LEU"}], "B": []},
-                                "plausibility": {"level": "compatibile", "text": "ok", "limits": "limiti & note"}}]}}
+                                "plausibility": {"level": "compatible", "text": "ok", "limits": "limiti & note"}}]}}
     html = report.render(data)
-    assert 'id="analisi"' in html and "Ponti disolfuro" in html and "2,05" in html and "−87°" in html
+    assert 'id="analysis"' in html and "Disulfide bridges" in html and "2.05" in html and "−87°" in html
     assert "&lt;b&gt;X&lt;/b&gt;" in html and "<b>X</b>" not in html and "limiti &amp; note" in html
-    assert '<span class="tag ok">compatibile</span>' in html and "812" in html and "61%" in html
+    assert '<span class="tag ok">compatible</span>' in html and "812" in html and "61%" in html
     assert "Richardson" in html
     assert html.count("<section") == html.count("</section>")
-    assert 'id="analisi"' not in report.render({**data, "analysis": None})
-    assert 'id="analisi"' not in report.render({**data, "analysis": {"disulfides": [], "interfaces": []}})
+    assert 'id="analysis"' not in report.render({**data, "analysis": None})
+    assert 'id="analysis"' not in report.render({**data, "analysis": {"disulfides": [], "interfaces": []}})
 
 
 @pytest.mark.parametrize("field, value", [("chains", ["A"] * 65), ("msa", {"row": "x" * 201})])

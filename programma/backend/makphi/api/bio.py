@@ -15,7 +15,7 @@ from ..engines import remote
 from ..services.coverage import MAX_RANGES, MAX_TEMPLATES, CoverageService
 from .deps import get_core
 
-router = APIRouter(prefix="/api", tags=["Sequenze e banche dati"])
+router = APIRouter(prefix="/api", tags=["Sequences and databases"])
 
 # Testo massimo accettato per una sequenza o un PIR (spazi e intestazioni compresi): la lunghezza vera si controlla
 # sui residui (disorder.MAX_LENGTH); questo limite ferma solo i corpi enormi prima di ogni elaborazione.
@@ -35,7 +35,7 @@ class ConvertIn(BaseModel):
 
 @router.post("/sequences/analyze")
 def analyze_sequence(body: SequenceText) -> dict:
-    """Validazione, proprietà fisico-chimiche e predizione euristica della struttura secondaria."""
+    """Validation, physicochemical properties and heuristic prediction of the secondary structure."""
     seq, kind = sequences.validate_sequence(body.sequence, body.kind if body.kind in ("protein", "nucleic", "auto")
                                             else "protein")
     out = {"sequence": seq, "kind": kind, "length": len(seq)}
@@ -51,8 +51,8 @@ class DisorderIn(BaseModel):
 
 @router.post("/bio/disorder")
 def predict_disorder(body: DisorderIn, core: Core = Depends(get_core)) -> dict:
-    """Disordine per residuo (FoldIndex), regioni disordinate lunghe e regioni a bassa complessità (SEG) dalla sola
-    sequenza proteica (al massimo i residui dell'impostazione `max_sequence_length`). Nessun servizio remoto."""
+    """Disorder per residue (FoldIndex), long disordered regions and low-complexity regions (SEG) from the protein
+    sequence alone (at most the residues of the `max_sequence_length` setting). No remote service."""
     return disorder.predict(body.sequence, max_length=core.settings.get().max_sequence_length)
 
 
@@ -80,9 +80,9 @@ class CoverageIn(BaseModel):
 
 @router.post("/bio/coverage")
 def coverage_check(body: CoverageIn, core: Core = Depends(get_core)) -> dict:
-    """Avvisi prima di modellare: regioni disordinate lunghe fuori dalla copertura dei template, domini (InterPro, solo
-    con l'accessione UniProt) non coperti o coperti in parte, con un suggerimento. La copertura viene dai template della
-    libreria (`templates`, insieme), da un PIR (`alignment`) o da intervalli del bersaglio (`ranges`, uno per uno)."""
+    """Warnings before modeling: long disordered regions outside the coverage of the templates, domains (InterPro, only
+    with the UniProt accession) not covered or partly covered, with a suggestion. The coverage comes from the library
+    templates (`templates`, together), from a PIR (`alignment`) or from ranges of the target (`ranges`, one by one)."""
     return CoverageService(core.library).check(
         sequence=body.sequence, accession=body.accession, templates=[t.model_dump() for t in body.templates],
         alignment=body.alignment, ranges=[r.model_dump() for r in body.ranges], plddt_min=body.plddt_min,
@@ -97,7 +97,7 @@ def parse_fasta(body: SequenceText) -> list[dict]:
 @router.post("/alignments/convert", response_class=PlainTextResponse)
 def convert_alignment(body: ConvertIn) -> str:
     if len(body.ids) != len(body.aligned) or not body.ids:
-        raise AppError("Identificativi e sequenze allineate non corrispondono.", code="alignment_count_mismatch")
+        raise AppError("Identifiers and aligned sequences do not match.", code="alignment_count_mismatch")
     if body.format == "fasta":
         return sequences.format_fasta(body.ids, body.aligned)
     if body.format == "clustal":
@@ -106,7 +106,7 @@ def convert_alignment(body: ConvertIn) -> str:
         entries = [sequences.target_entry(sequences.sanitize_code(i, f"seq{n}"), s.replace(".", "-"))
                    for n, (i, s) in enumerate(zip(body.ids, body.aligned))]
         return sequences.format_pir(entries)
-    raise AppError(f"Formato non supportato: {body.format}", code="unsupported_format")
+    raise AppError(f"Unsupported format: {body.format}", code="unsupported_format")
 
 
 class PirIn(BaseModel):
@@ -125,9 +125,9 @@ class PirSecondaryIn(BaseModel):
 
 @router.post("/pir/secondary")
 def pir_secondary_structure(body: PirSecondaryIn, core: Core = Depends(get_core)) -> dict:
-    """Struttura secondaria per residuo di ogni voce del PIR: DSSP sul file dei template della libreria (abbinati ai
-    template del documento per codice o posizione, o dal codice stesso), predizione GOR per il bersaglio. Un carattere
-    per lettera della voce: l'editor lo riporta sulle colonne, qualunque sia la posizione dei gap."""
+    """Secondary structure per residue of each PIR entry: DSSP on the file of the library templates (matched to the
+    templates of the document by code or position, or from the code itself), GOR prediction for the target. One
+    character per letter of the entry: the editor places it on the columns, whatever the position of the gaps."""
 
     def resolve(template_id: str):
         try:
@@ -160,5 +160,5 @@ class IdsIn(BaseModel):
 @router.post("/rcsb/metadata")
 def rcsb_metadata(body: IdsIn) -> dict:
     if len(body.ids) > 200:
-        raise AppError("Massimo 200 codici PDB per richiesta.", code="too_many_pdb_ids")
+        raise AppError("Maximum 200 PDB codes per request.", code="too_many_pdb_ids")
     return remote.rcsb_metadata(body.ids)

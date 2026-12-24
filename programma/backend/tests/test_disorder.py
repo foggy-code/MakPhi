@@ -230,12 +230,12 @@ def test_coverage_assessment_for_alpha_synuclein():
     [w] = out["warnings"]
     assert w["kind"] == "disorder_uncovered" and (w["start"], w["end"]) == (98, 140) and "98–140" in w["text"]
     assert out["coverage"] == pytest.approx(67.9) and out["covered"] == [[1, 95]]
-    assert "escludere dal bersaglio i tratti disordinati non coperti (98–140)" in out["suggestion"]
+    assert "excluding the uncovered disordered segments (98–140)" in out["suggestion"]
     # copertura completa: la regione è coperta, solo un'informazione
     full = disorder.coverage_assessment(140, p["regions"], [], range(1, 141))
     assert [w["kind"] for w in full["warnings"]] == ["disorder_covered"] and full["suggestion"] is None
     # il testo non dà per certo il disordine: anche la predizione può essere sbagliata (falsi positivi come 3IU0)
-    assert "la predizione è sbagliata" in full["warnings"][0]["text"]
+    assert "the prediction may be wrong" in full["warnings"][0]["text"]
     # metà della regione scoperta (43 residui, 22 fuori) basta per l'avviso
     half = disorder.coverage_assessment(140, p["regions"], [], range(1, 119))
     assert half["warnings"][0]["kind"] == "disorder_uncovered" and "119–140" in half["warnings"][0]["text"]
@@ -247,11 +247,11 @@ def test_coverage_assessment_for_domains():
     status = {d["start"]: (d["status"], d["covered_pct"]) for d in out["domains"]}
     assert status == {1: ("covered", 100.0), 80: ("uncovered", 0.0)}
     assert [w["kind"] for w in out["warnings"]] == ["domain_uncovered"]
-    assert out["suggestion"].startswith("Modella per domini")
+    assert out["suggestion"].startswith("Model by domains")
     partial = disorder.coverage_assessment(121, [], domains, range(1, 100))  # 80–99: 20 su 42 = 47,6%
-    assert [w["kind"] for w in partial["warnings"]] == ["domain_partial"] and "47,6%" in partial["warnings"][0]["text"]
+    assert [w["kind"] for w in partial["warnings"]] == ["domain_partial"] and "47.6%" in partial["warnings"][0]["text"]
     one = disorder.coverage_assessment(76, [], domains[:1], range(1, 30))  # un solo dominio, coperto a metà
-    assert one["suggestion"].startswith("Cerca un template che copra il dominio")
+    assert one["suggestion"].startswith("Look for a template that covers the domain")
     ok = disorder.coverage_assessment(121, [], domains, range(1, 122))
     assert ok["warnings"] == [] and ok["suggestion"] is None and ok["coverage"] == 100.0
 
@@ -268,7 +268,7 @@ def test_local_pairs_and_pir_coverage():
     assert sets[0]["label"] == "1UBQ_A" and sets[0]["covered_positions"] == set(range(1, 77))
     two = sequences.format_pir([sequences.template_entry("1UBQ_A", HUMAN_UB + "/" + HUMAN_UB, "1", "A", "76", "B"),
                                 sequences.target_entry("t", HUMAN_UB + "/" + HUMAN_UB)])
-    assert pir_coverage(two)[2].startswith("Bersaglio con più catene")
+    assert pir_coverage(two)[2].startswith("Target with several chains")
 
 
 # ---------------------------------------------------------------------------------------------- consenso
@@ -290,11 +290,11 @@ def test_consensus_marks_disordered_regions_as_expected_unreliable():
     assert dis["informative"] and [(r["start"], r["end"], r["chain"]) for r in dis["regions"]] == [("98", "140", "A")]
     assert dis["flagged"] == 43 and dis["fraction"] == pytest.approx(43 / 140, abs=1e-4)
     assert sum(dis["flags"]) == 43 and dis["flags"][97] and not dis["flags"][96] and len(dis["scores"]) == 140
-    assert "98-140 (catena A)" in dis["text"] and "non abbassa il punteggio" in dis["text"]
+    assert "98-140 (chain A)" in dis["text"] and "does not lower the score" in dis["text"]
     by_start = {r["start"]: r for r in c["regions"]}
     assert set(by_start) == {"20", "110"}
     assert by_start["110"]["expected"] and by_start["110"]["disorder_overlap"] == 5
-    assert "in una regione disordinata predetta (attesa poco affidabile)" in by_start["110"]["text"]
+    assert "in a predicted disordered region (expected to be unreliable)" in by_start["110"]["text"]
     assert not by_start["20"]["expected"] and by_start["20"]["disorder_overlap"] == 0
     assert "disordinata" not in by_start["20"]["text"]
     assert c["thresholds"]["disorder_min_region"] == 30 and c["thresholds"]["disorder_window"] == 51
@@ -337,7 +337,7 @@ def test_consensus_disorder_on_real_structures():
     rep = quality.analyze(DATA / "1UBQ.pdb", None, with_dope=False)
     dis = rep["consensus"]["disorder"]
     assert dis["regions"] == [] and dis["flagged"] == 0 and len(dis["scores"]) == 76
-    assert "Nessuna regione disordinata lunga" in dis["text"]
+    assert "No long disordered region" in dis["text"]
     dimer = quality.analyze(DATA / "ubq_dimer.pdb", None, with_dope=False)
     ddis = dimer["consensus"]["disorder"]
     assert len(ddis["scores"]) == len(dimer["residues"]) == 152 and ddis["regions"] == []
@@ -364,8 +364,8 @@ def test_report_draws_the_disorder_track_next_to_the_profiles():
     svg = next(s for s in svgs(text) if s.get("aria-label") == report.DISORDER_TITLE)
     assert not [r for r in svg.iter(f"{NS}rect") if r.get("class") == "shade"]  # ubiquitina: nessuna regione
     assert not [c for c in svg.iter(f"{NS}circle") if c.get("class") == "flag"]  # i singoli residui non si segnano
-    assert "Prilusky J." in text and "Uversky V.N." in text and "Disordine predetto" in text
-    assert "attesi poco affidabili" not in text  # nessuna nota senza regioni
+    assert "Prilusky J." in text and "Uversky V.N." in text and "Predicted disorder" in text
+    assert "%), expected to be unreliable" not in text  # nessuna nota senza regioni
 
 
 def test_report_explains_disordered_regions():
@@ -376,9 +376,9 @@ def test_report_explains_disordered_regions():
     text = report.render(data)
     svg = next(s for s in svgs(text) if s.get("aria-label") == report.DISORDER_TITLE)
     [shade] = [r for r in svg.iter(f"{NS}rect") if r.get("class") == "shade"]
-    assert shade.find(f"{NS}title").text == "regione disordinata predetta 20-76 (catena A)"
-    assert "Disordine predetto dalla sequenza" in text and "20-76 (catena A)" in text
-    assert "sfondo rosa" in text
+    assert shade.find(f"{NS}title").text == "predicted disordered region 20-76 (chain A)"
+    assert "Predicted disorder from the sequence" in text and "20-76 (chain A)" in text
+    assert "pink background" in text
     ET.fromstring(svgs_text(text, report.DISORDER_TITLE))  # ben formato
 
 
@@ -457,7 +457,7 @@ def test_coverage_with_a_library_template_and_no_accession(client_with_ubq, ebi)
     assert r.status_code == 200, r.text
     out = r.json()
     assert out["length"] == 166 and out["domains"] == [] and out["domains_info"]["available"] is False
-    assert "Nessuna accessione UniProt" in out["domains_info"]["note"]
+    assert "No UniProt accession" in out["domains_info"]["note"]
     assert ebi.calls == []  # senza accessione nessun dominio e nessuna richiesta remota
     [t] = out["templates"]
     assert t["label"] == "1UBQ:A" and t["covered"] == [[1, 76]] and t["coverage"] == pytest.approx(45.8)
@@ -468,7 +468,7 @@ def test_coverage_with_a_library_template_and_no_accession(client_with_ubq, ebi)
     w = next(w for w in out["combined"]["warnings"] if w["kind"] == "disorder_uncovered")
     assert "77–166" in w["text"]
     # il suggerimento nomina solo il tratto scoperto, non la parte della regione coperta dal template
-    assert "non coperti (77–166)" in out["combined"]["suggestion"]
+    assert "uncovered disordered segments (77–166)" in out["combined"]["suggestion"]
 
 
 def test_coverage_with_interpro_domains(client_with_ubq, ebi):
@@ -482,7 +482,7 @@ def test_coverage_with_interpro_domains(client_with_ubq, ebi):
     combined = out["combined"]
     assert {d["start"]: d["status"] for d in combined["domains"]} == {1: "covered", 80: "uncovered"}
     assert "domain_uncovered" in [w["kind"] for w in combined["warnings"]]
-    assert combined["suggestion"].startswith("Modella per domini")
+    assert combined["suggestion"].startswith("Model by domains")
     # seconda richiesta: UniProt e InterPro dalla cache
     calls = len(ebi.calls)
     client_with_ubq.post("/api/bio/coverage", json={"sequence": target, "accession": "P0CG48"})
@@ -495,20 +495,20 @@ def test_coverage_domains_on_a_fragment_or_a_different_sequence(client, ebi):
                                "locations": [{"start": 4, "end": 79}]}]
     out = client.post("/api/bio/coverage", json={"sequence": HUMAN_UB, "accession": "P0CG48"}).json()
     assert [(d["start"], d["end"]) for d in out["domains"]] == [(1, 76)]
-    assert out["domains_info"]["note"] == "Bersaglio = residui 4–79 di UniProt P0CG48."
+    assert out["domains_info"]["note"] == "Target = residues 4–79 of UniProt P0CG48."
     assert out["templates"] == [] and out["combined"] is None
     other = client.post("/api/bio/coverage", json={"sequence": SNCA, "accession": "P0CG48"}).json()
-    assert other["domains"] == [] and "non coincide" in other["domains_info"]["note"]
+    assert other["domains"] == [] and "matches neither" in other["domains_info"]["note"]
 
 
 def test_coverage_with_unavailable_services_or_bad_accession(client, ebi):
     ebi.fail = True
     out = client.post("/api/bio/coverage", json={"sequence": HUMAN_UB, "accession": "P0CG48"})
     assert out.status_code == 200
-    assert out.json()["domains"] == [] and out.json()["domains_info"]["note"].startswith("Domini non disponibili")
+    assert out.json()["domains"] == [] and out.json()["domains_info"]["note"].startswith("Domains not available")
     ebi.fail = False
     missing = client.post("/api/bio/coverage", json={"sequence": HUMAN_UB, "accession": "Q9Z999"}).json()
-    assert "non conosce" in missing["domains_info"]["note"]
+    assert "does not know" in missing["domains_info"]["note"]
     bad = client.post("/api/bio/coverage", json={"sequence": HUMAN_UB, "accession": "non-valida"})
     assert bad.status_code == 400 and bad.json()["error"]["code"] == "invalid_accession"
 
@@ -541,7 +541,7 @@ def test_coverage_template_errors_do_not_hide_the_others(client_with_ubq, ebi):
     out = client_with_ubq.post("/api/bio/coverage", json={"sequence": HUMAN_UB, "templates": [
         {"id": "9ZZZ", "chains": ["A"]}, {"id": "1UBQ", "chains": ["Q"]}, {"id": "1UBQ", "chains": []}]}).json()
     errors = [t.get("error") for t in out["templates"]]
-    assert "non presente" in errors[0] and "non ha la catena Q" in errors[1] and errors[2] is None
+    assert "not in the library" in errors[0] and "does not have the chain Q" in errors[1] and errors[2] is None
     assert out["templates"][2]["label"] == "1UBQ:A"  # senza catene: la prima
     assert out["combined"]["label"] == "1UBQ:A" and out["combined"]["coverage"] == 100.0
 

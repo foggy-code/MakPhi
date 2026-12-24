@@ -33,7 +33,7 @@ from . import structure
 
 # (nome, limite inferiore compreso), dalla fascia più alta
 BANDS = (("very_high", 90.0), ("confident", 70.0), ("low", 50.0), ("very_low", float("-inf")))
-BAND_LABELS = {"very_high": "molto alta", "confident": "confidente", "low": "bassa", "very_low": "molto bassa"}
+BAND_LABELS = {"very_high": "very high", "confident": "confident", "low": "low", "very_low": "very low"}
 DEFAULT_THRESHOLD = 70.0
 # Minimo di residui di un template dopo il ritaglio: circa la dimensione dei più piccoli domini che si ripiegano da
 # soli (headpiece della villina HP35, 35 aa, McKnight et al. 1997; dominio WW, ~35 aa, Macias et al. 1996; zinc
@@ -281,7 +281,7 @@ def predicted_source(predictor_name: Optional[str], name: str = "") -> Optional[
 def predicted_text(predictor_name: Optional[str], name: str = "") -> str:
     """"modello predetto (AlphaFold DB)", "modello predetto (ESMFold)" o "modello predetto"."""
     source = predicted_source(predictor_name, name)
-    return f"modello predetto ({source})" if source else "modello predetto"
+    return f"predicted model ({source})" if source else "predicted model"
 
 
 def predictor_tag(predictor_name: Optional[str], name: str = "") -> str:

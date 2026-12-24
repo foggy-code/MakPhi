@@ -60,15 +60,15 @@ MIN_CONFIDENT_RESIDUES = plddt.MIN_TRIMMED_RESIDUES  # 30
 REGION_MIN_RESIDUES = 3  # come domain/consensus.REGION_MIN_RESIDUES
 REGION_MAX_GAP = 1  # come domain/consensus.REGION_MAX_GAP
 
-STATUS_TONE = {"concordano": "ok", "divergenze locali": "warn", "ripiegamento diverso": "err",
-               "non conclusivo": "info"}
-CONFIDENCE_LABEL = {"sicura": "la predizione è sicura", "incerta": "anche la predizione è incerta",
-                    "molto incerta": "anche la predizione è molto incerta"}
-LIMITS = ("Una predizione non è una misura sperimentale: ESMFold è meno accurato di AlphaFold sulle proteine con poche "
-          "sequenze omologhe (Lin et al. 2023) e può sbagliare anche con pLDDT alto; un template sperimentale vicino "
-          "(alta identità) è di solito più affidabile della predizione. Il confronto riguarda una catena (le interfacce "
-          "di un complesso non si valutano) e una sola conformazione: movimenti di dominio e stati legati diversi dal "
-          "template danno divergenze che non sono errori.")
+STATUS_TONE = {"agree": "ok", "local divergences": "warn", "different fold": "err",
+               "inconclusive": "info"}
+CONFIDENCE_LABEL = {"confident": "the prediction is confident", "uncertain": "the prediction is also uncertain",
+                    "very uncertain": "the prediction is also very uncertain"}
+LIMITS = ("A prediction is not an experimental measurement: ESMFold is less accurate than AlphaFold on proteins with "
+          "few homologous sequences (Lin et al. 2023) and can be wrong even with a high pLDDT; a close experimental "
+          "template (high identity) is usually more reliable than the prediction. The comparison covers one chain (the "
+          "interfaces of a complex are not assessed) and a single conformation: domain movements and bound states "
+          "different from the template give divergences that are not errors.")
 
 _RESNUM = re.compile(r"^-?\d+")
 
@@ -77,11 +77,11 @@ _RESNUM = re.compile(r"^-?\d+")
 def _num(value: Optional[float], digits: int = 2) -> str:
     if value is None:
         return "—"
-    return f"{value:.{digits}f}".replace(".", ",").replace("-", "−")
+    return f"{value:.{digits}f}".replace("-", "−")
 
 
 def _join(items: list[str]) -> str:
-    return items[0] if len(items) == 1 else ", ".join(items[:-1]) + " e " + items[-1]
+    return items[0] if len(items) == 1 else ", ".join(items[:-1]) + " and " + items[-1]
 
 
 def _resnum_int(resnum: object) -> Optional[int]:
@@ -107,8 +107,8 @@ def confidence(plddt_mean: Optional[float]) -> Optional[str]:
     if plddt_mean is None:
         return None
     if plddt_mean >= PLDDT_CONFIDENT:
-        return "sicura"
-    return "incerta" if plddt_mean >= PLDDT_VERY_LOW else "molto incerta"
+        return "confident"
+    return "uncertain" if plddt_mean >= PLDDT_VERY_LOW else "very uncertain"
 
 
 # ---------------------------------------------------------------------------------------------- sequenza dalla struttura
@@ -189,21 +189,22 @@ def chain_sequence(chain, seqres: Optional[str] = None, max_length: Optional[int
     usable = bool(full) and set(full) <= STANDARD and _segments_in_order(segments, full)
     if usable and (max_length is None or len(full) <= max_length):
         return {**out, "sequence": full, "origin": "seqres"}
-    where = "; ".join(f"fra {g['after']} e {g['before']}" + (f", {g['missing']} residui mancanti" if g["missing"] else "")
+    where = "; ".join(f"between {g['after']} and {g['before']}" + (f", {g['missing']} missing "
+                                                             "residues" if g["missing"] else "")
                       for g in gaps[:6]) + ("…" if len(gaps) > 6 else "")
     why = ("" if not full else
-           f" La sequenza completa del file (SEQRES) ha {len(full)} residui, oltre il limite di {max_length}."
-           if usable else " La sequenza completa del file (SEQRES) non corrisponde ai residui della catena.")
+           f" The complete sequence in the file (SEQRES) has {len(full)} residues, over the limit of {max_length}."
+           if usable else " The complete sequence in the file (SEQRES) does not match the residues of the chain.")
     junctions: list[tuple[str, str]] = []
     for k in cuts:
         for r, _letter in residues[max(0, k - JUNCTION_WINDOW):k + JUNCTION_WINDOW]:
             key = (chain.id, structure._resid(r))
             if key not in junctions:
                 junctions.append(key)
-    warning = (f"La catena {name} è interrotta ({where}): la sequenza ricavata dalla struttura salta i residui mancanti "
-               f"e unisce i tratti, quindi la predizione è di una proteina che non esiste vicino alle giunzioni.{why} "
-               f"Indica la sequenza completa della catena (SEQRES o UniProt) nel campo Sequenza; i residui entro "
-               f"{JUNCTION_WINDOW} posizioni dalle giunzioni non contano come divergenze.")
+    warning = (f"Chain {name} is broken ({where}): the sequence derived from the structure skips the missing residues "
+               "and joins the segments, so the prediction is of a protein that does not exist near the "
+               f"junctions.{why} Specify the complete sequence of the chain (SEQRES or UniProt) in the Sequence field; "
+               f"the residues within {JUNCTION_WINDOW} positions of the junctions do not count as divergences.")
     return {**out, "junctions": junctions, "warning": warning}
 
 
@@ -214,14 +215,14 @@ def plddt_scale(values: Iterable[float]) -> tuple[float, str]:
     ValueError se i valori non sono un pLDDT (negativi, oltre 100, non finiti, tutti nulli)."""
     vals = list(values)
     if not vals:
-        raise ValueError("nessun valore di pLDDT nella colonna B-factor")
+        raise ValueError("no pLDDT values in the B-factor column")
     if any(not math.isfinite(v) for v in vals):
-        raise ValueError("valori non numerici nella colonna B-factor")
+        raise ValueError("non-numeric values in the B-factor column")
     low, high = min(vals), max(vals)
     if low < 0 or high > 100:
-        raise ValueError(f"valori della colonna B-factor fuori dalla scala del pLDDT ({low:g}–{high:g})")
+        raise ValueError(f"B-factor column values outside the pLDDT scale ({low:g}–{high:g})")
     if high <= 0:
-        raise ValueError("colonna B-factor tutta a zero: il file non contiene il pLDDT")
+        raise ValueError("B-factor column all zeros: the file does not contain the pLDDT")
     return (100.0, "0-1") if high <= plddt.UNIT_SCALE_MAX else (1.0, "0-100")
 
 
@@ -236,7 +237,7 @@ def normalize_pdb(text: str, sequence: str, *, predictor: str = "esmfold", name:
     lines = (text or "").splitlines()
     atoms = [n for n, ln in enumerate(lines) if ln.startswith(("ATOM  ", "HETATM"))]
     if not atoms:
-        raise ValueError("nessuna coordinata atomica nella risposta")
+        raise ValueError("no atomic coordinates in the response")
     values, ca, chains = [], [], []
     for n in atoms:
         ln = lines[n]
@@ -245,7 +246,7 @@ def normalize_pdb(text: str, sequence: str, *, predictor: str = "esmfold", name:
             for start in (30, 38, 46):  # x, y, z
                 float(ln[start:start + 8])
         except ValueError:
-            raise ValueError(f"riga di coordinate non leggibile: {ln[:30].strip()}") from None
+            raise ValueError(f"coordinate line cannot be read: {ln[:30].strip()}") from None
         if ln.startswith("ATOM  ") and ln[12:16].strip() == "CA":
             ca.append((ln[21], ln[22:27].strip(), structure.three_to_one(ln[17:20]), len(values) - 1))
             if ln[21] not in chains:
@@ -254,7 +255,7 @@ def normalize_pdb(text: str, sequence: str, *, predictor: str = "esmfold", name:
     letters = "".join(c[2] for c in ca)
     wanted = (sequence or "").strip().upper()
     if wanted and letters != wanted:
-        raise ValueError(f"la predizione ha {len(letters)} residui ({letters[:12]}…), la sequenza inviata "
+        raise ValueError(f"the prediction has {len(letters)} residues ({letters[:12]}…), the submitted sequence "
                          f"{len(wanted)} ({wanted[:12]}…)")
     out = list(lines)
     for n in atoms:
@@ -299,7 +300,7 @@ def _regions(rows: list[dict]) -> list[list[int]]:
 
 
 def _span(chain: str, first: str, last: str) -> str:
-    return f"{first if first == last else f'{first}-{last}'} (catena {chain})"
+    return f"{first if first == last else f'{first}-{last}'} (chain {chain})"
 
 
 def assess(comparison: dict, plddt_map: dict, *, predictor: str = "esmfold",
@@ -334,14 +335,14 @@ def assess(comparison: dict, plddt_map: dict, *, predictor: str = "esmfold",
     notes = []
     unpaired = (int(lengths[0]) - len(rows)) if lengths and isinstance(lengths[0], (int, float)) else 0
     if unpaired > 0:
-        notes.append(f"{unpaired} residui del modello senza un corrispondente nella predizione: non confrontati.")
+        notes.append(f"{unpaired} residues of the model without a counterpart in the prediction: not compared.")
     if consensus_regions is None:
-        notes.append("Regioni problematiche del consenso non disponibili (analisi di qualità non calcolata): le "
-                     "divergenze non sono incrociate con il consenso.")
+        notes.append("Problem regions of the consensus not available (quality analysis not computed): the divergences "
+                     "are not cross-checked with the consensus.")
     skipped = sum(1 for r in rows if r["junction"])
     if skipped:
-        notes.append(f"{skipped} residui vicini alle giunzioni della sequenza inviata (catena interrotta, residui "
-                     "mancanti saltati): non contano come divergenze, il confronto lì non è informativo.")
+        notes.append(f"{skipped} residues near the junctions of the submitted sequence (broken chain, missing residues "
+                     "skipped): they do not count as divergences, the comparison there is not informative.")
     regions = []
     for g in _regions(rows):
         chunk = rows[g[0]:g[-1] + 1]
@@ -353,48 +354,49 @@ def assess(comparison: dict, plddt_map: dict, *, predictor: str = "esmfold",
                     if str(c.get("chain")) == chain and resnums & {str(x) for x in c.get("resnums") or []}]
         where = _span(chain, first, last)
         if level is None:
-            where += " (pLDDT della predizione non disponibile)"
+            where += " (pLDDT of the prediction not available)"
         else:
-            where += f", dove {CONFIDENCE_LABEL[level]} (pLDDT medio {_num(r_plddt, 0)})"
+            where += f", where {CONFIDENCE_LABEL[level]} (mean pLDDT {_num(r_plddt, 0)})"
         if overlaps:
-            where += ", segnalata anche dal consenso (" + "; ".join(str(c.get("text")) for c in overlaps) + ")"
-        text = f"divergono in {where}" + (": controlla l'allineamento e il template in questa regione"
-                                          if level == "sicura" else
-                                          ": regione flessibile o poco determinata, il confronto lì non è informativo")
+            where += ", also flagged by the consensus (" + "; ".join(str(c.get("text")) for c in overlaps) + ")"
+        text = f"they diverge in {where}" + (": check the alignment and the template in this region"
+                                          if level == "confident" else
+                                          ": flexible or poorly determined region, the comparison there is not "
+                                          "informative")
         regions.append({"chain": chain, "start": first, "end": last, "start_index": g[0], "end_index": g[-1],
                         "length": len(chunk), "divergent": len(g),
                         "lddt_mean": _round(_mean(r["lddt"] for r in chunk), 3),
                         "plddt_mean": _round(r_plddt, 1), "confidence": level,
                         "consensus": [str(c.get("text")) for c in overlaps], "where": where, "text": text,
-                        "tone": "warn" if level == "sicura" else "info"})
-    sure = [r for r in regions if r["confidence"] == "sicura"]
-    unsure = [r for r in regions if r["confidence"] != "sicura"]
+                        "tone": "warn" if level == "confident" else "info"})
+    sure = [r for r in regions if r["confidence"] == "confident"]
+    unsure = [r for r in regions if r["confidence"] != "confident"]
     tm_text = f"TM-score {_num(tm, 2)}"
     lddt_text = f"lDDT {_num(comparison.get('lddt'), 2)}"
     if len(confident_rows) < needed:
-        status = "non conclusivo"
-        summary = (f"Confronto non conclusivo: la predizione {label} è sicura (pLDDT ≥ {PLDDT_CONFIDENT:g}) solo su "
-                   f"{len(confident_rows)} residui su {len(rows)} (pLDDT medio {_num(plddt_mean, 0)}), quindi non dice "
-                   f"nulla sul ripiegamento del modello ({tm_text}, {lddt_text}).")
+        status = "inconclusive"
+        summary = (f"Inconclusive comparison: the {label} prediction is confident (pLDDT ≥ {PLDDT_CONFIDENT:g}) for "
+                   f"only {len(confident_rows)} residues out of {len(rows)} (mean pLDDT {_num(plddt_mean, 0)}), so it "
+                   f"says nothing about the fold of the model ({tm_text}, {lddt_text}).")
     elif tm is None or tm < TM_SAME_FOLD:
-        status = "ripiegamento diverso"
-        summary = (f"Le due strutture hanno ripiegamenti diversi ({tm_text}, sotto {_num(TM_SAME_FOLD, 1)}) e la "
-                   f"predizione {label} è sicura su {len(confident_rows)} residui su {len(rows)} (pLDDT medio "
-                   f"{_num(plddt_mean, 0)}): controlla la scelta del template e l'allineamento.")
+        status = "different fold"
+        summary = (f"The two structures have different folds ({tm_text}, below {_num(TM_SAME_FOLD, 1)}) and the "
+                   f"{label} prediction is confident for {len(confident_rows)} residues out of {len(rows)} (mean pLDDT "
+                   f"{_num(plddt_mean, 0)}): check the choice of the template and the alignment.")
     elif sure:
-        status = "divergenze locali"
-        summary = (f"Stesso ripiegamento ({tm_text}, {lddt_text}), ma le due strutture divergono in "
-                   + _join([r["where"] for r in sure]) + ": controlla l'allineamento e il template "
-                   + ("in questa regione." if len(sure) == 1 else "in queste regioni."))
+        status = "local divergences"
+        summary = (f"Same fold ({tm_text}, {lddt_text}), but the two structures diverge in "
+                   + _join([r["where"] for r in sure]) + ": check the alignment and the template "
+                   + ("in this region." if len(sure) == 1 else "in these regions."))
         if unsure:
-            summary += (" Divergono anche in " + _join([r["where"] for r in unsure])
-                        + ", dove il confronto non è informativo.")
+            summary += (" They also diverge in " + _join([r["where"] for r in unsure])
+                        + ", where the comparison is not informative.")
     else:
-        status = "concordano"
-        summary = f"Le due strutture concordano: {tm_text} (stesso ripiegamento), {lddt_text}"
-        summary += ("; divergono solo in " + _join([r["where"] for r in unsure]) + ": "
-                    + ("regione flessibile o poco determinata" if len(unsure) == 1
-                       else "regioni flessibili o poco determinate") + ", il confronto lì non è informativo."
+        status = "agree"
+        summary = f"The two structures agree: {tm_text} (same fold), {lddt_text}"
+        summary += ("; they diverge only in " + _join([r["where"] for r in unsure]) + ": "
+                    + ("flexible or poorly determined region" if len(unsure) == 1
+                       else "flexible or poorly determined regions") + ", the comparison there is not informative."
                     if unsure else ".")
     return {
         "version": VERSION, "predictor": predictor, "label": label, "status": status, "tone": STATUS_TONE[status],

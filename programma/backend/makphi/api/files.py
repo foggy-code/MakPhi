@@ -16,13 +16,13 @@ from ..domain import fileformats, structure
 from ..services.templates import EXTENSIONS
 from .deps import get_core, read_upload
 
-router = APIRouter(prefix="/api/files", tags=["Caricamento da file"])
+router = APIRouter(prefix="/api/files", tags=["File upload"])
 
 
 @router.post("/sequences")
 async def parse_sequence_file(file: UploadFile = File(...)) -> dict:
-    """Legge sequenze o allineamenti (FASTA, PIR, Clustal, Stockholm, MSF, GenBank, EMBL, UniProt, PDB, mmCIF,
-    testo semplice; anche compressi con gzip). Non salva nulla: restituisce i record riconosciuti."""
+    """Reads sequences or alignments (FASTA, PIR, Clustal, Stockholm, MSF, GenBank, EMBL, UniProt, PDB, mmCIF,
+    plain text; also gzip-compressed). It saves nothing: it returns the recognized records."""
     data = await read_upload(file, limit=fileformats.MAX_BYTES)
     # decompressione e riconoscimento del formato in un thread: il loop resta libero per le altre richieste
     return await anyio.to_thread.run_sync(fileformats.parse_records, data, file.filename or "")
@@ -32,8 +32,8 @@ def store_structure(core: Core, filename: str, data: bytes) -> dict:
     """Salva una struttura tra i file caricati (dopo averla validata) e la restituisce come sorgente."""
     suffix = Path(filename or "").suffix.lower()
     if suffix not in EXTENSIONS:
-        raise AppError("Formato non supportato: carica un file .pdb, .ent, .cif o .mmcif.", code="invalid_file")
-    stem = "".join(c if c.isalnum() or c in "_-" else "_" for c in Path(filename).stem)[:40] or "struttura"
+        raise AppError("Unsupported format: upload a .pdb, .ent, .cif or .mmcif file.", code="invalid_file")
+    stem = "".join(c if c.isalnum() or c in "_-" else "_" for c in Path(filename).stem)[:40] or "structure"
     name = f"{uuid.uuid4().hex[:8]}_{stem}{'.cif' if EXTENSIONS[suffix] == 'cif' else '.pdb'}"
     dest = core.paths.uploads / name
     atomic_write_bytes(dest, data)
@@ -45,7 +45,7 @@ def store_structure(core: Core, filename: str, data: bytes) -> dict:
     chains = structure.chain_summaries(model)
     if not chains:
         dest.unlink(missing_ok=True)
-        raise AppError("La struttura non contiene catene proteiche.", code="invalid_file")
+        raise AppError("The structure contains no protein chains.", code="invalid_file")
     return {"source": {"type": "upload", "file": name}, "label": stem, "filename": Path(filename).name,
             "chains": [{"chain": c["chain"], "residues": c["residues"], "first": c["first"], "last": c["last"]}
                        for c in chains]}
@@ -53,16 +53,16 @@ def store_structure(core: Core, filename: str, data: bytes) -> dict:
 
 @router.post("/structure")
 async def upload_structure(file: UploadFile = File(...), core: Core = Depends(get_core)) -> dict:
-    """Struttura caricata da file, utilizzabile ovunque serva una struttura (allineamento strutturale,
-    raffinamento dei loop, qualità, QMEAN). Conservata secondo la pulizia automatica degli upload."""
+    """Structure uploaded from a file, usable wherever a structure is needed (structural alignment,
+    loop refinement, quality, QMEAN). Kept according to the automatic cleanup of the uploads."""
     data = await read_upload(file)
     return await anyio.to_thread.run_sync(store_structure, core, file.filename or "", data)
 
 
 @router.get("/uploads/{name}")
 def uploaded_file(name: str, core: Core = Depends(get_core)) -> FileResponse:
-    """Struttura caricata (per il visualizzatore 3D)."""
+    """Uploaded structure (for the 3D viewer)."""
     path = safe_join(core.paths.uploads, validate_identifier(name, "file"))
     if not path.is_file():
-        raise NotFound("File caricato non trovato (forse eliminato dalla pulizia automatica).")
+        raise NotFound("Uploaded file not found (it may have been deleted by the automatic cleanup).")
     return FileResponse(path, media_type="chemical/x-pdb")

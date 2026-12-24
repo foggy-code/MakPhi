@@ -25,7 +25,7 @@ def test_a_file_can_hold_as_many_sequences_as_a_pipeline():
     text = "".join(f">s{i}\nMKV\n" for i in range(fileformats.MAX_RECORDS + 1)).encode()
     out = fileformats.parse_records(text, "tante.fasta")
     assert len(out["records"]) == 100_000
-    assert out["warnings"] == ["Il file contiene 100001 sequenze: lette le prime 100000."]
+    assert out["warnings"] == ["The file contains 100001 sequences: the first 100000 were read."]
 
 
 # ------------------------------------------------------------------------------------------ pulizia delle sequenze
@@ -133,7 +133,7 @@ def test_job_responses_carry_only_the_start_of_a_huge_fasta(cross, monkeypatch):
     stored = core.jobs.get(job_id)["params"]
     assert len(stored["fasta"]) > 10 and len(stored["sequences"]) == 2 and "fasta_truncated" not in stored
     with zipfile.ZipFile(io.BytesIO(client.get(f"/api/pipeline/{job_id}/export.zip").content)) as zf:
-        assert json.loads(zf.read("parametri.json"))["fasta"] == stored["fasta"]
+        assert json.loads(zf.read("parameters.json"))["fasta"] == stored["fasta"]
     # una pipeline piccola resta com'è
     monkeypatch.setattr(pipeline_service, "FASTA_SHOWN", 10 ** 6)
     monkeypatch.setattr(pipeline_service, "PAIRS_LISTED", 1000)

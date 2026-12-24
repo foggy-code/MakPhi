@@ -79,7 +79,7 @@ def test_genbank_nucleotide_uses_cds_translations_and_swissprot():
     gb = parse(GENBANK, "gene.gb")
     assert gb["format"] == "genbank"
     assert gb["records"][0]["name"] == "PRT00001.1" and gb["records"][0]["sequence"] == "MKTAYIAKQR"
-    assert "traduzioni" in gb["warnings"][0]
+    assert "translations" in gb["warnings"][0]
     sp = parse(SWISS, "P0CG48.txt")
     assert sp["format"] == "swiss" and sp["records"][0]["sequence"] == HUMAN_UB
 
@@ -106,11 +106,11 @@ def test_raw_text_encodings_compression_and_errors():
     assert utf16["records"][0]["sequence"] == "MKTAYIAKQR"
     gz = parse(gzip.compress(b">g\nMKTAYIAKQR\n"), "seq.fasta.gz")
     assert gz["records"][0]["name"] == "g"
-    with pytest.raises(AppError, match="binario"):
+    with pytest.raises(AppError, match="binary"):
         parse(b"\x00\x01\x02 immagine", "foto.png")
-    with pytest.raises(AppError, match="vuoto"):
+    with pytest.raises(AppError, match="The file is empty"):
         parse("   \n\n")
-    with pytest.raises(AppError, match="Nessuna sequenza"):
+    with pytest.raises(AppError, match="No sequence"):
         parse(">solo_intestazione\n")
 
 

@@ -137,15 +137,15 @@ def test_client_adds_a_recognizable_title_when_missing(services):
     (-1, "esmfold_unavailable", 3),  # tempo scaduto
 ])
 def test_client_http_errors_are_clear(services, status, code, attempts):
-    services.esm = [(status, "Sequence is longer than 400." if status == 413 else "errore")]
+    services.esm = [(status, "Sequence is longer than 400." if status == 413 else "error")]
     with pytest.raises(AppError) as err:
         remote.esmfold_predict(HUMAN_UB)
     assert err.value.code == code and len(services.esm_calls()) == attempts
     assert "ESMFold" in err.value.message
     if status == 404:
-        assert "dismesso" in err.value.message and "Impostazioni" in err.value.message
+        assert "discontinued" in err.value.message and "Settings" in err.value.message
     if status == 429:
-        assert "Troppe richieste" in err.value.message
+        assert "Too many requests" in err.value.message
     assert not list((remote._cache_dir or DATA).glob("esmfold/*.json"))  # niente in cache
 
 
@@ -158,9 +158,9 @@ def test_client_retries_transient_errors(services):
 # id brevi: con il PDB intero nell'id, PYTEST_CURRENT_TEST supera il limite di 32767 caratteri delle variabili
 # d'ambiente di Windows e il test va in errore prima di partire
 @pytest.mark.parametrize("body, reason", [
-    ("<html><body>Service Unavailable</body></html>", "nessuna coordinata"),
-    (ubq_prediction(value=lambda n: 0.0), "tutta a zero"),
-    (ubq_prediction(value=lambda n: 150.0), "fuori dalla scala"),
+    ("<html><body>Service Unavailable</body></html>", "no atomic coordinates"),
+    (ubq_prediction(value=lambda n: 0.0), "all zeros"),
+    (ubq_prediction(value=lambda n: 150.0), "outside the pLDDT scale"),
 ], ids=["html", "plddt-zero", "plddt-fuori-scala"])
 def test_client_rejects_invalid_responses(services, body, reason):
     services.esm = [(200, body)]
@@ -173,13 +173,13 @@ def test_client_rejects_oversized_responses(services, monkeypatch):
     monkeypatch.setattr(remote, "ESMFOLD_MAX_BYTES", 1000)
     with pytest.raises(RemoteServiceError) as err:
         remote.esmfold_predict(HUMAN_UB)
-    assert err.value.code == "esmfold_invalid_response" and "76 residui" in err.value.message
+    assert err.value.code == "esmfold_invalid_response" and "76 residues" in err.value.message
 
 
 def test_client_rejects_a_prediction_of_another_sequence(services):
     with pytest.raises(RemoteServiceError) as err:  # come il servizio con le lettere non standard: residui mancanti
         remote.esmfold_predict(HUMAN_UB[:40] + HUMAN_UB[41:] + "A")
-    assert err.value.code == "esmfold_invalid_response" and "76 residui" in err.value.message
+    assert err.value.code == "esmfold_invalid_response" and "76 residues" in err.value.message
 
 
 @pytest.mark.parametrize("sequence, code", [
@@ -195,7 +195,7 @@ def test_client_checks_the_sequence_before_any_request(services, sequence, code)
     if code == "invalid_sequence":
         assert "B, X, Z" in err.value.message and "31, 32, 33" in err.value.message
     if code == "sequence_too_long":
-        assert "401 residui" in err.value.message and "400" in err.value.message
+        assert "401 residues" in err.value.message and "400" in err.value.message
 
 
 def test_client_length_limit_is_inclusive_and_sequence_is_cleaned(services):
@@ -307,7 +307,7 @@ def test_client_does_not_follow_redirects(services):
     services.esm = [(303, INTERNAL)]
     with pytest.raises(RemoteServiceError) as err:
         remote.esmfold_predict(HUMAN_UB, url="https://esm.example.org/fold")
-    assert err.value.code == "esmfold_unavailable" and "reindirizzamento" in err.value.message
+    assert err.value.code == "esmfold_unavailable" and "redirect" in err.value.message
     assert [str(r.url) for r in services.calls] == ["https://esm.example.org/fold"]
 
 
@@ -329,7 +329,7 @@ def test_client_keeps_error_bodies_of_other_services_out_of_the_message(services
 def test_submit_without_consent_is_refused_before_any_request(client_with_ubq, services):
     r = client_with_ubq.post("/api/predict", json={"source": UBQ})
     assert r.status_code == 403 and r.json()["error"]["code"] == "esmfold_disabled"
-    assert "Impostazioni" in r.json()["error"]["message"]
+    assert "Settings" in r.json()["error"]["message"]
     assert services.calls == [] and client_with_ubq.get("/api/jobs?kind=predict").json() == []
 
 
@@ -348,7 +348,7 @@ def test_job_queued_without_consent_fails_without_sending(client_with_ubq, servi
     core = client_with_ubq.app.state.core
     job = core.jobs.submit("predict", {"source": UBQ, "predictor": "esmfold"}, title="senza consenso")
     done = wait_job(client_with_ubq, job["id"])
-    assert done["status"] == "failed" and "non è consentito" in done["error"] and services.calls == []
+    assert done["status"] == "failed" and "not allowed" in done["error"] and services.calls == []
 
 
 def test_concurrent_predictions_share_a_valid_cache(client_with_ubq, services):
@@ -422,7 +422,7 @@ def test_prediction_file_in_quality_library_and_preparation(client, tmp_path):
     assert r.status_code == 200, r.text
     meta = client.get("/api/templates").json()
     item = next(t for t in meta if t["id"] == "ESMUBQ")
-    assert item["predicted"] is True and item["method"] == "Modello predetto (ESMFold)"
+    assert item["predicted"] is True and item["method"] == "Predicted model (ESMFold)"
     # copia preparata per MODELLER: ritaglio pLDDT e TITLE di ESMFold conservato (niente TITLE di AlphaFold)
     info = modeller.prepare_template(path, TemplateSpec(id="ESMUBQ", chains=["A"], plddt_min=70.0), tmp_path / "prep")
     head = (tmp_path / "prep" / info["file"]).read_text()
@@ -448,20 +448,20 @@ def test_esmfold_template_is_named_esmfold_in_logs_notes_remarks_report_and_chec
     [info] = core.compute._prepare_templates(ctx, [TemplateSpec(id="ESMUBQ", chains=["A"])], tmp_path, plddt_min=70.0)
     assert info["predictor"] == "esmfold"
     text = " ".join(logs)
-    assert "modello predetto (ESMFold), rimossi" in text and "AlphaFold" not in text
+    assert "predicted model (ESMFold), removed" in text and "AlphaFold" not in text
     [note] = core.compute._predicted_notes([info])
-    assert note.startswith("ESMUBQ_A: modello predetto (ESMFold), non una struttura sperimentale")
+    assert note.startswith("ESMUBQ_A: predicted model (ESMFold), not an experimental structure")
     assert plddt.predictor_tag("esmfold") == "ESMFOLD" and plddt.predictor_tag(None, "AF-P0CG48-F1") == "ALPHAFOLD"
-    assert plddt.predicted_text(None, "MIOMODELLO") == "modello predetto"
+    assert plddt.predicted_text(None, "MIOMODELLO") == "predicted model"
     assert report.model_trims("REMARK 999 MAKPHI TEMPLATE ESMUBQ_A ESMFOLD PLDDT<70 REMOVED 7\n") == {
         "ESMUBQ_A": {"threshold": 70.0, "removed": 7}}
     checks = rules.plddt_checks([{"template": "ESMUBQ", "threshold": None, "total": 76, "low": 7,
                                   "predictor": "esmfold"}])
-    assert checks[0]["message"].startswith("ESMUBQ: modello ESMFold usato senza ritaglio")
+    assert checks[0]["message"].startswith("ESMUBQ: ESMFold model used without trimming")
     html = report.render({"kind": "model", "job_id": "j", "tools": [], "warnings": [], "templates": [
         {"id": "ESMUBQ", "code": "ESMUBQ_A", "chains": ["A"], "predicted": True, "predictor": "esmfold",
          "trim": info["plddt"]}]})
-    assert "ESMUBQ_A: modello predetto (ESMFold), non una struttura sperimentale" in html
+    assert "ESMUBQ_A: predicted model (ESMFold), not an experimental structure" in html
     assert "Lin Z." in html and "Jumper J." not in html
 
 
@@ -495,15 +495,15 @@ def _comparison(tmp_path, **kw) -> tuple[dict, dict]:
 def test_plausibility_divergent_where_prediction_is_sure(tmp_path):
     comp, pl = _comparison(tmp_path)
     res = prediction.assess(comp, pl, consensus_regions=[])
-    assert res["status"] == "divergenze locali" and res["tone"] == "warn"
+    assert res["status"] == "local divergences" and res["tone"] == "warn"
     assert res["tm_score"] == pytest.approx(0.927, abs=1e-3) and res["lddt"] == pytest.approx(0.878, abs=1e-3)
     [region] = res["regions"]
     assert (region["chain"], region["start"], region["end"], region["divergent"]) == ("A", "31", "37", 7)
-    assert region["confidence"] == "sicura" and region["plddt_mean"] == 90.0
+    assert region["confidence"] == "confident" and region["plddt_mean"] == 90.0
     assert 0.2 < region["lddt_mean"] < 0.28
-    assert res["summary"] == ("Stesso ripiegamento (TM-score 0,93, lDDT 0,88), ma le due strutture divergono in 31-37 "
-                              "(catena A), dove la predizione è sicura (pLDDT medio 90): controlla l'allineamento e il "
-                              "template in questa regione.")
+    assert res["summary"] == ("Same fold (TM-score 0.93, lDDT 0.88), but the two structures diverge in 31-37 (chain "
+                              "A), where the prediction is confident (mean pLDDT 90): check the alignment and the "
+                              "template in this region.")
     assert res["confident_residues"] == 76 and res["lddt_confident"] == pytest.approx(0.8721, abs=1e-3)
     assert sum(r["divergent"] for r in res["residues"]) == 7 and res["consensus_available"] is True
 
@@ -511,30 +511,30 @@ def test_plausibility_divergent_where_prediction_is_sure(tmp_path):
 def test_plausibility_divergent_where_prediction_is_uncertain(tmp_path):
     comp, pl = _comparison(tmp_path, value=lambda n: 0.4 if n in SEGMENT else 0.9)
     res = prediction.assess(comp, pl, consensus_regions=None)
-    assert res["status"] == "concordano" and res["tone"] == "ok"
-    assert res["regions"][0]["confidence"] == "molto incerta" and res["regions"][0]["plddt_mean"] == 40.0
-    assert res["summary"] == ("Le due strutture concordano: TM-score 0,93 (stesso ripiegamento), lDDT 0,88; divergono "
-                              "solo in 31-37 (catena A), dove anche la predizione è molto incerta (pLDDT medio 40): "
-                              "regione flessibile o poco determinata, il confronto lì non è informativo.")
+    assert res["status"] == "agree" and res["tone"] == "ok"
+    assert res["regions"][0]["confidence"] == "very uncertain" and res["regions"][0]["plddt_mean"] == 40.0
+    assert res["summary"] == ("The two structures agree: TM-score 0.93 (same fold), lDDT 0.88; they diverge only in "
+                              "31-37 (chain A), where the prediction is also very uncertain (mean pLDDT 40): flexible "
+                              "or poorly determined region, the comparison there is not informative.")
     # i residui incerti non entrano nell'accordo: solo i 69 confidenti, che concordano
     assert res["confident_residues"] == 69 and res["lddt_confident"] == pytest.approx(0.9364, abs=1e-3)
-    assert any("consenso non disponibili" in n for n in res["notes"])
+    assert any("consensus not available" in n for n in res["notes"])
     comp, pl = _comparison(tmp_path, value=lambda n: 0.6 if n in SEGMENT else 0.9)
-    assert prediction.assess(comp, pl)["regions"][0]["confidence"] == "incerta"
+    assert prediction.assess(comp, pl)["regions"][0]["confidence"] == "uncertain"
 
 
 def test_plausibility_identical_and_cross_with_consensus(tmp_path):
     comp, pl = _comparison(tmp_path, shift=0.0)
     res = prediction.assess(comp, pl, consensus_regions=[])
-    assert res["status"] == "concordano" and res["regions"] == []
-    assert res["summary"] == "Le due strutture concordano: TM-score 1,00 (stesso ripiegamento), lDDT 1,00."
+    assert res["status"] == "agree" and res["regions"] == []
+    assert res["summary"] == "The two structures agree: TM-score 1.00 (same fold), lDDT 1.00."
     comp, pl = _comparison(tmp_path)
-    cons = [{"chain": "A", "resnums": [str(n) for n in range(29, 34)], "text": "DOPE e Ramachandran segnalano 29-33 "
-                                                                               "(catena A)"},
+    cons = [{"chain": "A", "resnums": [str(n) for n in range(29, 34)], "text": "DOPE and Ramachandran flag 29-33 "
+                                                                               "(chain A)"},
             {"chain": "A", "resnums": ["60", "61", "62"], "text": "altrove"}]
     res = prediction.assess(comp, pl, consensus_regions=cons)
-    assert res["regions"][0]["consensus"] == ["DOPE e Ramachandran segnalano 29-33 (catena A)"]
-    assert "segnalata anche dal consenso (DOPE e Ramachandran segnalano 29-33 (catena A))" in res["summary"]
+    assert res["regions"][0]["consensus"] == ["DOPE and Ramachandran flag 29-33 (chain A)"]
+    assert "also flagged by the consensus (DOPE and Ramachandran flag 29-33 (chain A))" in res["summary"]
 
 
 def _synthetic(lddt: list[float], plddt_values: list[float], tm: float = 0.9, chains: str = "A") -> tuple[dict, dict]:
@@ -550,13 +550,13 @@ def _synthetic(lddt: list[float], plddt_values: list[float], tm: float = 0.9, ch
 def test_plausibility_different_fold_and_inconclusive():
     comp, pl = _synthetic([0.3] * 60, [85.0] * 60, tm=0.31)
     res = prediction.assess(comp, pl, consensus_regions=[])
-    assert res["status"] == "ripiegamento diverso" and res["tone"] == "err"
-    assert res["summary"].startswith("Le due strutture hanno ripiegamenti diversi (TM-score 0,31, sotto 0,5)")
+    assert res["status"] == "different fold" and res["tone"] == "err"
+    assert res["summary"].startswith("The two structures have different folds (TM-score 0.31, below 0.5)")
     comp, pl = _synthetic([0.3] * 60, [45.0] * 30 + [75.0] * 29 + [None], tm=0.31)  # 29 residui sicuri: meno di 30
     res = prediction.assess(comp, pl, consensus_regions=[])
-    assert res["status"] == "non conclusivo" and res["confident_residues"] == 29 and res["tone"] == "info"
+    assert res["status"] == "inconclusive" and res["confident_residues"] == 29 and res["tone"] == "info"
     comp, pl = _synthetic([0.9] * 20, [80.0] * 20)  # proteina corta: bastano tutti i suoi residui
-    assert prediction.assess(comp, pl)["status"] == "concordano"
+    assert prediction.assess(comp, pl)["status"] == "agree"
 
 
 def _spans(res: dict) -> list[tuple[str, str, int]]:
@@ -587,11 +587,11 @@ def test_sequence_of_a_broken_chain_with_a_selenomethionine(tmp_path):
     assert found["sequence"] == HUMAN_UB[:34] + HUMAN_UB[37:] and found["origin"] == "structure"
     assert found["gaps"] == [{"after": "34", "before": "38", "missing": 3}] and found["modified"] == ["MSE A1 → M"]
     assert found["junctions"] == [("A", str(n)) for n in (*range(30, 35), *range(38, 43))]
-    assert "La catena A è interrotta (fra 34 e 38, 3 residui mancanti)" in found["warning"]
+    assert "Chain A is broken (between 34 and 38, 3 missing residues)" in found["warning"]
     full = prediction.chain_sequence(chain, HUMAN_UB, max_length=400)
     assert (full["sequence"], full["origin"], full["warning"], full["junctions"]) == (HUMAN_UB, "seqres", None, [])
-    assert "non corrisponde" in prediction.chain_sequence(chain, "W" * 76)["warning"]
-    assert "oltre il limite di 50" in prediction.chain_sequence(chain, HUMAN_UB, max_length=50)["warning"]
+    assert "does not match" in prediction.chain_sequence(chain, "W" * 76)["warning"]
+    assert "over the limit of 50" in prediction.chain_sequence(chain, HUMAN_UB, max_length=50)["warning"]
     whole = prediction.chain_sequence(structure.first_model(structure.load_structure(DATA / "1UBQ.pdb"))["A"])
     assert whole["sequence"] == HUMAN_UB and whole["gaps"] == [] and whole["warning"] is None
     # numerazione che salta senza residui mancanti (legame C–N intatto): nessuna interruzione
@@ -603,10 +603,10 @@ def test_sequence_of_a_broken_chain_with_a_selenomethionine(tmp_path):
 
 def test_junction_residues_never_count_as_divergent():
     comp, pl = _synthetic([0.9] * 30 + [0.1] * 6 + [0.9] * 30, [90.0] * 66)
-    assert prediction.assess(comp, pl)["status"] == "divergenze locali"
+    assert prediction.assess(comp, pl)["status"] == "local divergences"
     res = prediction.assess(comp, pl, junctions=[("A", str(n)) for n in range(29, 39)])
-    assert res["status"] == "concordano" and res["regions"] == [] and res["confident_residues"] == 56
-    assert sum(r["junction"] for r in res["residues"]) == 10 and any("giunzioni" in n for n in res["notes"])
+    assert res["status"] == "agree" and res["regions"] == [] and res["confident_residues"] == 56
+    assert sum(r["junction"] for r in res["residues"]) == 10 and any("junctions" in n for n in res["notes"])
 
 
 def test_normalize_and_scale_errors():
@@ -615,7 +615,7 @@ def test_normalize_and_scale_errors():
     for bad in ([], [0.0, 0.0], [-1.0, 50.0], [50.0, 101.0], [float("nan")]):
         with pytest.raises(ValueError):
             prediction.plddt_scale(bad)
-    with pytest.raises(ValueError, match="nessuna coordinata"):
+    with pytest.raises(ValueError, match="no atomic coordinates"):
         prediction.normalize_pdb("HEADER\nEND\n", HUMAN_UB)
 
 
@@ -638,7 +638,7 @@ def test_consensus_with_comparison(tmp_path):
     res = {**prediction.assess(comp, pl, consensus_regions=[]), "job_id": "j1"}
     c = consensus.compute(rep, predictor=res)
     method = next(m for m in c["methods"] if m["key"] == "predictor")
-    assert method["label"] == "Accordo con ESMFold" and method["weight"] == consensus.PREDICTOR_WEIGHT == 0.25
+    assert method["label"] == "Agreement with ESMFold" and method["weight"] == consensus.PREDICTOR_WEIGHT == 0.25
     assert method["raw"] == pytest.approx(0.8721, abs=1e-3) and method["normalized"] == pytest.approx(87.2, abs=0.2)
     assert c["methods_total"] == 7 and c["methods_used"] == 2
     grade = rep["grade"]["score"]
@@ -668,7 +668,7 @@ def test_consensus_inconclusive_comparison_and_discordance(tmp_path):
     c = consensus.compute(rep, predictor=poor)
     [disc] = c["discordances"]
     assert disc["good"] == "grade" and disc["poor"] == "predictor"
-    assert "diverge dalla predizione dove questa è sicura" in disc["text"]
+    assert "diverges from the prediction where the latter is confident" in disc["text"]
 
 
 def test_consensus_marks_problem_regions_diverging_from_the_prediction(tmp_path):
@@ -680,7 +680,7 @@ def test_consensus_marks_problem_regions_diverging_from_the_prediction(tmp_path)
     comp, pl = _comparison(tmp_path)
     c = consensus.compute(rep, predictor=prediction.assess(comp, pl))
     [region] = c["regions"]
-    assert region["predictor_overlap"] == 6 and "diverge anche da ESMFold, sicura lì" in region["text"]
+    assert region["predictor_overlap"] == 6 and "also diverges from ESMFold, which is confident there" in region["text"]
     assert "predictor_overlap" not in consensus.compute(rep)["regions"][0]
 
 
@@ -703,14 +703,14 @@ def test_predict_job_end_to_end(client_with_ubq, services):
     _consent(c)
     done = _predict(c, {"source": UBQ})
     res = done["result"]
-    assert done["title"] == "Predizione ESMFold · 1UBQ (confronto)"
+    assert done["title"] == "ESMFold prediction · 1UBQ (comparison)"
     assert res["prediction_file"] == "prediction_esmfold.pdb" and res["recognized_as"] == "esmfold"
     assert res["origin"]["scale"] == "0-1" and res["plddt"]["mean"] == 90.0 and res["chain"] == "A"
     assert services.esm_calls()[0].content == HUMAN_UB.encode()  # la sequenza della catena del modello
     comp = res["comparison"]
     assert comp["mode"] == "structural" and comp["superposed_file"] == "superposed.pdb" and len(comp["pairs"]) == 76
-    assert comp["tm_score"] == pytest.approx(0.927, abs=1e-3) and "per sequenza" in comp["note"]
-    assert res["plausibility"]["status"] == "divergenze locali"
+    assert comp["tm_score"] == pytest.approx(0.927, abs=1e-3) and "by sequence" in comp["note"]
+    assert res["plausibility"]["status"] == "local divergences"
     files = {f["path"] for f in done["files"]}
     assert {"prediction_esmfold.pdb", "superposed.pdb"} <= files
     # la predizione salvata è riconosciuta come modello predetto dall'analisi di qualità
@@ -757,11 +757,11 @@ def test_predict_job_on_a_broken_chain_sends_seqres_or_warns(client, services, t
                                     if not (ln.startswith("ATOM") and int(ln[22:26]) in range(35, 38))) + "\n")]
     res = _predict(c, {"source": src})["result"]
     assert services.esm_calls()[-1].content == joined.encode() and res["sequence"]["gaps"][0]["missing"] == 3
-    assert any("interrotta" in w for w in res["warnings"]) and res["sequence"]["origin"] == "structure"
+    assert any("is broken" in w for w in res["warnings"]) and res["sequence"]["origin"] == "structure"
     rows = {r["resnum"]: r for r in res["plausibility"]["residues"]}
     assert rows["34"]["junction"] and rows["38"]["junction"] and not rows["20"]["junction"]
     assert not any(r["divergent"] for r in rows.values() if r["junction"])
-    assert any("giunzioni" in n for n in res["plausibility"]["notes"])
+    assert any("junctions" in n for n in res["plausibility"]["notes"])
 
 
 def test_predict_job_with_alphafold_db(client_with_ubq, services):
@@ -771,7 +771,7 @@ def test_predict_job_with_alphafold_db(client_with_ubq, services):
     assert res["prediction_file"] == "prediction_AF-P0CG48-F1.pdb" and services.esm_calls() == []
     # stessa struttura (1UBQ con i pLDDT di prova: code basse 1–5 e 71–76): concordano
     assert res["comparison"]["tm_score"] == pytest.approx(1.0, abs=1e-3)
-    assert res["plausibility"]["status"] == "concordano" and res["plausibility"]["confident_residues"] == 65
+    assert res["plausibility"]["status"] == "agree" and res["plausibility"]["confident_residues"] == 65
 
 
 def test_consensus_route_and_report_include_the_comparison(client_with_ubq, services):
@@ -782,17 +782,17 @@ def test_consensus_route_and_report_include_the_comparison(client_with_ubq, serv
     plain = c.get(f"/api/jobs/{q['id']}/consensus").json()
     assert "predictor" not in plain and plain["methods_total"] == 6 and "predictor" not in plain["inputs"]
     html = c.get(f"/api/jobs/{q['id']}/report").text
-    assert 'id="predizione"' not in html and "Accordo con" not in html
+    assert 'id="prediction"' not in html and "Agreement with" not in html
     pred = _predict(c, {"source": UBQ})
     cons = c.get(f"/api/jobs/{q['id']}/consensus", params={"predict_job": pred["id"]}).json()
     assert cons["methods_total"] == 7 and any(m["key"] == "predictor" for m in cons["methods"])
     assert cons["inputs"]["predictor"] == {"job_id": pred["id"], "predictor": "esmfold", "label": "ESMFold",
-                                           "status": "divergenze locali"}
+                                           "status": "local divergences"}
     assert cons["predictor"]["flagged"] == 7
     # report: il confronto più recente sulla stessa struttura, sezione bilanciata, consenso con l'accordo
     html = c.get(f"/api/jobs/{q['id']}/report").text
-    assert 'id="predizione"' in html and "Confronto con una predizione (ESMFold)" in html
-    assert "divergenze locali" in html and "Accordo con ESMFold" in html and "Lin Z." in html and "Xu J." in html
+    assert 'id="prediction"' in html and "Comparison with a prediction (ESMFold)" in html
+    assert "local divergences" in html and "Agreement with ESMFold" in html and "Lin Z." in html and "Xu J." in html
     assert html.count("<section") == html.count("</section>")
     assert c.get(f"/api/jobs/{q['id']}/report", params={"predict_job": pred["id"]}).status_code == 200
 
@@ -814,16 +814,16 @@ def test_consensus_route_rejects_other_structures_and_jobs(client_with_ubq, serv
     r = c.get(f"/api/jobs/{q['id']}/consensus", params={"predict_job": q["id"]})
     assert r.status_code == 400 and r.json()["error"]["code"] == "predict_job_invalid"
     only = _predict(c, {"sequence": {"name": "ubq", "sequence": HUMAN_UB}})  # senza confronto
-    assert only["result"]["plausibility"] is None and only["title"] == "Predizione ESMFold · ubq"
+    assert only["result"]["plausibility"] is None and only["title"] == "ESMFold prediction · ubq"
     r = c.get(f"/api/jobs/{q['id']}/consensus", params={"predict_job": only["id"]})
     assert r.status_code == 400 and r.json()["error"]["code"] == "predict_job_invalid"
 
 
 def test_report_section_render_and_escape():
-    plaus = {"status": "divergenze locali", "summary": "divergono <script>", "label": "ESMFold",
+    plaus = {"status": "local divergences", "summary": "divergono <script>", "label": "ESMFold",
              "lddt_confident": 0.87, "confident_residues": 76, "pairs": 76,
              "regions": [{"chain": "A", "start": "31", "end": "37", "divergent": 7, "length": 7, "lddt_mean": 0.24,
-                          "plddt_mean": 90.0, "confidence": "sicura", "consensus": ["DOPE & co"]}],
+                          "plddt_mean": 90.0, "confidence": "confident", "consensus": ["DOPE & co"]}],
              "notes": ["nota"], "limits": "limiti"}
     data = {"kind": "quality", "title": "t", "job_id": "abc", "tools": [("MakPhi", "4")], "warnings": [],
             "prediction": {"job_id": "p1", "finished_at": "2026-10-01T10:00:00+00:00", "predictor": "esmfold",
@@ -832,10 +832,10 @@ def test_report_section_render_and_escape():
                            "comparison": {"tm_score": 0.927, "lddt": 0.878, "gdt_ts": 95.07, "rmsd": 1.74},
                            "plausibility": plaus}}
     html = report.render(data)
-    assert 'id="predizione"' in html and "divergono &lt;script&gt;" in html and "<script>" not in html
-    assert "DOPE &amp; co" in html and "0,927" in html and '<span class="tag warn">sicura</span>' in html
-    assert "riportato da 0–1 a 0–100" in html and html.count("<section") == html.count("</section>")
-    assert 'id="predizione"' not in report.render({**data, "prediction": None})
+    assert 'id="prediction"' in html and "divergono &lt;script&gt;" in html and "<script>" not in html
+    assert "DOPE &amp; co" in html and "0.927" in html and '<span class="tag warn">confident</span>' in html
+    assert "rescaled from 0–1 to 0–100" in html and html.count("<section") == html.count("</section>")
+    assert 'id="prediction"' not in report.render({**data, "prediction": None})
 
 
 # ------------------------------------------------------------------------------------------ controlli preventivi
@@ -857,7 +857,7 @@ def test_preflight_predict(client_with_ubq, services):
     res = _preflight(c, {"source": UBQ})
     assert res["ok"] and "remote_esmfold" in _codes(res, "info") and "estimated_time" in _codes(res, "info")
     assert res["estimate"]["low"] == pytest.approx(1.1) and res["estimate"]["high"] == pytest.approx(125.0)
-    assert "76 residui" in res["estimate"]["detail"]
+    assert "76 residues" in res["estimate"]["detail"]
     res = _preflight(c, {"sequence": {"name": "x", "sequence": "A" * 401}})
     assert _codes(res, "error") == ["sequence_too_long"]
     res = _preflight(c, {"predictor": "alphafold", "source": UBQ})

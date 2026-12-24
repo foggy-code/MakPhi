@@ -167,7 +167,7 @@ def test_cross_site_writes_are_refused(make_client):
     for site in ("cross-site", "same-site"):
         r = c.post("/api/projects", json={"name": "x"}, headers={"Sec-Fetch-Site": site, "Origin": EVIL})
         assert r.status_code == 403 and _code(r) == "cross_origin", site
-        assert "altro sito" in r.json()["error"]["message"]
+        assert "another site" in r.json()["error"]["message"]
     # browser senza Sec-Fetch-Site: decide l'Origin
     assert c.post("/api/projects", json={"name": "x"}, headers={"Origin": EVIL}).status_code == 403
     assert c.post("/api/projects", json={"name": "x"}, headers={"Origin": "null"}).status_code == 403

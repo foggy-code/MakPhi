@@ -133,7 +133,7 @@ def test_a_reused_profile_is_reported(client_with_ubq, worker, monkeypatch):  # 
     assert done["status"] == "completed", done.get("error")
     hh = done["result"]["hhblits"]
     assert hh["profiles_reused"] == 1 and hh["profiles_computed"] == 0 and hh["parallel"] == 16
-    assert "Profilo HHblits riusato per 1 sequenza" in c.get(f"/api/jobs/{job['id']}/log").json()["text"]
+    assert "HHblits profile reused for 1 sequence" in c.get(f"/api/jobs/{job['id']}/log").json()["text"]
 
 
 # ---------------------------------------------------------------------------------------------- worker

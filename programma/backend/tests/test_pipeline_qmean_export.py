@@ -1,4 +1,4 @@
-"""QMEAN nei CSV della pipeline (metriche.csv, migliori.csv, /export.csv, riepilogo.csv): punteggi e componenti dei
+"""QMEAN nei CSV della pipeline (metrics.csv, migliori.csv, /export.csv, riepilogo.csv): punteggi e componenti dei
 job qmean sui modelli, solo se riguardano il file attuale."""
 
 import csv
@@ -60,7 +60,7 @@ def test_cross_metrics_have_qmean_of_the_best_models(setup):
     job_id = _run(client, templates=templates, fixed_combination="each")
     _qmean_done(client, 2)  # QMEAN automatico: il migliore di ogni sequenza
     zf = zipfile.ZipFile(io.BytesIO(client.get(f"/api/pipeline/{job_id}/export.zip").content))
-    table = _table(zf.read("metriche.csv").decode())
+    table = _table(zf.read("metrics.csv").decode())
     assert list(table[0]) == pipeline_service.CROSS_FIELDS
     best = [r for r in table if r["best_in_sequence"] == "1"]
     assert [(r["sequence"], r["template"]) for r in best] == [("a", "T2_A"), ("b", "T3_B")]
@@ -70,10 +70,10 @@ def test_cross_metrics_have_qmean_of_the_best_models(setup):
                 r["qmean_ss_agreement_z"], r["qmean_acc_agreement_z"]) == ("-0.5", "-0.8", "-1.1", "0.3", "-0.2", "0.4")
         assert r["qmean_method"] == "QMEAN" and r["qmean_source"] == "SWISS-MODEL"
     assert all(r["qmean4_z"] == "" for r in table if r["best_in_sequence"] == "0")  # non valutati
-    assert [r["qmean4_z"] for r in _table(zf.read("migliori.csv").decode())] == ["-1.2", "-1.2"]
+    assert [r["qmean4_z"] for r in _table(zf.read("best.csv").decode())] == ["-1.2", "-1.2"]
     route = _table(client.get(f"/api/pipeline/{job_id}/export.csv").text)
     assert sorted(r["qmean4_z"] for r in route) == ["", "", "", "", "-1.2", "-1.2"]
-    assert "qmean_acc_agreement_z" in zf.read("LEGGIMI.txt").decode()
+    assert "qmean_acc_agreement_z" in zf.read("README.txt").decode()
 
 
 def test_summary_has_qmean_and_ignores_a_changed_model(setup):
@@ -81,7 +81,7 @@ def test_summary_has_qmean_and_ignores_a_changed_model(setup):
     job_id = _run(client, templates=[{"id": "T1", "chains": ["A"]}])
     _qmean_done(client, 2)
     zf = zipfile.ZipFile(io.BytesIO(client.get(f"/api/pipeline/{job_id}/export.zip").content))
-    rows = _table(zf.read("riepilogo.csv").decode())
+    rows = _table(zf.read("summary.csv").decode())
     assert [r["qmean4_z"] for r in rows] == ["-1.2", "-1.2"] and rows[0]["qmean_cbeta_z"] == "-0.8"
     assert list(rows[0]).index("qmean4_z") < list(rows[0]).index("best_model")
     # modello cambiato dopo QMEAN (come una ripresa che rielabora l'elemento): il QMEAN vecchio non vale più

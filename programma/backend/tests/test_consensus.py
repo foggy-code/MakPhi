@@ -84,14 +84,14 @@ def test_scales_are_monotonic_and_bounded(key):
 
 
 def test_bands():
-    assert consensus.band(70) == "buona" and consensus.band(69.9) == "intermedia"
-    assert consensus.band(40) == "intermedia" and consensus.band(39.9) == "scarsa"
+    assert consensus.band(70) == "good" and consensus.band(69.9) == "intermediate"
+    assert consensus.band(40) == "intermediate" and consensus.band(39.9) == "poor"
 
 
 def test_weighted_mean_over_available_methods_only():
     out = consensus.global_score({"grade": 70.0, "qmean": -8.0})
     # (70·1 + 0·1,5) / 2,5
-    assert out["score"] == 28.0 and out["band"] == "scarsa" and out["methods_used"] == 2
+    assert out["score"] == 28.0 and out["band"] == "poor" and out["methods_used"] == 2
     assert out["methods_total"] == 6
     assert {m["key"] for m in out["methods"]} == {"grade", "qmean"}
     assert {m["key"] for m in out["missing"]} == {"zdope", "ga341", "prosa", "procheck"}
@@ -113,8 +113,8 @@ def test_discordance_between_good_and_poor_methods_is_explained():
     found = consensus.discordances(out["methods"])
     assert len(found) == 1 and (found[0]["good"], found[0]["poor"]) == ("ga341", "zdope")
     text = found[0]["text"]
-    assert "GA341 giudica il modello buono (0,98 → 98/100)" in text
-    assert "z-DOPE scarso (1,50 → 10/100)" in text and "ripiegamento" in text
+    assert "GA341 rates the model good (0.98 → 98/100)" in text
+    assert "z-DOPE poor (1.50 → 10/100)" in text and "overall fold" in text
     # intermedio contro buono non è una discordanza
     assert consensus.discordances(consensus.global_score({"ga341": 0.98, "grade": 60.0})["methods"]) == []
 
@@ -179,7 +179,7 @@ def test_regions_need_three_residues_flagged_by_two_methods():
     assert (r["chain"], r["start"], r["end"], r["length"], r["flagged"]) == ("A", "10", "14", 5, 4)
     assert (r["start_index"], r["end_index"]) == (9, 13)
     assert r["methods"] == ["rama", "dope"]
-    assert r["text"] == "Ramachandran e DOPE segnalano 10-14 (catena A)"
+    assert r["text"] == "Ramachandran and DOPE flag 10-14 (chain A)"
 
 
 def test_regions_tolerate_single_gaps_and_order_methods_by_frequency():
@@ -190,7 +190,7 @@ def test_regions_tolerate_single_gaps_and_order_methods_by_frequency():
     (region,) = consensus.problem_regions(res, flags)
     assert (region["start"], region["end"], region["flagged"]) == ("3", "7", 3)
     assert region["methods"] == ["dope", "qmean", "prosa", "clash"]
-    assert region["text"] == "DOPE, QMEAN, ProSA e clash segnalano 3-7 (catena A)"
+    assert region["text"] == "DOPE, QMEAN, ProSA and clashes flag 3-7 (chain A)"
 
 
 def test_regions_do_not_cross_chains_or_numbering_gaps():
@@ -212,12 +212,12 @@ def test_qmean_local_scores_are_mapped_per_chain():
     values, warning = perresidue.qmean_local(res, local)
     assert values == [0.9, 0.5, None, 0.7, 0.8] and warning is None
     short, warning = perresidue.qmean_local(res, local[:2] + local[3:])
-    assert short == [None] * 5 and "catena A: 2 punteggi per 3 residui" in warning
+    assert short == [None] * 5 and "chain A: 2 scores for 3 residues" in warning
     other, warning = perresidue.qmean_local(res, [{"chain": "Z", "index": 1, "score": 0.5}])
-    assert other == [None] * 5 and "catena Z assente" in warning
+    assert other == [None] * 5 and "chain Z missing" in warning
     assert perresidue.qmean_local(res, None) == ([None] * 5, None)
     malformed, warning = perresidue.qmean_local(res, [{"chain": "A", "index": "primo", "score": 0.5}])
-    assert malformed == [None] * 5 and "formato" in warning
+    assert malformed == [None] * 5 and "format" in warning
 
 
 def test_prosa_window_profile_is_mapped_by_position(ubq_report):
@@ -225,7 +225,7 @@ def test_prosa_window_profile_is_mapped_by_position(ubq_report):
     assert warning is None and len(values) == 76
     assert values[0] is None and values[4] == -1.121 and values[70] == -0.16 and values[75] is None
     bad, warning = perresidue.prosa_window(ubq_report["residues"][:50], ubq_report["prosa"]["profile"])
-    assert bad == [None] * 50 and "non attribuibile" in warning
+    assert bad == [None] * 50 and "cannot be assigned" in warning
 
 
 # ---------------------------------------------------------------------------------------------- 1UBQ
@@ -236,9 +236,9 @@ def test_1ubq_is_good_for_every_method(ubq_report):
     assert by_key["grade"]["raw"] == pytest.approx(98.9, abs=0.2)
     assert by_key["zdope"]["normalized"] == 100.0 and by_key["prosa"]["normalized"] == 100.0
     assert by_key["procheck"]["normalized"] == 86.5
-    assert all(m["band"] == "buona" for m in out["methods"])
+    assert all(m["band"] == "good" for m in out["methods"])
     # (98,9 + 100 + 100 + 86,5·0,75) / 3,75
-    assert out["score"] == pytest.approx(97.0, abs=0.2) and out["band"] == "buona"
+    assert out["score"] == pytest.approx(97.0, abs=0.2) and out["band"] == "good"
     assert out["discordances"] == [] and out["regions"] == [] and out["warnings"] == []
 
 
@@ -261,7 +261,7 @@ def test_1ubq_with_qmean_and_modeller(ubq_report):
     by_key = {m["key"]: m for m in out["methods"]}
     assert out["methods_used"] == 6 and by_key["qmean"]["normalized"] == 92.5
     assert by_key["zdope"]["raw"] == UBQ_ZDOPE  # lo zDOPE della struttura prevale su quello di MODELLER
-    assert by_key["ga341"]["normalized"] == 100.0 and out["band"] == "buona"
+    assert by_key["ga341"]["normalized"] == 100.0 and out["band"] == "good"
     assert "qmean" in out["per_residue"]["values"] and out["regions"] == []
 
 
@@ -269,8 +269,8 @@ def test_quality_report_contains_consensus_and_bfactor_kind(ubq_path):
     report = quality.analyze(ubq_path, None, with_dope=False)
     assert report["grade"]["grade"] == "A"  # il voto non cambia
     c = report["consensus"]
-    assert c["version"] == consensus.VERSION and c["methods_used"] == 1 and c["band"] == "buona"
-    assert any("Un solo metodo" in w for w in c["warnings"])
+    assert c["version"] == consensus.VERSION and c["methods_used"] == 1 and c["band"] == "good"
+    assert any("Only one method" in w for w in c["warnings"])
     assert len(c["per_residue"]["flags"]) == 76
     assert report["structure"]["bfactor_kind"] == "bfactor"  # B-factor cristallografici (tutti in 0–100)
     json.dumps(report)  # serializzabile
@@ -493,7 +493,7 @@ def test_consensus_route_rejects_qmean_of_a_replaced_template(client, monkeypatc
     other = _run(client, "/api/qmean", {"source": {"type": "template", "id": "X"}})
     r = client.get(f"/api/jobs/{qjob['id']}/consensus", params={"qmean_job": other["id"]})
     assert r.status_code == 400 and r.json()["error"]["code"] == "qmean_source_mismatch"
-    assert "è cambiato tra l'analisi di qualità e il calcolo QMEAN" in r.json()["error"]["message"]
+    assert "changed between the quality analysis and the QMEAN computation" in r.json()["error"]["message"]
     # job precedenti senza impronta: resta il confronto per id
     core = client.app.state.core
     stored = core.jobs.get(other["id"])["result"]

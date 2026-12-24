@@ -14,7 +14,7 @@ HBOND_CUTOFF = -0.5  # kcal/mol
 Q1Q2F = 0.084 * 332.0
 EIGHT_TO_THREE = {"H": "H", "G": "H", "I": "H", "E": "E", "B": "E", "T": "C", "S": "C", "-": "C", " ": "C"}
 SS_LABELS = {
-    "H": "α-elica", "G": "elica 3₁₀", "I": "π-elica", "E": "filamento β", "B": "ponte β isolato",
+    "H": "α-helix", "G": "3₁₀-helix", "I": "π-helix", "E": "β-strand", "B": "isolated β-bridge",
     "T": "turn", "S": "bend", "-": "coil",
 }
 
@@ -226,5 +226,5 @@ def predict_gor(sequence: str, window: int = 7) -> dict:
                     score[state] += _GOR[state].get(seq[pos], 0.0) * weight
         states.append(max(("H", "E", "C"), key=lambda s: (score[s], s == "H", s == "E")))
     prediction = "".join(states)
-    return {"method": "GOR semplificato (euristico, finestra 7)", "prediction": prediction,
+    return {"method": "simplified GOR (heuristic, window 7)", "prediction": prediction,
             "segments": segments(prediction)}

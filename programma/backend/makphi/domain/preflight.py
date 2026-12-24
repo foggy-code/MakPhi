@@ -80,7 +80,7 @@ QUALITY_MODELS_PARALLEL = 3  # come services/compute.QUALITY_MODELS_PARALLEL
 # modello successivo i rapporti sono 0,25, 1,60 e 4,18: con "normal" (dinamica refine.fast) il tempo di un modello varia
 # più da un modello all'altro, e la media dei due rappresenta meglio un job di più modelli.
 REFINEMENT_FACTOR = {"very_fast": 0.24, "fast": 1.0, "normal": 1.42, "thorough": 4.17}
-REFINEMENT_LABEL = {"very_fast": "rapidissimo", "fast": "rapido", "normal": "standard", "thorough": "accurato"}
+REFINEMENT_LABEL = {"very_fast": "very fast", "fast": "fast", "normal": "standard", "thorough": "thorough"}
 # Le misure vengono da un portatile a 4 CPU logiche: un altro processore, l'emulazione x86 su Apple Silicon o altri
 # calcoli in corso cambiano i tempi. L'intervallo mostrato va da metà al doppio della stima.
 ESTIMATE_SPREAD = 2.0
@@ -136,7 +136,7 @@ PIPELINE_DISORDER_MAX_RESIDUES = 500_000
 def check(level: str, code: str, message: str, suggestion: Optional[str] = None, **extra) -> dict:
     """Un esito: livello (`error`, `warning`, `info`), codice stabile, messaggio e suggerimento in italiano."""
     if level not in _RANK:
-        raise ValueError(f"livello sconosciuto: {level}")
+        raise ValueError(f"unknown level: {level}")
     out = {"level": level, "code": code, "message": message, "suggestion": suggestion}
     out.update({k: v for k, v in extra.items() if v is not None})
     return out
@@ -156,7 +156,7 @@ def counts(checks: Iterable[dict]) -> dict:
 
 
 def _n(value: float, digits: int = 1) -> str:
-    return f"{value:.{digits}f}".replace(".", ",")
+    return f"{value:.{digits}f}"
 
 
 def fmt_seconds(seconds: float) -> str:
@@ -169,7 +169,7 @@ def fmt_seconds(seconds: float) -> str:
     if s < 48 * 3600:
         h, m = divmod(round(s / 60), 60)
         return f"{h} h" + (f" {m} min" if m else "")
-    return f"{round(s / 86400)} giorni"
+    return f"{round(s / 86400)} days"
 
 
 def fmt_bytes(n: float) -> str:
@@ -182,28 +182,29 @@ def fmt_bytes(n: float) -> str:
 
 
 # ---------------------------------------------------------------------------------------------- MODELLER
-def modeller_checks(status: dict, *, required: bool = True, purpose: str = "la modellazione") -> list[dict]:
+def modeller_checks(status: dict, *, required: bool = True, purpose: str = "the modeling") -> list[dict]:
     """MODELLER non utilizzabile. `status` = `LicenseService.status()["modeller"]` (configured, available, message).
 
     `required` falso (analisi di qualità con il DOPE): l'analisi prosegue senza DOPE, quindi è un avviso."""
     if status.get("available"):
         return []
     message = str(status.get("message") or "")
-    if "no module named" in message.lower() or "interprete non trovato" in message.lower():
-        code, text = "modeller_not_installed", "MODELLER non è installato o l'interprete indicato non lo trova."
-        hint = "Indica nelle Impostazioni un interprete Python con MODELLER (nel container è già installato)."
+    if "no module named" in message.lower() or "interpreter not found" in message.lower():
+        code, text = "modeller_not_installed", ("MODELLER is not installed or the specified interpreter does not find "
+                                                "it.")
+        hint = "Specify in Settings a Python interpreter with MODELLER (it is already installed in the container)."
     elif not status.get("configured"):
-        code, text = "modeller_license_missing", "Manca la chiave di licenza di MODELLER."
-        hint = ("Inserisci la chiave in Impostazioni → Licenze (gratuita per uso accademico: "
+        code, text = "modeller_license_missing", "The MODELLER license key is missing."
+        hint = ("Enter the key in Settings → Licenses (free for academic use: "
                 "https://salilab.org/modeller/registration.html).")
     else:
         code = "modeller_license_invalid"
-        text = "MODELLER non accetta la chiave di licenza configurata" + (f": {message}" if message else ".")
-        hint = "Controlla la chiave in Impostazioni → Licenze."
+        text = "MODELLER does not accept the configured license key" + (f": {message}" if message else ".")
+        hint = "Check the key in Settings → Licenses."
     if required:
-        return [check("error", code, f"{text} Senza MODELLER {purpose} non può partire.", hint)]
-    return [check("warning", "dope_unavailable", f"{text} L'analisi proseguirà senza il DOPE: voto e consenso senza "
-                                                 "zDOPE.", hint)]
+        return [check("error", code, f"{text} Without MODELLER {purpose} cannot start.", hint)]
+    return [check("warning", "dope_unavailable", f"{text} The analysis will continue without DOPE: grade and consensus "
+                                                 "without zDOPE.", hint)]
 
 
 # ---------------------------------------------------------------------------------------------- validazione
@@ -219,10 +220,10 @@ def template_availability(template_id: str, *, in_library: bool, downloadable: O
         return []
     if downloadable:
         return [check("info", "template_download",
-                      f"Il template {template_id} non è nella libreria: il job lo scaricherà da {downloadable} "
-                      "(serve la connessione).", template=template_id)]
-    return [check("error", "template_missing", f"Il template {template_id} non è nella libreria.",
-                  "Scaricalo o caricalo dalla Libreria template.", template=template_id)]
+                      f"Template {template_id} is not in the library: the job will download it from {downloadable} (an "
+                      "internet connection is required).", template=template_id)]
+    return [check("error", "template_missing", f"Template {template_id} is not in the library.",
+                  "Download it or upload it from the Template library.", template=template_id)]
 
 
 def similarity_checks(templates: list[dict], coverage: Optional[float]) -> list[dict]:
@@ -239,28 +240,27 @@ def similarity_checks(templates: list[dict], coverage: Optional[float]) -> list[
         if identity is None:
             continue
         threshold = template_rank.rost_threshold(aligned if aligned else None)
-        where = f"su {int(aligned)} residui allineati" if aligned else "(lunghezza allineata non nota)"
+        where = f"over {int(aligned)} aligned residues" if aligned else "(aligned length unknown)"
         if identity < threshold:
             out.append(check(
                 "warning", "twilight_zone",
-                f"{t['label']}: identità {_n(identity)}% {where}, sotto la curva della zona crepuscolare di Rost "
-                f"({_n(threshold)}% per questa lunghezza): l'omologia non è dimostrata e gli errori di allineamento "
-                "sono probabili.",
-                "Controlla l'allineamento (modalità Confidenza, Editor PIR), cerca un template migliore con NCBI BLAST "
-                "o valuta un modello di AlphaFold DB.", template=t["label"]))
+                f"{t['label']}: identity {_n(identity)}% {where}, below the Rost twilight zone curve ({_n(threshold)}% "
+                "for this length): the homology is not demonstrated and alignment errors are likely.",
+                "Check the alignment (Confidence mode, PIR editor), look for a better template with NCBI BLAST or "
+                "consider an AlphaFold DB model.", template=t["label"]))
         elif identity < LOW_ACCURACY_IDENTITY:
             out.append(check(
                 "info", "low_identity",
-                f"{t['label']}: identità {_n(identity)}% {where}: sotto il 30% i modelli per omologia sono di bassa "
-                "accuratezza e gli errori di allineamento pesano più di tutto il resto (Baker & Šali 2001).",
-                "Verifica l'allineamento nelle regioni critiche (loop, sito attivo) prima di fidarti del modello.",
+                f"{t['label']}: identity {_n(identity)}% {where}: below 30% homology models have low accuracy and "
+                "alignment errors matter more than everything else (Baker & Šali 2001).",
+                "Check the alignment in the critical regions (loops, active site) before trusting the model.",
                 template=t["label"]))
     if coverage is not None and coverage < LOW_COVERAGE:
         out.append(check(
             "warning", "low_coverage",
-            f"I template coprono il {_n(coverage)}% del bersaglio: la maggior parte del modello sarebbe costruita senza "
-            "vincoli dal template (poco affidabile).",
-            "Aggiungi template che coprano il resto del bersaglio o modella solo la parte coperta."))
+            f"The templates cover {_n(coverage)}% of the target: most of the model would be built without restraints "
+            "from the template (unreliable).",
+            "Add templates that cover the rest of the target or model only the covered part."))
     return out
 
 
@@ -275,9 +275,9 @@ def rank_checks(hits: list[dict]) -> list[dict]:
                       key=lambda r: r["score"])[:2]
         why = "; ".join(f"{r['label']} {_n(r['score'], 0)}/100" for r in weak)
         out.append(check("warning", "template_score_poor",
-                         f"{h.get('template_id')}: punteggio {_n(score)}/100 nella ricerca (fascia scarsa"
+                         f"{h.get('template_id')}: score {_n(score)}/100 in the search (poor band"
                          + (f": {why}" if why else "") + ").",
-                         "Confronta con gli altri candidati della ricerca: i consigliati sono in cima.",
+                         "Compare it with the other candidates of the search: the recommended ones are at the top.",
                          template=h.get("template_id")))
     return out
 
@@ -290,42 +290,43 @@ def plddt_checks(trims: list[dict]) -> list[dict]:
     for t in trims:
         tid = t["template"]
         named = plddt.predicted_source(t.get("predictor"), tid)  # "AlphaFold DB", "ESMFold" o None
-        what = f"modello {named}" if named else "modello predetto"
-        source = named or "il predittore"
+        what = f"{named} model" if named else "predicted model"
+        source = named or "the predictor"
         if t.get("threshold") is None:
             low = int(t.get("low") or 0)
             if low:
                 out.append(check(
                     "warning", "plddt_untrimmed",
-                    f"{tid}: {what} usato senza ritaglio, con {low} di {t['total']} residui a pLDDT < "
-                    f"{plddt.DEFAULT_THRESHOLD:g}: MODELLER riceverà vincoli anche da conformazioni predette con bassa "
-                    "confidenza (spesso regioni disordinate).",
-                    f"Riattiva il ritaglio dei residui con pLDDT < {plddt.DEFAULT_THRESHOLD:g}.", template=tid))
+                    f"{tid}: {what} used without trimming, with {low} of {t['total']} residues at pLDDT < "
+                    f"{plddt.DEFAULT_THRESHOLD:g}: MODELLER will also receive restraints from conformations predicted "
+                    "with low confidence (often disordered regions).",
+                    f"Turn the trimming of the residues with pLDDT < {plddt.DEFAULT_THRESHOLD:g} back "
+                    "on.", template=tid))
             continue
         threshold, total, kept = float(t["threshold"]), int(t["total"]), int(t["kept"])
         removed = total - kept
         if t.get("empty"):
             out.append(check("error", "plddt_too_few",
-                             f"{tid}: nessun residuo della catena {', '.join(t['empty'])} ha pLDDT ≥ {threshold:g}.",
-                             "Togli la catena o abbassa la soglia pLDDT.", template=tid))
+                             f"{tid}: no residue of chain {', '.join(t['empty'])} has pLDDT ≥ {threshold:g}.",
+                             "Remove the chain or lower the pLDDT threshold.", template=tid))
         elif removed and kept < plddt.MIN_TRIMMED_RESIDUES:
             out.append(check("error", "plddt_too_few",
-                             f"{tid}: togliendo i residui con pLDDT < {threshold:g} ne restano {kept} su {total} (minimo "
-                             f"{plddt.MIN_TRIMMED_RESIDUES}): il {what} è poco affidabile in questa regione.",
-                             "Abbassa la soglia pLDDT o disattiva il ritaglio, oppure cerca un altro template.",
+                             f"{tid}: removing the residues with pLDDT < {threshold:g} leaves {kept} out of {total} "
+                             f"(minimum {plddt.MIN_TRIMMED_RESIDUES}): the {what} is unreliable in this region.",
+                             "Lower the pLDDT threshold or turn off the trimming, or look for another template.",
                              template=tid))
         elif removed > PLDDT_TRIM_MOST * total:
             out.append(check("warning", "plddt_trim_most",
-                             f"{tid}: il ritaglio a pLDDT {threshold:g} toglie {removed} residui su {total} "
-                             f"({_n(100.0 * removed / total, 0)}%): {source} è confidente solo su una minoranza della "
-                             "catena e il resto del bersaglio resterà senza vincoli dal template.",
-                             "Controlla le regioni disordinate del bersaglio o cerca un template sperimentale.",
+                             f"{tid}: trimming at pLDDT {threshold:g} removes {removed} residues out of {total} "
+                             f"({_n(100.0 * removed / total, 0)}%): {source} is confident only for a minority of the "
+                             "chain and the rest of the target will have no restraints from the template.",
+                             "Check the disordered regions of the target or look for an experimental template.",
                              template=tid))
         elif removed:
             where = f" ({t['ranges']})" if t.get("ranges") else ""
             out.append(check("info", "plddt_trim",
-                             f"{tid}: il ritaglio toglie {removed} residui con pLDDT < {threshold:g} o isolati{where}, "
-                             f"ne restano {kept} di {total}.", template=tid))
+                             f"{tid}: the trimming removes {removed} residues with pLDDT < {threshold:g} or "
+                             f"isolated{where}, leaving {kept} of {total}.", template=tid))
     return out
 
 
@@ -362,10 +363,9 @@ def optional_tool_checks(requested: dict[str, bool], usable: dict[str, Optional[
     labels = {"procheck": "PROCHECK", "prosa": "ProSA II"}
     out = []
     for tool in missing:
-        out.append(check(level, f"{tool}_unavailable", f"{labels.get(tool, tool)} non verrà eseguito: {usable[tool]}",
-                         "Impostazioni → Licenze (ProSA) o → Strumenti; oppure togli l'opzione."
-                         if tool == "prosa" else "Verifica l'installazione in Impostazioni → Strumenti, oppure togli "
-                                                 "l'opzione."))
+        out.append(check(level, f"{tool}_unavailable", f"{labels.get(tool, tool)} will not be run: {usable[tool]}",
+                         "Settings → Licenses (ProSA) or → Tools; or turn off the option."
+                         if tool == "prosa" else "Check the installation in Settings → Tools, or turn off the option."))
     return out
 
 
@@ -412,12 +412,12 @@ def modeling_lanes(models: int, workers: int, parallel: bool = True) -> int:
     return max(1, min(int(models), int(workers)))
 
 
-MODELING_BASIS = ("Stima dai tempi misurati su un portatile a 4 CPU logiche (Intel i3-1115G4, ubiquitina di 76 "
-                  "residui) e da misure ripetute fino a 4000 residui: il tempo cresce più che linearmente con i "
-                  "residui. Su un altro computer, in emulazione x86 o con altri calcoli in corso può variare di un "
-                  "fattore 2.")
-SEARCH_BASIS = ("Tempi tipici del motore: MMseqs2 misurato (2,3 s con l'indice locale, 12 s senza), NCBI BLAST da 1 a 5 "
-                "minuti, RCSB, BLAST+ e AlphaFold DB con l'accessione pochi secondi.")
+MODELING_BASIS = ("Estimate from the times measured on a laptop with 4 logical CPUs (Intel i3-1115G4, 76-residue "
+                  "ubiquitin) and from repeated measurements up to 4000 residues: the time grows more than linearly "
+                  "with the residues. On another computer, under x86 emulation or with other computations running it "
+                  "can vary by a factor of 2.")
+SEARCH_BASIS = ("Typical engine times: MMseqs2 measured (2.3 s with the local index, 12 s without), NCBI BLAST 1 to 5 "
+                "minutes, RCSB, BLAST+ and AlphaFold DB with the accession a few seconds.")
 
 
 def estimate(seconds: float, low: Optional[float] = None, high: Optional[float] = None, *, detail: str = "",
@@ -430,18 +430,18 @@ def estimate(seconds: float, low: Optional[float] = None, high: Optional[float] 
 
 
 def runtime_checks(est: dict, *, process_seconds: Optional[float] = None, timeout_seconds: Optional[float] = None,
-                   what: str = "Il calcolo") -> list[dict]:
+                   what: str = "The computation") -> list[dict]:
     """Tempo stimato (informazione) e rischio di superare il timeout dei processi (avviso)."""
-    text = (f"{what} richiede circa {fmt_seconds(est['seconds'])} (da {fmt_seconds(est['low'])} a "
+    text = (f"{what} takes about {fmt_seconds(est['seconds'])} ({fmt_seconds(est['low'])} to "
             f"{fmt_seconds(est['high'])})" + (f": {est['detail']}" if est.get("detail") else "") + ".")
     out = [check("info", "estimated_time", text)]
     if process_seconds is not None and timeout_seconds and process_seconds > TIMEOUT_MARGIN * timeout_seconds:
         out.append(check(
             "warning", "timeout_risk",
-            f"La costruzione dei modelli richiede circa {fmt_seconds(process_seconds)} in un solo processo e il timeout "
-            f"dei processi è di {fmt_seconds(timeout_seconds)}: con l'incertezza della stima potrebbe superarlo e il "
-            "job fallirebbe.",
-            "Riduci il numero di modelli o il raffinamento, oppure aumenta il timeout in Impostazioni → Generale."))
+            f"Building the models takes about {fmt_seconds(process_seconds)} in a single process and the process "
+            f"timeout is {fmt_seconds(timeout_seconds)}: given the uncertainty of the estimate it could exceed it and "
+            "the job would fail.",
+            "Reduce the number of models or the refinement, or increase the timeout in Settings → General."))
     return out
 
 
@@ -456,9 +456,10 @@ def pipeline_estimate(items: int, *, residues: int, models: int, refinement: str
         model = modeling_seconds(residues, models, refinement, "best" if quality else "none", extended)
         lanes = max(1, min(int(parallel), max(1, pairs)))
         seconds = math.ceil(max(1, pairs) / lanes) * model
-        detail = (f"{items} {'sequenza' if items == 1 else 'sequenze'} × {templates} template = {pairs} "
-                  f"{'modello' if pairs == 1 else 'modelli'} di {residues} residui in media, {lanes} in parallelo, "
-                  f"{models} {'modello' if models == 1 else 'modelli'} ciascuno")
+        detail = (f"{items} {'sequence' if items == 1 else 'sequences'} × {templates} "
+                  f"{'template' if templates == 1 else 'templates'} = {pairs} {'model' if pairs == 1 else 'models'} of "
+                  f"{residues} residues on average, {lanes} in parallel, {models} "
+                  f"{'model' if models == 1 else 'models'} each")
         return estimate(seconds, seconds / ESTIMATE_SPREAD, seconds * ESTIMATE_SPREAD, detail=detail,
                         basis=MODELING_BASIS)
     model = modeling_seconds(residues, models, refinement, "best" if quality else "none", extended)
@@ -468,8 +469,8 @@ def pipeline_estimate(items: int, *, residues: int, models: int, refinement: str
     seconds = rounds * (model + (s_lo + s_hi) / 2)
     low = rounds * (model / ESTIMATE_SPREAD + s_lo)
     high = rounds * (model * ESTIMATE_SPREAD + s_hi)
-    detail = (f"{items} {'sequenza' if items == 1 else 'sequenze'} di {residues} residui in media, {lanes} in "
-              f"parallelo, {models} {'modello' if models == 1 else 'modelli'} ciascuna")
+    detail = (f"{items} {'sequence' if items == 1 else 'sequences'} of {residues} residues on average, {lanes} in "
+              f"parallel, {models} {'model' if models == 1 else 'models'} each")
     return estimate(seconds, low, high, detail=detail,
                     basis=MODELING_BASIS + (f" {SEARCH_BASIS}" if search else ""))
 
@@ -487,13 +488,13 @@ def pipeline_alphafold_checks(items: int, without_accession: int) -> list[dict]:
     with_accession = items - without_accession
     parts = []
     if with_accession:
-        parts.append(f"{with_accession} con l'accessione UniProt nell'intestazione (a EBI va solo l'accessione)")
+        parts.append(f"{with_accession} with the UniProt accession in the header (only the accession is sent to EBI)")
     if without_accession:
-        parts.append(f"{without_accession} senza: per queste la sequenza va a NCBI BLAST su Swiss-Prot (da 1 a 5 "
-                     "minuti ciascuna)")
-    return [check("info", "pipeline_alphafold", "AlphaFold DB (modelli predetti, non strutture sperimentali): "
+        parts.append(f"{without_accession} without: for these the sequence is sent to NCBI BLAST on Swiss-Prot (1 to 5 "
+                     "minutes each)")
+    return [check("info", "pipeline_alphafold", "AlphaFold DB (predicted models, not experimental structures): "
                   + "; ".join(parts) + ".",
-                  "«Usa le sequenze del progetto» aggiunge l'intestazione sp|ACC|NOME alle sequenze importate da "
+                  "\"Use the project sequences\" adds the header sp|ACC|NAME to the sequences imported from "
                   "UniProt." if without_accession else None)]
 
 
@@ -511,26 +512,26 @@ def disk_checks(*, data_free: Optional[int], data_need: int, scratch_free: Optio
                 same_disk: bool = False) -> list[dict]:
     """Spazio libero nella cartella dati e nello scratch rispetto a quello stimato per il job."""
     out = []
-    places = [("data", "nella cartella dati", data_free, data_need)]
+    places = [("data", "in the data folder", data_free, data_need)]
     if same_disk:
-        places = [("data", "nella cartella dati (sullo stesso disco dello scratch)", data_free,
+        places = [("data", "in the data folder (on the same disk as the scratch)", data_free,
                    data_need + scratch_need)]
     else:
-        places.append(("scratch", "nello scratch (volume di lavoro dei job)", scratch_free, scratch_need))
+        places.append(("scratch", "in the scratch (job working volume)", scratch_free, scratch_need))
     for key, where, free, need in places:
         if free is None:
             continue
         if free < need:
             out.append(check("error", f"disk_full_{key}",
-                             f"Spazio libero {where}: {fmt_bytes(free)}; il job ne richiede circa {fmt_bytes(need)}. Il "
-                             "salvataggio dei risultati non riuscirebbe e il job fallirebbe a calcolo finito.",
-                             "Libera spazio (Impostazioni → Spazio e file temporanei: pulizia, job vecchi) o usa un "
-                             "disco più grande."))
+                             f"Free space {where}: {fmt_bytes(free)}; the job requires about {fmt_bytes(need)}. Saving "
+                             "the results would not succeed and the job would fail once the computation is finished.",
+                             "Free up space (Settings → Space and temporary files: cleanup, old jobs) or use a larger "
+                             "disk."))
         elif free < max(DISK_WARNING_FLOOR, DISK_WARNING_FACTOR * need):
             out.append(check("warning", f"disk_low_{key}",
-                             f"Spazio libero {where}: {fmt_bytes(free)} (il job ne richiede circa {fmt_bytes(need)}). "
-                             "Il database, le cache e gli altri job in corso scrivono sullo stesso disco.",
-                             "Libera spazio in Impostazioni → Spazio e file temporanei."))
+                             f"Free space {where}: {fmt_bytes(free)} (the job requires about {fmt_bytes(need)}). The "
+                             "database, the caches and the other running jobs write to the same disk.",
+                             "Free up space in Settings → Space and temporary files."))
     return out
 
 
@@ -543,49 +544,49 @@ def qmean_checks(*, mode: str, status: Optional[dict], memory_problem: Optional[
     def remote_problem() -> Optional[dict]:
         if not remote_consent:
             return check("error", "qmean_remote_disabled",
-                         "L'invio a SWISS-MODEL non è consentito.",
-                         "Abilitalo in Impostazioni → Generale (le coordinate del modello lasciano il computer).")
+                         "Sending to SWISS-MODEL is not allowed.",
+                         "Enable it in Settings → General (the coordinates of the model leave the computer).")
         if not email:
-            return check("error", "email_required", "Per QMEAN su SWISS-MODEL serve la tua email.",
-                         "Impostala in Impostazioni → Generale.")
+            return check("error", "email_required", "QMEAN on SWISS-MODEL requires your email address.",
+                         "Set it in Settings → General.")
         return None
 
     if mode == "remote":
         problem = remote_problem()
         if problem:
             return [problem]
-        return [check("info", "qmean_remote", "Il modello sarà inviato a SWISS-MODEL (servizio pubblico, di solito "
-                                              "qualche minuto): le coordinate lasciano il computer.")]
+        return [check("info", "qmean_remote", "The model will be sent to SWISS-MODEL (public service, usually a few "
+                                              "minutes): the coordinates leave the computer.")]
     status = status or {}
     reason = memory_problem or (None if status.get("available") else
-                                (status.get("message") or "servizio QMEAN locale non disponibile."))
+                                (status.get("message") or "local QMEAN service not available."))
     if reason:
         code = "qmean_memory" if memory_problem else "qmean_unavailable"
-        text = f"QMEAN locale non utilizzabile: {reason}"
+        text = f"Local QMEAN cannot be used: {reason}"
         if fallback and remote_ok:
-            return [check("warning", code, text + " Il job passerà al fallback su SWISS-MODEL: le coordinate "
-                                                  "lasceranno il computer.")]
+            return [check("warning", code, text + " The job will fall back to SWISS-MODEL: the coordinates will leave "
+                                                  "the computer.")]
         if fallback:
             problem = remote_problem()
-            return [check("error", code, text + " Il fallback su SWISS-MODEL è attivo ma " +
-                          ("manca il consenso all'invio." if not remote_consent else "manca l'email."),
+            return [check("error", code, text + " The SWISS-MODEL fallback is on but " +
+                          ("the consent to send is "
+                           "missing." if not remote_consent else "the email address is missing."),
                           problem["suggestion"] if problem else None)]
-        hint = ("Aumenta la memoria di Docker o scegli una versione più piccola del database; oppure attiva il "
-                "fallback su SWISS-MODEL." if memory_problem else
-                "Collega il disco con UniClust30/UniRef30 e riavvia MakPhi, oppure attiva il fallback su SWISS-MODEL.")
+        hint = ("Increase the memory of Docker or choose a smaller version of the database; or turn on the SWISS-MODEL "
+                "fallback." if memory_problem else
+                "Connect the disk with UniClust30/UniRef30 and restart MakPhi, or turn on the SWISS-MODEL fallback.")
         return [check("error", code, text, hint)]
     out = []
     db = (status.get("uniclust") or {}).get("prefix")
     out.append(check("info", "qmean_local",
-                     f"QMEAN locale{f' con {db}' if db else ''}: da qualche minuto a oltre mezz'ora per modello "
-                     "(HHblits sul database)."))
+                     f"Local QMEAN{f' with {db}' if db else ''}: from a few minutes to over half an hour per model "
+                     "(HHblits on the database)."))
     slots = status.get("slots") or 1
     if status.get("busy") or status.get("queued"):
         out.append(check("info", "qmean_busy",
-                         "Il servizio QMEAN locale sta eseguendo un altro calcolo: questo resterà in coda (un calcolo "
-                         "alla volta)." if slots <= 1 else
-                         f"Il servizio QMEAN locale ha tutti i {slots} posti occupati: questo calcolo resterà in "
-                         "coda."))
+                         "The local QMEAN service is running another computation: this one will stay queued (one "
+                         "computation at a time)." if slots <= 1 else
+                         f"The local QMEAN service has all {slots} slots busy: this computation will stay queued."))
     return out
 
 
@@ -597,39 +598,39 @@ def search_checks(engine: str, facts: dict) -> list[dict]:
     solo AlphaFold DB)."""
     if engine == "local":
         if not facts.get("blastp"):
-            return [check("error", "blast_missing", "BLAST+ (blastp) non è installato: la ricerca locale non può "
-                                                     "partire.", "Usa RCSB o MMseqs2.")]
+            return [check("error", "blast_missing", "BLAST+ (blastp) is not installed: the local search cannot "
+                                                    "start.", "Use RCSB or MMseqs2.")]
         if not facts.get("pdbaa"):
-            return [check("error", "pdbaa_missing", "Il database locale pdbaa non c'è.",
-                          "Scaricalo in Impostazioni → Database, oppure usa RCSB.")]
+            return [check("error", "pdbaa_missing", "The local pdbaa database is missing.",
+                          "Download it in Settings → Databases, or use RCSB.")]
         return []
     if engine == "mmseqs":
         if not facts.get("mmseqs"):
-            return [check("error", "mmseqs_missing", "MMseqs2 non è installato.", "Usa RCSB o BLAST+ locale.")]
+            return [check("error", "mmseqs_missing", "MMseqs2 is not installed.", "Use RCSB or local BLAST+.")]
         if not facts.get("mmseqs_db"):
-            return [check("error", "mmseqs_database_missing", "Il database MMseqs2 non è preparato.",
-                          "Impostazioni → Database → Prepara MMseqs2 (serve pdbaa), oppure usa RCSB.")]
+            return [check("error", "mmseqs_database_missing", "The MMseqs2 database is not prepared.",
+                          "Settings → Databases → Prepare MMseqs2 (requires pdbaa), or use RCSB.")]
         if not facts.get("mmseqs_index"):
             return [check("info", "mmseqs_no_index",
-                          "L'indice veloce di MMseqs2 non è su questo computer: ogni ricerca richiede circa 12 s "
-                          "invece di 2,3 s (misure in ARCHITETTURA.md).",
-                          "Impostazioni → Database → Indicizza su questo computer.")]
+                          "The fast MMseqs2 index is not on this computer: each search takes about 12 s instead of 2.3 "
+                          "s (measurements in ARCHITETTURA.md).",
+                          "Settings → Databases → Index on this computer.")]
         return []
     if engine == "ncbi":
-        out = [check("info", "remote_ncbi", "NCBI BLAST: la sequenza va ai server di NCBI; la ricerca richiede da 1 a 5 "
-                                            "minuti (lo stato si controlla una volta al minuto, come chiede NCBI).")]
+        out = [check("info", "remote_ncbi", "NCBI BLAST: the sequence is sent to the NCBI servers; the search takes 1 "
+                                            "to 5 minutes (the status is checked once a minute, as NCBI asks).")]
         if not facts.get("email"):
-            out.append(check("info", "ncbi_email", "NCBI chiede un indirizzo di contatto per le ricerche automatiche.",
-                             "Imposta la tua email in Impostazioni → Generale."))
+            out.append(check("info", "ncbi_email", "NCBI asks for a contact address for automated searches.",
+                             "Set your email address in Settings → General."))
         return out
     if engine == "alphafold":
         if facts.get("accession"):
-            return [check("info", "remote_alphafold", f"AlphaFold DB: a EBI va solo l'accessione {facts['accession']}; "
-                                                      "i modelli sono predetti, non strutture sperimentali.")]
+            return [check("info", "remote_alphafold", f"AlphaFold DB: only the accession {facts['accession']} is sent "
+                                                      "to EBI; the models are predicted, not experimental structures.")]
         return [check("info", "alphafold_blast",
-                      "AlphaFold DB senza accessione UniProt: la sequenza va a NCBI BLAST su Swiss-Prot per trovare le "
-                      "proteine più simili (da 1 a 5 minuti).",
-                      "Indica l'accessione UniProt, se la conosci: si usano direttamente i suoi modelli.")]
+                      "AlphaFold DB without a UniProt accession: the sequence is sent to NCBI BLAST on Swiss-Prot to "
+                      "find the most similar proteins (1 to 5 minutes).",
+                      "Specify the UniProt accession, if you know it: its models are used directly.")]
     return []
 
 
@@ -650,15 +651,15 @@ def pipeline_remote_checks(*, engine: str, items: int, ncbi_searches: int, paral
     if ncbi_searches > NCBI_MANY_SEARCHES:
         out.append(check(
             "warning", "ncbi_many_searches",
-            f"La pipeline invierà {ncbi_searches} ricerche a NCBI BLAST ({items} sequenze): le linee guida di NCBI "
-            f"chiedono di lanciare oltre {NCBI_MANY_SEARCHES} ricerche di sera (21–5, ora della costa est degli USA) o "
-            "nel fine settimana, e NCBI può limitare chi non le rispetta. Ogni ricerca richiede da 1 a 5 minuti.",
-            "Usa un motore locale (MMseqs2, BLAST+) o RCSB; con AlphaFold DB indica le accessioni nelle intestazioni "
-            "(sp|ACC|NOME, «Usa le sequenze del progetto»)."))
+            f"The pipeline will send {ncbi_searches} searches to NCBI BLAST ({items} sequences): the NCBI guidelines "
+            f"ask to run more than {NCBI_MANY_SEARCHES} searches in the evening (9 pm–5 am, US Eastern time) or on "
+            "weekends, and NCBI can throttle those who do not follow them. Each search takes 1 to 5 minutes.",
+            "Use a local engine (MMseqs2, BLAST+) or RCSB; with AlphaFold DB specify the accessions in the headers "
+            "(sp|ACC|NAME, \"Use the project sequences\")."))
     if parallel > 1:
         out.append(check("info", "ncbi_parallel",
-                         f"{min(parallel, items)} ricerche NCBI partono insieme: NCBI chiede al più una richiesta ogni "
-                         "10 secondi, quindi con molte sequenze conviene 1 elemento in parallelo."))
+                         f"{min(parallel, items)} NCBI searches start together: NCBI asks for at most one request "
+                         "every 10 seconds, so with many sequences 1 parallel item is preferable."))
     return out
 
 
@@ -667,15 +668,14 @@ def pipeline_disorder_checks(disordered: list[str], analysed: int, total: int) -
     template non le copre (i template si scelgono solo durante la pipeline)."""
     out = []
     if disordered:
-        names = ", ".join(disordered[:5]) + (f" e altre {len(disordered) - 5}" if len(disordered) > 5 else "")
+        names = ", ".join(disordered[:5]) + (f" and {len(disordered) - 5} more" if len(disordered) > 5 else "")
         out.append(check("info", "pipeline_disorder",
-                         f"{len(disordered)} {'sequenza ha' if len(disordered) == 1 else 'sequenze hanno'} regioni "
-                         f"disordinate lunghe predette (FoldIndex): {names}. Se il template non le copre, nel modello "
-                         "saranno tratti estesi senza significato strutturale."))
+                         f"{len(disordered)} {'sequence has' if len(disordered) == 1 else 'sequences have'} long "
+                         f"predicted disordered regions (FoldIndex): {names}. If the template does not cover them, in "
+                         "the model they will be extended segments without structural meaning."))
     if analysed < total:
         out.append(check("info", "pipeline_disorder_partial",
-                         f"Disordine valutato sulle prime {analysed} sequenze di {total} (limite di tempo dei "
-                         "controlli)."))
+                         f"Disorder assessed on the first {analysed} sequences of {total} (time limit of the checks)."))
     return out
 
 
@@ -693,9 +693,9 @@ COMPARE_SECONDS = (0.1, 5.0)
 # i residui del confronto circa 600 byte per residuo; più log e parametri (64 KiB).
 PREDICT_BYTES_PER_RESIDUE = 3 * 660 + 600
 PREDICT_BASE_BYTES = 64 * 1024
-PREDICT_BASIS = ("ESMFold: tempi del servizio pubblico misurati a mano (da 1 a 19 s, con la coda del servizio) più i "
-                 "nuovi tentativi; AlphaFold DB con l'accessione: pochi secondi; confronto integrato: meno di un "
-                 "secondo per 1UBQ.")
+PREDICT_BASIS = ("ESMFold: times of the public service measured by hand (1 to 19 s, including the service queue) plus "
+                 "the retries; AlphaFold DB with the accession: a few seconds; built-in comparison: less than one "
+                 "second for 1UBQ.")
 
 
 def predict_checks(*, predictor: str, consent: bool, service: Optional[str], length: int, cached: Optional[str],
@@ -707,30 +707,30 @@ def predict_checks(*, predictor: str, consent: bool, service: Optional[str], len
     if predictor == "esmfold":
         if not consent:
             out.append(check("error", "esmfold_remote_disabled",
-                             "L'invio delle sequenze a ESMFold non è consentito.",
-                             "Dai il consenso con «Confronta con una predizione» o in Impostazioni → Generale: la "
-                             "sequenza (non le coordinate) lascia il computer e va al servizio ESMFold."))
+                             "Sending the sequences to ESMFold is not allowed.",
+                             "Give your consent with \"Compare with a prediction\" or in Settings → General: the "
+                             "sequence (not the coordinates) leaves the computer and is sent to the ESMFold service."))
         elif cached:
             out.append(check("info", "esmfold_cached",
-                             f"Predizione di ESMFold già in cache per questa sequenza (ricevuta il {cached[:10]}): "
-                             "nessuna richiesta al servizio."))
+                             f"ESMFold prediction already cached for this sequence (received on {cached[:10]}): no "
+                             "request to the service."))
         else:
             out.append(check("info", "remote_esmfold",
-                             f"La sequenza ({length} residui) va al servizio ESMFold ({service}): serve la "
-                             "connessione a internet; il servizio pubblico ha una coda e può essere lento o non "
-                             "disponibile.",
-                             "Se il servizio non risponde, riprova più tardi o indica un altro indirizzo in "
-                             "Impostazioni → Generale."))
+                             f"The sequence ({length} residues) is sent to the ESMFold service ({service}): an "
+                             "internet connection is required; the public service has a queue and may be slow or "
+                             "unavailable.",
+                             "If the service does not respond, try again later or specify another address in Settings "
+                             "→ General."))
     elif in_library:
         out.append(check("info", "alphafold_in_library",
-                         f"Il modello di AlphaFold DB {accession} è già nella libreria: nessuna richiesta a EBI."))
+                         f"The AlphaFold DB model {accession} is already in the library: no request to EBI."))
     else:
         out.append(check("info", "remote_alphafold",
-                         f"AlphaFold DB: a EBI va solo l'accessione {accession} (serve la connessione); il modello si "
-                         "salva anche nella libreria dei template."))
+                         f"AlphaFold DB: only the accession {accession} is sent to EBI (an internet connection is "
+                         "required); the model is also saved in the template library."))
     if not compare:
         out.append(check("info", "predict_no_compare",
-                         "Nessuna struttura da confrontare: il job salva solo la predizione."))
+                         "No structure to compare: the job saves only the prediction."))
     return out
 
 
@@ -740,13 +740,13 @@ def predict_sequence_checks(*, origin: Optional[str], warning: Optional[str], ga
     completa del file (SEQRES)."""
     if warning:
         return [check("warning", "predict_sequence_gaps", warning,
-                      "Incolla la sequenza completa della catena (SEQRES del file o voce di UniProt) nel campo "
-                      "Sequenza della finestra di avvio.")]
+                      "Paste the complete sequence of the chain (SEQRES of the file or UniProt entry) in the Sequence "
+                      "field of the start dialog.")]
     if origin == "seqres":
         return [check("info", "predict_sequence_seqres",
-                      f"La catena ha {gaps} {'interruzione' if gaps == 1 else 'interruzioni'}: si invia la sequenza "
-                      f"completa del file (SEQRES, {length} residui), non i soli residui con le coordinate; il "
-                      "confronto abbina i residui per sequenza.")]
+                      f"The chain has {gaps} {'break' if gaps == 1 else 'breaks'}: the complete sequence in the file "
+                      f"is sent (SEQRES, {length} residues), not only the residues with coordinates; the comparison "
+                      "pairs the residues by sequence.")]
     return []
 
 
@@ -755,9 +755,9 @@ def predict_estimate(predictor: str, *, cached: bool, compare: bool, length: int
     lo, hi = PREDICT_SECONDS["cached" if cached else predictor]
     if compare:
         lo, hi = lo + COMPARE_SECONDS[0], hi + COMPARE_SECONDS[1]
-    what = "dalla cache" if cached else ("servizio ESMFold" if predictor == "esmfold" else "AlphaFold DB")
+    what = "from the cache" if cached else ("ESMFold service" if predictor == "esmfold" else "AlphaFold DB")
     return estimate(math.sqrt(lo * hi), lo, hi, basis=PREDICT_BASIS,
-                    detail=f"{length} residui, {what}" + (", confronto con il modello" if compare else ""))
+                    detail=f"{length} residues, {what}" + (", comparison with the model" if compare else ""))
 
 
 def predict_bytes(length: int) -> int:
@@ -770,8 +770,8 @@ def queue_checks(active: int, workers: int) -> list[dict]:
     if active < max(1, workers):
         return []
     return [check("info", "queue_busy",
-                  f"{active} job attivi con {workers} {'job' if workers == 1 else 'job'} di calcolo in parallelo: questo "
-                  "aspetterà in coda (ricerche, allineamenti e analisi brevi hanno la precedenza).")]
+                  f"{active} active jobs with {workers} parallel compute {'job' if workers == 1 else 'jobs'}: this one "
+                  "will wait in the queue (searches, alignments and short analyses take precedence).")]
 
 
 # ---------------------------------------------------------------------------------------------- mutagenesi (F9.2)
@@ -794,9 +794,9 @@ MUTATION_BASE_BYTES = 100 * 1024
 MUTATION_BYTES_PER_RESIDUE = 2 * RESULT_BYTES_PER_RESIDUE_MODEL + 2 * 2000
 MUTATION_ENERGY_BYTES_PER_RESIDUE = 3500
 MUTATION_SCRATCH_BYTES_PER_RESIDUE = 6 * RESULT_BYTES_PER_RESIDUE_MODEL
-MUTATION_BASIS = ("Stima dai tempi misurati su un portatile a 4 CPU logiche (1UBQ e un suo dimero sintetico), lineare nei "
-                  "residui: su un altro computer, in emulazione x86 o con altri calcoli in corso può variare di un "
-                  "fattore 2; l'energia di OpenMM è misurata solo su 1UBQ.")
+MUTATION_BASIS = ("Estimate from the times measured on a laptop with 4 logical CPUs (1UBQ and a synthetic dimer of "
+                  "it), linear in the residues: on another computer, under x86 emulation or with other computations "
+                  "running it can vary by a factor of 2; the OpenMM energy was measured only on 1UBQ.")
 
 
 def mutation_site_seconds(residues: int, *, energy: bool = False, models: int = 3) -> float:
@@ -814,8 +814,8 @@ def mutation_estimate(residues: int, *, energy: bool, mutations: int) -> dict:
     """Job `mutate`: una variante, più l'analisi di qualità di selvatico e mutante (in parallelo)."""
     scale = max(1, int(residues)) / REFERENCE_RESIDUES
     seconds = mutation_site_seconds(residues, energy=energy) + 1.5 * T_QUALITY_BASIC * scale
-    detail = (f"{residues} residui, {mutations} {'sostituzione' if mutations == 1 else 'sostituzioni'}, 3 modelli per "
-              "selvatico e mutante" + (", energia con OpenMM" if energy else ""))
+    detail = (f"{residues} residues, {mutations} {'substitution' if mutations == 1 else 'substitutions'}, 3 models "
+              "each for wild type and mutant" + (", energy with OpenMM" if energy else ""))
     return estimate(seconds, detail=detail, basis=MUTATION_BASIS)
 
 
@@ -827,8 +827,8 @@ def scan_estimate(residues: int, sites: int, *, energy: bool, lanes: int) -> dic
     lanes = max(1, min(int(lanes), max(1, int(sites))))
     slowdown = 1.0 + SCAN_LANE_SLOWDOWN * (lanes - 1)
     seconds = math.ceil(max(1, int(sites)) / lanes) * mutation_site_seconds(residues, energy=energy) * slowdown
-    detail = (f"{sites} {'residuo' if sites == 1 else 'residui'} in alanina su {residues}, {lanes} alla volta"
-              + (", energia con OpenMM" if energy else ""))
+    detail = (f"{sites} {'residue' if sites == 1 else 'residues'} to alanine out of {residues}, {lanes} at a time"
+              + (", energy with OpenMM" if energy else ""))
     return estimate(seconds, detail=detail, basis=MUTATION_BASIS)
 
 
@@ -847,11 +847,12 @@ def mutation_energy_checks(requested: bool, missing: Optional[str]) -> list[dict
         return []
     if missing:
         return [check("warning", "mutation_energy_unavailable",
-                      f"{missing} L'energia non verrà calcolata: la stima userà il DOPE e gli indicatori strutturali.",
-                      "Togli l'opzione, oppure usa l'immagine Docker aggiornata di MakPhi.")]
+                      f"{missing} The energy will not be computed: the estimate will use DOPE and the structural "
+                      "indicators.",
+                      "Turn off the option, or use the updated MakPhi Docker image.")]
     return [check("info", "mutation_energy",
-                  "Energia con OpenMM: selvatico, mutante e tripeptidi di riferimento minimizzati con le restrizioni della "
-                  "rifinitura (quattro processi). È un'energia, non un ΔΔG: serve come indicatore in più.")]
+                  "Energy with OpenMM: wild type, mutant and reference tripeptides minimized with the refinement "
+                  "restraints (four processes). It is an energy, not a ΔΔG: it serves as an additional indicator.")]
 
 
 def mutation_context_checks(ligands_near: list[str], breaks_near: list[str]) -> list[dict]:
@@ -859,13 +860,13 @@ def mutation_context_checks(ligands_near: list[str], breaks_near: list[str]) -> 
     out = []
     if ligands_near:
         out.append(check("warning", "mutation_ligand_near",
-                         f"Vicino ai residui da mutare c'è {', '.join(ligands_near[:6])}: MODELLER lavora sulla sola "
-                         "proteina, quindi la stima non tiene conto del ligando, del metallo o del cofattore.",
-                         "Interpreta con cautela l'effetto su un sito di legame o di coordinazione."))
+                         f"Near the residues to mutate there is {', '.join(ligands_near[:6])}: MODELLER works on the "
+                         "protein alone, so the estimate does not take the ligand, metal or cofactor into account.",
+                         "Interpret the effect on a binding or coordination site with caution."))
     if breaks_near:
         out.append(check("info", "mutation_break_near",
-                         f"Interruzione della catena vicino ai residui da mutare ({', '.join(breaks_near[:6])}): i due "
-                         "tratti restano separati e nessun residuo mancante viene ricostruito."))
+                         f"Chain break near the residues to mutate ({', '.join(breaks_near[:6])}): the two segments "
+                         "stay separate and no missing residue is rebuilt."))
     return out
 
 
@@ -875,12 +876,12 @@ def scan_skipped_checks(skipped: list[dict]) -> list[dict]:
         return []
     names = ", ".join(f"{s.get('resname')} {s.get('chain', '').strip() or '_'}{s.get('resnum')}" for s in skipped[:8])
     return [check("info", "scan_skipped",
-                  f"{len(skipped)} {'residuo escluso' if len(skipped) == 1 else 'residui esclusi'} dalla scansione "
-                  f"(glicina, prolina, già alanina o non standard): {names}" + ("…" if len(skipped) > 8 else "") + ".")]
+                  f"{len(skipped)} {'residue' if len(skipped) == 1 else 'residues'} excluded from the scan (glycine, "
+                  f"proline, already alanine or non-standard): {names}" + ("…" if len(skipped) > 8 else "") + ".")]
 
 
-IDENTICAL_MODELS = ("Con il raffinamento rapidissimo (a.very_fast() di MODELLER) le coordinate iniziali non vengono "
-                    "perturbate: i {n} modelli sono identici e la scelta per DOPE non serve.")
+IDENTICAL_MODELS = ("With the very fast refinement (a.very_fast() of MODELLER) the initial coordinates are not "
+                    "perturbed: the {n} models are identical and the choice by DOPE is useless.")
 
 
 def identical_models_checks(models: int, refinement: str) -> list[dict]:
@@ -888,12 +889,12 @@ def identical_models_checks(models: int, refinement: str) -> list[dict]:
     if refinement != "very_fast" or models <= 1:
         return []
     return [check("info", "identical_models", IDENTICAL_MODELS.format(n=models),
-                  "Costruisci 1 modello, oppure scegli almeno il raffinamento rapido per modelli diversi.")]
+                  "Build 1 model, or choose at least the fast refinement for different models.")]
 
 
 def single_model_checks(models: int) -> list[dict]:
     if models != 1:
         return []
-    return [check("info", "single_model", "Con un solo modello non c'è scelta: il migliore si sceglie per DOPE fra più "
-                                          "modelli costruiti dallo stesso allineamento.",
-                  "5 modelli, come l'esempio di base del tutorial di MODELLER.")]
+    return [check("info", "single_model", "With a single model there is no choice: the best one is chosen by DOPE "
+                                          "among several models built from the same alignment.",
+                  "5 models, as in the basic example of the MODELLER tutorial.")]

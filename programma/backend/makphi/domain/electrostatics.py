@@ -177,7 +177,7 @@ def grid_parameters(atoms: list[PqrAtom], space: float = SPACE, ceiling_mb: floa
     dal passo fine. Se la memoria stimata (GMEMFAC byte per punto) supera il tetto, il passo fine cresce del 10% alla
     volta fino a rientrarvi (al massimo MAX_SPACE Å)."""
     if not atoms:
-        raise ValueError("nessun atomo nel PQR")
+        raise ValueError("no atoms in the PQR")
     xyz = np.array([a.xyz for a in atoms], dtype=float)
     rad = np.array([a.radius for a in atoms], dtype=float)
     lo = (xyz - rad[:, None]).min(axis=0)
@@ -208,7 +208,7 @@ def apbs_input(pqr_name: str, grid: dict, dx_stem: str = "potential") -> str:
     fmt = lambda values: " ".join(f"{v:.3f}" for v in values)  # noqa: E731
     conc = f"{p['ionic_strength']:.3f}"
     return "\n".join([
-        "# MakPhi: potenziale elettrostatico (APBS mg-auto), griglia dimensionata come psize.py",
+        "# MakPhi: electrostatic potential (APBS mg-auto), grid sized as in psize.py",
         "read",
         f"    mol pqr {pqr_name}",
         "end",
@@ -272,10 +272,10 @@ def parse_dx(text: str) -> DxGrid:
             start = i + 1
             break
     if counts is None or origin is None or len(deltas) != 3 or start is None:
-        raise ValueError("intestazione OpenDX incompleta")
+        raise ValueError("incomplete OpenDX header")
     delta_matrix = np.array(deltas)
     if np.abs(delta_matrix - np.diag(np.diag(delta_matrix))).max() > 1e-9:
-        raise ValueError("griglia OpenDX non ortogonale")
+        raise ValueError("non-orthogonal OpenDX grid")
     n = counts[0] * counts[1] * counts[2]
     data: list[str] = []
     for line in lines[start:]:
@@ -286,7 +286,7 @@ def parse_dx(text: str) -> DxGrid:
             break
     values = np.array(data[:n], dtype=float)
     if values.size != n:
-        raise ValueError(f"mappa OpenDX con {values.size} valori invece di {n}")
+        raise ValueError(f"OpenDX map with {values.size} values instead of {n}")
     return DxGrid(origin=origin, delta=np.diag(delta_matrix).copy(), counts=counts, values=values.reshape(counts))
 
 

@@ -73,8 +73,8 @@ from .structure import COMMON_ADDITIVES, WATER_NAMES, _resid, three_to_one
 VERSION = 1
 
 # ---------------------------------------------------------------------------------------------- classificazione
-CLASS_LABEL = {"metal": "metallo", "cofactor": "cofattore noto", "additive": "additivo", "ligand": "altro ligando",
-               "modified": "residuo modificato", "water": "acqua"}
+CLASS_LABEL = {"metal": "metal", "cofactor": "known cofactor", "additive": "additive", "ligand": "other ligand",
+               "modified": "modified residue", "water": "water"}
 # Nome delle acque trasferite nella copia preparata: MODELLER (`env.io.water`) riconosce l'acqua come HOH
 WATER_NAME = "HOH"
 
@@ -89,18 +89,18 @@ MONOVALENT = {"LI", "NA", "K", "RB", "CS"}
 
 # Cofattori noti (codici del Chemical Component Dictionary del PDB): selezionati per default.
 COFACTORS = {
-    "HEM": "eme b (protoporfirina IX con ferro)", "HEC": "eme c", "HEA": "eme a",
-    "FAD": "flavina adenina dinucleotide", "FMN": "flavina mononucleotide",
+    "HEM": "heme b (protoporphyrin IX with iron)", "HEC": "heme c", "HEA": "heme a",
+    "FAD": "flavin adenine dinucleotide", "FMN": "flavin mononucleotide",
     "NAD": "NAD⁺", "NAI": "NADH", "NAP": "NADP⁺", "NDP": "NADPH",
-    "ATP": "ATP", "ADP": "ADP", "AMP": "AMP", "ANP": "AMP-PNP (analogo non idrolizzabile dell'ATP)",
-    "GTP": "GTP", "GDP": "GDP", "GNP": "GMP-PNP (analogo non idrolizzabile del GTP)",
-    "SAM": "S-adenosilmetionina", "SAH": "S-adenosilomocisteina",
-    "PLP": "piridossal-5'-fosfato", "PMP": "piridossamina-5'-fosfato",
-    "COA": "coenzima A", "ACO": "acetil-coenzima A", "TPP": "tiamina difosfato", "TDP": "tiamina difosfato",
-    "BTN": "biotina", "LPA": "acido lipoico", "FES": "cluster [2Fe-2S]", "SF4": "cluster [4Fe-4S]",
-    "F3S": "cluster [3Fe-4S]", "CLA": "clorofilla a", "BCL": "batterioclorofilla a", "RET": "retinale",
-    "B12": "cobalamina", "CNC": "cianocobalamina", "PQQ": "pirrolochinolin chinone", "H4B": "tetraidrobiopterina",
-    "MGD": "molibdopterina guanina dinucleotide",
+    "ATP": "ATP", "ADP": "ADP", "AMP": "AMP", "ANP": "AMP-PNP (non-hydrolyzable ATP analog)",
+    "GTP": "GTP", "GDP": "GDP", "GNP": "GMP-PNP (non-hydrolyzable GTP analog)",
+    "SAM": "S-adenosylmethionine", "SAH": "S-adenosylhomocysteine",
+    "PLP": "pyridoxal 5'-phosphate", "PMP": "pyridoxamine 5'-phosphate",
+    "COA": "coenzyme A", "ACO": "acetyl-coenzyme A", "TPP": "thiamine diphosphate", "TDP": "thiamine diphosphate",
+    "BTN": "biotin", "LPA": "lipoic acid", "FES": "cluster [2Fe-2S]", "SF4": "cluster [4Fe-4S]",
+    "F3S": "cluster [3Fe-4S]", "CLA": "chlorophyll a", "BCL": "bacteriochlorophyll a", "RET": "retinal",
+    "B12": "cobalamin", "CNC": "cyanocobalamin", "PQQ": "pyrroloquinoline quinone", "H4B": "tetrahydrobiopterin",
+    "MGD": "molybdopterin guanine dinucleotide",
 }
 
 # Additivi di cristallizzazione comuni: quelli di domain/structure (anche nell'elenco dei ligandi della libreria) più
@@ -179,10 +179,10 @@ ELEMENT_LABEL = {"ZN": "Zn", "MG": "Mg", "CA": "Ca", "MN": "Mn", "FE": "Fe", "CU
 DONORS = {
     "N_his": ("N (His)", "N_his", True), "S_cys": ("S (Cys)", "S_cys", True),
     "S_met": ("S (Met)", "S_cys", True), "O_carboxyl": ("O (Asp/Glu)", "O_carboxyl", True),
-    "O_backbone": ("O (scheletro)", "O_backbone", True), "O_amide": ("O (Asn/Gln)", "O_carboxyl", True),
-    "O_hydroxyl": ("O (Ser/Thr/Tyr)", "O_water", True), "O_water": ("O (acqua)", "O_water", True),
-    "O_ligand": ("O (ligando)", "O_carboxyl", True), "N_ligand": ("N (ligando)", "N_his", True),
-    "S_ligand": ("S (ligando)", "S_cys", True), "N_other": ("N (altro)", "N_his", False),
+    "O_backbone": ("O (backbone)", "O_backbone", True), "O_amide": ("O (Asn/Gln)", "O_carboxyl", True),
+    "O_hydroxyl": ("O (Ser/Thr/Tyr)", "O_water", True), "O_water": ("O (water)", "O_water", True),
+    "O_ligand": ("O (ligand)", "O_carboxyl", True), "N_ligand": ("N (ligand)", "N_his", True),
+    "S_ligand": ("S (ligand)", "S_cys", True), "N_other": ("N (other)", "N_his", False),
 }
 _SIDECHAIN_DONORS = {("HIS", "ND1"): "N_his", ("HIS", "NE2"): "N_his", ("CYS", "SG"): "S_cys",
                      ("MET", "SD"): "S_met", ("ASP", "OD1"): "O_carboxyl", ("ASP", "OD2"): "O_carboxyl",
@@ -196,14 +196,14 @@ DONOR_RESIDUES = {"HIS", "CYS", "MET", "ASP", "GLU", "ASN", "GLN", "SER", "THR",
 COVALENT_RADII = {"C": 0.76, "N": 0.71, "O": 0.66, "S": 1.05, "P": 1.07, "F": 0.57, "CL": 1.02, "BR": 1.20,
                   "I": 1.39, "SE": 1.20, "B": 0.84}
 
-STATUS_GOOD, STATUS_CHECK, STATUS_BAD = "buono", "da controllare", "problematico"
+STATUS_GOOD, STATUS_CHECK, STATUS_BAD = "good", "to be checked", "problematic"
 _RANK = {STATUS_GOOD: 0, STATUS_CHECK: 1, STATUS_BAD: 2}
 
 
 # ---------------------------------------------------------------------------------------------- utilità
 def _num(value: float, digits: int = 2) -> str:
     """Numero all'italiana per le motivazioni (virgola decimale)."""
-    return f"{value:.{digits}f}".replace(".", ",")
+    return f"{value:.{digits}f}"
 
 
 def element_of(atom) -> str:
@@ -278,26 +278,26 @@ def classify(residue) -> dict:
     """Classe di un gruppo eteroatomico (o di un'acqua), se è scelto per default nella modellazione e perché no."""
     if is_water(residue):
         return {"class": "water", "default": False, "transferable": True,
-                "reason": "acqua: si trasferisce solo se scelta una per una"}
+                "reason": "water: it is transferred only if chosen individually"}
     name = residue.get_resname().strip().upper()
     atoms = _heavy(residue)
     if is_modified_residue(residue):
         return {"class": "modified", "default": False, "transferable": False,
-                "reason": "residuo modificato della catena, non un ligando: nel modello diventa il residuo del "
-                          "bersaglio allineato"}
+                "reason": "modified residue of the chain, not a ligand: in the model it becomes the aligned target "
+                          "residue"}
     if len(atoms) == 1 and element_of(atoms[0]) in METAL_ELEMENTS:
         element = element_of(atoms[0])
         if element in MONOVALENT:
             return {"class": "metal", "element": element, "default": False, "transferable": True,
-                    "reason": "ione monovalente, spesso dal tampone o dalla soluzione di cristallizzazione"}
+                    "reason": "monovalent ion, often from the buffer or the crystallization solution"}
         return {"class": "metal", "element": element, "default": True, "transferable": True, "reason": ""}
     if name in COFACTORS:
         return {"class": "cofactor", "description": COFACTORS[name], "default": True, "transferable": True,
                 "reason": ""}
     if name in ADDITIVES:
         return {"class": "additive", "default": False, "transferable": True,
-                "reason": "additivo comune di cristallizzazione (glicole, tampone, crioprotettore o piccolo ione): "
-                          "di solito senza ruolo biologico"}
+                "reason": "common crystallization additive (glycol, buffer, cryoprotectant or small ion): usually "
+                          "without a biological role"}
     return {"class": "ligand", "default": True, "transferable": True, "reason": ""}
 
 
@@ -396,11 +396,11 @@ def water_candidates(model, chains: Optional[Iterable[str]] = None) -> dict:
             residues = {(a.get_parent().get_parent().id, _resid(a.get_parent())) for a, _d in near["protein"]}
             role, why = "", ""
             if near["metals"]:
-                role, why = "metal", "coordina " + ", ".join(m.split(" (")[0] for m in metals)
+                role, why = "metal", "coordinates " + ", ".join(m.split(" (")[0] for m in metals)
             elif near["protein"] and bridged:
-                role, why = "bridge", f"a ponte fra la proteina e {', '.join(bridged)}"
+                role, why = "bridge", f"bridging the protein and {', '.join(bridged)}"
             elif len(residues) >= STRUCTURAL_PARTNERS:
-                role, why = "structural", f"strutturale: legami H con {len(residues)} residui"
+                role, why = "structural", f"structural: H-bonds with {len(residues)} residues"
             oxygen = _water_oxygen(res)
             info = classify(res)
             waters.append({
@@ -441,10 +441,10 @@ def select(model, chains: list[str], requested: Optional[list]) -> list:
         if res is None:
             # le acque possono essere centinaia: l'elenco mostra i soli gruppi eteroatomici
             ligands_only = [k for k, r in groups.items() if not is_water(r)]
-            available = ", ".join(group_label(*k) for k in ligands_only[:12]) or "nessuno"
-            what = "le acque" if key[2].upper() in WATER_NAMES else "gli eteroatomi"
-            raise AppError(f"Il gruppo {group_label(*key)} non è tra {what} delle catene {', '.join(chains)} "
-                           f"del template (gruppi eteroatomici disponibili: {available}).", code="ligand_not_found")
+            available = ", ".join(group_label(*k) for k in ligands_only[:12]) or "none"
+            what = "the waters" if key[2].upper() in WATER_NAMES else "the heteroatoms"
+            raise AppError(f"The group {group_label(*key)} is not among {what} of the template chains "
+                           f"{', '.join(chains)} (available heteroatom groups: {available}).", code="ligand_not_found")
         info = classify(res)
         if not info["transferable"]:
             raise AppError(f"{group_label(*key)}: {info['reason']}.", code="ligand_not_transferable")
@@ -502,14 +502,14 @@ def _ring(count: int) -> list[tuple[float, float, float]]:
 # Geometrie ideali (vettori unitari metallo → donatore). La piramide a base quadrata ha il metallo nel piano della
 # base (angoli di 90° con l'apice), come l'ottaedro con una posizione vacante.
 GEOMETRIES: dict[str, tuple[str, np.ndarray]] = {
-    "linear": ("lineare", _unit_rows([(0, 0, 1), (0, 0, -1)])),
-    "trigonal_planar": ("trigonale planare", _unit_rows(_ring(3))),
-    "tetrahedral": ("tetraedrica", _unit_rows([(1, 1, 1), (1, -1, -1), (-1, 1, -1), (-1, -1, 1)])),
-    "square_planar": ("quadrato planare", _unit_rows(_ring(4))),
-    "trigonal_bipyramidal": ("bipiramide trigonale", _unit_rows([(0, 0, 1), (0, 0, -1), *_ring(3)])),
-    "square_pyramidal": ("piramide a base quadrata", _unit_rows([(0, 0, 1), *_ring(4)])),
-    "octahedral": ("ottaedrica", _unit_rows([(0, 0, 1), (0, 0, -1), *_ring(4)])),
-    "pentagonal_bipyramidal": ("bipiramide pentagonale", _unit_rows([(0, 0, 1), (0, 0, -1), *_ring(5)])),
+    "linear": ("linear", _unit_rows([(0, 0, 1), (0, 0, -1)])),
+    "trigonal_planar": ("trigonal planar", _unit_rows(_ring(3))),
+    "tetrahedral": ("tetrahedral", _unit_rows([(1, 1, 1), (1, -1, -1), (-1, 1, -1), (-1, -1, 1)])),
+    "square_planar": ("square planar", _unit_rows(_ring(4))),
+    "trigonal_bipyramidal": ("trigonal bipyramidal", _unit_rows([(0, 0, 1), (0, 0, -1), *_ring(3)])),
+    "square_pyramidal": ("square pyramidal", _unit_rows([(0, 0, 1), *_ring(4)])),
+    "octahedral": ("octahedral", _unit_rows([(0, 0, 1), (0, 0, -1), *_ring(4)])),
+    "pentagonal_bipyramidal": ("pentagonal bipyramidal", _unit_rows([(0, 0, 1), (0, 0, -1), *_ring(5)])),
 }
 
 
@@ -769,7 +769,7 @@ def pir_with_ligands(entries: list[PirEntry], templates: list[dict]) -> tuple[li
     entries = [PirEntry(e.code, e.kind, list(e.fields), e.sequence) for e in entries]
     target = next((e for e in entries if e.kind == "sequence"), None)
     if target is None:
-        raise AppError("Allineamento PIR senza la sequenza bersaglio.", code="invalid_pir")
+        raise AppError("PIR alignment without the target sequence.", code="invalid_pir")
     by_code = {t["code"]: t for t in templates}
     rows = {e.code: e for e in entries if e.is_template}
 
@@ -789,9 +789,9 @@ def pir_with_ligands(entries: list[PirEntry], templates: list[dict]) -> tuple[li
         for code, count in stripped.items():
             chosen = len((by_code.get(code) or {}).get("ligand_groups") or [])
             if count != chosen:
-                notes.append(f"Il PIR indicava {count} {'ligando' if count == 1 else 'ligandi'} ('.') per {code}: "
-                             f"{'nessuno è trasferito' if not chosen else f'si trasferiscono i {chosen} scelti'} "
-                             "nelle opzioni di modellazione (Ligandi, cofattori e metalli).")
+                notes.append(f"The PIR specified {count} {'ligand' if count == 1 else 'ligands'} ('.') for {code}: "
+                             f"{'none is transferred' if not chosen else f'the {chosen} chosen are transferred'} "
+                             "according to the modeling options (Ligands, cofactors and metals).")
 
     # 2. colonne dei gruppi scelti, per tratto di catena; lo stesso gruppo di template diversi in una sola colonna
     slots: dict[int, list[dict]] = {}  # tratto → colonne [{"resname", "site": colonne, "members": {codice: gruppo}}]
@@ -803,8 +803,8 @@ def pir_with_ligands(entries: list[PirEntry], templates: list[dict]) -> tuple[li
         if entry is None:
             continue
         if _segments(entry.sequence) != _segments(target.sequence):
-            raise AppError(f"Le interruzioni di catena ('/') di {t['code']} e del bersaglio non sono nelle stesse "
-                           "colonne del PIR: i ligandi si trasferiscono solo con catene allineate.", code="invalid_pir")
+            raise AppError(f"The chain breaks ('/') of {t['code']} and of the target are not in the same columns of "
+                           "the PIR: ligands are transferred only with aligned chains.", code="invalid_pir")
         pieces = entry.sequence.split("/")
         chain_residues = t.get("_chain_residues") or {}
         columns = _site_columns(entry, t, target)
@@ -815,10 +815,10 @@ def pir_with_ligands(entries: list[PirEntry], templates: list[dict]) -> tuple[li
             letters = sum(1 for c in pieces[k] if c.isalpha()) if k < len(pieces) else 0
             expected = chain_residues.get(chain)
             if expected is not None and letters != expected:
-                raise AppError(f"Per trasferire i ligandi della catena {chain} di {t['code']} la sua voce nel PIR deve "
-                               f"comprendere tutti i {expected} residui della catena (ne ha {letters}): i gruppi "
-                               "eteroatomici stanno dopo l'ultimo residuo. Estendi l'allineamento o togli quei "
-                               "ligandi dalla scelta.", code="invalid_pir")
+                raise AppError(f"To transfer the ligands of chain {chain} of {t['code']}, its entry in the PIR must "
+                               f"include all the {expected} residues of the chain (it has {letters}): heteroatom "
+                               "groups come after the last residue. Extend the alignment or remove those ligands from "
+                               "the selection.", code="invalid_pir")
             column_slots = slots.setdefault(k, [])
             found = [(str(g["resname"]).strip().upper(), {columns[key] for key in _site(g) if key in columns})
                      for g in mine]
@@ -843,11 +843,11 @@ def pir_with_ligands(entries: list[PirEntry], templates: list[dict]) -> tuple[li
     for k in sorted(slots):
         for slot in slots[k]:
             if len(slot["members"]) > 1:
-                labels = " e ".join(f"{group_label(g['chain'], g['resnum'], g['resname'])} di {code}"
+                labels = " and ".join(f"{group_label(g['chain'], g['resnum'], g['resname'])} of {code}"
                                     for code, g in slot["members"].items())
                 n = len(slot["members"])
-                notes.append(f"{labels}: stesso gruppo nello stesso sito, un solo {slot['resname']} nel modello con i "
-                             f"vincoli di {'entrambi i template' if n == 2 else f'tutti i {n} template'}.")
+                notes.append(f"{labels}: same group in the same site, a single {slot['resname']} in the model with the "
+                             f"restraints of {'both templates' if n == 2 else f'all {n} templates'}.")
 
     # 3. intervalli dei template
     for t in templates:
@@ -930,16 +930,16 @@ def _walk(seq: str, protein: list, hetero: list) -> dict[int, object]:
     for i, c in enumerate(seq):
         if c.isalpha():
             if p >= len(protein):
-                raise ValueError("più lettere che residui")
+                raise ValueError("more letters than residues")
             res = protein[p]
             letter = three_to_one(res.get_resname())
             if c.upper() != "X" and letter != "X" and c.upper() != letter:
-                raise ValueError(f"lettera {c} contro {res.get_resname()}")
+                raise ValueError(f"letter {c} against {res.get_resname()}")
             out[i] = res
             p += 1
         elif c == ".":
             if h >= len(hetero):
-                raise ValueError("più '.' che gruppi")
+                raise ValueError("more '.' than groups")
             out[i] = hetero[h]
             h += 1
     return out
@@ -981,8 +981,8 @@ def template_contexts(entries: list[PirEntry], templates: list[dict], template_m
     try:
         target_map = _walk(target.sequence, *_residues(model))
     except ValueError as exc:
-        return {}, [f"Confronto con il sito del template non disponibile: il modello non corrisponde al bersaglio "
-                    f"dell'allineamento ({exc})."]
+        return {}, ["Comparison with the template site not available: the model does not match the target of the "
+                    f"alignment ({exc})."]
     contexts: dict = {}
     for t in templates:
         groups = t.get("ligand_groups") or []
@@ -997,8 +997,8 @@ def template_contexts(entries: list[PirEntry], templates: list[dict], template_m
         try:
             tmap = _walk(entry.sequence, *_residues(tmodel, start))
         except ValueError as exc:
-            notes.append(f"Confronto con il sito del template {t['code']} non disponibile: il PIR non corrisponde "
-                         f"alla copia preparata ({exc}).")
+            notes.append(f"Comparison with the site of the template {t['code']} not available: the PIR does not match "
+                         f"the prepared copy ({exc}).")
             continue
         residue_map: dict[tuple[str, str], Optional[tuple[str, str, str]]] = {}
         pairs = []
@@ -1037,29 +1037,29 @@ def _metal_report(metal_atom, residue, neighbors: _Neighbors, template_metal: Op
                  "distance": round(distance, 2), "expected": expected, "water": is_water(atom.get_parent()),
                  "same_group": atom.get_parent() is residue, "coord": [round(float(x), 3) for x in atom.coord]}
         if entry["same_group"]:
-            entry["label"] = f"{atom.get_id().strip()} dello stesso gruppo"
+            entry["label"] = f"{atom.get_id().strip()} of the same group"
         if expected is None:
-            entry["status"] = "insolito" if element in REFERENCE_DISTANCES else "senza riferimento"
+            entry["status"] = "unusual" if element in REFERENCE_DISTANCES else "no reference"
             if element in REFERENCE_DISTANCES:
-                reasons.append(f"Donatore insolito per {sym}: {label} di {_atom_label(atom)} a {_num(distance)} Å.")
+                reasons.append(f"Unusual donor for {sym}: {label} of {_atom_label(atom)} at {_num(distance)} Å.")
                 status = _worst(status, STATUS_CHECK)
         else:
             deviation = distance - expected
             entry["deviation"] = round(deviation, 2)
             if deviation < -SHELL_TOLERANCE:
-                entry["status"] = "troppo corta"
-                reasons.append(f"{sym}–{label} troppo vicino: {_atom_label(atom)} a {_num(distance)} Å (atteso "
+                entry["status"] = "too short"
+                reasons.append(f"{sym}–{label} too close: {_atom_label(atom)} at {_num(distance)} Å (expected "
                                f"{_num(expected)} Å).")
                 status = _worst(status, STATUS_BAD)
             elif abs(deviation) > DISTANCE_TOLERANCE:
-                entry["status"] = "corta" if deviation < 0 else "lunga"
-                reasons.append(f"Distanza {entry['status']}: {sym}–{label} di {_atom_label(atom)} {_num(distance)} Å, "
-                               f"attesa {_num(expected)} ± {_num(DISTANCE_TOLERANCE)} Å.")
+                entry["status"] = "short" if deviation < 0 else "long"
+                reasons.append(f"{entry['status'].capitalize()} distance: {sym}–{label} of {_atom_label(atom)} "
+                               f"{_num(distance)} Å, expected {_num(expected)} ± {_num(DISTANCE_TOLERANCE)} Å.")
                 status = _worst(status, STATUS_CHECK)
             else:
-                entry["status"] = "nella norma"
+                entry["status"] = "normal"
             if not typical:
-                reasons.append(f"Donatore insolito per {sym}: {label} di {_atom_label(atom)}.")
+                reasons.append(f"Unusual donor for {sym}: {label} of {_atom_label(atom)}.")
                 status = _worst(status, STATUS_CHECK)
         donors.append(entry)
     cn = len(donors)
@@ -1071,11 +1071,11 @@ def _metal_report(metal_atom, residue, neighbors: _Neighbors, template_metal: Op
               "reference": element in REFERENCE_DISTANCES}
     good: list[str] = []
     if element not in REFERENCE_DISTANCES:
-        reasons.append(f"Distanze di riferimento non disponibili per {sym}: controllati solo i donatori entro "
-                       f"{_num(FALLBACK_SHELL, 1)} Å e la geometria.")
+        reasons.append(f"Reference distances not available for {sym}: only the donors within {_num(FALLBACK_SHELL, 1)} "
+                       "Å and the geometry were checked.")
         status = _worst(status, STATUS_CHECK)
     if cn == 0:
-        reasons.append(f"Nessun atomo donatore (N, O, S) nella sfera di coordinazione: {sym} non è coordinato.")
+        reasons.append(f"No donor atom (N, O, S) in the coordination sphere: {sym} is not coordinated.")
         status = _worst(status, STATUS_BAD)
 
     # confronto con il sito del template
@@ -1087,36 +1087,36 @@ def _metal_report(metal_atom, residue, neighbors: _Neighbors, template_metal: Op
         reasons.extend(template_reasons)
         status = _worst(status, template_status)
         if template_status == STATUS_GOOD and template_report["protein_donors"]:
-            good.append(f"sito del template conservato ({template_report['conserved']} su "
-                        f"{template_report['protein_donors']} donatori della proteina)")
+            good.append(f"template site conserved ({template_report['conserved']} of "
+                        f"{template_report['protein_donors']} protein donors)")
 
     rng = CN_RANGE.get(element)
     effective = cn + waters
     if rng and cn and not rng[0] <= effective <= rng[1]:
-        extra = (f" ({effective} con {waters} {'acqua' if waters == 1 else 'acque'} del template, non "
-                 f"{'trasferita' if waters == 1 else 'trasferite'})") if waters else ""
-        reasons.append(f"Numero di coordinazione {cn}{extra}, tipico per {sym} {rng[0]}–{rng[1]}.")
+        extra = (f" ({effective} with {waters} template {'water' if waters == 1 else 'waters'}, not "
+                 "transferred)") if waters else ""
+        reasons.append(f"Coordination number {cn}{extra}, typical for {sym} {rng[0]}–{rng[1]}.")
         status = _worst(status, STATUS_CHECK)
     if geo is not None:
         if geo["grmsd"] > GRMSD_OUTLIER:
-            reasons.append(f"Geometria non riconoscibile: la più vicina è {geo['name']} con gRMSD "
-                           f"{_num(geo['grmsd'], 1)}° (oltre {_num(GRMSD_OUTLIER, 1)}°).")
+            reasons.append(f"Geometry not recognizable: the closest is {geo['name']} with gRMSD "
+                           f"{_num(geo['grmsd'], 1)}° (over {_num(GRMSD_OUTLIER, 1)}°).")
             status = _worst(status, STATUS_BAD)
         elif geo["grmsd"] > GRMSD_BORDERLINE:
-            reasons.append(f"Geometria {geo['name']} distorta: gRMSD {_num(geo['grmsd'], 1)}° (oltre "
+            reasons.append(f"Distorted {geo['name']} geometry: gRMSD {_num(geo['grmsd'], 1)}° (over "
                            f"{_num(GRMSD_BORDERLINE, 1)}°).")
             status = _worst(status, STATUS_CHECK)
         if geo["vacancy"] > VACANCY_LIMIT + 1e-9:
-            reasons.append(f"Geometria {geo['name']} con {geo['positions'] - cn} posizioni vacanti su "
-                           f"{geo['positions']} ({_num(100 * geo['vacancy'], 0)}%, oltre il "
+            reasons.append(f"{geo['name'].capitalize()} geometry with {geo['positions'] - cn} vacant positions out of "
+                           f"{geo['positions']} ({_num(100 * geo['vacancy'], 0)}%, over "
                            f"{_num(100 * VACANCY_LIMIT, 0)}%).")
             status = _worst(status, STATUS_CHECK)
     if cn:
-        text = f"{sym} coordinato da {cn} {'atomo' if cn == 1 else 'atomi'}"
+        text = f"{sym} coordinated by {cn} {'atom' if cn == 1 else 'atoms'}"
         if geo is not None:
-            text += f", geometria {geo['name']} (gRMSD {_num(geo['grmsd'], 1)}°"
+            text += f", {geo['name']} geometry (gRMSD {_num(geo['grmsd'], 1)}°"
             vacant = geo["positions"] - cn
-            text += f", {vacant} {'posizione vacante' if vacant == 1 else 'posizioni vacanti'})" if vacant else ")"
+            text += f", {vacant} {'vacant position' if vacant == 1 else 'vacant positions'})" if vacant else ")"
         good.insert(0, text)
     return report, reasons, good, status
 
@@ -1145,40 +1145,38 @@ def _compare_site(template_metal: dict, donors: list[dict], residue_map: dict, s
         label = f"{d['resname'].capitalize()} {d['chain']}{d['resnum']}"
         row = {"template": label, "atom": d["atom"], "target": None}
         if key not in residue_map:
-            row["status"] = "non modellato"
+            row["status"] = "not modeled"
         elif residue_map[key] is None:
-            row["status"] = "non allineato"
+            row["status"] = "not aligned"
         else:
             chain, resnum, resname = residue_map[key]
             row["target"] = f"{resname.capitalize()} {chain}{resnum}"
             if (chain, resnum) in model_protein:
-                row["status"] = "conservato"
+                row["status"] = "conserved"
             elif resname != d["resname"] and resname not in DONOR_RESIDUES and d["atom"] not in ("O", "OXT"):
-                row["status"] = "sostituito"
+                row["status"] = "replaced"
             else:
-                row["status"] = "perso"
+                row["status"] = "lost"
         rows.append(row)
-    lost = [r for r in rows if r["status"] != "conservato"]
+    lost = [r for r in rows if r["status"] != "conserved"]
     for r in lost:
-        if r["status"] == "non allineato":
-            reasons.append(f"Il donatore del template {r['template']} ({r['atom']}) non ha un residuo allineato nel "
-                           "bersaglio.")
-        elif r["status"] == "non modellato":
-            reasons.append(f"Il donatore del template {r['template']} ({r['atom']}) è fuori dalle catene o dal "
-                           "tratto modellati: il sito nel modello è incompleto.")
-        elif r["status"] == "sostituito":
-            reasons.append(f"Il donatore del template {r['template']} ({r['atom']}) è sostituito da "
-                           f"{r['target']}, che non può coordinare {sym}.")
+        if r["status"] == "not aligned":
+            reasons.append(f"The template donor {r['template']} ({r['atom']}) has no aligned residue in the target.")
+        elif r["status"] == "not modeled":
+            reasons.append(f"The template donor {r['template']} ({r['atom']}) is outside the modeled chains or "
+                           "segment: the site in the model is incomplete.")
+        elif r["status"] == "replaced":
+            reasons.append(f"The template donor {r['template']} ({r['atom']}) is replaced by {r['target']}, which "
+                           f"cannot coordinate {sym}.")
         else:
-            reasons.append(f"{r['target']} (allineato a {r['template']}, donatore nel template) non coordina {sym} "
-                           "nel modello.")
+            reasons.append(f"{r['target']} (aligned to {r['template']}, a donor in the template) does not coordinate "
+                           f"{sym} in the model.")
     conserved = len(rows) - len(lost)
     status = STATUS_GOOD
     if lost:
         status = STATUS_BAD if 2 * conserved < len(rows) else STATUS_CHECK
         if status == STATUS_BAD:
-            reasons.append(f"Il sito del template non è conservato: {conserved} donatori della proteina su "
-                           f"{len(rows)}.")
+            reasons.append(f"The template site is not conserved: {conserved} protein donors out of {len(rows)}.")
     mapped = {v[:2] for v in residue_map.values() if v}
     template_targets = {tuple(residue_map[(d["chain"], d["resnum"])][:2]) for d in template_metal.get("donors") or []
                         if residue_map.get((d["chain"], d["resnum"]))}
@@ -1210,12 +1208,12 @@ def _water_report(res, neighbors: _Neighbors, template_group: Optional[dict], re
     report: dict = {"hbonds": hbonds, "metals": metals, "template_partners": None, "kept_partners": None,
                     "lost_partners": []}
     if metals:
-        good.append("coordina " + ", ".join(f"{m['label']} ({_num(m['distance'])} Å)" for m in metals))
+        good.append("coordinates " + ", ".join(f"{m['label']} ({_num(m['distance'])} Å)" for m in metals))
     if hbonds:
-        good.append(f"{len(hbonds)} {'legame' if len(hbonds) == 1 else 'legami'} H entro {_num(HBOND_DISTANCE, 1)} Å")
+        good.append(f"{len(hbonds)} {'H-bond' if len(hbonds) == 1 else 'H-bonds'} within {_num(HBOND_DISTANCE, 1)} Å")
     elif not metals:
-        reasons.append(f"Nessun legame H entro {_num(HBOND_DISTANCE, 1)} Å e nessun metallo coordinato: l'acqua non "
-                       "ha più il suo sito nel modello.")
+        reasons.append(f"No H-bond within {_num(HBOND_DISTANCE, 1)} Å and no coordinated metal: the water no longer "
+                       "has its site in the model.")
         status = STATUS_CHECK
     if template_group is None:
         return report, reasons, good, status
@@ -1224,13 +1222,13 @@ def _water_report(res, neighbors: _Neighbors, template_group: Optional[dict], re
     mapped = {key: mapping.get(key) for key in partners}
     present = {(a.get_parent().get_parent().id, _resid(a.get_parent())) for a, _d in near["protein"]}
     kept = [key for key, m in mapped.items() if m and tuple(m[:2]) in present]
-    lost = [f"{m[2].capitalize()} {m[0]}{m[1]}" if m else f"{key[0]}{key[1]} del template (non allineato)"
+    lost = [f"{m[2].capitalize()} {m[0]}{m[1]}" if m else f"{key[0]}{key[1]} of the template (not aligned)"
             for key, m in mapped.items() if not (m and tuple(m[:2]) in present)]
     report.update({"template_partners": len(partners), "kept_partners": len(kept), "lost_partners": lost})
     if partners:
-        text = (f"legami H con {len(kept)} dei {len(partners)} residui con cui l'acqua era legata nel template")
+        text = (f"H-bonds with {len(kept)} of the {len(partners)} residues the water was bound to in the template")
         if len(kept) * 2 < len(partners):
-            reasons.append(f"Sito dell'acqua poco conservato: {text}" + (f" (persi: {', '.join(lost)})" if lost else "")
+            reasons.append(f"Water site poorly conserved: {text}" + (f" (lost: {', '.join(lost)})" if lost else "")
                            + ".")
             status = _worst(status, STATUS_CHECK)
         else:
@@ -1239,7 +1237,7 @@ def _water_report(res, neighbors: _Neighbors, template_group: Optional[dict], re
     if template_metals and not metals:
         names = ", ".join(f"{ELEMENT_LABEL.get(m['element'], m['element'].capitalize())} {m['chain']}{m['resnum']}"
                           for m in template_metals)
-        reasons.append(f"Nel template l'acqua coordinava {names}; nel modello non coordina nessun metallo.")
+        reasons.append(f"In the template the water coordinated {names}; in the model it coordinates no metal.")
         status = _worst(status, STATUS_CHECK)
     return report, reasons, good, status
 
@@ -1311,15 +1309,15 @@ def evaluate(model, *, contexts: Optional[dict] = None, notes: Iterable[str] = (
                 clashes.append(pair)
         clashes.sort(key=lambda c: c["distance"])
         for c in clashes[:5]:
-            reasons.append(f"Scontro: {c['atom']} di {resname} a {_num(c['distance'])} Å da {c['partner']} (sotto "
+            reasons.append(f"Clash: {c['atom']} of {resname} at {_num(c['distance'])} Å from {c['partner']} (below "
                            f"{_num(CLASH_DISTANCE, 1)} Å).")
         if len(clashes) > 5:
-            reasons.append(f"… e altri {len(clashes) - 5} scontri.")
+            reasons.append(f"… and {len(clashes) - 5} more clashes.")
         if clashes:
             status = STATUS_BAD
         for lk in links:
-            good.append(f"{'legame covalente' if lk['confirmed'] else 'possibile legame covalente'} con "
-                        f"{lk['partner']} ({_num(lk['distance'])} Å)")
+            good.append(f"{'covalent bond' if lk['confirmed'] else 'possible covalent bond'} with {lk['partner']} "
+                        f"({_num(lk['distance'])} Å)")
         metals = []
         template_metals = {m["atom"]: m for m in (template_group or {}).get("metals") or []}
         for atom in _heavy(res):
@@ -1340,14 +1338,14 @@ def evaluate(model, *, contexts: Optional[dict] = None, notes: Iterable[str] = (
             status = _worst(status, water_status)
         protein_contacts = sorted(contacts.values(), key=lambda c: c["distance"])
         if not protein_contacts:
-            reasons.append(f"Nessun residuo della proteina entro {_num(CONTACT_DISTANCE, 0)} Å: il gruppo non "
-                           "interagisce con la struttura.")
+            reasons.append(f"No protein residue within {_num(CONTACT_DISTANCE, 0)} Å: the group does not interact with "
+                           "the structure.")
             status = _worst(status, STATUS_CHECK)
         elif not clashes:
-            good.append(f"{len(protein_contacts)} {'residuo' if len(protein_contacts) == 1 else 'residui'} entro "
-                        f"{_num(CONTACT_DISTANCE, 0)} Å, nessuno scontro")
+            good.append(f"{len(protein_contacts)} {'residue' if len(protein_contacts) == 1 else 'residues'} within "
+                        f"{_num(CONTACT_DISTANCE, 0)} Å, no clashes")
         if status == STATUS_GOOD:
-            text = "; ".join(good) or "nessun problema rilevato"
+            text = "; ".join(good) or "no problem detected"
             text = text[0].upper() + text[1:] + "."
         else:
             text = " ".join(reasons)

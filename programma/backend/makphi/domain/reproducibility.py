@@ -5,7 +5,7 @@ Il pacchetto è un archivio ZIP:
     manifest.json   versioni di MakPhi e degli strumenti, parametri completi, semi casuali, impostazioni che
                     influiscono sul risultato, input remoti con la data, elenco dei file con SHA-256 e dimensione,
                     impronta del manifest stesso (`manifest_sha256`)
-    LEGGIMI.txt     istruzioni per rieseguire
+    README.txt      istruzioni per rieseguire
     inputs/         parametri, sequenze, template della libreria (originali e copie preparate), allineamento PIR,
                     strutture analizzate
     outputs/        i file del job (risultato, modelli, rapporti), con lo stesso percorso relativo
@@ -14,7 +14,7 @@ Il pacchetto è un archivio ZIP:
 
 Qui stanno le regole senza I/O: limiti e controlli dell'archivio caricato (input non fidato: percorsi, link
 simbolici, nomi duplicati, bombe di decompressione), validazione e impronta del manifest, oscuramento di segreti e
-percorsi, confronto dei file e delle metriche con le tolleranze dichiarate, avvisi sulle versioni e testi (LEGGIMI,
+percorsi, confronto dei file e delle metriche con le tolleranze dichiarate, avvisi sulle versioni e testi (README,
 rapporto della riesecuzione). La lettura e la scrittura dei file sono in services/reproducibility.py.
 """
 
@@ -35,15 +35,27 @@ from typing import Any, Callable, Iterable, Optional
 import numpy as np
 
 from ..core.errors import AppError
+from . import legacy
 
 FORMAT = "makphi-reproducibility"
 # Pacchetti di BioLoom (nome del programma fino alla 4.4.0): stesso formato, versioni nella sezione "bioloom"
 LEGACY_FORMAT = "bioloom-reproducibility"
 FORMAT_VERSION = 1
 MANIFEST = "manifest.json"
-README = "LEGGIMI.txt"
-TOP_FILES = frozenset({MANIFEST, README})
+README = "README.txt"
+# Nome del file fino alla 5.x: i pacchetti già scaricati restano leggibili
+LEGACY_README = "LEGGIMI.txt"
+TOP_FILES = frozenset({MANIFEST, README, LEGACY_README})
 TOP_DIRS = frozenset({"inputs", "outputs", "scripts", "log"})
+# Prima versione in inglese: nei pacchetti precedenti testi, etichette e alcuni nomi di file sono in italiano
+ENGLISH_SINCE = 6
+# Cartelle e file rinominati dalla 6.0.0 (nome intero di una parte del percorso, oppure fine del nome)
+_RENAMED_PARTS = {
+    "siti": "sites", "openmm_selvatico": "openmm_wild_type", "openmm_mutante": "openmm_mutant",
+    "openmm_rif_selvatico": "openmm_ref_wild_type", "openmm_rif_mutante": "openmm_ref_mutant",
+    "rif_min.pdb": "ref_min.pdb", "frammenti_selvatico.pdb": "fragments_wild_type.pdb",
+    "frammenti_mutante.pdb": "fragments_mutant.pdb", "qa_prima": "qa_before", "qa_dopo": "qa_after",
+}
 
 # Ruoli dei file nel manifest. Quelli d'ingresso servono alla riesecuzione e si estraggono; gli altri si verificano
 # soltanto (checksum) e si confrontano con i file della riesecuzione.
@@ -57,12 +69,12 @@ COMPARED_ROLES = frozenset({"output", "template_prepared", "alignment", "script"
 # template e QMEAN dipendono da servizi remoti o dal servizio QMEAN con UniClust30: il pacchetto ne documenta gli
 # input (con la data delle richieste remote), ma la riesecuzione li dichiara non riproducibili localmente.
 KIND_LABEL = {
-    "model": "modellazione", "loop": "raffinamento di loop", "align2d": "allineamento MODELLER",
-    "quality": "analisi di qualità", "align": "allineamento", "analysis": "analisi strutturale",
-    "refine": "rifinitura energetica", "pockets": "ricerca delle tasche (fpocket)",
-    "electrostatics": "elettrostatica (PDB2PQR + APBS)", "mutate": "mutagenesi in silico",
-    "alascan": "scansione di alanina", "search": "ricerca di template", "qmean": "QMEAN",
-    "predict": "confronto con una predizione",
+    "model": "modeling", "loop": "loop refinement", "align2d": "MODELLER alignment",
+    "quality": "quality analysis", "align": "alignment", "analysis": "structural analysis",
+    "refine": "energy refinement", "pockets": "pocket detection (fpocket)",
+    "electrostatics": "electrostatics (PDB2PQR + APBS)", "mutate": "in silico mutagenesis",
+    "alascan": "alanine scan", "search": "template search", "qmean": "QMEAN",
+    "predict": "comparison with a prediction",
 }
 EXPORTABLE = frozenset(KIND_LABEL)
 # mutagenesi e scansione: MODELLER con gli stessi semi (domain/mutations.seeds) dà gli stessi modelli; la predizione
@@ -123,9 +135,9 @@ _MODELLER_STAMP = re.compile(r"(MODELLER \S+) \d{4}/\d{2}/\d{2} \d{2}:\d{2}:\d{2
 MAX_EXAMPLES = 5
 
 # Base della stima del tempo nei controlli preventivi della riesecuzione
-RERUN_BASIS = ("Durata del calcolo originale registrata nel pacchetto (dall'avvio alla fine, senza l'attesa in coda): "
-               "su un altro computer, con un altro carico o altre versioni può cambiare; intervallo da metà al doppio "
-               "come le altre stime.")
+RERUN_BASIS = ("Duration of the original computation recorded in the package (from start to end, without the time in "
+               "the queue): on another computer, with a different load or other versions it can change; range from "
+               "half to double like the other estimates.")
 
 # Tolleranze scientifiche per tipo di calcolo: l'esito «compatibile» distingue il rumore numerico atteso di un calcolo
 # non deterministico da un risultato davvero diverso. Si applicano alle grandezze principali dichiarate qui; le altre
@@ -143,35 +155,35 @@ RERUN_BASIS = ("Durata del calcolo originale registrata nel pacchetto (dall'avvi
 #   energie delle minimizzazioni, e devono restare uguali la classe stimata e il ΔDOPE (`exact`): se cambiano, il
 #   risultato scientifico è diverso, qualunque sia la causa. Senza l'energia il calcolo è deterministico: nessuna
 #   tolleranza scientifica.
-_OPENMM_BASIS = ("rumore misurato rieseguendo la rifinitura di 1UBQ con 3 thread: catena principale fino a 0,020 Å, "
-                 "energia finale fino a 41 kJ/mol (0,33%)")
+_OPENMM_BASIS = ("noise measured by rerunning the refinement of 1UBQ with 3 threads: backbone up to 0.020 Å, final "
+                 "energy up to 41 kJ/mol (0.33%)")
 SCIENTIFIC_TOLERANCES = {
     "refine": {
-        "what": "rifinitura con OpenMM su più thread (ordine delle somme non deterministico)",
+        "what": "refinement with multithreaded OpenMM (non-deterministic order of the sums)",
         "backbone_rmsd": 0.05, "energy_abs": 50.0, "energy_rel": 0.005, "energy_keys": ("before", "after"),
         "exact": (), "requires": None, "basis": _OPENMM_BASIS,
     },
     "mutate": {
-        "what": "minimizzazione con OpenMM su più thread della mutagenesi con l'energia",
+        "what": "multithreaded OpenMM minimization of the mutagenesis with the energy",
         "backbone_rmsd": 0.05, "energy_abs": 50.0, "energy_rel": 0.005,
         "energy_keys": ("e_wild_type", "e_mutant", "e_reference_wild_type", "e_reference_mutant"),
         "exact": ("class", "delta_dope"), "requires": "energy", "basis": _OPENMM_BASIS,
     },
     "alascan": {
-        "what": "minimizzazione con OpenMM su più thread della scansione con l'energia",
+        "what": "multithreaded OpenMM minimization of the scan with the energy",
         "backbone_rmsd": 0.05, "energy_abs": 50.0, "energy_rel": 0.005, "energy_keys": (),
         "exact": ("class", "delta_dope", "counts"), "requires": "energy", "basis": _OPENMM_BASIS,
     },
 }
 
 VERDICT_TEXT = {
-    "identico": "tutti i file confrontati sono uguali (a parte la data di MODELLER nella riga EXPDTA e i campi che non "
-                "dipendono dal calcolo: durata dei passi, thread, provenienza dalla cache)",
-    "equivalente": "nessuna differenza oltre le tolleranze: valori uguali entro la tolleranza, formattazione o file "
-                   "accessori diversi",
-    "compatibile": "differenze oltre l'arrotondamento ma entro le tolleranze scientifiche del tipo di calcolo (rumore "
-                   "numerico atteso, non un risultato diverso)",
-    "diverso": "ci sono differenze oltre le tolleranze o file mancanti",
+    "identical": "all the compared files are the same (apart from the MODELLER date in the EXPDTA line and the fields "
+                "that do not depend on the computation: step duration, threads, use of the cache)",
+    "equivalent": "no difference beyond the tolerances: values equal within the tolerance, different formatting or "
+                   "accessory files",
+    "compatible": "differences beyond rounding but within the scientific tolerances of the type of computation "
+                   "(expected numerical noise, not a different result)",
+    "different": "there are differences beyond the tolerances or missing files",
 }
 
 
@@ -189,22 +201,22 @@ _SHA256 = re.compile(r"^[0-9a-f]{64}$")
 def _path_problem(name: str) -> Optional[str]:
     """Perché un percorso relativo non è accettabile (None se va bene): assoluto, con '..', vuoto, nascosto."""
     if not name:
-        return "nome vuoto"
+        return "empty name"
     if len(name) > MAX_NAME_LENGTH:
-        return f"nome più lungo di {MAX_NAME_LENGTH} caratteri"
+        return f"name longer than {MAX_NAME_LENGTH} characters"
     if _CONTROL.search(name):
-        return "caratteri di controllo nel nome"
+        return "control characters in the name"
     if "\\" in name:
-        return "barra rovesciata (percorso di Windows)"
+        return "backslash (Windows path)"
     if name.startswith("/") or _DRIVE.match(name):
-        return "percorso assoluto"
+        return "absolute path"
     parts = name.split("/")
     if any(p in ("", ".", "..") for p in parts):
-        return "componente vuota, '.' o '..' (uscirebbe dalla cartella di estrazione)"
+        return "empty component, '.' or '..' (it would leave the extraction folder)"
     if len(parts) > MAX_DEPTH:
-        return f"più di {MAX_DEPTH} livelli di cartelle"
+        return f"more than {MAX_DEPTH} folder levels"
     if any(p.startswith(".") or p.endswith((".", " ")) or _RESERVED.match(p) for p in parts):
-        return "nome nascosto o riservato"
+        return "hidden or reserved name"
     return None
 
 
@@ -216,9 +228,9 @@ def member_problem(name: str) -> Optional[str]:
         return problem
     parts = clean.split("/")
     if len(parts) == 1 and not name.endswith("/"):
-        return None if clean in TOP_FILES else "file fuori dalle cartelle del pacchetto"
+        return None if clean in TOP_FILES else "file outside the folders of the package"
     if parts[0] not in TOP_DIRS:
-        return f"cartella {parts[0]!r} non prevista (ammesse: {', '.join(sorted(TOP_DIRS))})"
+        return f"unexpected folder {parts[0]!r} (allowed: {', '.join(sorted(TOP_DIRS))})"
     return None
 
 
@@ -242,51 +254,50 @@ def check_archive(infos: Iterable[zipfile.ZipInfo]) -> dict[str, zipfile.ZipInfo
     for info in infos:
         count += 1
         if count > MAX_FILES * 2:  # cartelle comprese
-            raise _error("package_too_many_files", f"Il pacchetto contiene più di {MAX_FILES} file: non è un pacchetto "
-                                                   "di MakPhi.")
+            raise _error("package_too_many_files", f"The package contains more than {MAX_FILES} files: it is not a "
+                                                   "MakPhi package.")
         name = info.filename
         problem = member_problem(name)
         if problem:
-            raise _error("package_unsafe_path", f"Percorso non consentito nel pacchetto: {name[:120]!r} ({problem}).")
+            raise _error("package_unsafe_path", f"Path not allowed in the package: {name[:120]!r} ({problem}).")
         mode = (info.external_attr >> 16) & 0o170000
         if mode == stat.S_IFLNK:
-            raise _error("package_symlink", f"Il pacchetto contiene un collegamento simbolico ({name}): non è ammesso.")
+            raise _error("package_symlink", f"The package contains a symbolic link ({name}): this is not allowed.")
         if info.is_dir():
             if mode not in (0, stat.S_IFDIR):
-                raise _error("package_special_file", f"Voce non valida nel pacchetto: {name}.")
+                raise _error("package_special_file", f"Invalid entry in the package: {name}.")
             continue
         if mode not in (0, stat.S_IFREG):
-            raise _error("package_special_file", f"Il pacchetto contiene un file speciale ({name}): non è ammesso.")
+            raise _error("package_special_file", f"The package contains a special file ({name}): this is not allowed.")
         if info.flag_bits & 0x1:
-            raise _error("package_encrypted", f"Il file {name} del pacchetto è cifrato: i pacchetti di MakPhi non lo "
-                                              "sono.")
+            raise _error("package_encrypted", f"The file {name} of the package is encrypted: MakPhi packages are not.")
         if info.compress_type not in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED):
-            raise _error("package_compression", f"Il file {name} usa un metodo di compressione non ammesso (solo "
-                                                "stored e deflate).")
+            raise _error("package_compression", f"The file {name} uses a compression method that is not allowed (only "
+                                                "stored and deflate).")
         key = unicodedata.normalize("NFC", name).casefold()
         if name in files or key in folded:
-            raise _error("package_duplicate", f"Il pacchetto contiene due volte il file {name}"
-                                              + (f" (anche come {folded[key]})" if key in folded and
+            raise _error("package_duplicate", f"The package contains the file {name} twice"
+                                              + (f" (also as {folded[key]})" if key in folded and
                                                  folded[key] != name else "") + ".")
         if info.file_size > MAX_ENTRY_BYTES:
-            raise _error("package_too_large", f"Il file {name} del pacchetto supera {MAX_ENTRY_BYTES // 1024 ** 2} MB "
-                                              "decompresso.", status=413)
+            raise _error("package_too_large", f"The file {name} of the package exceeds {MAX_ENTRY_BYTES // 1024 ** 2} "
+                                              "MB decompressed.", status=413)
         total += info.file_size
         if total > MAX_TOTAL_BYTES:
-            raise _error("package_too_large", f"Il pacchetto supera {MAX_TOTAL_BYTES // 1024 ** 3} GB decompresso.",
+            raise _error("package_too_large", f"The package exceeds {MAX_TOTAL_BYTES // 1024 ** 3} GB decompressed.",
                          status=413)
         if info.file_size > RATIO_MIN_BYTES and info.file_size > MAX_RATIO * max(1, info.compress_size):
-            raise _error("package_bomb", f"Il file {name} ha un rapporto di compressione di "
-                                         f"{info.file_size // max(1, info.compress_size)}:1 (massimo {MAX_RATIO}:1): "
-                                         "il pacchetto sembra una bomba di decompressione ed è stato rifiutato.")
+            raise _error("package_bomb", f"The file {name} has a compression ratio of "
+                                         f"{info.file_size // max(1, info.compress_size)}:1 (maximum {MAX_RATIO}:1): "
+                                         "the package looks like a decompression bomb and was rejected.")
         files[name] = info
         folded[key] = name
     if len(files) > MAX_FILES:
-        raise _error("package_too_many_files", f"Il pacchetto contiene più di {MAX_FILES} file.")
+        raise _error("package_too_many_files", f"The package contains more than {MAX_FILES} files.")
     if MANIFEST not in files:
-        raise _error("package_invalid", "Il file non è un pacchetto di riproducibilità di MakPhi: manca manifest.json.")
+        raise _error("package_invalid", "The file is not a MakPhi reproducibility package: manifest.json is missing.")
     if files[MANIFEST].file_size > MAX_MANIFEST_BYTES:
-        raise _error("package_invalid", "manifest.json è troppo grande.")
+        raise _error("package_invalid", "manifest.json is too large.")
     return files
 
 
@@ -340,24 +351,24 @@ def signature_check(manifest: dict, key: Optional[bytes]) -> Optional[dict]:
         if key is None:
             return None
         return {"level": "warning", "code": "rerun_unsigned",
-                "message": "Pacchetto non firmato, mentre questa installazione firma i suoi: l'integrità è verificata "
-                           "(impronta SHA-256), la provenienza no."}
+                "message": "Unsigned package, whereas this installation signs its own: the integrity is verified "
+                           "(SHA-256 fingerprint), the origin is not."}
     if key is None or sig.get("key_id") != signing_key_id(key):
         return {"level": "warning", "code": "rerun_signature_unverified",
-                "message": f"Pacchetto firmato con una chiave che qui non c'è (identificativo {sig.get('key_id')}): "
-                           "la firma non si può verificare."}
+                "message": f"Package signed with a key that is not available here (identifier {sig.get('key_id')}): "
+                           "the signature cannot be verified."}
     expected = hmac.new(key, str(manifest.get("manifest_sha256")).encode("ascii"), hashlib.sha256).hexdigest()
     if not hmac.compare_digest(expected, str(sig.get("value"))):
         return {"level": "error", "code": "package_signature_invalid",
-                "message": "Firma del manifest non valida: il pacchetto è stato modificato o firmato da altri con "
-                           "un identificativo di chiave copiato. Usa il pacchetto originale."}
+                "message": "Invalid manifest signature: the package was modified or signed by someone else with a "
+                           "copied key identifier. Use the original package."}
     return {"level": "info", "code": "rerun_signature_valid",
-            "message": f"Firma del manifest verificata (chiave {sig['key_id']})."}
+            "message": f"Manifest signature verified (key {sig['key_id']})."}
 
 
 def _need(cond: bool, message: str) -> None:
     if not cond:
-        raise _error("package_manifest_invalid", f"Manifest del pacchetto non valido: {message}.")
+        raise _error("package_manifest_invalid", f"Invalid package manifest: {message}.")
 
 
 def _optional(value: Any, kind: type) -> bool:
@@ -375,23 +386,23 @@ def _check_shapes(data: dict) -> None:
     Ogni campo può mancare (pacchetti di versioni precedenti)."""
     env = data["environment"]
     for key in ("tools", "libraries"):
-        _need(_optional(env.get(key), dict), f"environment.{key} non è un oggetto")
+        _need(_optional(env.get(key), dict), f"environment.{key} is not an object")
     for key in ("python", "machine"):
-        _need(_optional(env.get(key), str), f"environment.{key} non è un testo")
+        _need(_optional(env.get(key), str), f"environment.{key} is not a text")
     _need(all(_optional(v, str) for v in (env.get("libraries") or {}).values()),
-          "le versioni di environment.libraries non sono testi")
+          "the versions in environment.libraries are not texts")
     for key in ("seeds", "settings", "cache", "rerun"):
-        _need(_optional(data.get(key), dict), f"{key} non è un oggetto")
+        _need(_optional(data.get(key), dict), f"{key} is not an object")
     for key in ("remote", "databases"):
         _need(_optional(data.get(key), list) and all(isinstance(x, dict) for x in data.get(key) or []),
-              f"{key} non è un elenco di oggetti")
+              f"{key} is not a list of objects")
     _need(_optional(data.get("notes"), list) and all(isinstance(x, str) for x in data.get("notes") or []),
-          "notes non è un elenco di testi")
+          "notes is not a list of texts")
     job = data["job"]
-    _need(_optional(job.get("duration_seconds"), float), "job.duration_seconds non è un numero")
+    _need(_optional(job.get("duration_seconds"), float), "job.duration_seconds is not a number")
     for key in ("title", "status", "created_at", "started_at", "finished_at"):
-        _need(_optional(job.get(key), str), f"job.{key} non è un testo")
-    _need(_optional(data.get("created_at"), str), "created_at non è un testo")
+        _need(_optional(job.get(key), str), f"job.{key} is not a text")
+    _need(_optional(data.get("created_at"), str), "created_at is not a text")
 
 
 def validate_manifest(data: Any) -> dict:
@@ -400,65 +411,65 @@ def validate_manifest(data: Any) -> dict:
     Errori: `package_manifest_invalid` (campi mancanti o di tipo sbagliato), `package_format` (formato di un'altra
     versione), `package_manifest_altered` (impronta che non corrisponde: manifest modificato dopo l'esportazione).
     """
-    _need(isinstance(data, dict), "non è un oggetto JSON")
+    _need(isinstance(data, dict), "it is not a JSON object")
     if data.get("format") not in (FORMAT, LEGACY_FORMAT):
-        raise _error("package_invalid", "Il file non è un pacchetto di riproducibilità di MakPhi (formato "
+        raise _error("package_invalid", "The file is not a MakPhi reproducibility package (format "
                                         f"{str(data.get('format'))[:60]!r}).")
     version = data.get("format_version")
-    _need(isinstance(version, int) and not isinstance(version, bool), "format_version mancante")
+    _need(isinstance(version, int) and not isinstance(version, bool), "format_version missing")
     if version > FORMAT_VERSION:
-        raise _error("package_format", f"Il pacchetto usa il formato {version}, più recente di quello che questa "
-                                       f"versione di MakPhi sa leggere ({FORMAT_VERSION}): aggiorna MakPhi.")
+        raise _error("package_format", f"The package uses format {version}, more recent than the one this version of "
+                                       f"MakPhi can read ({FORMAT_VERSION}): update MakPhi.")
     if version < 1:
-        raise _error("package_format", f"Versione del formato del pacchetto non valida: {version}.")
+        raise _error("package_format", f"Invalid package format version: {version}.")
     digest = data.get("manifest_sha256")
-    _need(isinstance(digest, str) and bool(_SHA256.match(digest)), "manifest_sha256 mancante")
+    _need(isinstance(digest, str) and bool(_SHA256.match(digest)), "manifest_sha256 missing")
     try:
         actual = manifest_digest(data)
     except (TypeError, ValueError):
-        raise _error("package_manifest_invalid", "Manifest del pacchetto non valido: contiene valori non "
-                                                 "rappresentabili in JSON.")
+        raise _error("package_manifest_invalid", "Invalid package manifest: it contains values that cannot be "
+                                                 "represented in JSON.")
     if actual != digest:
-        raise _error("package_manifest_altered", "Il manifest del pacchetto è stato modificato dopo l'esportazione "
-                                                 "(impronta SHA-256 non corrispondente): parametri, checksum o versioni "
-                                                 "non sono più quelli registrati da MakPhi. Usa il pacchetto originale.")
+        raise _error("package_manifest_altered", "The package manifest was modified after the export (SHA-256 "
+                                                 "fingerprint does not match): parameters, checksums or versions are "
+                                                 "no longer those recorded by MakPhi. Use the original package.")
     sig = data.get("signature")
     _need(sig is None or (isinstance(sig, dict) and sig.get("algorithm") == SIGNATURE_ALGORITHM
                           and isinstance(sig.get("key_id"), str) and isinstance(sig.get("value"), str)
-                          and bool(_SHA256.match(sig["value"]))), "firma non valida nella forma")
+                          and bool(_SHA256.match(sig["value"]))), "malformed signature")
     job = data.get("job")
-    _need(isinstance(job, dict), "manca la sezione job")
-    _need(isinstance(job.get("kind"), str) and bool(job.get("kind")), "manca il tipo del job")
-    _need(isinstance(job.get("id"), str), "manca l'identificativo del job")
-    _need(isinstance(data.get("params"), dict), "mancano i parametri del job")
+    _need(isinstance(job, dict), "the job section is missing")
+    _need(isinstance(job.get("kind"), str) and bool(job.get("kind")), "the job type is missing")
+    _need(isinstance(job.get("id"), str), "the job identifier is missing")
+    _need(isinstance(data.get("params"), dict), "the job parameters are missing")
     if data["format"] == LEGACY_FORMAT:  # da qui in poi i pacchetti di BioLoom si leggono come quelli di MakPhi
         data["makphi"] = data.get("bioloom")
     _need(isinstance(data.get("makphi"), dict) and isinstance(data["makphi"].get("version"), str),
-          "manca la versione di MakPhi")
-    _need(_optional(data["makphi"].get("image"), str), "makphi.image non è un testo")
-    _need(_optional(data["makphi"].get("fingerprint"), str), "makphi.fingerprint non è un testo")
-    _need(isinstance(data.get("environment"), dict), "manca la sezione environment")
+          "the MakPhi version is missing")
+    _need(_optional(data["makphi"].get("image"), str), "makphi.image is not a text")
+    _need(_optional(data["makphi"].get("fingerprint"), str), "makphi.fingerprint is not a text")
+    _need(isinstance(data.get("environment"), dict), "the environment section is missing")
     _check_shapes(data)
     files = data.get("files")
-    _need(isinstance(files, list) and bool(files), "manca l'elenco dei file")
+    _need(isinstance(files, list) and bool(files), "the file list is missing")
     seen: set[str] = set()
     for entry in files:
-        _need(isinstance(entry, dict), "voce dei file non valida")
+        _need(isinstance(entry, dict), "invalid file entry")
         path = entry.get("path")
-        _need(isinstance(path, str), "file senza percorso")
+        _need(isinstance(path, str), "file without a path")
         problem = member_problem(path)
-        _need(problem is None and path != MANIFEST, f"percorso {str(path)[:120]!r} non ammesso ({problem})")
-        _need(path not in seen, f"file {path} elencato due volte")
+        _need(problem is None and path != MANIFEST, f"path {str(path)[:120]!r} not allowed ({problem})")
+        _need(path not in seen, f"file {path} listed twice")
         seen.add(path)
-        _need(entry.get("role") in ROLES, f"ruolo non valido per {path}")
+        _need(entry.get("role") in ROLES, f"invalid role for {path}")
         _need(isinstance(entry.get("sha256"), str) and bool(_SHA256.match(entry["sha256"])),
-              f"checksum non valido per {path}")
+              f"invalid checksum for {path}")
         size = entry.get("size")
-        _need(isinstance(size, int) and not isinstance(size, bool) and size >= 0, f"dimensione non valida per {path}")
+        _need(isinstance(size, int) and not isinstance(size, bool) and size >= 0, f"invalid size for {path}")
         job_path = entry.get("job_path")
         if job_path is not None:
             _need(isinstance(job_path, str) and job_path_problem(job_path) is None,
-                  f"percorso nel job non valido per {path}")
+                  f"invalid path in the job for {path}")
     return data
 
 
@@ -467,7 +478,7 @@ def declared_files(manifest: dict) -> dict[str, dict]:
 
 
 # ------------------------------------------------------------------------------------------ segreti e percorsi
-REDACTED = "[rimosso]"
+REDACTED = "[removed]"
 MIN_SECRET = 6  # più corto non si cerca: si rischierebbe di cambiare testo qualunque (nessuna chiave è così corta)
 
 
@@ -534,7 +545,20 @@ class Redactor:
 # ------------------------------------------------------------------------------------------ confronto
 def normalize_volatile(text: str) -> str:
     """Testo senza le parti che cambiano a ogni esecuzione (data di MODELLER nella riga EXPDTA)."""
-    return _MODELLER_STAMP.sub(r"\1 <data>", text)
+    return _MODELLER_STAMP.sub(r"\1 <date>", text)
+
+
+def is_italian(manifest: dict) -> bool:
+    """Pacchetto creato da una versione di MakPhi con i testi in italiano (precedente alla 6.0.0)."""
+    found = re.match(r"\d+", str((manifest.get("makphi") or {}).get("version") or ""))
+    return bool(found) and int(found[0]) < ENGLISH_SINCE
+
+
+def legacy_path(path: str) -> str:
+    """Nome di oggi di un file del job, dal nome che aveva fino alla 5.x (uguale se non è cambiato)."""
+    parts = [_RENAMED_PARTS.get(p, p) for p in path.split("/")]
+    parts[-1] = re.sub(r"_selvatico\.pdb$", "_wild_type.pdb", parts[-1])
+    return "/".join(parts)
 
 
 def _is_number(value: Any) -> bool:
@@ -570,6 +594,8 @@ class Diff:
     max_path: str = ""
     text: int = 0
     shape: int = 0
+    italian: bool = False  # il primo contenuto viene da una versione in italiano: le frasi non contano
+    translated: int = 0
     examples: list = field(default_factory=list)
 
     @property
@@ -578,7 +604,7 @@ class Diff:
 
     def note(self, path: str, original: Any, rerun: Any) -> None:
         if len(self.examples) < MAX_EXAMPLES:
-            self.examples.append({"where": path or "(radice)", "original": _short(original), "rerun": _short(rerun)})
+            self.examples.append({"where": path or "(root)", "original": _short(original), "rerun": _short(rerun)})
 
     def number(self, path: str, a: float, b: float) -> None:
         self.numbers += 1
@@ -609,25 +635,39 @@ def compare_values(a: Any, b: Any, diff: Optional[Diff] = None, path: str = "") 
             where = f"{path}.{key}" if path else str(key)
             if key not in b:
                 diff.shape += 1
-                diff.note(where, value, "(assente)")
+                diff.note(where, value, "(absent)")
             else:
                 compare_values(value, b[key], diff, where)
         for key, value in b.items():
             if key not in a and key not in IGNORED_KEYS:
                 diff.shape += 1
-                diff.note(f"{path}.{key}" if path else str(key), "(assente)", value)
+                diff.note(f"{path}.{key}" if path else str(key), "(absent)", value)
     elif isinstance(a, list) and isinstance(b, list):
         if len(a) != len(b):
             diff.shape += 1
-            diff.note(path, f"{len(a)} elementi", f"{len(b)} elementi")
+            diff.note(path, f"{len(a)} items", f"{len(b)} items")
         for i, (x, y) in enumerate(zip(a, b)):
             compare_values(x, y, diff, f"{path}[{i}]")
     elif _is_number(a) and _is_number(b):
         diff.number(path, float(a), float(b))
     elif a != b:
-        diff.text += 1
-        diff.note(path, a, b)
+        # frase con gli stessi numeri o percorso rinominato: cambia solo la lingua. Nomi di file, sequenze e codici contano
+        if diff.italian and isinstance(a, str) and isinstance(b, str) \
+                and (legacy_path(a) == b or (" " in a.strip() and _same_numbers(a, b))):
+            diff.translated += 1
+        else:
+            diff.text += 1
+            diff.note(path, a, b)
     return diff
+
+
+_NUMBERS_IN_TEXT = re.compile(r"[-+]?\d+(?:[.,]\d+)?")
+
+
+def _same_numbers(a: str, b: str) -> bool:
+    """Due testi con gli stessi numeri, in qualunque ordine (la virgola decimale vale il punto)."""
+    na, nb = (sorted(float(n.replace(",", ".")) for n in _NUMBERS_IN_TEXT.findall(t)) for t in (a, b))
+    return len(na) == len(nb) and all(within(x, y) for x, y in zip(na, nb))
 
 
 _NUMBER = re.compile(r"^[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?$")
@@ -639,23 +679,26 @@ def compare_text(a: str, b: str, diff: Optional[Diff] = None) -> Diff:
     la, lb = a.splitlines(), b.splitlines()
     if len(la) != len(lb):
         diff.shape += 1
-        diff.note("numero di righe", len(la), len(lb))
+        diff.note("number of lines", len(la), len(lb))
     for i, (x, y) in enumerate(zip(la, lb), 1):
         if x == y:
+            continue
+        if diff.italian and _same_numbers(x, y):
+            diff.translated += 1
             continue
         tx, ty = x.split(), y.split()
         if len(tx) != len(ty):
             diff.text += 1
-            diff.note(f"riga {i}", x, y)
+            diff.note(f"line {i}", x, y)
             continue
         for ta, tb in zip(tx, ty):
             if ta == tb:
                 continue
             if _NUMBER.match(ta) and _NUMBER.match(tb):
-                diff.number(f"riga {i}", float(ta), float(tb))
+                diff.number(f"line {i}", float(ta), float(tb))
             else:
                 diff.text += 1
-                diff.note(f"riga {i}", x, y)
+                diff.note(f"line {i}", x, y)
                 break
     return diff
 
@@ -718,13 +761,16 @@ def _non_coordinate(text: str) -> str:
     return "\n".join(ln for ln in text.splitlines() if not ln.startswith(("ATOM  ", "HETATM", "ANISOU")))
 
 
-def compare_file(path: str, original: bytes, rerun: Optional[bytes]) -> dict:
+def compare_file(path: str, original: bytes, rerun: Optional[bytes], *, italian: bool = False) -> dict:
     """Esito del confronto di un file del pacchetto con quello della riesecuzione.
 
     - `identical`: byte uguali, oppure uguali a parte la data di MODELLER (`normalize_volatile`);
     - `equivalent`: valori uguali entro le tolleranze (PDB: stessi atomi, scarto entro `COORD_TOLERANCE`; JSON: stessa
       struttura e stessi testi, numeri entro la tolleranza; altri testi: parola per parola);
     - `different`: con le differenze quantificate (`coordinates`, `diff`); `missing`: la riesecuzione non l'ha prodotto.
+
+    `italian`: l'originale viene da una versione in italiano. Nei JSON le frasi e nelle tabelle CSV e negli script le
+    righe con gli stessi numeri non contano come differenze; numeri, nomi, sequenze e struttura contano come sempre.
     """
     out: dict = {"path": path}
     if rerun is None:
@@ -734,11 +780,13 @@ def compare_file(path: str, original: bytes, rerun: Optional[bytes]) -> dict:
     try:
         ta, tb = original.decode("utf-8"), rerun.decode("utf-8")
     except UnicodeDecodeError:
-        return {**out, "status": "different", "detail": "file binario diverso"}
+        return {**out, "status": "different", "detail": "different binary file"}
     na, nb = normalize_volatile(ta), normalize_volatile(tb)
     if na == nb:
-        return {**out, "status": "identical", "detail": "uguale a parte la data di MODELLER"}
+        return {**out, "status": "identical", "detail": "the same apart from the MODELLER date"}
     suffix = PurePosixPath(path).suffix.lower()
+    if suffix == ".json" and italian:
+        na = legacy.modern_text(na)
     if suffix in (".pdb", ".ent"):
         coords = compare_coordinates(na, nb)
         other = compare_text(_non_coordinate(na), _non_coordinate(nb))
@@ -752,10 +800,13 @@ def compare_file(path: str, original: bytes, rerun: Optional[bytes]) -> dict:
             diff = compare_text(na, nb)
         else:
             if _without_ignored(ja) == _without_ignored(jb):
-                return {**out, "status": "identical", "detail": "uguale a parte durata dei passi, thread, worker e cache"}
-            diff = compare_values(ja, jb)
+                return {**out, "status": "identical", "detail": "the same apart from step duration, threads, workers "
+                                                                "and cache"}
+            diff = compare_values(ja, jb, Diff(italian=italian))
     else:
-        diff = compare_text(na, nb)
+        diff = compare_text(na, nb, Diff(italian=italian and suffix in (".csv", ".py")))
+    if diff.translated:
+        out["detail"] = f"{diff.translated} {'text' if diff.translated == 1 else 'texts'} not compared (different language)"
     return {**out, "status": "equivalent" if diff.ok else "different", "diff": diff.to_dict()}
 
 
@@ -764,10 +815,10 @@ def verdict(files: list[dict], scientific: Optional[dict] = None) -> str:
     identico (e la riesecuzione non ne ha prodotti altri), altrimenti `equivalente`. Un esito `diverso` diventa
     `compatibile` se il tipo di calcolo ha tolleranze scientifiche e la riesecuzione le rispetta (`scientific_check`)."""
     if any(f["status"] in ("different", "missing") and f.get("principal", True) for f in files):
-        return "compatibile" if scientific and scientific.get("within") else "diverso"
+        return "compatible" if scientific and scientific.get("within") else "different"
     if all(f["status"] == "identical" for f in files):
-        return "identico"
-    return "equivalente"
+        return "identical"
+    return "equivalent"
 
 
 def scientific_check(kind: str, files: list[dict], metrics: list[dict],
@@ -783,7 +834,7 @@ def scientific_check(kind: str, files: list[dict], metrics: list[dict],
     checks: list[dict] = []
     missing = [f["path"] for f in files if f["status"] == "missing" and f.get("principal", True)]
     if missing:
-        checks.append({"what": "file mancanti", "original": len(missing), "rerun": 0, "delta": None, "limit": 0,
+        checks.append({"what": "missing files", "original": len(missing), "rerun": 0, "delta": None, "limit": 0,
                        "within": False, "detail": ", ".join(missing[:5])})
     structures = [f for f in files if f.get("principal", True) and f["status"] != "missing"
                   and PurePosixPath(f["path"]).suffix.lower() in (".pdb", ".ent")]
@@ -792,10 +843,10 @@ def scientific_check(kind: str, files: list[dict], metrics: list[dict],
         c = f.get("coordinates") or ({"backbone_rmsd": 0.0} if f["status"] == "identical" else {"only_original": 1})
         same_atoms = not c.get("only_original") and not c.get("only_rerun")
         value = c.get("backbone_rmsd")
-        checks.append({"what": f"catena principale di {f['path']} (RMSD senza sovrapposizione, Å)", "original": None,
+        checks.append({"what": f"backbone of {f['path']} (RMSD without superposition, Å)", "original": None,
                        "rerun": None, "delta": value, "limit": spec["backbone_rmsd"],
                        "within": same_atoms and value is not None and value <= spec["backbone_rmsd"],
-                       **({} if same_atoms else {"detail": "atomi diversi o file confrontato solo per checksum"})})
+                       **({} if same_atoms else {"detail": "different atoms or file compared only by checksum"})})
     rows = {row.get("key"): row for section in metrics for row in section.get("rows") or []}
     for key in spec["energy_keys"]:
         row = rows.get(key)
@@ -813,8 +864,8 @@ def scientific_check(kind: str, files: list[dict], metrics: list[dict],
             checks.append({"what": row.get("label") or key, "original": row.get("original"), "rerun": row.get("rerun"),
                            "delta": row.get("delta"), "limit": None, "within": bool(row.get("within"))})
     within = bool(structures) and all(c["within"] for c in checks)
-    text = (f"Tolleranze scientifiche della {spec['what']}: catena principale entro {spec['backbone_rmsd']:g} Å, "
-            f"energia entro max({spec['energy_abs']:g} kJ/mol; {100 * spec['energy_rel']:g}%) ({spec['basis']}).")
+    text = (f"Scientific tolerances of the {spec['what']}: backbone within {spec['backbone_rmsd']:g} Å, energy within "
+            f"max({spec['energy_abs']:g} kJ/mol; {100 * spec['energy_rel']:g}%) ({spec['basis']}).")
     return {"within": within, "checks": checks,
             "tolerance": {k: v for k, v in spec.items() if k not in ("what", "basis")} | {"basis": spec["basis"]},
             "text": text}
@@ -847,18 +898,22 @@ def environment_warnings(packaged: dict, current: dict) -> list[dict]:
     cb = (current.get("makphi") or {})
     if pb.get("version") and pb.get("version") != cb.get("version"):
         out.append({"code": "rerun_version_makphi",
-                    "message": f"Il pacchetto è stato creato con MakPhi {pb.get('version')}, la riesecuzione usa "
-                               f"MakPhi {cb.get('version')}: script, analisi e avvisi possono cambiare e i risultati "
-                               "differire."})
+                    "message": f"The package was created with MakPhi {pb.get('version')}, the rerun uses MakPhi "
+                               f"{cb.get('version')}: scripts, analyses and warnings may change and the results may "
+                               "differ."})
     elif isinstance(pb.get("fingerprint"), str) and isinstance(cb.get("fingerprint"), str) \
             and pb["fingerprint"] != cb["fingerprint"]:
         out.append({"code": "rerun_version_code",
-                    "message": f"Stessa versione di MakPhi ({pb.get('version')}) ma codice diverso: impronta "
-                               f"{pb['fingerprint'][:12]}… nel pacchetto, {cb['fingerprint'][:12]}… qui. Script, "
-                               "analisi e avvisi possono cambiare e i risultati differire."})
+                    "message": f"Same MakPhi version ({pb.get('version')}) but different code: fingerprint "
+                               f"{pb['fingerprint'][:12]}… in the package, {cb['fingerprint'][:12]}… here. Scripts, "
+                               "analyses and warnings may change and the results may differ."})
+    if is_italian(packaged) and not is_italian(current):
+        out.append({"code": "rerun_language",
+                    "message": f"MakPhi was in Italian before version {ENGLISH_SINCE}.0.0: the texts of the package are "
+                               "not compared with those of the rerun; numbers, sequences and structures are."})
     if pb.get("image") and cb.get("image") and pb.get("image") != cb.get("image"):
         out.append({"code": "rerun_version_image",
-                    "message": f"Immagine Docker diversa: {pb.get('image')} nel pacchetto, {cb.get('image')} qui."})
+                    "message": f"Different Docker image: {pb.get('image')} in the package, {cb.get('image')} here."})
     pe, ce = packaged.get("environment") or {}, current.get("environment") or {}
     now_tools = ce.get("tools") or {}
     for key, tool in sorted((pe.get("tools") or {}).items()):
@@ -868,22 +923,22 @@ def environment_warnings(packaged: dict, current: dict) -> list[dict]:
         here = now_tools.get(key) or {}
         if not here.get("available"):
             out.append({"code": "rerun_tool_missing",
-                        "message": f"{label} era usato dal calcolo ({tool.get('version') or 'versione non nota'}) ma "
-                                   "non è installato qui: la riesecuzione fallirà o salterà quel passo."})
+                        "message": f"{label} was used by the computation ({tool.get('version') or 'unknown version'}) "
+                                   "but is not installed here: the rerun will fail or skip that step."})
         elif tool.get("version") and here.get("version") and tool["version"] != here["version"]:
             out.append({"code": "rerun_version_tool",
-                        "message": f"{label}: versione {tool['version']} nel pacchetto, {here['version']} qui."})
+                        "message": f"{label}: version {tool['version']} in the package, {here['version']} here."})
     libraries = {**({"python": pe.get("python")} if pe.get("python") else {}), **(pe.get("libraries") or {})}
     now_libs = {**({"python": ce.get("python")} if ce.get("python") else {}), **(ce.get("libraries") or {})}
     for name, version in sorted(libraries.items()):
         if version and now_libs.get(name) and now_libs[name] != version:
             label = "Python" if name == "python" else name
             out.append({"code": "rerun_version_library",
-                        "message": f"{label}: versione {version} nel pacchetto, {now_libs[name]} qui."})
+                        "message": f"{label}: version {version} in the package, {now_libs[name]} here."})
     if pe.get("machine") and ce.get("machine") and pe["machine"] != ce["machine"]:
         out.append({"code": "rerun_platform",
-                    "message": f"Architettura diversa ({pe['machine']} nel pacchetto, {ce['machine']} qui): i calcoli "
-                               "in virgola mobile possono differire nelle ultime cifre."})
+                    "message": f"Different architecture ({pe['machine']} in the package, {ce['machine']} here): "
+                               "floating-point computations may differ in the last digits."})
     return out
 
 
@@ -901,133 +956,140 @@ def _fmt(value: Any, digits: int = 4) -> str:
 
 
 def readme_text(manifest: dict) -> str:
-    """LEGGIMI del pacchetto: che cosa contiene e come rieseguirlo (interfaccia, riga di comando, API)."""
+    """README del pacchetto: che cosa contiene e come rieseguirlo (interfaccia, riga di comando, API)."""
     job = manifest["job"]
     kind = job["kind"]
     rerun = manifest.get("rerun") or {}
     env = manifest.get("makphi") or {}
     lines = [
-        "Pacchetto di riproducibilità di MakPhi",
+        "MakPhi reproducibility package",
         "=======================================",
         "",
-        f"Calcolo: {KIND_LABEL.get(kind, kind)} «{job.get('title') or job['id']}» (job {job['id']}),",
-        f"concluso il {job.get('finished_at') or '?'} con MakPhi {env.get('version')}"
-        + (f" (immagine {env['image']})" if env.get("image") else "") + ".",
-        *([f"Impronta del codice: {env['fingerprint']}."] if env.get("fingerprint") else []),
-        f"Pacchetto creato il {manifest.get('created_at')}.",
+        f"Computation: {KIND_LABEL.get(kind, kind)} \"{job.get('title') or job['id']}\" (job {job['id']}),",
+        f"finished on {job.get('finished_at') or '?'} with MakPhi {env.get('version')}"
+        + (f" (image {env['image']})" if env.get("image") else "") + ".",
+        *([f"Code fingerprint: {env['fingerprint']}."] if env.get("fingerprint") else []),
+        f"Package created on {manifest.get('created_at')}.",
         "",
-        "Contenuto",
-        "  manifest.json  versioni di MakPhi e degli strumenti, parametri completi, semi casuali, impostazioni che",
-        "                 influiscono sul risultato, input remoti con la data, checksum SHA-256 di ogni file",
-        "  inputs/        parametri, sequenze, template della libreria e copie preparate, allineamento PIR, strutture",
-        "  outputs/       i file prodotti dal job, con lo stesso percorso della cartella del job",
-        "  scripts/       script MODELLER eseguiti: solo documentazione, la riesecuzione li rigenera dai parametri",
-        "  log/job.log    log del calcolo (chiavi di licenza, email e percorsi locali rimossi)",
+        "Contents",
+        "  manifest.json  versions of MakPhi and of the tools, complete parameters, random seeds, settings that",
+        "                 affect the result, remote inputs with their date, SHA-256 checksum of every file",
+        "  inputs/        parameters, sequences, library templates and prepared copies, PIR alignment, structures",
+        "  outputs/       the files produced by the job, with the same path as in the job folder",
+        "  scripts/       MODELLER scripts that were run: documentation only, the rerun regenerates them from the "
+        "parameters",
+        "  log/job.log    computation log (license keys, email addresses and local paths removed)",
         "",
     ]
     if rerun.get("supported"):
         lines += [
-            "Riesecuzione",
-            "  Interfaccia:      Job → «Riesegui da pacchetto», carica questo file e avvia.",
-            "  Riga di comando:  python programma/makphi.py rerun <pacchetto.zip> [--data <cartella dati>]",
-            "                    (dalla cartella di MakPhi)",
-            "                    (nel container: python3 -m makphi rerun <pacchetto.zip> --data <cartella>)",
-            "  API:              POST /api/jobs/rerun con il file nel campo «file» (multipart/form-data).",
+            "Rerun",
+            "  Interface:        Jobs → \"Rerun from package\", upload this file and start.",
+            "  Command line:     python programma/makphi.py rerun <package.zip> [--data <data folder>]",
+            "                    (from the MakPhi folder)",
+            "                    (in the container: python3 -m makphi rerun <package.zip> --data <folder>)",
+            "  API:              POST /api/jobs/rerun with the file in the \"file\" field (multipart/form-data).",
             "",
-            "  MakPhi verifica il manifest e i checksum, ricrea il job con gli stessi parametri (cache dei calcoli",
-            "  ignorata, template e strutture dal pacchetto, nessun download) e confronta i risultati con quelli del",
-            "  pacchetto: identici, equivalenti entro le tolleranze o diversi, con RMSD e differenze delle metriche.",
-            "  Versioni diverse di MakPhi o degli strumenti producono un avviso, non un errore.",
+            "  MakPhi verifies the manifest and the checksums, recreates the job with the same parameters (ignoring "
+            "the",
+            "  computation cache, templates and structures from the package, no download) and compares the results "
+            "with those",
+            "  of the package: identical, equivalent within the tolerances or different, with RMSD and metric "
+            "differences.",
+            "  Different versions of MakPhi or of the tools produce a warning, not an error.",
             "",
-            f"  Tolleranze: coordinate {COORD_TOLERANCE} Å per atomo (senza sovrapposizione); numeri |Δ| ≤ max("
-            f"{SCORE_ABS:g}; {SCORE_REL:g}·|valore|).",
+            f"  Tolerances: coordinates {COORD_TOLERANCE} Å per atom (without superposition); numbers |Δ| ≤ "
+            f"max({SCORE_ABS:g}; {SCORE_REL:g}·|value|).",
         ]
     else:
-        lines += ["Riesecuzione",
-                  f"  Non disponibile: {rerun.get('reason') or 'tipo di calcolo non supportato.'}",
-                  "  Il pacchetto documenta comunque parametri, input (anche remoti, con la data) e risultati."]
+        lines += ["Rerun",
+                  f"  Not available: {rerun.get('reason') or 'type of computation not supported.'}",
+                  "  The package still documents parameters, inputs (including remote ones, with their date) and "
+                  "results."]
     remote = manifest.get("remote") or []
     if remote:
-        lines += ["", "Input da servizi remoti"]
-        lines += [f"  - {r.get('service')}: {r.get('what')} ({r.get('date') or 'data non nota'})" for r in remote]
+        lines += ["", "Inputs from remote services"]
+        lines += [f"  - {r.get('service')}: {r.get('what')} ({r.get('date') or 'unknown date'})" for r in remote]
     notes = manifest.get("notes") or []
     if notes:
-        lines += ["", "Note"] + [f"  - {n}" for n in notes]
-    lines += ["", "Verifica manuale dei checksum: per ogni voce di «files» nel manifest, sha256sum <percorso> deve dare",
-              "il valore «sha256». L'impronta «manifest_sha256» è lo SHA-256 del manifest (JSON canonico: chiavi",
-              "ordinate, separatori senza spazi) senza quel campo.", ""]
+        lines += ["", "Notes"] + [f"  - {n}" for n in notes]
+    lines += ["", "Manual check of the checksums: for each entry of \"files\" in the manifest, sha256sum <path> must "
+                  "give",
+              "the \"sha256\" value. The \"manifest_sha256\" fingerprint is the SHA-256 of the manifest (canonical "
+              "JSON: sorted",
+              "keys, separators without spaces) without that field.", ""]
     return "\n".join(lines)
 
 
 def report_text(report: dict) -> str:
-    """Rapporto leggibile della riesecuzione (salvato nel job come RAPPORTO_RIESECUZIONE.txt)."""
+    """Rapporto leggibile della riesecuzione (salvato nel job come RERUN_REPORT.txt)."""
     original = report.get("original") or {}
     lines = [
-        "Rapporto di riesecuzione — MakPhi",
+        "Rerun report — MakPhi",
         "==================================",
         "",
-        f"Pacchetto: {KIND_LABEL.get(original.get('kind'), original.get('kind'))} «{original.get('title') or ''}» "
-        f"(job {original.get('job_id')}), concluso il {original.get('finished_at') or '?'} con MakPhi "
-        f"{original.get('makphi') or '?'}; pacchetto del {original.get('package_created_at') or '?'}.",
-        f"Riesecuzione: MakPhi {report.get('makphi')}"
-        + (f" (immagine {report['image']})" if report.get("image") else "") + f", {report.get('created_at')}.",
+        f"Package: {KIND_LABEL.get(original.get('kind'), original.get('kind'))} \"{original.get('title') or ''}\" (job "
+        f"{original.get('job_id')}), finished on {original.get('finished_at') or '?'} with MakPhi "
+        f"{original.get('makphi') or '?'}; package of {original.get('package_created_at') or '?'}.",
+        f"Rerun: MakPhi {report.get('makphi')}"
+        + (f" (image {report['image']})" if report.get("image") else "") + f", {report.get('created_at')}.",
         "",
-        f"Esito: {str(report.get('verdict', '')).upper()} — {VERDICT_TEXT.get(report.get('verdict'), '')}.",
+        f"Outcome: {str(report.get('verdict', '')).upper()} — {VERDICT_TEXT.get(report.get('verdict'), '')}.",
     ]
     scientific = report.get("scientific")
     if scientific:
-        lines += ["", "Tolleranze scientifiche del calcolo", f"  {scientific.get('text')}"]
+        lines += ["", "Scientific tolerances of the computation", f"  {scientific.get('text')}"]
         for c in scientific.get("checks") or []:
             values = f"{_fmt(c.get('original'))} → {_fmt(c.get('rerun'))}, " if c.get("original") is not None else ""
-            lines.append(f"  {c.get('what')}: {values}Δ {_fmt(c.get('delta'))} (limite {_fmt(c.get('limit'))})"
-                         + (" — entro" if c.get("within") else " — OLTRE") + (f"; {c['detail']}" if c.get("detail") else ""))
+            lines.append(f"  {c.get('what')}: {values}Δ {_fmt(c.get('delta'))} (limit {_fmt(c.get('limit'))})"
+                         + (" — within" if c.get("within") else " — BEYOND") + (f"; {c['detail']}" if c.get("detail") else ""))
     warnings = report.get("warnings") or []
     if warnings:
-        lines += ["", "Avvisi"] + [f"  - {w}" for w in warnings]
+        lines += ["", "Warnings"] + [f"  - {w}" for w in warnings]
     structures = report.get("structures") or []
     if structures:
-        lines += ["", "Strutture (coordinate senza sovrapposizione)"]
+        lines += ["", "Structures (coordinates without superposition)"]
         for s in structures:
             c = s.get("coordinates") or {}
-            lines.append(f"  {s['path']}: {c.get('common')} atomi in comune su {c.get('atoms')}/{c.get('rerun_atoms')}, "
-                         f"RMSD {_fmt(c.get('rmsd'))} Å, scarto massimo {_fmt(c.get('max_deviation'))} Å"
+            lines.append(f"  {s['path']}: {c.get('common')} common atoms out of "
+                         f"{c.get('atoms')}/{c.get('rerun_atoms')}, RMSD {_fmt(c.get('rmsd'))} Å, maximum deviation "
+                         f"{_fmt(c.get('max_deviation'))} Å"
                          + (f" ({c.get('max_atom')})" if c.get("max_atom") and c.get("max_deviation") else "")
-                         + (" — entro la tolleranza" if c.get("within") else " — OLTRE la tolleranza"))
+                         + (" — within the tolerance" if c.get("within") else " — BEYOND the tolerance"))
     for section in report.get("metrics") or []:
-        lines += ["", section.get("title") or "Metriche"]
+        lines += ["", section.get("title") or "Metrics"]
         for row in section.get("rows") or []:
             delta = "" if row.get("delta") is None else f"  Δ {_fmt(row['delta'])}"
-            mark = "" if row.get("within") else "  ← diverso"
+            mark = "" if row.get("within") else "  ← different"
             lines.append(f"  {row['label']:<34} {_fmt(row.get('original')):>14} → {_fmt(row.get('rerun')):<14}{delta}"
                          f"{mark}")
     files = report.get("files") or []
     counts: dict[str, int] = {}
     for f in files:
         counts[f["status"]] = counts.get(f["status"], 0) + 1
-    names = {"identical": "identici", "equivalent": "equivalenti", "different": "diversi", "missing": "mancanti",
-             "extra": "in più"}
-    lines += ["", "File: " + ", ".join(f"{counts.get(k, 0)} {v}" for k, v in names.items())]
+    names = {"identical": "identical", "equivalent": "equivalent", "different": "different", "missing": "missing",
+             "extra": "extra"}
+    lines += ["", "Files: " + ", ".join(f"{counts.get(k, 0)} {v}" for k, v in names.items())]
     for f in files:
         if f["status"] == "identical":
             continue
         detail = ""
         diff = f.get("diff") or {}
         if f["status"] in ("different", "equivalent") and diff:
-            detail = (f": {diff.get('numbers', 0)} numeri, {diff.get('beyond_tolerance', 0)} oltre la tolleranza "
-                      f"(Δ massimo {_fmt(diff.get('max_delta'))}), {diff.get('text', 0)} testi e "
-                      f"{diff.get('structure', 0)} differenze di struttura")
+            detail = (f": {diff.get('numbers', 0)} numbers, {diff.get('beyond_tolerance', 0)} beyond the tolerance "
+                      f"(maximum Δ {_fmt(diff.get('max_delta'))}), {diff.get('text', 0)} texts and "
+                      f"{diff.get('structure', 0)} structure differences")
             examples = diff.get("examples") or []
             if examples:
                 ex = examples[0]
-                detail += f"; es. {ex['where']}: {ex['original']} → {ex['rerun']}"
+                detail += f"; e.g. {ex['where']}: {ex['original']} → {ex['rerun']}"
         elif f.get("detail"):
             detail = f": {f['detail']}"
-        tag = "" if f.get("principal", True) else " (accessorio)"
+        tag = "" if f.get("principal", True) else " (accessory)"
         lines.append(f"  [{names.get(f['status'], f['status'])}] {f['path']}{tag}{detail}")
-    lines += ["", f"Tolleranze: coordinate {COORD_TOLERANCE} Å per atomo, senza sovrapposizione (tre decimali del "
-                  "formato PDB); numeri |Δ| ≤ max("
-              f"{SCORE_ABS:g}; {SCORE_REL:g}·|valore|) (doppia precisione). Ignorati: provenienza dalla cache, durata "
-              "dei passi, numero di thread, data di MODELLER nella riga EXPDTA.", ""]
+    lines += ["", f"Tolerances: coordinates {COORD_TOLERANCE} Å per atom, without superposition (three decimals of the "
+                  f"PDB format); numbers |Δ| ≤ max({SCORE_ABS:g}; {SCORE_REL:g}·|value|) (double precision). Ignored: "
+                  "use of the cache, step duration, number of threads, MODELLER date in the EXPDTA line.", ""]
     return "\n".join(lines)
 
 

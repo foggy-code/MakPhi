@@ -68,8 +68,8 @@ def test_unavailable_reasons(monkeypatch):
     from makphi.config import UserSettings
 
     monkeypatch.delenv("MAKPHI_QMEAN_URL", raising=False)
-    assert "non è attivo" in unavailable(UserSettings())
-    assert "non è consentito" in unavailable(UserSettings(qmean_mode="remote"))
+    assert "is not running" in unavailable(UserSettings())
+    assert "not allowed" in unavailable(UserSettings(qmean_mode="remote"))
     assert "email" in unavailable(UserSettings(qmean_mode="remote", qmean_remote=True))
     assert unavailable(UserSettings(**REMOTE)) is None
     assert unavailable(UserSettings(qmean_remote=True, contact_email="a@b.it", qmean_fallback_remote=True)) is None
@@ -84,9 +84,9 @@ def test_model_job_queues_qmean_on_the_best_model(client, modeller, swissmodel):
     [q] = all_done(client, qmean_jobs(client))
     assert q["status"] == "completed", q.get("error")
     assert q["params"]["source"] == {"type": "job", "id": None, "job_id": job["id"], "file": "a.B99990001.pdb"}
-    assert q["params"]["auto"] is True and q["title"] == "QMEAN · a.B99990001.pdb (automatico)"
+    assert q["params"]["auto"] is True and q["title"] == "QMEAN · a.B99990001.pdb (automatic)"
     assert len(swissmodel) == 1
-    until(lambda: "QMEAN automatico: 1 calcolo accodato." in job_log(client, job["id"]))
+    until(lambda: "Automatic QMEAN: 1 computation queued." in job_log(client, job["id"]))
     # la pagina Qualità lo ritrova per struttura
     latest = client.get("/api/qmean/latest", params={"type": "job", "job_id": job["id"],
                                                      "file": "a.B99990001.pdb"}).json()
@@ -96,7 +96,7 @@ def test_model_job_queues_qmean_on_the_best_model(client, modeller, swissmodel):
     assert "SWISS-MODEL" in text and "QMEAN" in text
     # una seconda passata non accoda doppioni
     submitted, note = AutoQmean(modeller.jobs).submit_for(job["id"])
-    assert submitted == 0 and "1 modello aveva già QMEAN" in note
+    assert submitted == 0 and "1 model already had QMEAN" in note
 
 
 def test_without_the_option_nothing_is_queued(client, modeller, swissmodel):
@@ -104,13 +104,13 @@ def test_without_the_option_nothing_is_queued(client, modeller, swissmodel):
     job = model_job(client)
     assert AutoQmean(modeller.jobs).on_finish(job["id"], "completed") is None
     assert not qmean_jobs(client) and not swissmodel
-    assert "QMEAN automatico" not in job_log(client, job["id"])
+    assert "Automatic QMEAN" not in job_log(client, job["id"])
 
 
 def test_unusable_qmean_is_logged_instead_of_failing_jobs(client, modeller, swissmodel):
     job = model_job(client, qmean=True)  # nessun servizio locale, SWISS-MODEL non consentito
-    until(lambda: "QMEAN automatico non accodato" in job_log(client, job["id"]))
-    assert "non è attivo" in job_log(client, job["id"])
+    until(lambda: "Automatic QMEAN not queued" in job_log(client, job["id"]))
+    assert "is not running" in job_log(client, job["id"])
     assert not qmean_jobs(client) and not swissmodel
 
 
@@ -130,8 +130,8 @@ def test_pipeline_queues_qmean_on_the_best_model_of_each_sequence(client, modell
     # M × N: il migliore per zDOPE di ogni sequenza (a su T2, b su T3)
     files = sorted(q["params"]["source"]["file"] for q in done)
     assert files == ["items/0001_a__T2_A/a.B99990001.pdb", "items/0005_b__T3_B/b.B99990001.pdb"]
-    assert sorted(q["title"] for q in done) == ["QMEAN · a__T2_A (automatico)", "QMEAN · b__T3_B (automatico)"]
-    until(lambda: "QMEAN automatico: 2 calcoli accodati." in job_log(client, job_id))
+    assert sorted(q["title"] for q in done) == ["QMEAN · a__T2_A (automatic)", "QMEAN · b__T3_B (automatic)"]
+    until(lambda: "Automatic QMEAN: 2 computations queued." in job_log(client, job_id))
 
 
 def test_preflight_of_modeling_and_pipeline(client_with_ubq, env, monkeypatch):  # noqa: F811 (fixture)
@@ -146,12 +146,12 @@ def test_preflight_of_modeling_and_pipeline(client_with_ubq, env, monkeypatch): 
     pipe = run(client_with_ubq, "pipeline", {"fasta": fasta, "template_mode": "fixed",
                                              "templates": [{"id": "1UBQ", "chains": ["A"]}], "qmean": True})
     auto = next(c for c in pipe["checks"] if c["code"] == "qmean_auto")
-    assert "fino a 1 calcolo" in auto["message"]
+    assert "up to 1 computation" in auto["message"]
     pipe = run(client_with_ubq, "pipeline", {"fasta": fasta * 3, "template_mode": "fixed", "fixed_combination": "each",
                                              "templates": [{"id": "1UBQ", "chains": ["A"]}], "qmean": True,
                                              "qmean_scope": "all"})
     auto = next(c for c in pipe["checks"] if c["code"] == "qmean_auto")
-    assert "su tutti i modelli (fino a 3 calcoli" in auto["message"]
+    assert "on all models (up to 3 computations" in auto["message"]
 
 
 # ------------------------------------------------------------------------------ tutte le coppie, ZIP, attesa, avviso
@@ -201,7 +201,7 @@ def test_pipeline_can_queue_qmean_on_every_pair_best_first(client, modeller, swi
     assert len({q["params"]["source"]["file"] for q in done}) == 6
     targets = AutoQmean(modeller.jobs)._targets(modeller.jobs.get(job_id))
     assert [file for file, _name in targets[:2]] == BEST  # prima i migliori di ogni sequenza
-    until(lambda: "QMEAN automatico: 6 calcoli accodati." in job_log(client, job_id))
+    until(lambda: "Automatic QMEAN: 6 computations queued." in job_log(client, job_id))
 
 
 def test_status_and_zip_reports_include_qmean_once_finished(client, modeller, gate):
@@ -222,9 +222,9 @@ def test_status_and_zip_reports_include_qmean_once_finished(client, modeller, ga
     archive = zipfile.ZipFile(io.BytesIO(client.get(f"/api/pipeline/{job_id}/export.zip").content))
     reports = {n: archive.read(n).decode("utf-8") for n in archive.namelist() if n.endswith(".html")}
     assert len(reports) == 6
-    with_qmean = sorted(n for n, text in reports.items() if "o meno: bassa qualità" in text)  # scheda QMEAN
+    with_qmean = sorted(n for n, text in reports.items() if "or less: low quality" in text)  # scheda QMEAN
     assert with_qmean == ["template/T2_A/a/a__T2_A.html", "template/T3_B/b/b__T3_B.html"]
-    best = list(csv.DictReader(io.StringIO(archive.read("migliori.csv").decode("utf-8-sig"))))
+    best = list(csv.DictReader(io.StringIO(archive.read("best.csv").decode("utf-8-sig"))))
     assert all(r["qmean4_z"] for r in best)
     # senza l'opzione: nulla da attendere
     plain = pipeline(client, qmean=False)
@@ -239,10 +239,10 @@ def test_notice_waits_for_the_qmean_jobs(client, modeller, gate, smtp):  # noqa:
     assert smtp.messages == []  # pipeline completata, QMEAN in corso: ancora nessun avviso
     gate.set()
     msg = until(lambda: smtp.messages)[0]
-    assert msg["subject"].startswith("MakPhi: pipeline «") and msg["subject"].endswith("» completata")
-    assert "QMEAN automatico: 2 calcoli (completati 2), tutti terminati." in msg["body"]
+    assert msg["subject"].startswith('MakPhi: pipeline "') and msg["subject"].endswith('" completed')
+    assert "Automatic QMEAN: 2 computations (completed 2), all finished." in msg["body"]
     assert all(q["status"] == "completed" for q in qmean_jobs(client))  # inviato dopo l'ultimo QMEAN
-    until(lambda: "Email di avviso inviata a utente@example.org" in job_log(client, job_id))
+    until(lambda: "Notice email sent to utente@example.org" in job_log(client, job_id))
     assert len(smtp.messages) == 1
 
 
@@ -250,7 +250,7 @@ def test_notice_without_usable_qmean_is_sent_at_once(client, modeller, swissmode
     configure(client, smtp)  # QMEAN non utilizzabile: nessun servizio locale, SWISS-MODEL non consentito
     job_id = pipeline(client, notify_email="utente@example.org")
     msg = until(lambda: smtp.messages)[0]
-    assert "QMEAN automatico: nessun calcolo (il servizio QMEAN locale non è attivo" in msg["body"]
+    assert "Automatic QMEAN: no computation (the local QMEAN service is not running" in msg["body"]
     assert not qmean_jobs(client) and not auto_status(client, job_id)["pending"]
 
 
@@ -277,7 +277,7 @@ def test_failed_qmean_are_requeued_on_request(client, modeller, monkeypatch):
     assert status["counts"] == {"completed": 6} and status["total"] == 6  # gli stessi job, niente doppioni
     assert {q["id"] for q in qmean_jobs(client)} == failed
     assert all(q["params"]["auto"] for q in all_done(client, qmean_jobs(client)))
-    until(lambda: "QMEAN automatico: 6 calcoli falliti rimessi in coda." in job_log(client, job_id))
+    until(lambda: "Automatic QMEAN: 6 failed computations queued again." in job_log(client, job_id))
     # nessun fallito rimasto: nulla da rimettere in coda
     assert client.post(f"/api/jobs/{job_id}/qmean-auto/retry").json() == {"requeued": 0, "skipped": 0}
     # un job senza QMEAN automatico rifiuta la richiesta

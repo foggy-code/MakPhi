@@ -95,7 +95,7 @@ def test_truncated_copy_archives_and_mmseqs_format(uc):
     (uc.src / "uniref30_2302_db.dbtype").write_bytes(b"\0")
     result = uc.discover()
     broken = by_name(result)["UniRef30_2021_03"]
-    assert broken["state"] == "incomplete" and "incompleto" in broken["problems"][0]
+    assert broken["state"] == "incomplete" and "incomplete data file" in broken["problems"][0]
     assert result["archives"][0]["file"] == "UniRef30_2023_02_hhsuite.tar.gz"
     assert "MMseqs2" in result["unsupported"][0]["reason"]
     assert uc.choose(result["databases"]) is None
@@ -191,7 +191,7 @@ def test_local_copy_cancel_space_and_orphans(uc, monkeypatch):
 
     with monkeypatch.context() as m:  # solo qui: undo() annullerebbe anche le cartelle della fixture
         m.setattr(uc.shutil, "disk_usage", lambda _p: type("U", (), {"free": 1024})())
-        with pytest.raises(RuntimeError, match="spazio insufficiente"):
+        with pytest.raises(RuntimeError, match="not enough space in the Docker volume"):
             uc.copy_local(db)
 
     uc.copy_local(db)
@@ -223,7 +223,7 @@ def test_memory_estimate_from_the_indexes(uc, tmp_path, monkeypatch):
     monkeypatch.setattr(uc, "HHBLITS_OVERHEAD", 5.5 * 1024 ** 3)  # come un database con indici da ~1,4 GB
     assert uc.memory_fit(db, mem) == "swap" and "swap" in uc.memory_message(db, mem)
     monkeypatch.setattr(uc, "HHBLITS_OVERHEAD", 9 * 1024 ** 3)
-    assert uc.memory_fit(db, mem) == "insufficient" and "insufficiente" in uc.memory_message(db, mem)
+    assert uc.memory_fit(db, mem) == "insufficient" and "not enough memory" in uc.memory_message(db, mem)
 
 
 def test_worker_uses_one_thread_when_memory_is_tight(monkeypatch):

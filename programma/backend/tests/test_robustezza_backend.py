@@ -49,12 +49,12 @@ def _finished(mgr, job_id, timeout=20):
 def test_log_if_present_never_recreates_a_deleted_job(manager):
     job_id = manager.submit("vuoto", {})["id"]
     _finished(manager, job_id)
-    assert manager.log_if_present(job_id, "Email di avviso inviata a utente@example.org")
-    assert "Email di avviso inviata" in manager.read_log(job_id)["text"]
+    assert manager.log_if_present(job_id, "Notice email sent to utente@example.org")
+    assert "Notice email sent" in manager.read_log(job_id)["text"]
     manager.delete(job_id)
     folder = manager.jobs_dir / job_id
     assert not folder.exists()
-    assert manager.log_if_present(job_id, "Email di avviso inviata a utente@example.org") is False
+    assert manager.log_if_present(job_id, "Notice email sent to utente@example.org") is False
     assert not folder.exists()
     # anche mentre i file si stanno ancora eliminando (cartella `.deleting-<id>` in rimozione)
     other = manager.submit("vuoto", {})["id"]
@@ -209,7 +209,7 @@ def test_local_blast_errors(tmp_path):
         def run(self, cmd, **kwargs):
             return ProcessResult(2, "BLAST Database error: No alias or index file found")
 
-    with pytest.raises(Exception, match="blastp è terminato con errore: BLAST Database error"):
+    with pytest.raises(Exception, match="blastp ended with an error: BLAST Database error"):
         search._local_blast(Failing(tmp_path, ""), "blastp", tmp_path / "q", tmp_path / "d", evalue=1.0,
                             max_hits=5, query_len=20)
 
@@ -217,7 +217,7 @@ def test_local_blast_errors(tmp_path):
         def run(self, cmd, **kwargs):
             return ProcessResult(0, "Warning: niente")
 
-    with pytest.raises(Exception, match="blastp non ha scritto il file dei risultati"):
+    with pytest.raises(Exception, match="blastp did not write the results file"):
         search._local_blast(Silent(tmp_path / "s", ""), "blastp", tmp_path / "q", tmp_path / "d", evalue=1.0,
                             max_hits=5, query_len=20)
 
@@ -313,7 +313,7 @@ def test_run_cached_applies_the_limit_after_writing(tmp_path, monkeypatch):
             os.utime(path, (base + i, base + i))
     entries = list((root / "search").glob("*.json"))
     assert 0 < sum(p.stat().st_size for p in entries) <= 1500
-    assert any("oltre il tetto" in line for line in logs)
+    assert any("over the limit" in line for line in logs)
     # l'ultima scritta resta
     assert cache.run_cached(ctx, "search", {"i": 5}, lambda: {"hits": []}).get("cached") is True
 
@@ -341,10 +341,10 @@ def test_compute_cache_limit_setting(client, tmp_path):
     assert current["compute_cache_max_mb"] == 2048
     low = client.put("/api/settings", json={"compute_cache_max_mb": 50})
     assert low.status_code == 400
-    assert low.json()["error"]["message"] == ("Impostazioni non valide: Spazio massimo della cache dei calcoli (MB): "
-                                              "deve essere almeno 100.")
+    assert low.json()["error"]["message"] == ("Invalid settings: Maximum size of the computation cache (MB): must be "
+                                              "at least 100.")
     high = client.put("/api/settings", json={"compute_cache_max_mb": 200000})
-    assert high.status_code == 400 and "al massimo 102400" in high.json()["error"]["message"]
+    assert high.status_code == 400 and "at most 102400" in high.json()["error"]["message"]
     ok = client.put("/api/settings", json={"compute_cache_max_mb": 500})
     assert ok.status_code == 200 and ok.json()["compute_cache_max_mb"] == 500
     # un valore scritto a mano non valido torna al predefinito senza azzerare le altre impostazioni
@@ -370,11 +370,11 @@ def test_internal_errors_hide_details_and_log_them_with_a_code(tmp_path, capsys)
     assert r.status_code == 500
     error = r.json()["error"]
     assert error["code"] == "internal_error"
-    match = re.fullmatch(r"Errore interno \(codice ([0-9a-f]{8})\): i dettagli sono nel log di MakPhi\.",
+    match = re.fullmatch(r"Internal error \(code ([0-9a-f]{8})\): the details are in the MakPhi log\.",
                          error["message"])
     assert match and "riservato" not in r.text
     out = capsys.readouterr().out
-    assert f"Errore interno (codice {match.group(1)}) su POST /api/prova-errore" in out
+    assert f"Internal error (code {match.group(1)}) on POST /api/prova-errore" in out
     assert "RuntimeError: dettaglio riservato" in out and "Traceback" in out
 
 

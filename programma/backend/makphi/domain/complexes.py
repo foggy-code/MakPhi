@@ -67,13 +67,13 @@ IRMS_CUTOFF = 10.0  # Å, residui d'interfaccia per iRMS (CAPRI, DockQ)
 BACKBONE = ("N", "CA", "C", "O")
 IRMS_D0 = 1.5  # Å, scala di iRMS in DockQ
 LRMS_D0 = 8.5  # Å, scala di LRMS in DockQ
-DOCKQ_CLASSES = ((0.80, "alta"), (0.49, "media"), (0.23, "accettabile"), (float("-inf"), "non riprodotta"))
-LEVEL_TONE = {"alta": "ok", "media": "ok", "accettabile": "warn", "non riprodotta": "err", "nuova": "warn",
-              "non valutabile": "warn"}
+DOCKQ_CLASSES = ((0.80, "high"), (0.49, "medium"), (0.23, "acceptable"), (float("-inf"), "not reproduced"))
+LEVEL_TONE = {"high": "ok", "medium": "ok", "acceptable": "warn", "not reproduced": "err", "new": "warn",
+              "not assessable": "warn"}
 _CHAIN = re.compile(r"^[A-Za-z0-9]$")
-LIMITS = ("Il template non è la struttura vera del complesso del bersaglio: il confronto dice quanto il modello "
-          "riproduce l'interfaccia del template, non se l'interfaccia è corretta. Un'interfaccia del template "
-          "piccola (contatto cristallino) resta piccola anche nel modello: vedi la plausibilità dell'area.")
+LIMITS = ("The template is not the true structure of the target complex: the comparison tells how well the model "
+          "reproduces the interface of the template, not whether the interface is correct. A small template interface "
+          "(crystal contact) stays small in the model as well: see the plausibility of the area.")
 
 
 @dataclass
@@ -90,25 +90,26 @@ def parse_target(raw: dict, *, max_chains: int = MAX_CHAINS, max_residues: int =
     {"name", "chains": [ComplexChain]} con le sequenze validate. Errori chiari se la corrispondenza catena del
     template → sequenza è incompleta o ambigua."""
     if not isinstance(raw, dict):
-        raise AppError("Il complesso deve indicare le catene: {name, chains: [{template_chain, sequence}]}.",
+        raise AppError("The complex must specify the chains: {name, chains: [{template_chain, sequence}]}.",
                        code="invalid_complex")
     items = raw.get("chains") or []
     if not isinstance(items, list) or len(items) < 2:
-        raise AppError("Un complesso ha almeno due catene: per una sola catena usa l'allineamento automatico.",
+        raise AppError("A complex has at least two chains: for a single chain use the automatic alignment.",
                        code="invalid_complex")
     if len(items) > max_chains:
-        raise AppError(f"Troppe catene nel complesso ({len(items)}, massimo {max_chains}).", code="complex_too_large")
+        raise AppError(f"Too many chains in the complex ({len(items)}, maximum "
+                       f"{max_chains}).", code="complex_too_large")
     chains: list[ComplexChain] = []
     seen: set[str] = set()
     for k, item in enumerate(items, start=1):
         item = item if isinstance(item, dict) else {}
         tc = str(item.get("template_chain") or "").strip()
         if not _CHAIN.match(tc):
-            raise AppError(f"Catena {k} del complesso: indica la catena del template (un carattere, es. A).",
+            raise AppError(f"Chain {k} of the complex: specify the template chain (one character, e.g. A).",
                            code="invalid_complex")
         if tc in seen:
-            raise AppError(f"La catena {tc} del template è assegnata a più catene del bersaglio: ogni catena del "
-                           "template modella una sola catena.", code="invalid_complex")
+            raise AppError(f"The template chain {tc} is assigned to several target chains: each template chain models "
+                           "a single chain.", code="invalid_complex")
         seen.add(tc)
         same = str(item.get("same_as") or "").strip() or None
         chains.append(ComplexChain(template_chain=tc, name=str(item.get("name") or "").strip()[:60],
@@ -118,24 +119,24 @@ def parse_target(raw: dict, *, max_chains: int = MAX_CHAINS, max_residues: int =
         if c.same_as:
             ref = by_chain.get(c.same_as)
             if ref is None:
-                raise AppError(f"La catena {c.template_chain} ha la stessa sequenza della catena {c.same_as}, che non "
-                               "è fra le catene del complesso.", code="invalid_complex")
+                raise AppError(f"Chain {c.template_chain} has the same sequence as chain {c.same_as}, which is not "
+                               "among the chains of the complex.", code="invalid_complex")
             if ref.same_as or not ref.sequence.strip():
-                raise AppError(f"La catena {c.template_chain} rimanda alla catena {c.same_as}, che non ha una "
-                               "sequenza propria.", code="invalid_complex")
+                raise AppError(f"Chain {c.template_chain} refers to chain {c.same_as}, which has no sequence of its "
+                               "own.", code="invalid_complex")
     explicit = {c.template_chain: c.name for c in chains if c.name}
     for c in chains:
         text = by_chain[c.same_as].sequence if c.same_as else c.sequence
         if not text.strip():
-            raise AppError(f"Manca la sequenza del bersaglio per la catena {c.template_chain} del template: incollala, "
-                           "scegline una del progetto o indica «stessa della catena …».", code="invalid_complex")
-        c.sequence, _kind = sequences.validate_sequence(text, "protein", f"sequenza della catena {c.template_chain}")
+            raise AppError(f"The target sequence for the template chain {c.template_chain} is missing: paste it, "
+                           "choose one from the project or select \"same as chain …\".", code="invalid_complex")
+        c.sequence, _kind = sequences.validate_sequence(text, "protein", f"sequence of chain {c.template_chain}")
         if not c.name:  # senza nome: quello della catena di cui ripete la sequenza, altrimenti la catena del template
             c.name = explicit.get(c.same_as or "") or c.template_chain
     total = sum(len(c.sequence) for c in chains)
     if total > max_residues:
-        raise AppError(f"Il complesso ha {total} residui in tutto (massimo {max_residues}: il tempo di MODELLER cresce "
-                       "con i residui del modello). Modella meno catene o un dominio alla volta.",
+        raise AppError(f"The complex has {total} residues in total (maximum {max_residues}: the MODELLER time grows "
+                       "with the residues of the model). Model fewer chains or one domain at a time.",
                        code="complex_too_large")
     name = sequences.sanitize_code(raw.get("name"), default="COMPLEX")
     return {"name": name, "chains": chains}
@@ -167,7 +168,7 @@ def merge_chain_alignments(texts: list[str], template: dict, target_code: str) -
     nelle stesse colonne. Ogni allineamento deve avere la sua catena del template intera (come la scrive align2d)."""
     expected = template["sequence"].split("/")
     if len(texts) != len(template["chains"]) or len(expected) != len(texts):
-        raise AppError("Allineamenti per catena incompleti: MODELLER non ha allineato tutte le catene.",
+        raise AppError("Incomplete alignments by chain: MODELLER did not align all the chains.",
                        code="modeller_error")
     t_rows, s_rows = [], []
     for chain, want, text in zip(template["chains"], expected, texts):
@@ -175,12 +176,12 @@ def merge_chain_alignments(texts: list[str], template: dict, target_code: str) -
         tmpl = [e for e in entries if e.is_template]
         tgt = [e for e in entries if e.kind == "sequence"]
         if len(tmpl) != 1 or len(tgt) != 1:
-            raise AppError(f"Allineamento della catena {chain} non valido (serve un template e un bersaglio).",
+            raise AppError(f"Invalid alignment of chain {chain} (one template and one target are required).",
                            code="modeller_error")
         letters = "".join(c for c in tmpl[0].sequence if c.isalpha())
         if letters != want:
-            raise AppError(f"L'allineamento della catena {chain} non contiene la catena {chain} intera del template "
-                           f"({len(letters)} residui invece di {len(want)}).", code="modeller_error")
+            raise AppError(f"The alignment of chain {chain} does not contain the whole chain {chain} of the template "
+                           f"({len(letters)} residues instead of {len(want)}).", code="modeller_error")
         t_rows.append(tmpl[0].sequence.replace("/", ""))
         s_rows.append(tgt[0].sequence.replace("/", ""))
     chains = template["chains"]
@@ -218,17 +219,16 @@ def check_chains(entries: list[PirEntry], templates: list[dict], *, strict: bool
             span = chains[chains.index(first):chains.index(last) + 1]
             pieces = len(e.sequence.split("/"))
             if pieces != len(span):
-                text = (f"Nel PIR la voce di {e.code} ha {pieces} {'tratto' if pieces == 1 else 'tratti'} separati da "
-                        f"'/' ma il suo intervallo comprende {len(span)} {'catena' if len(span) == 1 else 'catene'} "
-                        f"del template ({', '.join(span)}): servono tanti tratti quante catene, nell'ordine del "
-                        "template.")
+                text = (f"In the PIR, the entry of {e.code} has {pieces} {'segment' if pieces == 1 else 'segments'} "
+                        f"separated by '/' but its range includes {len(span)} template "
+                        f"{'chain' if len(span) == 1 else 'chains'} ({', '.join(span)}): there must be as many "
+                        "segments as chains, in the order of the template.")
                 if strict:
                     raise AppError(text, code="invalid_pir")
                 notes.append(text)
         if strict and break_columns(e.sequence) != break_columns(target.sequence):
-            raise AppError(f"I separatori di catena ('/') di {e.code} e del bersaglio non sono nelle stesse colonne del "
-                           "PIR: nella modalità Complesso ogni catena del bersaglio sta di fronte alla sua catena del "
-                           "template.", code="invalid_pir")
+            raise AppError(f"The chain separators ('/') of {e.code} and of the target are not in the same columns of "
+                           "the PIR: in Complex mode each target chain faces its template chain.", code="invalid_pir")
     return notes
 
 
@@ -256,11 +256,11 @@ def _columns(seq: str, residues: list) -> dict[int, object]:
         if not c.isalpha():
             continue
         if k >= len(residues):
-            raise ValueError("più lettere che residui")
+            raise ValueError("more letters than residues")
         res = residues[k]
         letter = three_to_one(res.get_resname())
         if c.upper() != "X" and letter != "X" and c.upper() != letter:
-            raise ValueError(f"lettera {c} contro {res.get_resname()} {_resid(res)}")
+            raise ValueError(f"letter {c} against {res.get_resname()} {_resid(res)}")
         out[i] = res
         k += 1
     return out
@@ -275,7 +275,7 @@ def residue_map(entries: list[PirEntry], template: dict, template_model, model) 
     target = next((e for e in entries if e.kind == "sequence"), None)
     entry = next((e for e in entries if e.is_template and e.code == template["code"]), None)
     if target is None or entry is None:
-        raise ValueError("voce del template o del bersaglio assente dal PIR")
+        raise ValueError("template or target entry missing from the PIR")
     fields = (entry.fields + [""] * 4)[:4]
     start = None
     if fields[0] and fields[0].upper() not in ("FIRST", "."):
@@ -417,7 +417,7 @@ def _label(key: tuple[str, str]) -> str:
 
 
 def _fmt(value: Optional[float], digits: int = 2) -> str:
-    return "—" if value is None else f"{value:.{digits}f}".replace(".", ",")
+    return "—" if value is None else f"{value:.{digits}f}"
 
 
 def compare(template_model, model, template_ifaces: dict, model_ifaces: dict, rmap: dict) -> list[dict]:
@@ -452,25 +452,25 @@ def compare(template_model, model, template_ifaces: dict, model_ifaces: dict, rm
         percent = round(100.0 * len(conserved) / len(t_keys), 1) if t_keys else None
         area_t, area_m = tp["area"], (mp["area"] if mp else 0.0)
         ratio = round(100.0 * area_m / area_t, 1) if area_t else None
-        level = scores["dockq_class"] or "non valutabile"
+        level = scores["dockq_class"] or "not assessable"
         parts = []
         if scores["dockq"] is not None:
             parts.append(f"DockQ {_fmt(scores['dockq'], 2)} ({level}; Fnat {_fmt(scores['fnat'], 2)}, iRMS "
                          f"{_fmt(scores['irms'])} Å, LRMS {_fmt(scores['lrms'])} Å)")
         else:
-            parts.append("DockQ non calcolabile (nessun contatto entro 5 Å nel template o troppi residui non "
-                         "allineati)")
+            parts.append("DockQ cannot be computed (no contacts within 5 Å in the template or too many unaligned "
+                         "residues)")
         if percent is not None:
-            parts.append(f"residui d'interfaccia del template conservati {_fmt(percent, 0)}% ({len(conserved)} su "
-                         f"{len(t_keys)}" + (f", {len(unaligned)} non allineati" if unaligned else "") + ")")
-        parts.append(f"area {_fmt(area_m, 0)} Å² contro {_fmt(area_t, 0)} Å² del template"
+            parts.append(f"template interface residues conserved {_fmt(percent, 0)}% ({len(conserved)} of "
+                         f"{len(t_keys)}" + (f", {len(unaligned)} not aligned" if unaligned else "") + ")")
+        parts.append(f"area {_fmt(area_m, 0)} Å² against {_fmt(area_t, 0)} Å² of the template"
                      + (f" ({_fmt(ratio, 0)}%)" if ratio is not None else ""))
         if mp is None:
-            parts.append("le catene corrispondenti del modello non sono più a contatto")
-        verdict = {"alta": "interfaccia del template riprodotta", "media": "interfaccia del template in gran parte "
-                   "riprodotta", "accettabile": "interfaccia del template riprodotta solo in parte",
-                   "non riprodotta": "interfaccia del template non riprodotta",
-                   "non valutabile": "confronto dell'interfaccia non valutabile"}[level]
+            parts.append("the corresponding chains of the model are no longer in contact")
+        verdict = {"high": "template interface reproduced", "medium": "template interface "
+                                                                           "largely reproduced", "acceptable": "template interface only partly reproduced",
+                   "not reproduced": "template interface not reproduced",
+                   "not assessable": "comparison of the interface not assessable"}[level]
         out.append({
             "template_chains": [a, b], "model_chains": list(mp["chains"]) if mp else [ma, mb],
             "status": level, "tone": LEVEL_TONE[level], "area_template": area_t, "area_model": area_m,
@@ -484,14 +484,14 @@ def compare(template_model, model, template_ifaces: dict, model_ifaces: dict, rm
     for mp in model_ifaces.get("pairs") or []:
         if frozenset(mp["chains"]) in matched:
             continue
-        out.append({"template_chains": None, "model_chains": list(mp["chains"]), "status": "nuova",
-                    "tone": LEVEL_TONE["nuova"], "area_template": 0.0, "area_model": mp["area"], "area_ratio": None,
+        out.append({"template_chains": None, "model_chains": list(mp["chains"]), "status": "new",
+                    "tone": LEVEL_TONE["new"], "area_template": 0.0, "area_model": mp["area"], "area_ratio": None,
                     "template_residues": 0, "conserved": 0, "conserved_percent": None, "unaligned": 0,
                     "conserved_residues": [], "lost_residues": [], "fnat": None, "irms": None, "lrms": None,
                     "dockq": None, "dockq_class": None, "native_contacts": 0, "reproduced_contacts": 0,
                     "receptor": None, "ligand": None,
-                    "text": f"Interfaccia assente nel template (area {_fmt(mp['area'], 0)} Å²): contatto creato dalla "
-                            "modellazione (ottimizzazione o loop senza template), da verificare."})
+                    "text": f"Interface absent in the template (area {_fmt(mp['area'], 0)} Å²): contact created by the "
+                            "modeling (optimization or loops without a template), to be checked."})
     return out
 
 
@@ -521,9 +521,9 @@ def assess(model, template_model, entries: list[PirEntry], template: dict, *, te
     try:
         rmap = residue_map(entries, template, template_model, model)
     except ValueError as exc:
-        notes.append(f"Confronto con il template non disponibile: il PIR non corrisponde alla copia preparata o al "
-                     f"modello ({exc}).")
-        return {**base, "chains": [], "comparison": [], "status": "non valutabile", "tone": "warn",
+        notes.append("Comparison with the template not available: the PIR does not match the prepared copy or the "
+                     f"model ({exc}).")
+        return {**base, "chains": [], "comparison": [], "status": "not assessable", "tone": "warn",
                 "summary": notes[0], "notes": notes}
     comparison = compare(template_model, model, template_ifaces, model_ifaces, rmap)
     chains = [{"template": tc, "model": mc} for tc, mc in rmap["chains"].items()]
@@ -531,23 +531,23 @@ def assess(model, template_model, entries: list[PirEntry], template: dict, *, te
     pairs = template_ifaces.get("pairs") or []
     outside = [p for p in pairs if not set(p["chains"]) <= span]
     if len(outside) == len(pairs):
-        notes.append("Il template non ha interfacce fra le catene scelte (nessun residuo con ΔSASA > 1 Å²): le catene "
-                     "del modello sono indipendenti anche nel template.")
+        notes.append("The template has no interfaces between the chosen chains (no residue with ΔSASA > 1 Å²): the "
+                     "chains of the model are independent in the template too.")
     if outside:
-        notes.append("Interfacce del template con catene fuori dall'intervallo del PIR non confrontate ("
-                     + ", ".join("–".join(p["chains"]) for p in outside) + "): quelle catene non sono nel modello.")
+        notes.append("Template interfaces with chains outside the PIR range were not compared ("
+                     + ", ".join("–".join(p["chains"]) for p in outside) + "): those chains are not in the model.")
     ranked = [c for c in comparison if c["template_chains"]]
-    order = ["non riprodotta", "non valutabile", "accettabile", "media", "alta"]
-    worst = min((c["status"] for c in ranked), key=order.index) if ranked else "non valutabile"
+    order = ["not reproduced", "not assessable", "acceptable", "medium", "high"]
+    worst = min((c["status"] for c in ranked), key=order.index) if ranked else "not assessable"
     new = [c for c in comparison if not c["template_chains"]]
     if ranked:
-        summary = (f"{len(ranked)} {'interfaccia' if len(ranked) == 1 else 'interfacce'} del template: esito peggiore "
-                   f"«{worst}». " + " ".join(f"{'–'.join(x or '?' for x in c['model_chains'])}: {c['text']}"
+        summary = (f"{len(ranked)} template {'interface' if len(ranked) == 1 else 'interfaces'}: worst outcome "
+                   f"\"{worst}\". " + " ".join(f"{'–'.join(x or '?' for x in c['model_chains'])}: {c['text']}"
                                              for c in ranked))
     else:
-        summary = notes[0] if notes else "Nessuna interfaccia da confrontare."
+        summary = notes[0] if notes else "No interface to compare."
     if new:
-        summary += f" {len(new)} {'interfaccia nuova' if len(new) == 1 else 'interfacce nuove'} nel modello."
+        summary += f" {len(new)} new {'interface' if len(new) == 1 else 'interfaces'} in the model."
     return {**base, "chains": chains, "comparison": comparison, "status": worst, "tone": LEVEL_TONE[worst],
             "summary": summary, "notes": notes}
 

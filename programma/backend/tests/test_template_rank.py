@@ -75,17 +75,17 @@ def test_score_of_1ubq_for_yeast_ubiquitin():
     identity = reason(info, "identity")
     # 73/76 = 96,05%: 70 + 30 × (96,05 − 50) / 50 = 97,6; soglia di Rost per 76 residui 33,2%
     assert identity["score"] == 97.6 and identity["weight"] == 30.0
-    assert "96,1% su 76 residui allineati" in identity["text"] and "curva di Rost (33,2%)" in identity["text"]
-    assert "omologia sicura" in identity["text"]
+    assert "96.1% over 76 aligned residues" in identity["text"] and "Rost curve (33.2%)" in identity["text"]
+    assert "certain homology" in identity["text"]
     assert reason(info, "coverage")["score"] == 100.0
     assert reason(info, "evalue")["score"] == 100.0
     assert reason(info, "resolution")["score"] == 84.0  # 1,8 Å: 100 − 30 × 0,8 / 1,5
     assert reason(info, "method")["score"] == 100.0
-    assert reason(info, "gaps")["score"] == 100.0 and "nessuna lacuna" in reason(info, "gaps")["text"]
+    assert reason(info, "gaps")["score"] == 100.0 and "no gaps" in reason(info, "gaps")["text"]
     assert reason(info, "date")["score"] == 40.0 and "1987" in reason(info, "date")["text"]
-    assert reason(info, "rfree")["score"] is None and "non depositato" in reason(info, "rfree")["text"]
+    assert reason(info, "rfree")["score"] is None and "not deposited" in reason(info, "rfree")["text"]
     # (30 × 97,6 + 30 × 100 + 5 × 100 + 12 × 84 + 8 × 100 + 7 × 100 + 3 × 40) / 95 = 95,3
-    assert info["score"] == 95.3 and info["band"] == "buona" and info["twilight"] is False
+    assert info["score"] == 95.3 and info["band"] == "good" and info["twilight"] is False
     assert sum(c.weight for c in template_rank.COMPONENTS) == 100.0
     assert all(isinstance(r["text"], str) and r["text"] for r in info["reasons"])
 
@@ -93,9 +93,9 @@ def test_score_of_1ubq_for_yeast_ubiquitin():
 def test_high_identity_but_low_resolution():
     low = template_rank.score_hit(hit(resolution=3.8, rfree=0.33, released="2019-05-02"))
     res = reason(low, "resolution")
-    assert res["score"] == 32.0 and "solo lo scheletro" in res["text"]  # 40 − 40 × 0,3 / 1,5
+    assert res["score"] == 32.0 and "only the backbone" in res["text"]  # 40 − 40 × 0,3 / 1,5
     rfree = reason(low, "rfree")
-    assert rfree["score"] == 28.0 and "0,330" in rfree["text"]  # 40 − 40 × 0,03 / 0,10
+    assert rfree["score"] == 28.0 and "0.330" in rfree["text"]  # 40 − 40 × 0,03 / 0,10
     assert reason(low, "date")["score"] == 100.0
     # stessa identità, risoluzione migliore: vince la migliore
     good = template_rank.score_hit(hit(resolution=1.5, rfree=0.20, released="2019-05-02"))
@@ -103,7 +103,7 @@ def test_high_identity_but_low_resolution():
     # a 3,8 Å l'identità del 96% vale ancora più di una struttura a 1,5 Å al 35,5% (27 residui identici su 76)
     far = template_rank.score_hit(hit(subject=HUMAN_UB[:30] + _mutate(HUMAN_UB[30:]), resolution=1.5, rfree=0.20,
                                       released="2019-05-02"))
-    assert reason(far, "identity")["score"] == 44.1 and "omologia probabile" in reason(far, "identity")["text"]
+    assert reason(far, "identity")["score"] == 44.1 and "probable homology" in reason(far, "identity")["text"]
     assert far["score"] == 82.0 and low["score"] == 87.5
 
 
@@ -113,24 +113,24 @@ def test_nmr_structure_rules():
     assert res["score"] == template_rank.NMR_RESOLUTION_SCORE == 60.0 and "NMR" in res["text"]
     assert reason(info, "method")["score"] == 80.0
     rfree = reason(info, "rfree")
-    assert rfree["score"] is None and "diffrazione" in rfree["text"]
+    assert rfree["score"] is None and "diffraction" in rfree["text"]
     xray = template_rank.score_hit(hit())
     assert info["score"] == 90.6 and info["score"] < xray["score"]
     # crio-EM: scala della risoluzione, con la nota sulla risoluzione locale; niente R-free
     em = template_rank.score_hit(hit(method="ELECTRON MICROSCOPY", resolution=3.2, rfree=0.3))
-    assert reason(em, "resolution")["score"] == 49.0 and "crio-EM" in reason(em, "resolution")["text"]
+    assert reason(em, "resolution")["score"] == 49.0 and "cryo-EM" in reason(em, "resolution")["text"]
     assert reason(em, "rfree")["score"] is None and reason(em, "method")["score"] == 90.0
 
 
 def test_predicted_model_rules():
-    af = hit("AF-P0CG48-F1", method="Modello predetto (AlphaFold DB) v6", resolution=None, predicted=True,
+    af = hit("AF-P0CG48-F1", method="Predicted model (AlphaFold DB) v6", resolution=None, predicted=True,
              plddt=88.6, released="", ligands=None, oligomeric_state="", oligomeric_count=None)
     info = template_rank.score_hit(af)
     res = reason(info, "resolution")
-    assert res["label"] == "Confidenza (pLDDT medio)" and res["score"] == 67.9  # 40 + 30 × 18,6 / 20
-    assert "confidente" in res["text"]
+    assert res["label"] == "Confidence (mean pLDDT)" and res["score"] == 67.9  # 40 + 30 × 18,6 / 20
+    assert "confident" in res["text"]
     method = reason(info, "method")
-    assert method["score"] == 40.0 and "ipotesi" in method["text"]
+    assert method["score"] == 40.0 and "hypothesis" in method["text"]
     assert reason(info, "date")["score"] is None and reason(info, "rfree")["score"] is None
     assert info["score"] == 89.8  # (30 × 97,6 + 30 × 100 + 5 × 100 + 12 × 67,9 + 8 × 40 + 7 × 100) / 92
     # stesso allineamento: la struttura sperimentale vince; con la sola metà del bersaglio no
@@ -152,9 +152,9 @@ def test_equal_scores_prefer_experimental_structures():
 def test_partial_coverage():
     info = template_rank.score_hit(hit(start=1, end=38))
     cov = reason(info, "coverage")
-    assert cov["score"] == 50.0 and "residui 1–38" in cov["text"] and "secondo template" in cov["text"]
+    assert cov["score"] == 50.0 and "residues 1–38" in cov["text"] and "second template" in cov["text"]
     # identità 92,1% su 38 residui, sopra la curva (48,9% per 38 residui)
-    assert "su 38 residui allineati" in reason(info, "identity")["text"]
+    assert "over 38 aligned residues" in reason(info, "identity")["text"]
     assert info["score"] < template_rank.score_hit(hit())["score"]
 
 
@@ -167,22 +167,22 @@ def test_twilight_zone_depends_on_the_aligned_length():
     info = template_rank.score_hit(short)
     assert info["twilight"] is True
     ident = reason(info, "identity")
-    assert ident["score"] == pytest.approx(25 / 28.98 * 40, abs=0.1) and "zona crepuscolare" in ident["text"]
+    assert ident["score"] == pytest.approx(25 / 28.98 * 40, abs=0.1) and "twilight zone" in ident["text"]
     # copertura completa, ma in zona crepuscolare conta al più quanto l'identità: mai in fascia buona
     cov = reason(info, "coverage")
-    assert cov["score"] == ident["score"] and "conta al più quanto l'identità (100,0 → 34,5)" in cov["text"]
-    assert info["band"] == "intermedia" and info["score"] == round((30 * 34.5 * 2 + 5 * 74.3 + 7 * 100) / 72, 1)
+    assert cov["score"] == ident["score"] and "counts at most as much as the identity (100.0 → 34.5)" in cov["text"]
+    assert info["band"] == "intermediate" and info["score"] == round((30 * 34.5 * 2 + 5 * 74.3 + 7 * 100) / 72, 1)
     # stessa identità su 450 residui: sopra la soglia asintotica (19,5%), non crepuscolare
     long_q, long_s = (q * 5)[:450], (s * 5)[:450]
     info = template_rank.score_hit({**short, "query_aligned": long_q, "subject_aligned": long_s, "query_end": 450})
-    assert info["twilight"] is False and "sopra la curva di Rost (19,5%)" in reason(info, "identity")["text"]
+    assert info["twilight"] is False and "above the Rost curve (19.5%)" in reason(info, "identity")["text"]
 
 
 def test_alignment_gaps():
     q, s = YEAST_UB[:30] + "---" + YEAST_UB[30:], HUMAN_UB[:30] + "AAA" + HUMAN_UB[30:]
     one = template_rank.score_hit(hit(query_aligned=q, subject_aligned=s))
     gaps = reason(one, "gaps")
-    assert gaps["score"] == 92.5 and "1 lacuna, la più lunga di 3 residui" in gaps["text"]  # 100 − 10 × 3 / 4
+    assert gaps["score"] == 92.5 and "1 gap, the longest of 3 residues" in gaps["text"]  # 100 − 10 × 3 / 4
     stats = template_rank.alignment_stats(hit(query_aligned=q, subject_aligned=s))
     assert stats["pairs"] == 76 and stats["openings"] == 1 and stats["target_insertions"] == 0
     # lacuna lunga (20 residui del bersaglio senza template) e 4 lacune: 40 − 40 × 5 / 15 − 2 × 2
@@ -191,7 +191,7 @@ def test_alignment_gaps():
         + HUMAN_UB[61:]
     info = template_rank.score_hit(hit(query_aligned=long_q, subject_aligned=long_s))
     assert reason(info, "gaps")["score"] == pytest.approx(40 - 40 * 5 / 15 - 4, abs=0.05)
-    assert "4 lacune, la più lunga di 20 residui" in reason(info, "gaps")["text"]
+    assert "4 gaps, the longest of 20 residues" in reason(info, "gaps")["text"]
     assert template_rank.alignment_stats(hit(query_aligned=long_q, subject_aligned=long_s))["target_insertions"] == 23
     # lacune alle estremità: non contano
     assert template_rank.alignment_stats({"query_aligned": "--MQIF", "subject_aligned": "AAMQIF"})["openings"] == 0
@@ -203,7 +203,7 @@ def test_evalue_scale():
 
     assert score(1e-3) == 70.0 and score(1e-2) == 40.0 and score(1.0) == 0.0 and score(0) == 100.0
     assert score(1e-10) == 100.0 and score(1e-5) == pytest.approx(70 + 30 * 2 / 7, abs=0.05)
-    assert "non significativo" in reason(template_rank.score_hit(hit(evalue=0.5)), "evalue")["text"]
+    assert "not significant" in reason(template_rank.score_hit(hit(evalue=0.5)), "evalue")["text"]
 
 
 def test_missing_metadata_does_not_penalize():
@@ -222,17 +222,17 @@ def test_ligands_and_oligomeric_state_are_informative():
     lig = reason(info, "ligands")
     assert lig["score"] is None and lig["weight"] == 0.0 and "HEM, ZN" in lig["text"] and "SO4" not in lig["text"]
     assert template_rank.relevant_ligands(holo) == ["HEM", "ZN"]
-    assert "omo-oligomero di 2 catene" in reason(info, "oligomer")["text"]
+    assert "homo-oligomer with 2 chains" in reason(info, "oligomer")["text"]
     assert info["score"] == template_rank.score_hit(hit())["score"]  # non penalizza né premia
     assert "apo" in reason(template_rank.score_hit(hit(ligands=["GOL"])), "ligands")["text"]
-    assert "non noti" in reason(template_rank.score_hit(hit(ligands=None)), "ligands")["text"]
+    assert "unknown" in reason(template_rank.score_hit(hit(ligands=None)), "ligands")["text"]
 
 
 def test_rank_hits_adds_the_fields_in_place():
     hits = [hit(), hit("2XYZ_B", start=1, end=38)]
     assert template_rank.rank_hits(hits) is hits
     assert [h["rank_score"] for h in hits] == [95.3, template_rank.score_hit(hits[1])["score"]]
-    assert all(h["rank_band"] in ("buona", "intermedia", "scarsa") and isinstance(h["rank_reasons"], list)
+    assert all(h["rank_band"] in ("good", "intermediate", "poor") and isinstance(h["rank_reasons"], list)
                and h["rank_twilight"] is False for h in hits)
     json.dumps(hits)  # serializzabile nel risultato del job
 
@@ -244,11 +244,11 @@ def test_two_halves_are_both_chosen():
     assert template_rank.score_hit(first)["score"] == 78.5 and template_rank.score_hit(second)["score"] == 76.6
     sel = template_rank.select_complementary([second, first], 76)
     assert [t["template_id"] for t in sel["templates"]] == ["AAAA_A", "BBBB_B"]
-    assert [t["role"] for t in sel["templates"]] == ["principale", "complementare"]
+    assert [t["role"] for t in sel["templates"]] == ["primary", "complementary"]
     comp = sel["templates"][1]
     assert comp["new_residues"] == 38 and comp["ranges"] == "39–76"
-    assert "copre 38 residui del bersaglio non coperti (39–76)" in comp["reason"]
-    assert "orientamento relativo" in comp["reason"]  # nessun residuo in comune
+    assert "covers 38 uncovered target residues (39–76)" in comp["reason"]
+    assert "relative orientation" in comp["reason"]  # nessun residuo in comune
     assert sel["coverage"] == 100.0 and sel["covered_residues"] == 76 and not sel["excluded"]
     assert template_rank.modeling_templates(sel) == [{"id": "AAAA", "chains": ["A"]}, {"id": "BBBB", "chains": ["B"]}]
 
@@ -260,8 +260,8 @@ def test_few_shared_residues_leave_the_orientation_unconstrained():
     sel = template_rank.select_complementary([first, second], 76)
     comp = sel["templates"][1]
     assert comp["template_id"] == "BBBB_A" and comp["unanchored"] is True
-    assert "solo 6 residui in comune con i template già scelti (minimo 10)" in comp["reason"]
-    assert "orientamento relativo delle regioni non è vincolato" in comp["reason"]
+    assert "only 6 residues in common with the templates already chosen (minimum 10)" in comp["reason"]
+    assert "relative orientation of the regions is not restrained" in comp["reason"]
     enough = template_rank.select_complementary([hit("AAAA_A", start=1, end=50), second], 76)["templates"][1]
     assert enough["unanchored"] is False and "orientamento" not in enough["reason"]
     same = template_rank.select_complementary([first, hit("AAAA_B", start=40, end=76, resolution=2.2)], 76)
@@ -275,8 +275,8 @@ def test_nearly_identical_templates_give_one_only():
     sel = template_rank.select_complementary([c, b, a], 76)
     assert [t["template_id"] for t in sel["templates"]] == ["AAAA_A"]
     assert [e["template_id"] for e in sel["excluded"]] == ["BBBB_A", "CCCC_A"]
-    assert all("ridondante" in e["reason"] and "quasi identico a AAAA_A" in e["reason"] for e in sel["excluded"])
-    assert "identità reciproca 100,0% su 76 residui" in sel["excluded"][0]["reason"]
+    assert all("redundant" in e["reason"] and "almost identical to AAAA_A" in e["reason"] for e in sel["excluded"])
+    assert "mutual identity 100.0% over 76" in sel["excluded"][0]["reason"]
     assert sel["coverage"] == 100.0
 
 
@@ -286,19 +286,20 @@ def test_overlapping_fragments_and_longer_construct():
     assert [t["template_id"] for t in sel["templates"]] == ["NNNN_A", "CCCC_A"]
     reason_text = sel["templates"][1]["reason"]
     # 26 residui nuovi; nella regione comune (30–50) è la stessa sequenza: lo si dice, ma entra lo stesso
-    assert "copre 26 residui" in reason_text and "(51–76)" in reason_text and "quasi identico a NNNN_A" in reason_text
+    assert "covers 26" in reason_text and "(51–76)" in reason_text and ("almost identical to "
+                                                                               "NNNN_A") in reason_text
     assert "orientamento" not in reason_text
     # un costrutto più lungo della stessa proteina diventa il principale; quello contenuto è ridondante
     longer = hit("SSSS_A", start=1, end=55, resolution=2.0)
     sel = template_rank.select_complementary([n_term, longer], 76)
     assert [t["template_id"] for t in sel["templates"]] == ["SSSS_A"]
-    assert "ridondante" in sel["excluded"][0]["reason"] and "0 residui nuovi" in sel["excluded"][0]["reason"]
+    assert "redundant" in sel["excluded"][0]["reason"] and "0 new residues" in sel["excluded"][0]["reason"]
     # meno di 10 residui nuovi (71–76) e troppo pochi in comune per giudicare la ridondanza: non aggiunge nulla
     main, tail = hit("MMMM_A", start=1, end=70), hit("TTTT_A", start=66, end=76)
     assert not template_rank.score_hit(tail)["twilight"] and template_rank.score_hit(tail)["score"] >= 40
     sel = template_rank.select_complementary([main, tail], 76)
     assert [t["template_id"] for t in sel["templates"]] == ["MMMM_A"]
-    assert "non aggiunge copertura (6 residui nuovi, minimo 10)" in sel["excluded"][0]["reason"]
+    assert "adds no coverage (6 new residues, minimum 10)" in sel["excluded"][0]["reason"]
 
 
 def test_local_identity_improvement():
@@ -311,15 +312,15 @@ def test_local_identity_improvement():
     sel = template_rank.select_complementary([b, a], 76)
     assert [t["template_id"] for t in sel["templates"]] == ["AAAA_A", "BBBB_A"]
     comp = sel["templates"][1]
-    assert comp["reason"].startswith("migliora l'identità locale in") and comp["new_residues"] >= 10
-    assert "finestra di 9 residui" in comp["reason"]
+    assert comp["reason"].startswith("improves the local identity in") and comp["new_residues"] >= 10
+    assert "9-residue window" in comp["reason"]
     # C copre 56–70, dove A è già identico al bersaglio: nessun residuo nuovo, nessun guadagno, ridondante con A
     c = hit("CCCC_A", start=56, end=70, evalue=1e-10)
     assert not template_rank.score_hit(c)["twilight"] and template_rank.score_hit(c)["score"] >= 40
     sel = template_rank.select_complementary([c, b, a], 76)
     assert [t["template_id"] for t in sel["templates"]] == ["AAAA_A", "BBBB_A"]
     assert [e["template_id"] for e in sel["excluded"]] == ["CCCC_A"]
-    assert "ridondante: quasi identico a AAAA_A" in sel["excluded"][0]["reason"]
+    assert "redundant: almost identical to AAAA_A" in sel["excluded"][0]["reason"]
 
 
 def test_twilight_poor_and_limit_exclusions():
@@ -330,11 +331,11 @@ def test_twilight_poor_and_limit_exclusions():
     assert template_rank.score_hit(twilight)["twilight"] is True
     sel = template_rank.select_complementary([best, twilight], 76)
     assert [t["template_id"] for t in sel["templates"]] == ["AAAA_A"]
-    assert "zona crepuscolare" in sel["excluded"][0]["reason"]
-    assert "zona crepuscolare" not in sel["templates"][0]["reason"]
+    assert "twilight zone" in sel["excluded"][0]["reason"]
+    assert "twilight zone" not in sel["templates"][0]["reason"]
     # un solo candidato in zona crepuscolare resta il principale, con l'avviso
     alone = template_rank.select_complementary([twilight], 76)["templates"][0]
-    assert alone["template_id"] == "TTTT_A" and "è in zona crepuscolare" in alone["reason"].lower()
+    assert alone["template_id"] == "TTTT_A" and "is in the twilight zone" in alone["reason"].lower()
     # limite di template: gli altri non si esaminano (pezzi di 15 residui identici al bersaglio)
     pieces = [hit(f"P{i:03d}_A", start=1 + 15 * i, end=15 * (i + 1), subject=YEAST_UB[15 * i:15 * (i + 1)])
               for i in range(5)]
@@ -410,7 +411,7 @@ class FakeGraphQL:
         ids = json.loads(request.content)["variables"]["ids"]
         self.requests.append(ids)
         if self.status != 200:
-            return httpx.Response(self.status, text="errore")
+            return httpx.Response(self.status, text="error")
         if self.payload is not None:
             return httpx.Response(200, json=self.payload)
         return httpx.Response(200, json={"data": {"entries": [_gql_entry(i) for i in ids]}})
@@ -452,7 +453,7 @@ def test_rcsb_metadata_old_cache_entries_are_refreshed(gql, tmp_path):
     logs: list[str] = []
     meta = remote.rcsb_metadata(["2DEF"], log=logs.append)["2DEF"]
     assert meta["stale"] is True and meta["resolution"] == 2.0 and "rfree" not in meta
-    assert any("Metadati RCSB non aggiornabili" in m for m in logs)
+    assert any("RCSB metadata cannot be updated" in m for m in logs)
     # senza voce vecchia l'errore resta un errore
     with pytest.raises(RemoteServiceError):
         remote.rcsb_metadata(["3GHI"])
@@ -462,7 +463,7 @@ def test_rcsb_graphql_errors_are_not_an_empty_result(gql):
     gql.payload = {"errors": [{"message": "Cannot query field"}], "data": None}
     with pytest.raises(RemoteServiceError) as err:
         remote.rcsb_metadata(["1ABC"])
-    assert "rifiutato" in err.value.message
+    assert "rejected" in err.value.message
     gql.payload = {"data": {"entries": []}}  # codici inesistenti: nessuna voce, nessun errore
     assert remote.rcsb_metadata(["9ZZZ"]) == {}
 
@@ -505,7 +506,7 @@ def test_search_result_has_scores_and_suggestions(client, halves):
     assert [t["template_id"] for t in sug["templates"]] == ["AAAA_A", "BBBB_B"]
     assert sug["coverage"] == 100.0 and sug["excluded"][0]["template_id"] == "CCCC_A"
     log = client.get(f"/api/jobs/{done['id']}/log").json()["text"]
-    assert "Template consigliati: AAAA_A (principale), BBBB_B (complementare)" in log
+    assert "Suggested templates: AAAA_A (primary), BBBB_B (complementary)" in log
     # dalla cache: stessi punteggi, ricalcolati dopo la lettura
     again = _search(client)
     assert again["result"]["cached"] is True and len(halves) == 1
@@ -537,7 +538,7 @@ def test_old_search_cache_entries_are_not_read(client, halves):
     entry.write_text(json.dumps(data), encoding="utf-8")
     third = _search(client)
     assert not third["result"].get("cached") and len(halves) == 3
-    assert "Risultato in cache incompleto" in client.get(f"/api/jobs/{third['id']}/log").json()["text"]
+    assert "Incomplete cached result" in client.get(f"/api/jobs/{third['id']}/log").json()["text"]
 
 
 def test_local_search_with_stale_metadata_is_not_cached(client, monkeypatch, tmp_path):
@@ -569,7 +570,7 @@ def test_local_search_with_stale_metadata_is_not_cached(client, monkeypatch, tmp
     assert done["status"] == "completed", done
     hits = done["result"]["hits"]
     assert hits[0]["rfree"] == 0.2 and hits[0]["ligands"] == ["ZN"] and "metadata_stale" not in hits[0]
-    assert "risultato non salvato nella cache" in client.get(f"/api/jobs/{done['id']}/log").json()["text"]
+    assert "result not saved in the computation cache" in client.get(f"/api/jobs/{done['id']}/log").json()["text"]
     assert not list((client.app.state.core.paths.compute_cache / "search").glob("*.json"))
     stale["flag"] = False
     _search(client, engine="local")
@@ -615,10 +616,10 @@ def test_pipeline_multi_mode_uses_complementary_templates(client, halves, monkey
     assert item["identity"] == hit("AAAA_A", start=1, end=38)["identity"] and item["coverage"] == 100.0
     assert item["twilight"] == 0
     metrics = item["metrics"]
-    assert [t["role"] for t in metrics["templates"]] == ["principale", "complementare"]
+    assert [t["role"] for t in metrics["templates"]] == ["primary", "complementary"]
     assert metrics["combined_coverage"] == 100.0 and metrics["excluded_templates"] == 1
     log = client.get(f"/api/jobs/{done['id']}/log").json()["text"]
-    assert "Template complementare BBBB_B" in log and "Escluso CCCC_A" in log
+    assert "Complementary template BBBB_B" in log and "Excluded CCCC_A" in log
     # modalità auto: un solo template (il migliore), copertura del solo template
     fake.calls.clear()
     auto = _pipeline(client, template_mode="auto")
@@ -711,7 +712,7 @@ def test_choose_salign_or_pairwise():
                 ("C_A", "structureX:C_A.pdb:30:A:+47:A:::-1.00:-1.00", "-" * 29 + HUMAN_UB[29:]),
                 ("a", "sequence:a:: :: ::: 0.00: 0.00", target))
     choice = multitemplate.choose(good, [n, c])
-    assert choice["strategy"] == "salign" and choice["text"] == good and "coerente" in choice["message"]
+    assert choice["strategy"] == "salign" and choice["text"] == good and "consistent" in choice["message"]
     assert {r["code"]: (r["salign"], r["pairwise"]) for r in choice["templates"]} == {"N_A": (47, 47),
                                                                                       "C_A": (47, 47)}
     # salign che sposta C all'inizio del bersaglio (come con i frammenti di 1UBQ): unione degli align2d
@@ -719,7 +720,7 @@ def test_choose_salign_or_pairwise():
                    ("C_A", "structureX:C_A.pdb:30:A:+47:A:::-1.00:-1.00", HUMAN_UB[29:] + "-" * 29),
                    ("a", "sequence:a:: :: ::: 0.00: 0.00", target))
     choice = multitemplate.choose(shifted, [n, c])
-    assert choice["strategy"] == "pairwise" and "ha spostato C_A" in choice["message"]
+    assert choice["strategy"] == "pairwise" and "shifted C_A" in choice["message"]
     entries = sequences.parse_pir(choice["text"])
     assert [e.code for e in entries] == ["N_A", "C_A", "a"] and entries[2].sequence == target
     assert sequences.validate_pir(choice["text"])["valid"]
@@ -731,7 +732,7 @@ def test_choose_salign_or_pairwise():
     multi_chain = _pair("M_A", 1, target[:40] + "/" + target[40:], HUMAN_UB[:40] + "/" + HUMAN_UB[40:])
     choice = multitemplate.choose(shifted, [n, multi_chain])
     assert choice["strategy"] == "salign" and choice["displaced"] == ["M_A"]
-    assert "probabilmente spostato M_A" in choice["message"] and "Verificalo" in choice["message"]
+    assert "probably shifted M_A" in choice["message"] and "Check it" in choice["message"]
     assert multitemplate.mergeable([n, c]) and not multitemplate.mergeable([n, multi_chain])
     assert multitemplate.choose(good, [n, c])["displaced"] == []
     assert multitemplate.choose(shifted, [n, c])["displaced"] == ["C_A"]  # corretto dall'unione
@@ -774,7 +775,7 @@ def test_displaced_salign_alignment_is_a_warning_not_only_a_log_line(client, tmp
     ctx = _Ctx(tmp_path)
     text, notes = service._run_alignment(ctx, sequences.SeqRecord("a", target), templates, tmp_path, (0.0, 1.0))
     assert text == salign
-    assert len(notes) == 1 and "probabilmente spostato M_A" in notes[0] and notes[0] in ctx.lines
+    assert len(notes) == 1 and "probably shifted M_A" in notes[0] and notes[0] in ctx.lines
     # salign coerente: nessun avviso
     good = _pir(("N_A", "structureX:N_A.pdb:1:A:+50:A:::-1.00:-1.00", HUMAN_UB[:50] + "-" * 26),
                 ("M_A", "structureX:M_A.pdb:1:A:+76:A:::-1.00:-1.00", HUMAN_UB),
@@ -793,8 +794,8 @@ def test_unanchored_regions_from_different_structures():
 
     n, c = HUMAN_UB[:40] + "-" * 36, "-" * 40 + HUMAN_UB[40:]
     note = multitemplate.unanchored(entries(("N_A", n), ("C_A", c)), templates(("N_A", "UBQN"), ("C_A", "UBQC")))
-    assert note.startswith("Orientamento relativo non vincolato: N_A (residui 1–40 del bersaglio) e C_A (residui "
-                           "41–76 del bersaglio) vengono da strutture diverse e hanno meno di 10 residui")
+    assert note.startswith("Relative orientation not restrained: N_A (residues 1–40 of the target) and C_A (residues "
+                           "41–76 of the target) come from different structures and have fewer than 10 target residues")
     assert "AlphaFold" in note
     # catene dello stesso file: stesso sistema di riferimento
     assert multitemplate.unanchored(entries(("X_A", n), ("X_B", c)), templates(("X_A", "1ABC"), ("X_B", "1abc"))) \
@@ -809,7 +810,7 @@ def test_unanchored_regions_from_different_structures():
     tail = "-" * 60 + HUMAN_UB[60:]
     three = multitemplate.unanchored(entries(("N_A", n), ("M_A", mid), ("T_A", tail)),
                                      templates(("N_A", "UBQN"), ("M_A", "UBQM"), ("T_A", "UBQT")))
-    assert "N_A, M_A (residui 1–45 del bersaglio) e T_A (residui 61–76 del bersaglio)" in three
+    assert "N_A, M_A (residues 1–45 of the target) and T_A (residues 61–76 of the target)" in three
     assert multitemplate.unanchored(entries(("N_A", n)), templates(("N_A", "UBQN"))) is None
 
 
@@ -882,7 +883,7 @@ def test_pipeline_multi_with_two_real_templates(client, monkeypatch, ubq_path, r
     # il modello ricalca 1UBQ: ogni frammento allineato sul bersaglio dal suo align2d
     assert _tm_to_1ubq(model) > 0.95
     log = client.get(f"/api/jobs/{done['id']}/log").json()["text"]
-    assert "allineamento di ogni template sul bersaglio (align2d)" in log
+    assert "alignment of each template on the target (align2d)" in log
     for i in (1, 2):
         assert client.get(f"/api/jobs/{done['id']}/files/{folder}/{modeller.pair_file(i - 1)}").status_code == 200
 
@@ -901,7 +902,7 @@ def test_modeling_with_two_full_length_templates_keeps_salign(client, ubq_path):
     done = wait_job(client, job["id"])
     assert done["status"] == "completed", done.get("error")
     log = client.get(f"/api/jobs/{done['id']}/log").json()["text"]
-    assert "Allineamento dei template con salign, coerente" in log
+    assert "Alignment of the templates with salign, consistent" in log
     model = client.get(f"/api/jobs/{done['id']}/files/{done['result']['best_model']}").text
     assert _tm_to_1ubq(model) > 0.95
     assert client.get(f"/api/jobs/{done['id']}/files/alignment.pap").status_code == 200
@@ -931,9 +932,9 @@ def test_disjoint_fragments_of_different_structures_warn_about_the_orientation(c
     job = client.post("/api/model", json=body).json()
     done = wait_job(client, job["id"], timeout=600)
     assert done["status"] == "completed", done.get("error")
-    note = next(w for w in done["result"]["warnings"] if w.startswith("Orientamento relativo non vincolato"))
-    assert "UBQN_A (residui 1–40 del bersaglio) e UBQR_A (residui 41–76 del bersaglio)" in note
+    note = next(w for w in done["result"]["warnings"] if w.startswith("Relative orientation not restrained"))
+    assert "UBQN_A (residues 1–40 of the target) and UBQR_A (residues 41–76 of the target)" in note
     log = client.get(f"/api/jobs/{job['id']}/log").json()["text"]
-    assert "Avviso: Orientamento relativo non vincolato" in log
+    assert "Warning: Relative orientation not restrained" in log
     html = client.get(f"/api/jobs/{job['id']}/report/{done['result']['best_model']}").text
-    assert "Orientamento relativo non vincolato" in html
+    assert "Relative orientation not restrained" in html

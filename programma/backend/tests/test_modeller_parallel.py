@@ -98,7 +98,7 @@ def test_parallel_models_do_not_depend_on_the_number_of_workers(client_with_ubq)
     assert res["options"]["parallel"] is True and res["modeller_workers"] >= 1
     if (os.cpu_count() or 1) >= 3:
         assert res["modeller_workers"] == 3
-    assert "MODELLER in parallelo" in c.get(f"/api/jobs/{three['id']}/log").json()["text"]
+    assert "MODELLER in parallel" in c.get(f"/api/jobs/{three['id']}/log").json()["text"]
     names = {f["path"] for f in three["files"]}
     assert not any(".worker" in n or n in (modeller.PARALLEL_MODULE, modeller.PARALLEL_WORKER) for n in names)
     c.put("/api/settings", json={"max_workers": 1})
@@ -133,4 +133,4 @@ def test_a_failing_worker_stops_the_job_at_once(client_with_ubq, monkeypatch):
     done = wait_job(c, job["id"], timeout=300)
     assert done["status"] == "failed"
     assert time.monotonic() - start < 120  # non il timeout del job (120 minuti)
-    assert "Errore in un worker di MODELLER" in done["error"] and "worker di prova non avviato" in done["error"]
+    assert "Error in a MODELLER worker" in done["error"] and "worker di prova non avviato" in done["error"]

@@ -44,9 +44,9 @@ def load_structure(path: Path, structure_id: str = "structure"):
         try:
             structure = parser.get_structure(structure_id, str(path))
         except Exception as exc:  # file corrotto o formato errato
-            raise AppError(f"Impossibile leggere la struttura {path.name}: {exc}", code="invalid_structure")
+            raise AppError(f"Cannot read the structure {path.name}: {exc}", code="invalid_structure")
     if len(structure) == 0:
-        raise AppError(f"{path.name} non contiene modelli 3D.", code="invalid_structure")
+        raise AppError(f"{path.name} contains no 3D models.", code="invalid_structure")
     return structure
 
 
@@ -280,11 +280,11 @@ def write_pdb(structure, dest: Path, chains: Optional[Iterable[str]] = None,
         available = {c.id for c in first_model(structure)}
         missing = chain_set - available
         if missing:
-            raise AppError(f"Catene non presenti nella struttura: {', '.join(sorted(missing))}",
+            raise AppError(f"Chains not present in the structure: {', '.join(sorted(missing))}",
                            code="invalid_chain")
         too_long = [c for c in chain_set if len(c) > 1]
         if too_long:
-            raise AppError("Il formato PDB supporta solo identificativi di catena di un carattere.",
+            raise AppError("The PDB format supports only one-character chain identifiers.",
                            code="chain_id_too_long")
     io_ = PDBIO()
     io_.set_structure(structure)

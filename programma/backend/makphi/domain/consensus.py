@@ -45,7 +45,7 @@ VERSION = 2
 
 GOOD = 70.0  # fascia buona: normalizzato ≥ 70
 POOR = 40.0  # fascia scarsa: normalizzato < 40
-BANDS = (("buona", GOOD), ("intermedia", POOR), ("scarsa", float("-inf")))
+BANDS = (("good", GOOD), ("intermediate", POOR), ("poor", float("-inf")))
 
 
 @dataclass(frozen=True)
@@ -68,39 +68,39 @@ class Method:
 # voto MakPhi. Il voto contiene anche una penalità zDOPE (al massimo 20 punti, solo sopra −1): la sovrapposizione
 # con z-DOPE è parziale e si accetta.
 METHODS: dict[str, Method] = {m.key: m for m in (
-    Method("grade", "Voto MakPhi", ((0.0, 0.0), (55.0, 40.0), (70.0, 70.0), (100.0, 100.0)), 1.0, "geometry",
-           "stereochimica (outlier di Ramachandran, clashscore) ed energia zDOPE",
-           "domain/grading: voto D sotto 55, B da 70, A da 85", digits=1),
+    Method("grade", "MakPhi grade", ((0.0, 0.0), (55.0, 40.0), (70.0, 70.0), (100.0, 100.0)), 1.0, "geometry",
+           "stereochemistry (Ramachandran outliers, clashscore) and zDOPE energy",
+           "domain/grading: grade D below 55, B from 70, A from 85", digits=1),
     Method("zdope", "z-DOPE", ((-2.0, 100.0), (-1.0, 70.0), (0.0, 40.0), (2.0, 0.0)), 1.0, "energy",
-           "l'energia statistica di tutti gli atomi rispetto alle strutture native",
-           "Shen & Sali 2006; manuale MODELLER (assess_normalized_dope): sotto −1 modelli simili a strutture "
-           "native, valori positivi probabilmente scarsi"),
+           "the statistical energy of all the atoms compared with native structures",
+           "Shen & Sali 2006; MODELLER manual (assess_normalized_dope): below −1 models similar to native structures, "
+           "positive values probably poor"),
     Method("ga341", "GA341", ((0.0, 0.0), (0.7, 70.0), (1.0, 100.0)), 0.5, "fold",
-           "la correttezza del ripiegamento complessivo",
-           "Melo et al. 2002; John & Sali 2003; manuale MODELLER: da 0 (peggiore) a 1 (nativo), ripiegamento "
-           "affidabile sopra 0,7"),
+           "the correctness of the overall fold",
+           "Melo et al. 2002; John & Sali 2003; MODELLER manual: from 0 (worst) to 1 (native), reliable fold above "
+           "0.7"),
     Method("qmean", "QMEAN4 Z-score", ((-8.0, 0.0), (-4.0, 40.0), (-2.0, 70.0), (0.0, 100.0)), 1.5, "energy",
-           "geometria locale, interazioni e solvatazione rispetto a strutture sperimentali di pari dimensione",
-           "Benkert et al. 2011; SWISS-MODEL: vicino a 0 accordo con strutture sperimentali, −4 o meno bassa "
-           "qualità; −2 = due deviazioni standard dalle strutture di riferimento"),
+           "local geometry, interactions and solvation compared with experimental structures of similar size",
+           "Benkert et al. 2011; SWISS-MODEL: close to 0 agreement with experimental structures, −4 or below low "
+           "quality; −2 = two standard deviations from the reference structures"),
     Method("prosa", "ProSA z-score", ((-8.0, 100.0), (-6.0, 70.0), (-2.0, 40.0), (2.0, 0.0)), 1.0, "energy",
-           "l'energia di coppia e di superficie del ripiegamento rispetto a conformazioni alternative",
-           "Sippl 1993; Wiederstein & Sippl 2007: valori positivi o vicini a zero indicano errori (−0,60 'troppo "
-           "alto' per una struttura nativa), −8,29 nell'intervallo nativo; confine della fascia buona a −6 scelto "
-           "da MakPhi (l'intervallo nativo dipende dalla lunghezza: per catene corte è meno negativo)"),
-    Method("procheck", "PROCHECK (regioni core)", ((50.0, 0.0), (70.0, 40.0), (90.0, 70.0), (100.0, 100.0)), 0.75,
-           "geometry", "la geometria dello scheletro (diedri φ/ψ nelle regioni di Ramachandran)",
-           "Laskowski et al. 1993; manuale PROCHECK: oltre il 90% nelle regioni core atteso per strutture a "
-           "2 Å o meglio; sotto il 70% fascia scarsa (scelta MakPhi)", digits=1),
+           "the pair and surface energy of the fold compared with alternative conformations",
+           "Sippl 1993; Wiederstein & Sippl 2007: positive or near-zero values indicate errors (−0.60 'too high' for a "
+           "native structure), −8.29 in the native range; boundary of the good band at −6 chosen by MakPhi (the native "
+           "range depends on the length: it is less negative for short chains)"),
+    Method("procheck", "PROCHECK (core regions)", ((50.0, 0.0), (70.0, 40.0), (90.0, 70.0), (100.0, 100.0)), 0.75,
+           "geometry", "the backbone geometry (φ/ψ dihedrals in the Ramachandran regions)",
+           "Laskowski et al. 1993; PROCHECK manual: over 90% in the core regions expected for structures at 2 Å or "
+           "better; below 70% poor band (MakPhi choice)", digits=1),
 )}
 
 MISSING_REASON = {
-    "grade": "rapporto senza voto",
-    "zdope": "richiede il calcolo DOPE con MODELLER",
-    "ga341": "disponibile solo per i modelli costruiti con MODELLER",
-    "qmean": "calcolo QMEAN non eseguito su questa struttura",
-    "prosa": "ProSA II non eseguito (opzione o licenza)",
-    "procheck": "PROCHECK non eseguito",
+    "grade": "report without a grade",
+    "zdope": "it needs the DOPE computation with MODELLER",
+    "ga341": "available only for the models built with MODELLER",
+    "qmean": "QMEAN not computed on this structure",
+    "prosa": "ProSA II not run (option or license)",
+    "procheck": "PROCHECK not run",
 }
 
 # Accordo con una predizione esterna (F9.3): lDDT-Cα del modello rispetto alla predizione, sui soli residui dove la
@@ -110,17 +110,17 @@ MISSING_REASON = {
 # una misura e può sbagliare dove il modello per omologia, con un template sperimentale vicino, ha ragione.
 PREDICTOR_POINTS = ((0.0, 0.0), (0.5, 40.0), (0.7, 70.0), (1.0, 100.0))
 PREDICTOR_WEIGHT = 0.25
-PREDICTOR_REASON = (f"predizione sicura (pLDDT ≥ {prediction_mod.PLDDT_CONFIDENT:g}) su meno di "
-                    f"{prediction_mod.MIN_CONFIDENT_RESIDUES} residui: l'accordo non è informativo")
+PREDICTOR_REASON = (f"confident prediction (pLDDT ≥ {prediction_mod.PLDDT_CONFIDENT:g}) on fewer than "
+                    f"{prediction_mod.MIN_CONFIDENT_RESIDUES} residues: the agreement is not informative")
 
 
 def predictor_method(label: str) -> Method:
     """Metodo "accordo con la predizione" del consenso, con il nome del predittore (ESMFold, AlphaFold DB)."""
-    return Method("predictor", f"Accordo con {label}", PREDICTOR_POINTS, PREDICTOR_WEIGHT, "external",
-                  f"l'accordo con una predizione indipendente ({label}): lDDT-Cα dove la predizione è sicura",
-                  "Mariani et al. 2013 (lDDT); fasce del pLDDT di AlphaFold DB (Tunyasuvunakool et al. 2021), che è "
-                  "un lDDT-Cα predetto: 0,7 confidente, sotto 0,5 molto basso; peso basso scelto da MakPhi (una "
-                  "predizione non è una misura sperimentale)")
+    return Method("predictor", f"Agreement with {label}", PREDICTOR_POINTS, PREDICTOR_WEIGHT, "external",
+                  f"the agreement with an independent prediction ({label}): lDDT-Cα where the prediction is confident",
+                  "Mariani et al. 2013 (lDDT); pLDDT bands of AlphaFold DB (Tunyasuvunakool et al. 2021), which is a "
+                  "predicted lDDT-Cα: 0.7 confident, below 0.5 very low; low weight chosen by MakPhi (a prediction is "
+                  "not an experimental measurement)")
 
 # Segnali per residuo: (chiave, etichetta, regola).
 QMEAN_LOCAL_THRESHOLD = 0.6  # SWISS-MODEL: residui con punteggio locale sotto 0,6 di bassa qualità attesa
@@ -133,21 +133,21 @@ DOPE_WINDOW = 15
 DOPE_SD_FACTOR = 1.0
 DOPE_MIN_VALUES = 10
 SIGNALS = (
-    ("rama", "Ramachandran", "outlier di Ramachandran"),
-    ("clash", "clash", "almeno un contatto sterico grave"),
-    ("dope", "DOPE", f"DOPE locale (media mobile di {DOPE_WINDOW} residui) oltre media + 1 deviazione standard"),
-    ("qmean", "QMEAN", "punteggio QMEAN locale sotto 0,6"),
-    ("prosa", "ProSA", "energia ProSA sulla finestra di 10 residui sopra 0"),
+    ("rama", "Ramachandran", "Ramachandran outlier"),
+    ("clash", "clashes", "at least one severe steric contact"),
+    ("dope", "DOPE", f"local DOPE (moving average over {DOPE_WINDOW} residues) above mean + 1 standard deviation"),
+    ("qmean", "QMEAN", "local QMEAN score below 0.6"),
+    ("prosa", "ProSA", "ProSA energy over the 10-residue window above 0"),
 )
 SIGNAL_LABEL = {k: label for k, label, _rule in SIGNALS}
 REGION_MIN_METHODS = 2
 REGION_MIN_RESIDUES = 3  # residui segnalati (il residuo tollerato non conta)
 REGION_MAX_GAP = 1  # residui non segnalati tollerati tra due segnalati
 # Disordine predetto: segnale informativo, fuori dal punteggio e dai metodi (domain/disorder, F5.5)
-DISORDER_LABEL = "Disordine predetto"
-DISORDER_RULE = (f"regione di almeno {disorder_mod.MIN_REGION} residui con FoldIndex < 0 (finestra di "
-                 f"{disorder_mod.FOLDINDEX_WINDOW} residui) predetta dalla sequenza: attesa poco affidabile; "
-                 "informativo, non entra nel punteggio")
+DISORDER_LABEL = "Predicted disorder"
+DISORDER_RULE = (f"region of at least {disorder_mod.MIN_REGION} residues with FoldIndex < 0 (window of "
+                 f"{disorder_mod.FOLDINDEX_WINDOW} residues) predicted from the sequence: expected to be unreliable; "
+                 "informative, it does not enter the score")
 # Una regione problematica "cade" in una regione disordinata se almeno metà dei suoi residui è disordinata predetta
 DISORDER_OVERLAP = 0.5
 
@@ -169,11 +169,11 @@ def band(score: float) -> str:
 
 
 def _num(value: float, digits: int = 2) -> str:
-    return f"{value:.{digits}f}".replace(".", ",").replace("-", "−")
+    return f"{value:.{digits}f}".replace("-", "−")
 
 
 def _join(items: list[str]) -> str:
-    return items[0] if len(items) == 1 else ", ".join(items[:-1]) + " e " + items[-1]
+    return items[0] if len(items) == 1 else ", ".join(items[:-1]) + " and " + items[-1]
 
 
 # ---------------------------------------------------------------------------------------------- globale
@@ -200,33 +200,33 @@ def global_score(values: dict[str, Optional[float]], extra: tuple[Method, ...] =
 
 
 _HINTS = {
-    ("geometry", "energy"): "la stereochimica è regolare ma l'energia indica un impaccamento poco nativo: possibile "
-                            "errore di allineamento o di template anche con diedri corretti.",
-    ("energy", "geometry"): "il ripiegamento sembra plausibile ma la geometria locale (diedri, contatti) va "
-                            "rifinita: controlla loop e residui segnalati.",
-    ("fold", "geometry"): "il ripiegamento complessivo è probabilmente corretto; i difetti sono locali.",
-    ("fold", "energy"): "il ripiegamento complessivo è probabilmente corretto; i difetti sono locali o di "
-                        "impaccamento.",
-    ("geometry", "fold"): "la struttura è localmente regolare ma il ripiegamento potrebbe non essere affidabile "
-                          "(GA341 dipende anche dall'identità con il template).",
-    ("energy", "fold"): "l'energia è buona ma il ripiegamento potrebbe non essere affidabile (GA341 dipende anche "
-                        "dall'identità con il template).",
-    ("energy", "energy"): "i potenziali statistici non concordano: conferma con le regioni segnalate per residuo.",
-    ("geometry", "geometry"): "i criteri stereochimici non concordano: controlla i residui fuori dalle regioni "
-                              "favorite di Ramachandran.",
+    ("geometry", "energy"): "the stereochemistry is regular but the energy indicates non-native packing: possible "
+                            "alignment or template error even with correct dihedrals.",
+    ("energy", "geometry"): "the fold seems plausible but the local geometry (dihedrals, contacts) needs refinement: "
+                            "check the loops and the flagged residues.",
+    ("fold", "geometry"): "the overall fold is probably correct; the defects are local.",
+    ("fold", "energy"): "the overall fold is probably correct; the defects are local or related to packing.",
+    ("geometry", "fold"): "the structure is locally regular but the fold may not be reliable (GA341 also depends on "
+                          "the identity with the template).",
+    ("energy", "fold"): "the energy is good but the fold may not be reliable (GA341 also depends on the identity with "
+                        "the template).",
+    ("energy", "energy"): "the statistical potentials do not agree: confirm with the regions flagged per residue.",
+    ("geometry", "geometry"): "the stereochemical criteria do not agree: check the residues outside the favored "
+                              "Ramachandran regions.",
     # accordo con una predizione esterna (F9.3)
-    ("external", "geometry"): "la predizione indipendente conferma il ripiegamento; i difetti sono locali "
-                              "(stereochimica, contatti): rifinitura o loop.",
-    ("external", "energy"): "la predizione indipendente conferma il ripiegamento, ma l'energia indica un impaccamento "
-                            "poco nativo: controlla catene laterali e regioni segnalate.",
-    ("external", "fold"): "la predizione indipendente conferma il ripiegamento (GA341 dipende anche dall'identità con "
-                          "il template).",
-    ("geometry", "external"): "la stereochimica è regolare ma il modello diverge dalla predizione dove questa è sicura: "
-                              "possibile errore di allineamento o di template, che la geometria locale non vede.",
-    ("energy", "external"): "l'energia è buona ma il modello diverge dalla predizione dove questa è sicura: controlla "
-                            "allineamento e template nelle regioni divergenti.",
-    ("fold", "external"): "GA341 giudica affidabile il ripiegamento, ma il modello diverge dalla predizione dove questa "
-                          "è sicura: GA341 dipende anche dall'identità con il template.",
+    ("external", "geometry"): "the independent prediction confirms the fold; the defects are local (stereochemistry, "
+                              "contacts): refinement or loops.",
+    ("external", "energy"): "the independent prediction confirms the fold, but the energy indicates non-native "
+                            "packing: check the side chains and the flagged regions.",
+    ("external", "fold"): "the independent prediction confirms the fold (GA341 also depends on the identity with the "
+                          "template).",
+    ("geometry", "external"): "the stereochemistry is regular but the model diverges from the prediction where the "
+                              "latter is confident: possible alignment or template error, which the local geometry "
+                              "does not see.",
+    ("energy", "external"): "the energy is good but the model diverges from the prediction where the latter is "
+                            "confident: check the alignment and the template in the divergent regions.",
+    ("fold", "external"): "GA341 judges the fold reliable, but the model diverges from the prediction where the latter "
+                          "is confident: GA341 also depends on the identity with the template.",
 }
 
 
@@ -235,15 +235,15 @@ def discordances(methods: list[dict], catalog: Optional[dict[str, Method]] = Non
     (predefinito `METHODS`; con l'accordo con una predizione anche quel metodo)."""
     catalog = catalog or METHODS
     out = []
-    good = [m for m in methods if m["band"] == "buona"]
-    poor = [m for m in methods if m["band"] == "scarsa"]
+    good = [m for m in methods if m["band"] == "good"]
+    poor = [m for m in methods if m["band"] == "poor"]
     for g in good:
         for p in poor:
             mg, mp = catalog[g["key"]], catalog[p["key"]]
             hint = _HINTS.get((mg.scope, mp.scope), "")
-            text = (f"{mg.label} giudica il modello buono ({_num(g['raw'], mg.digits)} → {_num(g['normalized'], 0)}/100), "
-                    f"{mp.label} scarso ({_num(p['raw'], mp.digits)} → {_num(p['normalized'], 0)}/100). "
-                    f"{mg.label} valuta {mg.measures}; {mp.label} valuta {mp.measures}: {hint}")
+            text = (f"{mg.label} rates the model good ({_num(g['raw'], mg.digits)} → {_num(g['normalized'], 0)}/100), "
+                    f"{mp.label} poor ({_num(p['raw'], mp.digits)} → {_num(p['normalized'], 0)}/100). {mg.label} "
+                    f"evaluates {mg.measures}; {mp.label} evaluates {mp.measures}: {hint}")
             out.append({"good": g["key"], "poor": p["key"], "text": text.strip()})
     return out
 
@@ -334,7 +334,7 @@ def problem_regions(residues: list[dict], flags: list[list[str]], *, min_methods
         labels = [SIGNAL_LABEL[k] for k in methods]
         out.append({"chain": chain, "start": first, "end": last, "start_index": start, "end_index": end,
                     "length": end - start + 1, "flagged": len(g), "methods": methods,
-                    "text": f"{_join(labels)} segnalano {span} (catena {chain})"})
+                    "text": f"{_join(labels)} {'flags' if len(labels) == 1 else 'flag'} {span} (chain {chain})"})
     return out
 
 
@@ -377,15 +377,15 @@ def disorder_signal(residues: list[dict]) -> Optional[dict]:
             first, last = residues[i0].get("resnum"), residues[i1].get("resnum")
             span = first if first == last else f"{first}-{last}"
             regions.append({"chain": chain, "start": first, "end": last, "start_index": i0, "end_index": i1,
-                            "length": b - a + 1, "text": f"{span} (catena {chain})"})
+                            "length": b - a + 1, "text": f"{span} (chain {chain})"})
     flagged = sum(flags)
     if regions:
-        text = (f"{DISORDER_LABEL} dalla sequenza ({disorder_mod.METHOD}) in {_join([r['text'] for r in regions])}: "
-                f"{flagged} residui ({_num(100 * flagged / n, 0)}%), attesi poco affidabili. È un segnale informativo: "
-                "non abbassa il punteggio e non conta tra i metodi.")
+        text = (f"{DISORDER_LABEL} from the sequence ({disorder_mod.METHOD}) in {_join([r['text'] for r in regions])}: "
+                f"{flagged} residues ({_num(100 * flagged / n, 0)}%), expected to be unreliable. This is an "
+                "informative signal: it does not lower the score and does not count among the methods.")
     else:
-        text = (f"Nessuna regione disordinata lunga predetta dalla sequenza ({disorder_mod.METHOD}, almeno "
-                f"{disorder_mod.MIN_REGION} residui con FoldIndex < 0).")
+        text = (f"No long disordered region predicted from the sequence ({disorder_mod.METHOD}, at least "
+                f"{disorder_mod.MIN_REGION} residues with FoldIndex < 0).")
     return {"key": "disorder", "label": DISORDER_LABEL, "rule": DISORDER_RULE, "method": disorder_mod.METHOD,
             "informative": True, "scores": scores, "flags": flags, "flagged": flagged,
             "fraction": round(flagged / n, 4), "regions": regions, "text": text,
@@ -402,7 +402,7 @@ def annotate_regions(regions: list[dict], disorder: Optional[dict]) -> None:
         region["disorder_overlap"] = overlap
         region["expected"] = bool(overlap) and overlap >= DISORDER_OVERLAP * region["length"]
         if region["expected"]:
-            region["text"] += ", in una regione disordinata predetta (attesa poco affidabile)"
+            region["text"] += ", in a predicted disordered region (expected to be unreliable)"
 
 
 # ---------------------------------------------------------------------------------------------- predizione esterna
@@ -432,13 +432,13 @@ def predictor_signal(residues: list[dict], assessment: dict) -> dict:
         regions.append({**{k: r.get(k) for k in ("chain", "start", "end", "length", "lddt_mean", "plddt_mean",
                                                  "confidence", "text", "tone")},
                         "start_index": start, "end_index": end})
-    label = assessment.get("label") or "predizione"
-    return {"key": "predictor", "label": f"Accordo con {label}", "predictor": assessment.get("predictor"),
+    label = assessment.get("label") or "prediction"
+    return {"key": "predictor", "label": f"Agreement with {label}", "predictor": assessment.get("predictor"),
             "job_id": assessment.get("job_id"), "informative": True, "status": assessment.get("status"),
             "tone": assessment.get("tone"), "text": assessment.get("summary"),
-            "rule": (f"lDDT-Cα del residuo rispetto alla predizione sotto {prediction_mod.LDDT_DIVERGENT:g} dove la "
-                     f"predizione è sicura (pLDDT ≥ {prediction_mod.PLDDT_CONFIDENT:g}); informativo, non conta fra i "
-                     "metodi delle regioni problematiche"),
+            "rule": (f"lDDT-Cα of the residue with respect to the prediction below {prediction_mod.LDDT_DIVERGENT:g} "
+                     f"where the prediction is confident (pLDDT ≥ {prediction_mod.PLDDT_CONFIDENT:g}); informative, it "
+                     "does not count among the methods of the problem regions"),
             "lddt": lddt, "plddt": plddt_values, "flags": flags, "flagged": sum(flags), "regions": regions,
             "tm_score": assessment.get("tm_score"), "lddt_confident": assessment.get("lddt_confident")}
 
@@ -446,12 +446,12 @@ def predictor_signal(residues: list[dict], assessment: dict) -> dict:
 def annotate_predictor(regions: list[dict], signal: dict) -> None:
     """Segna le regioni problematiche in cui il modello diverge da una predizione sicura (`predictor_overlap`)."""
     flags = signal.get("flags") or []
-    label = str(signal.get("label") or "").replace("Accordo con ", "") or "la predizione"
+    label = str(signal.get("label") or "").replace("Agreement with ", "") or "the prediction"
     for region in regions:
         overlap = sum(1 for i in range(region["start_index"], region["end_index"] + 1) if i < len(flags) and flags[i])
         region["predictor_overlap"] = overlap
         if overlap:
-            region["text"] += f"; il modello vi diverge anche da {label}, sicura lì"
+            region["text"] += f"; here the model also diverges from {label}, which is confident there"
 
 
 # ---------------------------------------------------------------------------------------------- rapporto
@@ -478,9 +478,9 @@ def compute(report: dict, *, qmean: Optional[dict] = None, modeller: Optional[di
     }
     extra: tuple[Method, ...] = ()
     if predictor is not None:  # F9.3: solo con un confronto eseguito dall'utente
-        extra = (predictor_method(str(predictor.get("label") or "predizione")),)
+        extra = (predictor_method(str(predictor.get("label") or "prediction")),)
         # confronto non conclusivo (predizione sicura su troppo pochi residui): metodo fra i mancanti, con il motivo
-        conclusive = predictor.get("status") != "non conclusivo"
+        conclusive = predictor.get("status") != "inconclusive"
         values["predictor"] = predictor.get("lddt_confident") if conclusive else None
     result = global_score(values, extra, {"predictor": PREDICTOR_REASON})
     warnings = []
@@ -496,7 +496,7 @@ def compute(report: dict, *, qmean: Optional[dict] = None, modeller: Optional[di
     if signal is not None:
         annotate_predictor(regions, signal)
     if result["methods_used"] == 1:
-        warnings.append("Un solo metodo disponibile: il consenso coincide con quel metodo.")
+        warnings.append("Only one method available: the consensus coincides with that method.")
     out = {
         "version": VERSION,
         **result,

@@ -11,6 +11,8 @@ import ast
 from collections import defaultdict
 from pathlib import Path
 
+import pytest
+
 MAKPHI = Path(__file__).resolve().parents[1] / "makphi"
 CLASSI = {"AppError", "NotFound", "Conflict", "ToolUnavailable", "RemoteServiceError"}
 
@@ -55,3 +57,13 @@ def test_nessun_codice_condiviso_per_sbaglio():
     condivisi = {codice for codice, dove in moduli.items() if len(dove) > 1}
     assert {c: sorted(moduli[c]) for c in condivisi - CODICI_CONDIVISI} == {}
     assert CODICI_CONDIVISI - condivisi == set(), "voci di CODICI_CONDIVISI non più condivise"
+
+
+def test_i_messaggi_conservano_i_segnaposto():
+    """Un messaggio con un valore interpolato lo conserva anche dopo la traduzione."""
+    from makphi.core.errors import AppError
+    from makphi.domain.labels import TAG_MAX_LENGTH, normalize_tag
+
+    with pytest.raises(AppError) as errore:
+        normalize_tag("x" * (TAG_MAX_LENGTH + 1))
+    assert str(TAG_MAX_LENGTH) in str(errore.value)

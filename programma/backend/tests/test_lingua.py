@@ -12,7 +12,15 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 SCRIPT = Path(__file__).resolve().parents[2] / "scripts" / "controlla_lingua.py"
+
+
+# Nel container di test.sh è montata solo programma/ (come /src): lì i percorsi del repository non esistono e il
+# controllo non troverebbe alcun file. Sull'host lo esegue comunque `test.sh lint`.
+REPOSITORY = pytest.mark.skipif(not (SCRIPT.parents[2] / "programma" / "backend").is_dir(),
+                                reason="repository completo non montato: lo controlla test.sh lint sull'host")
 
 
 def _modulo():
@@ -25,7 +33,8 @@ def _modulo():
 
 def test_trova_parole_italiane():
     cl = _modulo()
-    assert cl.trova_italiano("Il modello non è stato trovato") == ["il", "non"]
+    assert cl.trova_italiano("Il modello non è stato trovato") == ["il", "modello", "non", "è", "trovato"]
+    assert cl.trova_italiano("Massimo 10 template per modello.")  # nessuna parola funzionale: bastano i termini
     assert cl.trova_italiano("The model was not found") == []
 
 
@@ -33,6 +42,25 @@ def test_non_segnala_parole_inglesi_simili():
     cl = _modulo()
     # "e" dentro una frase inglese, "a" articolo inglese, "come" verbo inglese: nessun falso positivo
     assert cl.trova_italiano("Come and see a value where e is used") == []
+    # il prefisso inglese "non-" non è la negazione italiana
+    assert cl.trova_italiano("Non-standard residues, non-covalent contacts") == []
+    assert cl.trova_italiano("non installato") == ["non"]
+    # le chiavi in snake_case sono identificatori, non testo
+    assert cl.trova_italiano("cis_non_proline") == []
+
+
+@REPOSITORY
+def test_mappa_dei_vecchi_valori_esclusa_dal_controllo():
+    # domain/legacy.py contiene per forza le parole italiane dei risultati salvati prima della 6.0.0
+    cl = _modulo()
+    nomi = {p.relative_to(cl.RADICE).as_posix() for p in cl._file_da_controllare([])}
+    assert "programma/backend/makphi/domain/legacy.py" not in nomi
+    assert "programma/backend/makphi/core/db.py" in nomi
+
+
+@REPOSITORY
+def test_percorsi_coperti_sono_puliti():
+    assert _modulo().main([]) == 0
 
 
 def test_main_su_file_pulito_e_sporco(tmp_path):
@@ -76,6 +104,33 @@ def test_i_file_di_test_restano_in_italiano(tmp_path):
     py.parent.mkdir()
     py.write_text('def test_x():\n    assert "la tasca non c\'è"\n', encoding="utf-8")
     assert cl.main([str(py)]) == 0
+
+
+def _esito_python(tmp_path, sorgente: str) -> int:
+    f = tmp_path / "m.py"
+    f.write_text(sorgente, encoding="utf-8")
+    return _modulo().main([str(f)])
+
+
+def test_python_si_leggono_tutte_le_stringhe(tmp_path):
+    """Le triple non docstring (email, HTML del report) e il testo dopo un `#` dentro una stringa sono testo per
+    l'utente; docstring e commenti no."""
+    assert _esito_python(tmp_path, 'T = """\nIl modello non parte\n"""\n') == 1
+    assert _esito_python(tmp_path, 'T = "<b style=\'color:#fff\'>Il modello non parte</b>"\n') == 1
+    assert _esito_python(tmp_path, 'T = f"{n} sequenze non trovate"\n') == 1
+    assert _esito_python(tmp_path, 'def f():\n    """Il modello non parte."""\n    return "ok"  # non serve\n') == 0
+
+
+def test_sigle_e_commenti_sql_non_sono_italiano(tmp_path):
+    assert _esito_python(tmp_path, 'T = ("*.IL", "UN", "residue ILE")\n') == 0
+    assert _esito_python(tmp_path, 'T = """\nCREATE TABLE a (b TEXT);\n-- un indice non cambia i dati\n"""\n') == 0
+
+
+def test_python_si_leggono_le_docstring_pubblicate_dall_api(tmp_path):
+    """FastAPI pubblica in /docs le docstring delle rotte e dei modelli Pydantic: sono testo per l'utente."""
+    assert _esito_python(tmp_path, '@router.get("")\ndef f():\n    """Elenco dei job."""\n') == 1
+    assert _esito_python(tmp_path, 'class CorpoIn(BaseModel):\n    """Corpo della richiesta."""\n') == 1
+    assert _esito_python(tmp_path, 'class Servizio:\n    """Corpo della richiesta."""\n') == 0
 
 
 def test_i_markdown_si_controllano_interi(tmp_path):

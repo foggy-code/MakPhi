@@ -19,32 +19,32 @@ from ..services.mutations import ALASCAN, MUTATE, MutationService
 from .compute import StructureSource, _label, _project
 from .deps import get_core
 
-router = APIRouter(prefix="/api", tags=["Mutagenesi"])
+router = APIRouter(prefix="/api", tags=["Mutagenesis"])
 
 
 class MutateIn(BaseModel):
     project_id: Optional[str] = None
     source: StructureSource
-    mutations: str = Field(..., max_length=2000, description="Notazione A:K48R; più mutazioni separate da virgole")
-    energy: bool = Field(False, description="Differenza di energia con OpenMM (minimizzazione di selvatico, mutante e "
-                                            "tripeptidi di riferimento)")
-    seed: int = Field(domain.SEED, ge=-50000, le=-2, description="Seme di MODELLER del primo modello")
+    mutations: str = Field(..., max_length=2000, description="Notation A:K48R; several mutations separated by commas")
+    energy: bool = Field(False, description="Energy difference with OpenMM (minimization of wild type, mutant and "
+                                            "reference tripeptides)")
+    seed: int = Field(domain.SEED, ge=-50000, le=-2, description="MODELLER seed of the first model")
 
 
 class ScanSelection(BaseModel):
     mode: Literal["residues", "interface", "pocket"] = "residues"
-    residues: str = Field("", max_length=4000, description="Solo mode=residues: A:30, A:43, A:45-48")
-    chain: Optional[str] = Field(None, max_length=4, description="Solo mode=interface: residui d'interfaccia di questa "
-                                                                 "catena (vuoto = tutte)")
-    pocket_job: Optional[str] = Field(None, max_length=64, description="Solo mode=pocket: job `pockets` completato")
-    pocket: Optional[int] = Field(None, ge=1, description="Solo mode=pocket: numero della tasca di fpocket")
+    residues: str = Field("", max_length=4000, description="mode=residues only: A:30, A:43, A:45-48")
+    chain: Optional[str] = Field(None, max_length=4, description="mode=interface only: interface residues of this "
+                                                                 "chain (empty = all)")
+    pocket_job: Optional[str] = Field(None, max_length=64, description="mode=pocket only: completed `pockets` job")
+    pocket: Optional[int] = Field(None, ge=1, description="mode=pocket only: number of the fpocket pocket")
 
 
 class AlaScanIn(BaseModel):
     project_id: Optional[str] = None
     source: StructureSource
     selection: ScanSelection
-    energy: bool = Field(False, description="Differenza di energia con OpenMM per ogni residuo (lenta)")
+    energy: bool = Field(False, description="Energy difference with OpenMM for each residue (slow)")
     seed: int = Field(domain.SEED, ge=-50000, le=-2)
 
 
@@ -59,7 +59,7 @@ def submit_mutate(body: MutateIn, core: Core = Depends(get_core)) -> dict:
     # forma canonica, con la catena sempre scritta: si rilegge anche su una struttura con una catena senza nome e altre
     params["mutations"] = domain.notation(muts, canonical=True)
     return core.jobs.submit(MUTATE, params, project_id=_project(core, body.project_id),
-                            title=f"Mutagenesi · {_label(body.source)} {domain.notation(muts)}"[:200])
+                            title=f"Mutagenesis · {_label(body.source)} {domain.notation(muts)}"[:200])
 
 
 @router.post("/alascan")
@@ -67,7 +67,7 @@ def submit_alascan(body: AlaScanIn, core: Core = Depends(get_core)) -> dict:
     params = body.model_dump()
     muts, _skipped, selection = _service(core).validate_scan(params)
     return core.jobs.submit(ALASCAN, params, project_id=_project(core, body.project_id),
-                            title=f"Scansione di alanina · {_label(body.source)} ({len(muts)} residui)")
+                            title=f"Alanine scan · {_label(body.source)} ({len(muts)} residues)")
 
 
 def _source(type: str, id: Optional[str], job_id: Optional[str], file: Optional[str]) -> dict:
@@ -75,18 +75,18 @@ def _source(type: str, id: Optional[str], job_id: Optional[str], file: Optional[
 
 
 @router.get("/mutations/variants")
-def uniprot_variants(accession: str = Query(..., max_length=20, description="Accessione UniProtKB"),
-                     type: Literal["template", "job", "upload"] = Query(..., description="Tipo della sorgente"),
+def uniprot_variants(accession: str = Query(..., max_length=20, description="UniProtKB accession"),
+                     type: Literal["template", "job", "upload"] = Query(..., description="Source type"),
                      id: Optional[str] = Query(None, max_length=200), job_id: Optional[str] = Query(None, max_length=64),
                      file: Optional[str] = Query(None, max_length=500), chain: Optional[str] = Query(None, max_length=4),
                      core: Core = Depends(get_core)) -> dict:
-    """Varianti naturali e di mutagenesi di UniProt (cache 7 giorni) mappate sulla numerazione della struttura."""
+    """Natural and mutagenesis variants from UniProt (7-day cache) mapped onto the numbering of the structure."""
     return _service(core).variants(accession, _source(type, id, job_id, file), chain)
 
 
 @router.get("/mutations/history")
-def mutation_history(type: Literal["template", "job", "upload"] = Query(..., description="Tipo della sorgente"),
+def mutation_history(type: Literal["template", "job", "upload"] = Query(..., description="Source type"),
                      id: Optional[str] = Query(None, max_length=200), job_id: Optional[str] = Query(None, max_length=64),
                      file: Optional[str] = Query(None, max_length=500), core: Core = Depends(get_core)) -> list[dict]:
-    """Job di mutagenesi e di scansione di alanina sulla stessa struttura, dal più recente."""
+    """Mutagenesis and alanine scan jobs on the same structure, most recent first."""
     return _service(core).history(_source(type, id, job_id, file))

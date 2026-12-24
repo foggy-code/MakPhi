@@ -108,7 +108,7 @@ def _expand_list(text: str) -> list[str]:
         if m:
             a, b = int(m.group(1)), int(m.group(2))
             if b < a or b - a >= MAX_OPERATIONS:
-                raise AppError(f"Intervallo di operatori non valido nell'assemblaggio: {token}.",
+                raise AppError(f"Invalid operator range in the assembly: {token}.",
                                code="invalid_assembly")
             out.extend(str(i) for i in range(a, b + 1))
         else:
@@ -121,21 +121,21 @@ def parse_oper_expression(expression: str) -> list[tuple[str, ...]]:
     applicano da destra a sinistra). "1,2" → [("1",), ("2",)]; "(1,2)(3)" → [("1", "3"), ("2", "3")]."""
     text = re.sub(r"\s", "", expression or "")
     if not text:
-        raise AppError("Assemblaggio senza operatori (oper_expression vuota).", code="invalid_assembly")
+        raise AppError("Assembly without operators (empty oper_expression).", code="invalid_assembly")
     if "(" in text or ")" in text:
         groups = re.findall(r"\(([^()]*)\)", text)
         if not groups or re.sub(r"\([^()]*\)", "", text):
-            raise AppError(f"Espressione degli operatori non riconosciuta: {expression}.", code="invalid_assembly")
+            raise AppError(f"Operator expression not recognized: {expression}.", code="invalid_assembly")
         lists = [_expand_list(g) for g in groups]
     else:
         lists = [_expand_list(text)]
     if any(not items for items in lists):
-        raise AppError(f"Espressione degli operatori non riconosciuta: {expression}.", code="invalid_assembly")
+        raise AppError(f"Operator expression not recognized: {expression}.", code="invalid_assembly")
     total = 1
     for items in lists:
         total *= len(items)
     if total > MAX_OPERATIONS:
-        raise AppError(f"L'espressione {expression} genera {total} operazioni (massimo {MAX_OPERATIONS}).",
+        raise AppError(f"The expression {expression} generates {total} operations (maximum {MAX_OPERATIONS}).",
                        code="assembly_too_large")
     return [tuple(combo) for combo in product(*lists)]
 
@@ -177,7 +177,7 @@ def from_mmcif_dict(data: dict) -> AssemblyInfo:
                                 for j in (1, 2, 3)] for i in (1, 2, 3)])
             vector = np.array([float(_column(data, f"_pdbx_struct_oper_list.vector[{i}]")[k]) for i in (1, 2, 3)])
         except (IndexError, ValueError) as exc:
-            raise AppError(f"Operatore {oid} dell'assemblaggio non leggibile nel mmCIF ({exc}).",
+            raise AppError(f"Operator {oid} of the assembly cannot be read in the mmCIF ({exc}).",
                            code="invalid_assembly") from exc
         types = _column(data, "_pdbx_struct_oper_list.type")
         names = _column(data, "_pdbx_struct_oper_list.name")
@@ -226,7 +226,7 @@ def from_mmcif_dict(data: dict) -> AssemblyInfo:
             continue
         info.residue_labels.setdefault((str(auth[k]), rid), str(label[k]))
     if not info.assemblies:
-        info.note = "Il file mmCIF non dichiara assemblaggi biologici (pdbx_struct_assembly)."
+        info.note = "The mmCIF file does not declare biological assemblies (pdbx_struct_assembly)."
     return info
 
 
@@ -247,7 +247,7 @@ def from_pdb_text(text: str) -> AssemblyInfo:
         for serial in serials:
             parts = rows.get(serial, {})
             if set(parts) != {1, 2, 3}:
-                raise AppError(f"BIOMT {serial} incompleto nel REMARK 350 (biomolecola {current.id}).",
+                raise AppError(f"Incomplete BIOMT {serial} in REMARK 350 (biomolecule {current.id}).",
                                code="invalid_assembly")
             key = f"{current.id}.{len(current.generators) + 1}.{serial}"
             matrix = np.array([parts[i][:3] for i in (1, 2, 3)])
@@ -292,7 +292,7 @@ def from_pdb_text(text: str) -> AssemblyInfo:
                 row, serial = int(parts[0][5]), parts[1]
                 values = [float(x) for x in parts[2:6]]
             except (IndexError, ValueError) as exc:
-                raise AppError(f"Riga BIOMT non leggibile nel REMARK 350: {body}", code="invalid_assembly") from exc
+                raise AppError(f"BIOMT line cannot be read in REMARK 350: {body}", code="invalid_assembly") from exc
             if serial not in rows:
                 rows[serial] = {}
                 serials.append(serial)
@@ -300,7 +300,7 @@ def from_pdb_text(text: str) -> AssemblyInfo:
     close_generator()
     info.assemblies = [a for a in info.assemblies if a.generators]
     if not info.assemblies:
-        info.note = "Il file PDB non dichiara assemblaggi biologici (REMARK 350 con BIOMT)."
+        info.note = "The PDB file does not declare biological assemblies (REMARK 350 with BIOMT)."
     return info
 
 
@@ -313,7 +313,7 @@ def read(path: Path) -> AssemblyInfo:
         try:
             data = MMCIF2Dict(str(path))
         except Exception as exc:  # file corrotto
-            raise AppError(f"Impossibile leggere il mmCIF {path.name}: {exc}", code="invalid_structure") from exc
+            raise AppError(f"Cannot read the mmCIF {path.name}: {exc}", code="invalid_structure") from exc
         return from_mmcif_dict(data)
     return from_pdb_text(read_text_head(path, 50_000_000))
 
@@ -325,7 +325,7 @@ def _operations(info: AssemblyInfo, generator: Generator) -> list[tuple[str, ...
     combos = parse_oper_expression(generator.expression)
     missing = sorted({o for combo in combos for o in combo if o not in info.operators})
     if missing:
-        raise AppError(f"Operatori {', '.join(missing)} dell'assemblaggio non definiti nel file "
+        raise AppError(f"Operators {', '.join(missing)} of the assembly are not defined in the file "
                        "(pdbx_struct_oper_list).", code="invalid_assembly")
     return combos
 
@@ -335,8 +335,8 @@ def find(info: AssemblyInfo, assembly_id: str) -> Assembly:
     for a in info.assemblies:
         if a.id == wanted:
             return a
-    available = ", ".join(a.id for a in info.assemblies) or "nessuno"
-    raise AppError(f"Assemblaggio {wanted} non presente nel file (disponibili: {available}).",
+    available = ", ".join(a.id for a in info.assemblies) or "none"
+    raise AppError(f"Assembly {wanted} not present in the file (available: {available}).",
                    code="assembly_not_found", status=404)
 
 
@@ -361,12 +361,12 @@ def plan(model, info: AssemblyInfo, assembly: Assembly) -> list[dict]:
                                "identity": all(info.operators[o].is_identity() for o in combo),
                                "protein": any(is_amino_residue(r) for r in residues)})
     if not copies:
-        raise AppError(f"L'assemblaggio {assembly.id} non corrisponde a nessuna catena del file.",
+        raise AppError(f"Assembly {assembly.id} does not match any chain in the file.",
                        code="invalid_assembly")
     if len(copies) > MAX_CHAINS:
-        raise AppError(f"L'assemblaggio {assembly.id} ha {len(copies)} catene: il formato PDB (e MODELLER) ne ammette "
-                       f"al massimo {MAX_CHAINS} con identificativi di un carattere. Usa un assemblaggio più piccolo o "
-                       "le sole catene dell'unità asimmetrica.", code="assembly_too_large")
+        raise AppError(f"Assembly {assembly.id} has {len(copies)} chains: the PDB format (and MODELLER) allows at most "
+                       f"{MAX_CHAINS} with one-character identifiers. Use a smaller assembly or only the chains of the "
+                       "asymmetric unit.", code="assembly_too_large")
     # la prima copia di ogni catena tiene il nome (se di un carattere); le altre i primi caratteri liberi
     keep: dict[int, str] = {}
     seen: set[str] = set()
@@ -414,8 +414,8 @@ def summary(model, info: AssemblyInfo, assembly: Assembly) -> dict:
     buildable = True
     if atoms > MAX_ATOMS:
         buildable = False
-        note = (f"{atoms} atomi: oltre il massimo del formato PDB ({MAX_ATOMS}), l'assemblaggio non si può importare "
-                "come template.")
+        note = (f"{atoms} atoms: beyond the maximum of the PDB format ({MAX_ATOMS}), the assembly cannot be imported "
+                "as a template.")
     identity = all(c["identity"] for c in copies)
     return {**base, "chains": [_chain_row(c) for c in copies],
             "chain_count": len(copies), "protein_chains": sum(1 for c in copies if c["protein"]),
@@ -443,8 +443,8 @@ def build(model, info: AssemblyInfo, assembly: Assembly):
     copies = plan(model, info, assembly)
     atoms = sum(len(_accepted_atoms(r)) for c in copies for r in c["residues"])
     if atoms > MAX_ATOMS:
-        raise AppError(f"L'assemblaggio {assembly.id} ha {atoms} atomi: il formato PDB ne numera al massimo "
-                       f"{MAX_ATOMS}.", code="assembly_too_large")
+        raise AppError(f"Assembly {assembly.id} has {atoms} atoms: the PDB format numbers at most {MAX_ATOMS} of "
+                       "them.", code="assembly_too_large")
     out = Structure("assembly")
     new_model = Model(0)
     out.add(new_model)
@@ -479,7 +479,7 @@ def pdb_text(model, info: AssemblyInfo, assembly: Assembly, *, source_id: str,
         lines.append(f"EXPDTA    {str(header['method']).upper()}"[:80])
     if header.get("resolution"):
         lines.append(f"REMARK   2 RESOLUTION.    {float(header['resolution']):.2f} ANGSTROMS."[:80])
-    state = assembly.oligomeric_details or f"{sum(1 for c in copies if c['protein'])} catene proteiche"
+    state = assembly.oligomeric_details or f"{sum(1 for c in copies if c['protein'])} protein chains"
     lines.append(f"REMARK 999 MAKPHI ASSEMBLY {assembly.id} OF {source_id} {state.upper()} "
                  f"CHAINS {len(copies)}"[:80])
     for c in copies:

@@ -18,7 +18,7 @@ from ..domain import textsearch
 from ..services import globalsearch
 from .deps import get_core
 
-router = APIRouter(tags=["Etichette e ricerca"])
+router = APIRouter(tags=["Tags and search"])
 
 EntityType = Literal["project", "job", "sequence", "template"]
 GroupType = Literal["project", "sequence", "document", "job", "template", "tag"]
@@ -26,12 +26,12 @@ GroupType = Literal["project", "sequence", "document", "job", "template", "tag"]
 
 class TagIn(BaseModel):
     tag: str = Field(..., min_length=1, max_length=200,
-                     description=f"Etichetta; normalizzata (al più {labels_domain.TAG_MAX_LENGTH} caratteri)")
+                     description=f"Tag; normalized (at most {labels_domain.TAG_MAX_LENGTH} characters)")
 
 
 @router.get("/api/tags")
 def list_tags(entity_type: Optional[EntityType] = None, core: Core = Depends(get_core)) -> list[dict]:
-    """Etichette in uso, con il numero di elementi in totale e per tipo (le più usate prima)."""
+    """Tags in use, with the number of items in total and by type (the most used first)."""
     return core.labels.tag_counts(entity_type)
 
 
@@ -42,13 +42,13 @@ def entity_labels(entity_type: EntityType, entity_id: str, core: Core = Depends(
 
 @router.post("/api/tags/{entity_type}/{entity_id}")
 def add_tag(entity_type: EntityType, entity_id: str, body: TagIn, core: Core = Depends(get_core)) -> dict:
-    """Aggiunge un'etichetta all'elemento (404 se non esiste; già presente: nessun cambiamento)."""
+    """Adds a tag to the item (404 if it does not exist; already present: no change)."""
     return core.labels.add_tag(entity_type, entity_id, body.tag)
 
 
 @router.delete("/api/tags/{entity_type}/{entity_id}/{tag}")
 def remove_tag(entity_type: EntityType, entity_id: str, tag: str, core: Core = Depends(get_core)) -> dict:
-    """Toglie un'etichetta (idempotente)."""
+    """Removes a tag (idempotent)."""
     return core.labels.remove_tag(entity_type, entity_id, tag)
 
 
@@ -69,12 +69,12 @@ def remove_favorite(entity_type: EntityType, entity_id: str, core: Core = Depend
 
 @router.get("/api/search")
 def global_search(q: str = Query("", max_length=textsearch.MAX_QUERY_LENGTH,
-                                 description="Testo: ogni parola è l'inizio di una parola dei campi"),
-                  tag: Optional[str] = Query(None, max_length=200, description="Solo elementi con questa etichetta"),
-                  type: Optional[list[GroupType]] = Query(None, description="Gruppi da cercare (ripetibile)"),
+                                 description="Text: each word is the beginning of a word of the fields"),
+                  tag: Optional[str] = Query(None, max_length=200, description="Only items with this tag"),
+                  type: Optional[list[GroupType]] = Query(None, description="Groups to search (repeatable)"),
                   limit: int = Query(globalsearch.DEFAULT_LIMIT, ge=1, le=globalsearch.MAX_LIMIT,
-                                     description="Risultati per gruppo"),
+                                     description="Results per group"),
                   core: Core = Depends(get_core)) -> dict:
-    """Ricerca in progetti, sequenze, documenti, job, template ed etichette, con risultati raggruppati e ordinati
-    per pertinenza. Senza testo: gli elementi con l'etichetta `tag`, oppure i preferiti."""
+    """Search in projects, sequences, documents, jobs, templates and tags, with results grouped and sorted
+    by relevance. Without text: the items with the tag `tag`, or the favorites."""
     return core.search.search(q, tag=tag or None, types=type, limit=limit)

@@ -58,7 +58,7 @@ def test_409_says_how_many_jobs_and_projects_use_the_template(client_with_ubq):
     r = _upload(client_with_ubq, "1UBQ.pdb", (DATA / "1UBQ.pdb").read_bytes())
     error = r.json()["error"]
     assert r.status_code == 409 and error["details"] == {"id": "1UBQ", "jobs": 2, "projects": 1}
-    assert "usato da 2 job in 1 progetto" in error["message"]
+    assert "used by 2 jobs in 1 project" in error["message"]
 
 
 @pytest.mark.parametrize("name, content", [("1UBQ.pdb", BROKEN_PDB), ("1UBQ.cif", BROKEN_CIF)])
@@ -79,7 +79,7 @@ def test_overwrite_replaces_atomically_and_rebuilds_metadata(client_with_ubq, tm
     variant = ubq_variant(tmp_path / "1UBQ.pdb", drop=range(70, 77))  # 69 residui
     r = _upload(client_with_ubq, "1UBQ.pdb", variant.read_bytes(), overwrite="true")
     assert r.status_code == 200, r.text
-    assert r.json()["replaced"] is True and r.json()["source"] == "caricamento utente"
+    assert r.json()["replaced"] is True and r.json()["source"] == "user upload"
     detail = client_with_ubq.get("/api/templates/1UBQ").json()
     assert detail["chains"][0]["residues"] == 69  # analisi rifatta dal nuovo file, non quella in cache
     assert [t["id"] for t in client_with_ubq.get("/api/templates").json()] == ["1UBQ"]
@@ -103,7 +103,8 @@ def test_overwrite_changing_extension_keeps_a_single_file(client_with_ubq, tmp_p
 def test_new_id_with_overwrite_is_a_normal_upload(client):
     r = _upload(client, "1UBQ.pdb", (DATA / "1UBQ.pdb").read_bytes(), overwrite="true")
     assert r.status_code == 200 and r.json()["replaced"] is False
-    assert _upload(client, "1UBQ.pdb", b"", overwrite="true").json()["error"]["message"] == "Il file caricato è vuoto."
+    assert _upload(client, "1UBQ.pdb", b"", overwrite="true").json()["error"]["message"] == ("The uploaded file is "
+                                                                                             "empty.")
     assert _upload(client, "1UBQ.pdb", b"x", overwrite="forse").status_code == 422
 
 
@@ -125,7 +126,7 @@ def test_rcsb_download_never_replaces_a_template(tmp_path, monkeypatch):
 
     monkeypatch.setattr(remote, "rcsb_download", download_while_user_uploads)
     out = library.fetch("9XYZ")
-    assert out["cached"] is True and out["source"] == "caricamento utente"
+    assert out["cached"] is True and out["source"] == "user upload"
     assert library.path("9XYZ").read_bytes() == (DATA / "ubq_zn.pdb").read_bytes()
 
     monkeypatch.setattr(remote, "rcsb_download", lambda pid, fmt: "non una struttura\n")
@@ -189,7 +190,7 @@ def test_concurrent_overwrites_with_different_formats_register_in_order(tmp_path
     assert results["pdb"]["format"] == "pdb" and results["cif"]["format"] == "cif"
     assert sorted(p.name for p in library.root.iterdir()) == ["1UBQ.analysis.json", "1UBQ.cif", "1UBQ.meta.json"]
     final = library.describe("1UBQ")
-    assert final["format"] == "cif" and final["source"] == "caricamento utente" and final["chains"] == ["A"]
+    assert final["format"] == "cif" and final["source"] == "user upload" and final["chains"] == ["A"]
 
 
 def test_upload_overwrite_waits_for_the_download_being_registered(tmp_path, monkeypatch):
@@ -214,4 +215,4 @@ def test_upload_overwrite_waits_for_the_download_being_registered(tmp_path, monk
     assert isinstance(results["rcsb"], dict) and results["rcsb"]["cached"] is False, results["rcsb"]
     assert isinstance(results["upload"], dict) and results["upload"]["replaced"] is True, results["upload"]
     final = library.describe("1UBQ")
-    assert final["format"] == "cif" and final["source"] == "caricamento utente" and final["chains"] == ["A"]
+    assert final["format"] == "cif" and final["source"] == "user upload" and final["chains"] == ["A"]

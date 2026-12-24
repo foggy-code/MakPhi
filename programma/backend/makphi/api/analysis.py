@@ -19,16 +19,16 @@ from ..services.analysis import KIND, MAX_MSA_TEXT, AnalysisService
 from .compute import StructureSource, _label, _project
 from .deps import get_core
 
-router = APIRouter(prefix="/api/analysis", tags=["Analisi strutturale"])
+router = APIRouter(prefix="/api/analysis", tags=["Structural analysis"])
 
 
 class MsaIn(BaseModel):
-    job_id: Optional[str] = Field(None, max_length=64, description="Job `align` completato (righe `aligned`)")
+    job_id: Optional[str] = Field(None, max_length=64, description="Completed `align` job (`aligned` rows)")
     text: Optional[str] = Field(None, max_length=MAX_MSA_TEXT,
-                                description="Allineamento o sequenze (FASTA, Clustal, Stockholm, …); sequenze di "
-                                            "lunghezza diversa si allineano prima con l'allineamento multiplo")
-    row: Optional[str] = Field(None, max_length=200, description="Riga della sequenza della struttura; vuota = "
-                                                                 "la più simile a ogni catena")
+                                description="Alignment or sequences (FASTA, Clustal, Stockholm, …); sequences of "
+                                            "different length are first aligned with the multiple alignment")
+    row: Optional[str] = Field(None, max_length=200, description="Row with the sequence of the structure; empty = the "
+                                                                 "most similar to each chain")
     tool: Literal["auto", "builtin", "clustalo", "mafft", "muscle"] = "auto"
     use_cache: bool = True
 
@@ -36,8 +36,8 @@ class MsaIn(BaseModel):
 class AnalysisIn(BaseModel):
     project_id: Optional[str] = None
     source: StructureSource
-    chains: list[str] = Field([], max_length=64, description="Catene per la conservazione; vuoto = tutte")
-    msa: Optional[MsaIn] = Field(None, description="Allineamento multiplo per la conservazione (facoltativo)")
+    chains: list[str] = Field([], max_length=64, description="Chains for the conservation; empty = all")
+    msa: Optional[MsaIn] = Field(None, description="Multiple alignment for the conservation (optional)")
 
 
 @router.post("")
@@ -45,16 +45,16 @@ def submit_analysis(body: AnalysisIn, core: Core = Depends(get_core)) -> dict:
     params = body.model_dump()
     AnalysisService(core.jobs, core.compute).validate(params)  # errori subito, prima della coda
     return core.jobs.submit(KIND, params, project_id=_project(core, body.project_id),
-                            title=f"Analisi strutturale · {_label(body.source)}")
+                            title=f"Structural analysis · {_label(body.source)}")
 
 
 @router.get("/latest")
-def latest_analysis(type: Literal["template", "job", "upload"] = Query(..., description="Tipo della sorgente"),
+def latest_analysis(type: Literal["template", "job", "upload"] = Query(..., description="Source type"),
                     id: Optional[str] = Query(None, max_length=200), job_id: Optional[str] = Query(None, max_length=64),
                     file: Optional[str] = Query(None, max_length=500), core: Core = Depends(get_core)) -> dict:
-    """Analisi strutturale completata più recente sulla struttura indicata (null se non ce n'è una): stessa sorgente
-    e, se il file esiste ancora, stesso contenuto. `active_job_id`: analisi della stessa sorgente in coda o in corso,
-    lanciata dopo quella completata (null se non c'è)."""
+    """Most recent completed structural analysis on the given structure (null if there is none): same source
+    and, if the file still exists, same content. `active_job_id`: analysis of the same source queued or running,
+    started after the completed one (null if there is none)."""
     source = {"type": type, "id": id, "job_id": job_id, "file": file}
     try:
         path, _name = core.compute.resolve_structure(source)

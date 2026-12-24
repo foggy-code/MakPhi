@@ -123,10 +123,10 @@ def test_resume_after_cancel_processes_only_unfinished_items(pipe):
     item_c = items(client, job_id)["c"]
     assert item_c["best_model"] == "items/0002_c/c.B99990001.pdb" and item_c["dope"] == -1000.0
     log = client.get(f"/api/jobs/{job_id}/log").json()["text"]
-    assert "Job annullato dall'utente" in log  # il log della prima esecuzione resta
-    assert "Ripresa del job: 3 sequenze da rielaborare (elementi non conclusi)" in log
-    assert "Ripresa: 3 sequenze da elaborare, 2 già elaborate" in log
-    assert log.count("Job pipeline avviato") == 2
+    assert "Job cancelled by the user" in log  # il log della prima esecuzione resta
+    assert "Job resumed: 3 sequences to be reprocessed (unfinished items)" in log
+    assert "Resuming: 3 sequences to process, 2 already processed" in log
+    assert log.count("Job pipeline started") == 2
 
 
 def test_resume_after_server_restart(pipe):
@@ -144,9 +144,9 @@ def test_resume_after_server_restart(pipe):
     stale.write_text("ATOM\n")
     assert core.jobs.recover() == 1
     job = client.get(f"/api/jobs/{job_id}").json()
-    assert job["status"] == "failed" and "riavvio" in job["error"]
+    assert job["status"] == "failed" and "server restart" in job["error"]
     assert statuses(client, job_id) == {"a": "completed", "b": "completed", "c": "failed", "d": "failed"}
-    assert items(client, job_id)["d"]["stage"] == "Interrotto"  # anche un elemento che era in attesa
+    assert items(client, job_id)["d"]["stage"] == "Interrupted"  # anche un elemento che era in attesa
     assert job["resumable"] is True and job["resumable_items"] == {"total": 4, "incomplete": 2, "failed": 2}
 
     fake.calls.clear()
@@ -185,11 +185,11 @@ def test_resume_failed_scope_leaves_cancelled_items_alone(pipe):
         assert after[name] == before[name]
     assert partial.exists()
     # restano elementi annullati: la pipeline non si dichiara completata e resta riprendibile
-    assert done["status"] == "cancelled" and "Restano 3 sequenze" in done["error"]
+    assert done["status"] == "cancelled" and "3 sequences still to be processed" in done["error"]
     assert done["progress"] == pytest.approx(0.4)
     assert done["resumable"] is True and done["resumable_items"] == {"total": 5, "incomplete": 3, "failed": 0}
     r = client.post(f"/api/jobs/{job_id}/resume", json={"scope": "failed"})
-    assert r.status_code == 409 and "fallito" in r.json()["error"]["message"]
+    assert r.status_code == 409 and "No failed items" in r.json()["error"]["message"]
 
     assert client.post(f"/api/jobs/{job_id}/resume").status_code == 200
     final = wait_job(client, job_id)
@@ -204,13 +204,13 @@ def test_resume_refused_without_items_or_when_completed(pipe):
     done = wait_job(client, job_id)
     assert done["status"] == "completed" and done["resumable"] is False
     r = client.post(f"/api/jobs/{job_id}/resume")
-    assert r.status_code == 409 and "già completato" in r.json()["error"]["message"]
+    assert r.status_code == 409 and "already completed" in r.json()["error"]["message"]
     # fallita dopo aver concluso tutti gli elementi: non c'è nulla da riprendere
     core.db.execute("UPDATE jobs SET status='failed', error='guasto finale' WHERE id=?", (job_id,))
     detail = client.get(f"/api/jobs/{job_id}").json()
     assert detail["resumable"] is False and detail["resumable_items"]["incomplete"] == 0
     r = client.post(f"/api/jobs/{job_id}/resume")
-    assert r.status_code == 409 and "Nessun elemento da riprendere" in r.json()["error"]["message"]
+    assert r.status_code == 409 and "No items to resume" in r.json()["error"]["message"]
     assert client.get(f"/api/jobs/{job_id}").json()["status"] == "failed"  # stato invariato
     assert client.post(f"/api/jobs/{job_id}/resume", json={"scope": "tutti"}).status_code == 422
     assert client.post("/api/jobs/0123456789abcdef/resume").status_code == 404
@@ -223,7 +223,7 @@ def test_resume_refused_while_active(pipe):
     job_id = submit(names=["a", "b"])
     until(lambda: "a" in fake.calls)
     r = client.post(f"/api/jobs/{job_id}/resume")
-    assert r.status_code == 409 and "in esecuzione" in r.json()["error"]["message"]
+    assert r.status_code == 409 and "queued or running" in r.json()["error"]["message"]
     assert client.get(f"/api/jobs/{job_id}").json()["resumable"] is False
     client.post(f"/api/jobs/{job_id}/cancel")
     assert wait_job(client, job_id)["status"] == "cancelled"
@@ -257,7 +257,7 @@ def test_concurrent_resumes_start_a_single_execution(pipe):
     assert wait_job(client, job_id)["status"] == "completed"
     assert fake.calls == ["c", "d"]  # ogni elemento una sola volta
     log = client.get(f"/api/jobs/{job_id}/log").json()["text"]
-    assert log.count("Ripresa del job") == 1 and log.count("Job pipeline avviato") == 2
+    assert log.count("Job resumed") == 1 and log.count("Job pipeline started") == 2
 
 
 def test_resume_not_supported_for_other_job_kinds(pipe):
@@ -268,7 +268,7 @@ def test_resume_not_supported_for_other_job_kinds(pipe):
     assert job["status"] == "failed" and job["resumable"] is False and job["resumable_items"] is None
     r = client.post(f"/api/jobs/{job_id}/resume")
     assert r.status_code == 400 and r.json()["error"]["code"] == "resume_unsupported"
-    assert "solo le pipeline" in r.json()["error"]["message"]
+    assert "only pipelines" in r.json()["error"]["message"]
 
 
 def test_resumed_pipeline_can_be_cancelled_again(pipe):
@@ -280,7 +280,7 @@ def test_resumed_pipeline_can_be_cancelled_again(pipe):
     job = cancel_at(client, fake, job_id, "c", attempt=2)  # "c" si ferma di nuovo
     assert statuses(client, job_id) == {"a": "completed", "b": "completed", "c": "cancelled", "d": "cancelled",
                                         "e": "cancelled"}
-    assert job["resumable"] is True and job["error"] == "Annullato dall'utente."
+    assert job["resumable"] is True and job["error"] == "Cancelled by the user."
     fake.let_go()
     assert client.post(f"/api/jobs/{job_id}/resume").status_code == 200
     assert wait_job(client, job_id)["status"] == "completed"
@@ -305,10 +305,10 @@ def test_resume_progress_starts_from_processed_items(pipe):
 
     until(lambda: "b" in fake.calls)  # a e c già elaborati: si parte da 2 su 5
     assert stage()["status"] == "running"
-    assert stage()["stage"] == "2 di 5 sequenze elaborate" and stage()["progress"] == pytest.approx(0.4)
+    assert stage()["stage"] == "2 of 5 sequences processed" and stage()["progress"] == pytest.approx(0.4)
     fake.let_go("b")
     until(lambda: "d" in fake.calls)  # b concluso, d di nuovo fermo
-    assert stage()["stage"] == "3 di 5 sequenze elaborate" and stage()["progress"] == pytest.approx(0.6)
+    assert stage()["stage"] == "3 of 5 sequences processed" and stage()["progress"] == pytest.approx(0.6)
     fake.let_go("d")
     done = wait_job(client, job_id)
     assert done["status"] == "completed" and done["progress"] == 1
@@ -364,7 +364,7 @@ def test_completed_pipeline_with_failed_items_can_be_retried(pipe):
     assert r.json()["status"] in ("queued", "running") and r.json()["error"] is None
     until(lambda: "b" in fake.calls)
     running = client.get(f"/api/jobs/{job_id}").json()
-    assert running["status"] == "running" and running["stage"] == "2 di 3 sequenze elaborate"
+    assert running["status"] == "running" and running["stage"] == "2 of 3 sequences processed"
     assert running["result"] is None and running["resumable"] is False
     fake.let_go()
     again = wait_job(client, job_id)
@@ -372,12 +372,12 @@ def test_completed_pipeline_with_failed_items_can_be_retried(pipe):
     assert again["result"]["counts"] == {"completed": 3} and again["progress"] == 1
     assert again["resumable"] is False and again["resumable_items"] == {"total": 3, "incomplete": 0, "failed": 0}
     assert kept.stat().st_mtime_ns == kept_stamp
-    assert "Ripresa del job: 1 sequenza da rielaborare (solo i falliti)" in client.get(
+    assert "Job resumed: 1 sequence to be reprocessed (failed only)" in client.get(
         f"/api/jobs/{job_id}/log").json()["text"]
     # completata senza più falliti: nulla da riprendere, come prima
     for scope in ("incomplete", "failed"):
         r = client.post(f"/api/jobs/{job_id}/resume", json={"scope": scope})
-        assert r.status_code == 409 and "già completato" in r.json()["error"]["message"]
+        assert r.status_code == 409 and "already completed" in r.json()["error"]["message"]
     assert fake.calls == ["b"]
 
 
@@ -397,7 +397,7 @@ def test_item_is_completed_only_after_its_files_are_saved(pipe, monkeypatch):
     done = wait_job(client, job_id)
     assert statuses(client, job_id) == {"a": "completed", "b": "failed", "c": "completed"}
     b = items(client, job_id)["b"]
-    assert "Salvataggio dei file dell'elemento non riuscito" in b["error"] and "No space left" in b["error"]
+    assert "Saving the item files failed" in b["error"] and "No space left" in b["error"]
     assert b["best_model"] is None and b["dope"] is None
     assert done["status"] == "completed" and done["resumable_items"] == {"total": 3, "incomplete": 1, "failed": 1}
     csv_text = client.get(f"/api/pipeline/{job_id}/export.csv").text
@@ -434,8 +434,8 @@ def test_resume_redoes_completed_items_whose_model_was_never_saved(pipe):
     assert done["result"]["counts"] == {"completed": 3}
     assert lost.is_file() and kept.stat().st_mtime_ns == kept_stamp
     log = client.get(f"/api/jobs/{job_id}/log").json()["text"]
-    assert ("Ripresa del job: 2 sequenze da rielaborare (solo i falliti; 1 completata ma senza il file del "
-            "modello)") in log
+    assert ("Job resumed: 2 sequences to be reprocessed (failed only; 1 completed but without the model "
+            "file)") in log
     # anche senza elementi falliti: il modello mancante basta per riprendere
     kept.unlink()
     fake.calls.clear()
@@ -455,6 +455,6 @@ def test_pipeline_records_the_modeller_mode_and_old_resumed_pipelines_stay_seria
     assert pipeline_service.options_for_run(old, resumed=False) == (old, None)
     # creata prima della modalità parallela e ripresa: si resta in serie, e il log lo dice
     params, note = pipeline_service.options_for_run(old, resumed=True)
-    assert params["options"] == {"num_models": 2, "parallel": False} and "in serie" in note
+    assert params["options"] == {"num_models": 2, "parallel": False} and "serially" in note
     recorded = {"options": {"num_models": 2, "parallel": True}}
     assert pipeline_service.options_for_run(recorded, resumed=True) == (recorded, None)

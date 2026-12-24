@@ -44,17 +44,17 @@ CHARGED = set("DEKR")
 APOLAR_ELEMENTS = {"C", "S"}
 
 PLAUSIBILITY = {
-    "bassa": f"area sotto {AREA_LOW:.0f} Å²: nell'intervallo dei contatti di impaccamento cristallino "
-             f"(area sepolta B < {2 * AREA_LOW:.0f} Å², Janin et al. 2008)",
-    "incerta": f"area fra {AREA_LOW:.0f} e {AREA_HIGH:.0f} Å²: la sola area non distingue un contatto cristallino da "
-               "un'interfaccia biologica piccola",
-    "compatibile": f"area di almeno {AREA_HIGH:.0f} Å²: come le interfacce proteina-proteina standard (B 1200–2000 Å², "
-                   "Lo Conte, Chothia & Janin 1999)",
+    "low": f"area below {AREA_LOW:.0f} Å²: in the range of crystal packing contacts (buried area B < "
+             f"{2 * AREA_LOW:.0f} Å², Janin et al. 2008)",
+    "uncertain": f"area between {AREA_LOW:.0f} and {AREA_HIGH:.0f} Å²: the area alone does not distinguish a crystal "
+               "contact from a small biological interface",
+    "compatible": f"area of at least {AREA_HIGH:.0f} Å²: like standard protein-protein interfaces (B 1200–2000 Å², Lo "
+                   "Conte, Chothia & Janin 1999)",
 }
-LIMITS = ("Indicatore basato sulla sola area: le interfacce biologiche piccole e i contatti cristallini grandi si "
-          "sovrappongono; non valuta conservazione né complementarità chimica (per questo PISA o EPPIC). In un modello "
-          "per omologia l'interfaccia è quella del template; un'unità asimmetrica o una struttura sintetica può non "
-          "essere l'assemblaggio biologico.")
+LIMITS = ("Indicator based on the area alone: small biological interfaces and large crystal contacts overlap; it does "
+          "not assess conservation or chemical complementarity (use PISA or EPPIC for this). In a homology model the "
+          "interface is that of the template; an asymmetric unit or a synthetic structure may not be the biological "
+          "assembly.")
 
 
 def _element(atom) -> str:
@@ -107,14 +107,14 @@ def _pair_model(chains: list):
 def _composition(residues: list[dict]) -> dict:
     letters = [r["aa"] for r in residues]
     n = len(letters) or 1
-    counts = {"apolari": sum(1 for a in letters if a in APOLAR), "polari": sum(1 for a in letters if a in POLAR),
-              "carichi": sum(1 for a in letters if a in CHARGED)}
-    counts["altri"] = len(letters) - sum(counts.values())
+    counts = {"apolar": sum(1 for a in letters if a in APOLAR), "polar": sum(1 for a in letters if a in POLAR),
+              "charged": sum(1 for a in letters if a in CHARGED)}
+    counts["other"] = len(letters) - sum(counts.values())
     return {"counts": counts, "percent": {k: round(100.0 * v / n, 1) for k, v in counts.items()}}
 
 
 def plausibility(area: float) -> dict:
-    level = "bassa" if area < AREA_LOW else "incerta" if area < AREA_HIGH else "compatibile"
+    level = "low" if area < AREA_LOW else "uncertain" if area < AREA_HIGH else "compatible"
     return {"level": level, "text": PLAUSIBILITY[level], "limits": LIMITS,
             "thresholds": {"low": AREA_LOW, "high": AREA_HIGH}}
 
@@ -146,10 +146,10 @@ def analyze(model, interactions: Optional[dict] = None, check: Optional[Callable
     protein = protein_copy(model)
     chains = [c for c in protein]
     base = {"version": VERSION,
-            "method": f"Shrake-Rupley (Biopython), sonda {PROBE:.1f} Å, {N_POINTS} punti".replace(".", ","),
+            "method": f"Shrake-Rupley (Biopython), probe {PROBE:.1f} Å, {N_POINTS} points",
             "chains": [c.id for c in chains], "min_delta": INTERFACE_MIN_DELTA, "pairs": [], "residues": []}
     if len(chains) < 2:
-        return {**base, "note": "Una sola catena proteica: nessuna interfaccia."}
+        return {**base, "note": "Only one protein chain: no interface."}
     info = {(c.id, r.id): r for c in chains for r in c}
     complex_sasa = _sasa(protein)
     tick()
