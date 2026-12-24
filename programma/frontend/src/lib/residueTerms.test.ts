@@ -14,12 +14,12 @@ describe("termini della struttura secondaria e di Ramachandran", () => {
   } as unknown as QualityReport;
 
   it("legenda e suggerimenti della colorazione per struttura secondaria", () => {
-    expect(SS_SCALE.categories.find((c) => c.key === "E")?.label).toBe("Filamento β");
+    expect(SS_SCALE.categories.find((c) => c.key === "E")?.label).toBe("β-strand");
     const ss = residueColoring(report, "ss")!;
-    expect(describeResidue(ss, { chain: "A", resnum: "1" })).toBe("filamento β");
-    expect(describeResidue(ss, { chain: "A", resnum: "2" })).toBe("elica");
+    expect(describeResidue(ss, { chain: "A", resnum: "1" })).toBe("β-strand");
+    expect(describeResidue(ss, { chain: "A", resnum: "2" })).toBe("helix");
     const rama = residueColoring(report, "rama")!;
-    expect(describeResidue(rama, { chain: "A", resnum: "2" })).toBe("consentita");
+    expect(describeResidue(rama, { chain: "A", resnum: "2" })).toBe("allowed");
   });
 
   it("dettaglio di un sito mutato: regioni con le stesse parole", () => {
@@ -29,13 +29,13 @@ describe("termini della struttura secondaria e di Ramachandran", () => {
       interactions: { wild_type: 0, mutant: 0, gained: [], lost: [] }, clashes: { wild_type: 0, mutant: 0, worst: null }, interface: null,
     } as unknown as MutationSite;
     const d = Object.fromEntries(siteDetail(site).map((x) => [x.label, x.value]));
-    expect(d["Ramachandran (φ, ψ)"]).toBe("-120°, 130° · consentita → outlier");
+    expect(d["Ramachandran (φ, ψ)"]).toBe("-120°, 130° · allowed → outlier");
   });
 
   it("descrittori mancanti o non numerici della tasca: un solo trattino, senza unità", () => {
     const pocket = { id: 1, rank: 1, volume: Number.NaN, sasa_total: null, center: null, atoms: 3, residues: [], other: {} } as unknown as Pocket;
     const d = Object.fromEntries(pocketDetail(pocket).map((x) => [x.label, x.value]));
     expect(d["Volume"]).toBe("—");
-    expect(d["SASA totale"]).toBe("—");
+    expect(d["Total SASA"]).toBe("—");
   });
 });

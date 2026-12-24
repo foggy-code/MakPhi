@@ -29,7 +29,7 @@ describe("grafico a barre", () => {
     );
     expect(html).toContain('class="chart-frame-title">Descrittori delle tasche<');
     expect(html).toContain("probabilmente druggabile");
-    expect(html).toContain('aria-label="Druggability (0–1): 3 elementi"');
+    expect(html).toContain('aria-label="Druggability (0–1): 3 items"');
     expect(html).toContain("chart selectable");
     expect(html).not.toContain("zoomable");
     expect(html).toContain('fill="#E69F00"');
@@ -38,14 +38,14 @@ describe("grafico a barre", () => {
     expect(html).toContain('stroke="var(--text)"'); // barra selezionata
     expect(html).toContain("PNG");
     expect(html).toContain("CSV");
-    expect(html).toContain("Espandi");
+    expect(html).toContain("Expand");
   });
 
   it("oltre 60 barre l'asse si ingrandisce, con la barra dello zoom", () => {
     const many = { ...series, items: Array.from({ length: 80 }, (_, i) => ({ key: String(i), label: `R${i + 1}`, tick: String(i + 1), value: i / 80, color: "var(--accent)" })) };
-    const html = render(<ValueBars title="Profilo" filename="p" series={many} noun="residui" data={{ columns: [], rows: [] }} />);
+    const html = render(<ValueBars title="Profilo" filename="p" series={many} noun="residues" data={{ columns: [], rows: [] }} />);
     expect(html).toContain("chart zoomable");
-    expect(html).toContain("1–80 di 80 residui");
+    expect(html).toContain("1–80 of 80 residues");
   });
 
   it("senza barre niente grafico", () => {
@@ -63,31 +63,31 @@ describe("stato di un job", () => {
     const html = render(<JobPanel summary={base} log={"riga 1\nriga 2\nriga 3\n"} onCancel={() => undefined} />);
     expect(html).toContain("fpocket");
     expect(html).toContain("45%");
-    expect(html).toContain("In corso da");
-    expect(html).toContain("Tasche (fpocket)"); // tipo del job accanto al titolo
-    expect(html).toContain("Annulla");
+    expect(html).toContain("Running for");
+    expect(html).toContain("Pockets (fpocket)"); // tipo del job accanto al titolo
+    expect(html).toContain("Cancel");
     expect(html).toContain('aria-expanded="false"');
-    expect(html).toContain("3 righe");
-    expect(html).toContain("Scarica");
-    expect(html).toContain("Espandi");
-    expect(html).toMatch(/<button[^>]*aria-haspopup="dialog"[^>]*>(?:(?!<\/button>).)*Espandi<\/button>/);
-    expect(html).not.toContain("riga 2"); // log chiuso
+    expect(html).toContain("3 lines");
+    expect(html).toContain("Download");
+    expect(html).toContain("Expand");
+    expect(html).toMatch(/<button[^>]*aria-haspopup="dialog"[^>]*>(?:(?!<\/button>).)*Expand<\/button>/);
+    expect(html).not.toContain("line 2"); // log chiuso
     expect(render(<JobPanel summary={base} log="riga 1" defaultLogOpen />)).toContain("riga 1");
   });
 
   it("link alla pagina del job: navigazione interna, non un link esterno né «Dettagli»", () => {
     const html = render(<JobPanel summary={base} />);
-    expect(html).toMatch(/<a[^>]*href="\/jobs\?id=j1"[^>]*>(?:(?!<\/a>).)*Pagina del job<\/a>/);
-    expect(html).not.toContain("> Dettagli<");
+    expect(html).toMatch(/<a[^>]*href="\/jobs\?id=j1"[^>]*>(?:(?!<\/a>).)*Job page<\/a>/);
+    expect(html).not.toContain("> Details<");
   });
 
   it("fallito: errore in evidenza; senza log niente sezione del log", () => {
     const html = render(<JobPanel summary={{ ...base, status: "failed", error: "fpocket: file vuoto", finished_at: "2026-01-01T10:01:00Z" }} compact />);
-    expect(html).toContain("Il calcolo non è riuscito");
+    expect(html).toContain("The computation failed");
     expect(html).toContain("fpocket: file vuoto");
-    expect(html).toContain("Durata");
+    expect(html).toContain("Duration");
     expect(html).not.toContain("job-log");
-    expect(html).not.toContain("Annulla");
+    expect(html).not.toContain("Cancel");
   });
 });
 
@@ -105,11 +105,11 @@ describe("tasche", () => {
 
   it("grafico dei descrittori e tabella con righe espandibili, chiuse all'inizio", () => {
     const html = render(<PocketsView result={result} jobId="p1" url={null} />);
-    expect(html).toContain("Descrittori delle tasche");
-    expect(html).toContain("Tasca 2");
-    expect(html).toContain('aria-label="Mostra descrittori della tasca 2"');
+    expect(html).toContain("Pocket descriptors");
+    expect(html).toContain("Pocket 2");
+    expect(html).toContain('aria-label="Show descriptors of pocket 2"');
     expect(html).not.toContain("row-detail");
-    expect(html).toContain("Apri tutte");
+    expect(html).toContain("Expand all");
     expect(html).toContain("<details");
   });
 
@@ -135,9 +135,9 @@ describe("interfacce fra catene", () => {
       version: 1, method: "Shrake-Rupley", chains: ["A", "B"], min_delta: 1, interface_residues: 2, residues: [],
       pairs: [{
         chains: ["A", "B"], area: 122.9, buried: 245.8, apolar_fraction: 0.3, residues: { A: [res("A", "60")], B: [res("B", "60")] }, counts: { A: 1, B: 1 },
-        composition: { counts: { apolari: 0, polari: 2, carichi: 0, altri: 0 }, percent: { apolari: 0, polari: 100, carichi: 0, altri: 0 } },
+        composition: { counts: { apolar: 0, polar: 2, charged: 0, other: 0 }, percent: { apolar: 0, polar: 100, charged: 0, other: 0 } },
         interactions: { hbonds: 1, salt_bridges: 0, disulfides: 0, pi_stacking: 0, cation_pi: 0 },
-        plausibility: { level: "bassa", text: "area sotto 400 Å²", limits: "solo l'area", thresholds: { low: 400, high: 600 } },
+        plausibility: { level: "low", text: "area sotto 400 Å²", limits: "solo l'area", thresholds: { low: 400, high: 600 } },
       }],
     },
     conservation: null, warnings: [],
@@ -145,9 +145,9 @@ describe("interfacce fra catene", () => {
 
   it("il grafico ΔSASA di ogni coppia si monta solo all'apertura della sezione; righe delle interazioni da tastiera", () => {
     const html = render(<AnalysisView result={analysis} url={null} />);
-    expect(html).toContain("Superficie sepolta per residuo (ΔSASA)");
-    expect(html).toContain("2 residui");
+    expect(html).toContain("Buried surface per residue (ΔSASA)");
+    expect(html).toContain("2 residues");
     expect(html).not.toContain("ΔSASA dei residui d&#x27;interfaccia");
-    expect(html).toMatch(/<tr(?=[^>]* tabindex="0")(?=[^>]* aria-selected="false")[^>]*title="Evidenzia i due residui nel 3D/);
+    expect(html).toMatch(/<tr(?=[^>]* tabindex="0")(?=[^>]* aria-selected="false")[^>]*title="Highlight the two residues in 3D/);
   });
 });

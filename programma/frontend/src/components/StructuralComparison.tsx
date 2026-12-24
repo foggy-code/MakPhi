@@ -23,6 +23,7 @@ import { MetricNotes } from "./MetricNotes";
 import { Viewer3D } from "./Viewer3D";
 import { Alert, Badge, BarCell, Card, DetailGrid, DetailPanel, Disclosure, rowActivate, Segmented, Stat } from "./ui";
 import "../styles/compare.css";
+import { STRUCTURAL_COMPARISON as T } from "../text/components/structuralComparison";
 
 /** Soglie del GDT-TS e del GDT-HA (Å). */
 const GDT_TS = [1, 2, 4, 8];
@@ -32,96 +33,96 @@ const cutoffText = (c: number) => fmtNum(c, c < 1 ? 1 : 0);
 
 /** Metriche globali del confronto (A = riferimento): ogni valore con la spiegazione, le soglie e i valori grezzi. */
 function Metrics({ result }: { result: AlignResult }) {
-  const [la, lb] = result.lengths ?? [];
+  const [lengthA, lengthB] = result.lengths ?? [];
   const pairs = result.pairs ?? [];
   const gdt = result.gdt ?? [];
   const aligned = pairs.length || result.aligned_length;
   const identity = result.stats?.identity ?? pairIdentity(pairs);
   const closeShare = percentOf(result.close_pairs, result.aligned_length);
   const gdtValues = (cutoffs: number[]) => gdt.filter((g) => cutoffs.includes(g.cutoff))
-    .map((g) => ({ label: `P${cutoffText(g.cutoff)} (entro ${cutoffText(g.cutoff)} Å)`, value: `${fmtNum(g.percent, 1)}% · ${g.count} Cα` }));
+    .map((g) => ({ label: T.pWithin(cutoffText(g.cutoff)), value: `${fmtNum(g.percent, 1)}% · ${g.count} Cα` }));
   const [idA, idB] = result.ids;
   return (
-    <Card title="Metriche del confronto" icon="activity" sub={`A = ${idA} (riferimento) · B = ${idB}`}
+    <Card title={T.comparisonMetrics} icon="activity" sub={T.aReferenceB(idA, idB)}
       right={result.tm_score != null && <Badge tone={tmTone(result.tm_score)}>{tmVerdict(result.tm_score)}</Badge>}>
       <div className="stack-sm">
         <div className="grid grid-4">
-          <Stat label="TM-score (su A)" value={fmtNum(result.tm_score, 3)} tone={tmTone(result.tm_score)} verdict={tmReading(result.tm_score)}
-            note={la ? `normalizzato sui ${la} residui di A` : "normalizzato sulla lunghezza di A"}
+          <Stat label={T.tmScoreOnA} value={fmtNum(result.tm_score, 3)} tone={tmTone(result.tm_score)} verdict={tmReading(result.tm_score)}
+            note={lengthA ? T.normalizedOnTheResiduesOf(lengthA) : T.normalizedOnTheLengthOf}
             detail={<MetricNotes metric="tm" values={[
-              { label: "Valore", value: fmtNum(result.tm_score, 4) },
-              { label: "Lettura", value: tmVerdict(result.tm_score) },
+              { label: T.value, value: fmtNum(result.tm_score, 4) },
+              { label: T.reading, value: tmVerdict(result.tm_score) },
             ]} />} />
-          <Stat label="TM-score (su B)" value={fmtNum(result.tm_score_b, 3)} tone={tmTone(result.tm_score_b)} verdict={tmReading(result.tm_score_b)}
-            note={lb ? `normalizzato sui ${lb} residui di B` : "normalizzato sulla lunghezza di B"}
+          <Stat label={T.tmScoreOnB} value={fmtNum(result.tm_score_b, 3)} tone={tmTone(result.tm_score_b)} verdict={tmReading(result.tm_score_b)}
+            note={lengthB ? T.normalizedOnTheResiduesOfB(lengthB) : T.normalizedOnTheLengthOfB}
             detail={(
               <>
-                <p>Lo stesso TM-score diviso per la lunghezza di B: è il più alto dei due quando B è più corta (un dominio o un frammento di A). Soglie come su A: oltre 0,5 stesso ripiegamento.</p>
-                <DetailGrid items={[{ label: "Valore", value: fmtNum(result.tm_score_b, 4) }, { label: "Residui di B", value: lb ?? "—" }]} />
+                <p>{T.theSameTmScoreDivided}</p>
+                <DetailGrid items={[{ label: T.value, value: fmtNum(result.tm_score_b, 4) }, { label: T.residuesOfB, value: lengthB ?? "—" }]} />
               </>
             )} />
           <Stat label="RMSD" value={<>{fmtNum(result.rmsd, 2)}<small> Å</small></>} tone={rmsdTone(result.rmsd)}
-            note={`${result.aligned_length ?? "—"} Cα allineati, dopo la loro sovrapposizione`}
+            note={T.alignedCAfterTheirSuperposition(result.aligned_length ?? "—")}
             detail={<MetricNotes metric="rmsd" values={[
-              { label: "Valore", value: fmtUnit(result.rmsd, 3, "Å") },
-              { label: "Cα allineati", value: result.aligned_length ?? "—" },
+              { label: T.value, value: fmtUnit(result.rmsd, 3, "Å") },
+              { label: T.alignedC, value: result.aligned_length ?? "—" },
             ]} />} />
-          <Stat label="RMSD entro 5 Å" value={result.rmsd_close != null ? <>{fmtNum(result.rmsd_close, 2)}<small> Å</small></> : "—"}
-            note={`${result.close_pairs ?? "—"} coppie a meno di 5 Å`}
+          <Stat label={T.rmsdWithin5} value={result.rmsd_close != null ? <>{fmtNum(result.rmsd_close, 2)}<small> Å</small></> : "—"}
+            note={T.pairsCloserThan5(result.close_pairs ?? "—")}
             detail={(
               <>
-                <p>RMSD delle sole coppie a meno di {DISTANCE_MAX} Å dopo la sovrapposizione del TM-score: misura il nucleo comune senza i tratti che divergono. Molto più basso dell'RMSD globale = poche regioni lontane.</p>
+                <p>{T.rmsdOfOnlyThePairs(DISTANCE_MAX)}</p>
                 <DetailGrid items={[
-                  { label: "Valore", value: fmtUnit(result.rmsd_close, 3, "Å") },
-                  { label: "Coppie vicine", value: `${result.close_pairs ?? "—"}${closeShare !== null ? ` (${fmtNum(closeShare, 0)}% delle allineate)` : ""}` },
+                  { label: T.value, value: fmtUnit(result.rmsd_close, 3, "Å") },
+                  { label: T.closePairs, value: `${result.close_pairs ?? "—"}${closeShare !== null ? T.percentOfTheAlignedOnes(fmtNum(closeShare, 0)) : ""}` },
                 ]} />
               </>
             )} />
         </div>
         {result.gdt_ts != null && (
           <div className="grid grid-4">
-            <Stat label="GDT-TS" value={fmtNum(result.gdt_ts, 1)} note="media di P1, P2, P4, P8 (% dei Cα di A)" tone={gdtTone(result.gdt_ts)}
+            <Stat label="GDT-TS" value={fmtNum(result.gdt_ts, 1)} note={T.averageOfP1P2P4} tone={gdtTone(result.gdt_ts)}
               detail={<MetricNotes metric="gdt" values={gdtValues(GDT_TS)} />} />
-            <Stat label="GDT-HA" value={fmtNum(result.gdt_ha, 1)} note="media di P0,5, P1, P2, P4"
+            <Stat label="GDT-HA" value={fmtNum(result.gdt_ha, 1)} note={T.averageOfP05P1}
               detail={(
                 <>
-                  <p>Come il GDT-TS con soglie dimezzate (0,5, 1, 2, 4 Å): misura l'accuratezza fine ed è sempre più basso del GDT-TS.</p>
+                  <p>{T.likeTheGdtTsWith}</p>
                   <DetailGrid items={gdtValues(GDT_HA)} />
                 </>
               )} />
-            <Stat label="lDDT" value={fmtNum(result.lddt ?? null, 3)} note="Cα, raggio 15 Å su A, senza sovrapposizione" tone={lddtTone(result.lddt)}
+            <Stat label="lDDT" value={fmtNum(result.lddt ?? null, 3)} note={T.c15RadiusOnA} tone={lddtTone(result.lddt)}
               detail={<MetricNotes metric="lddt" values={[
-                { label: "Valore", value: fmtNum(result.lddt ?? null, 4) },
-                { label: "Distanze valutate", value: fmtInt(result.lddt_distances) },
+                { label: T.value, value: fmtNum(result.lddt ?? null, 4) },
+                { label: T.distancesEvaluated, value: fmtInt(result.lddt_distances) },
               ]} />} />
-            <Stat label="Lunghezza allineata" value={aligned ?? "—"}
-              note={la ? `A ${la} · B ${lb} residui${result.stats ? ` · identità ${fmtNum(result.stats.identity)}%` : ""}` : undefined}
+            <Stat label={T.alignedLength} value={aligned ?? "—"}
+              note={lengthA ? T.aBResidues(lengthA, lengthB, result.stats ? T.identityPercent(fmtNum(result.stats.identity)) : "") : undefined}
               detail={(
                 <>
-                  <p>Coppie di residui che l'allineamento strutturale mette in corrispondenza; la copertura dice quanta parte di ciascuna struttura entra nel confronto.</p>
+                  <p>{T.pairsOfResiduesThatThe}</p>
                   <DetailGrid items={[
-                    { label: "Residui di A", value: la ?? "—" },
-                    { label: "Residui di B", value: lb ?? "—" },
-                    { label: "Copertura di A", value: fmtUnit(percentOf(aligned, la), 0, "%") },
-                    { label: "Copertura di B", value: fmtUnit(percentOf(aligned, lb), 0, "%") },
-                    { label: "Identità di sequenza", value: fmtUnit(identity, 1, "%") },
+                    { label: T.residuesOfA, value: lengthA ?? "—" },
+                    { label: T.residuesOfB, value: lengthB ?? "—" },
+                    { label: T.coverageOfA, value: fmtUnit(percentOf(aligned, lengthA), 0, "%") },
+                    { label: T.coverageOfB, value: fmtUnit(percentOf(aligned, lengthB), 0, "%") },
+                    { label: T.sequenceIdentity, value: fmtUnit(identity, 1, "%") },
                   ]} />
                 </>
               )} />
           </div>
         )}
         {gdt.length > 0 && (
-          <Disclosure title="Cα di A entro ogni soglia (GDT)" extra={`${gdt.length} soglie`}>
+          <Disclosure title={T.cOfAWithinEach} extra={T.thresholds(gdt.length)}>
             <div className="stack-sm">
-              <p>Per ogni soglia MakPhi cerca la sovrapposizione che porta più Cα di B entro quella distanza dal corrispondente di A.</p>
+              <p>{T.forEachThresholdMakPhiSearches}</p>
               <div className="table-wrap">
                 <table className="table">
-                  <thead><tr><th>Soglia</th><th className="num">Cα di A</th><th>Percentuale</th><th>Entra nel</th></tr></thead>
+                  <thead><tr><th>{T.threshold}</th><th className="num">{T.cOfA}</th><th>{T.percentage}</th><th>{T.partOf}</th></tr></thead>
                   <tbody>
                     {gdt.map((g) => (
                       <tr key={g.cutoff}>
                         <td className="nowrap"><b>P{cutoffText(g.cutoff)}</b> · {cutoffText(g.cutoff)} Å</td>
-                        <td className="num">{g.count}{la ? ` di ${la}` : ""}</td>
+                        <td className="num">{g.count}{lengthA ? T.of(lengthA) : ""}</td>
                         <td><BarCell value={g.percent} /></td>
                         <td>{[GDT_TS.includes(g.cutoff) && "GDT-TS", GDT_HA.includes(g.cutoff) && "GDT-HA"].filter(Boolean).join(", ") || "—"}</td>
                       </tr>
@@ -149,16 +150,16 @@ function pointRadius(visible: number, expanded: boolean): number {
 }
 
 function ProfileLegend({ threshold }: { threshold: number }) {
-  const scale = legendFor(DISTANCE_SCALE, "Distanza Cα");
+  const scale = legendFor(DISTANCE_SCALE, T.cDistance);
   return (
     <div className="legend">
       {scale.kind === "gradient" && (
-        <span className="cmp-scale">Distanza Cα: 0 <span className="cmp-scale-bar" style={{ background: scale.css }} /> ≥ {DISTANCE_MAX} Å</span>
+        <span className="cmp-scale">{T.cDistance0} <span className="cmp-scale-bar" style={{ background: scale.css }} /> ≥ {DISTANCE_MAX} Å</span>
       )}
-      <span><i className="cmp-line" style={{ background: "var(--accent)" }} />distanza</span>
+      <span><i className="cmp-line" style={{ background: "var(--accent)" }} />{T.distance}</span>
       <span><i className="cmp-line" style={{ background: "var(--ok)" }} />lDDT</span>
-      <span><i className="cmp-band" />tratti che deviano (oltre {threshold} Å)</span>
-      <span><i className="cmp-line" style={{ background: "var(--warn)" }} />coppia selezionata</span>
+      <span><i className="cmp-band" />{T.deviatingStretchesOver(threshold)}</span>
+      <span><i className="cmp-line" style={{ background: "var(--warn)" }} />{T.selectedPair}</span>
     </div>
   );
 }
@@ -183,24 +184,24 @@ function ComparisonProfile({ pairs, ids, zoom, selected, segments, threshold, on
   const [idA, idB] = ids;
   const data = (): ChartData => ({
     columns: [
-      { key: "posizione", label: "Posizione", num: true },
-      { key: "catena_a", label: "Catena di A" },
-      { key: "residuo_a", label: `Residuo di A (${idA})` },
-      { key: "catena_b", label: "Catena di B" },
-      { key: "residuo_b", label: `Residuo di B (${idB})` },
-      { key: "distanza", label: "Distanza Cα (Å)", num: true },
+      { key: "position", label: T.position2, num: true },
+      { key: "chain_a", label: T.chainOfA },
+      { key: "residue_a", label: T.residueOfA(idA) },
+      { key: "chain_b", label: T.chainOfB },
+      { key: "residue_b", label: T.residueOfB(idB) },
+      { key: "distance", label: T.cDistance2, num: true },
       { key: "lddt", label: "lDDT", num: true },
     ],
     rows: pairs.map((p, i) => ({
-      posizione: i + 1, catena_a: p.chain_a, residuo_a: pairResidue(p, "a"), catena_b: p.chain_b, residuo_b: pairResidue(p, "b"),
-      distanza: p.distance, lddt: p.lddt,
+      position: i + 1, chain_a: p.chain_a, residue_a: pairResidue(p, "a"), chain_b: p.chain_b, residue_b: pairResidue(p, "b"),
+      distance: p.distance, lddt: p.lddt,
     })),
   });
   return (
     <ChartFrame
-      title="Deviazione per posizione"
-      subtitle={`Distanza Cα dopo la sovrapposizione del TM-score e lDDT del residuo di A · coppie vicine sotto ${DISTANCE_MAX} Å · tratti che deviano: almeno 3 coppie oltre ${threshold} Å · lDDT sotto 0,5: il residuo diverge`}
-      filename={`deviazione_${idA}_${idB}`}
+      title={T.deviationPerPosition}
+      subtitle={T.cDistanceAfterTheTm(DISTANCE_MAX, threshold)}
+      filename={`deviation_${idA}_${idB}`}
       controls={<ZoomBar zoom={zoom} format={(lo, hi) => pairSpan(pairs, lo, hi)} />}
       hint={ZOOM_HINT}
       legend={<ProfileLegend threshold={threshold} />}
@@ -281,10 +282,10 @@ function ProfileSvg({ expanded, pairs, breaks, colors, dMax, multi, zoom, select
     const lddt = lddtReading(p.lddt);
     return (
       <>
-        <b>{pairResidue(p, "a", multi)} di A ↔ {pairResidue(p, "b")} di B</b>
-        <div>Distanza Cα {fmtNum(p.distance, 2)} Å · {distanceReading(p.distance).text}</div>
+        <b>{T.ofAOfB(pairResidue(p, "a", multi), pairResidue(p, "b"))}</b>
+        <div>{T.cDistance3(fmtNum(p.distance, 2), distanceReading(p.distance).text)}</div>
         <div>lDDT {fmtNum(p.lddt, 2)}{lddt ? ` · ${lddt.text}` : ""}</div>
-        <div className="text-2">Coppia {i + 1} di {n} · {residueChange(p.aa_a, p.aa_b).text}</div>
+        <div className="text-2">{T.pairOf(i + 1, n, residueChange(p.aa_a, p.aa_b).text)}</div>
       </>
     );
   };
@@ -296,7 +297,7 @@ function ProfileSvg({ expanded, pairs, breaks, colors, dMax, multi, zoom, select
         className="chart zoomable"
         viewBox={`0 0 ${W} ${H}`}
         role="img"
-        aria-label={`Distanza Cα e lDDT per posizione: ${n} coppie`}
+        aria-label={T.cDistanceAndLDDTPer(n)}
         {...axis.handlers}
         onMouseMove={(e) => {
           const i = axis.brush ? null : indexAt(e);
@@ -322,14 +323,14 @@ function ProfileSvg({ expanded, pairs, breaks, colors, dMax, multi, zoom, select
             <rect x={pad.l} y={0} width={Math.max(0, W - pad.l - pad.r)} height={H} />
           </clipPath>
         </defs>
-        <text className="axis-title" x={pad.l} y={top.t - 9}>Distanza Cα (Å)</text>
+        <text className="axis-title" x={pad.l} y={top.t - 9}>{T.cDistance2}</text>
         {dTicks.map((v) => (
           <g key={`d${v}`}>
             <line className="grid-line" x1={pad.l} x2={W - pad.r} y1={yd(v)} y2={yd(v)} />
             <text x={pad.l - 6} y={yd(v) + 3.5} textAnchor="end">{fmtNum(v, 0)}</text>
           </g>
         ))}
-        <text className="axis-title" x={pad.l} y={low.t - 9}>lDDT del residuo di A</text>
+        <text className="axis-title" x={pad.l} y={low.t - 9}>{T.lDDTOfTheResidueOf}</text>
         {lTicks.map((v) => (
           <g key={`l${v}`}>
             <line className="grid-line" x1={pad.l} x2={W - pad.r} y1={yl(v)} y2={yl(v)} />
@@ -361,7 +362,7 @@ function ProfileSvg({ expanded, pairs, breaks, colors, dMax, multi, zoom, select
       </svg>
       {sel && (
         <div className="cmp-readout" data-export-ignore="">
-          Coppia selezionata: <b>{pairResidue(sel, "a", multi)}</b> di A ↔ <b>{pairResidue(sel, "b")}</b> di B · distanza <b>{fmtNum(sel.distance, 2)} Å</b> · lDDT <b>{fmtNum(sel.lddt, 2)}</b>
+          {T.selectedPair2} <b>{pairResidue(sel, "a", multi)}</b> {T.ofA} <b>{pairResidue(sel, "b")}</b> {T.ofBDistance} <b>{fmtNum(sel.distance, 2)} Å</b> · lDDT <b>{fmtNum(sel.lddt, 2)}</b>
         </div>
       )}
       {tip.node}
@@ -389,45 +390,45 @@ function DeviatingSegments({ pairs, segments, threshold, onThreshold, active, on
   return (
     <div className="cmp-segments">
       <div className="row small">
-        <b>Tratti che deviano</b>
+        <b>{T.deviatingStretches}</b>
         <Badge tone={segments.length ? "warn" : "ok"}>{segments.length}</Badge>
         <label className="check">
-          almeno 3 coppie consecutive oltre
+          {T.atLeast3ConsecutivePairs}
           <select className="input input-sm" style={{ width: 80 }} value={threshold} onChange={(e) => onThreshold(Number(e.target.value))}>
             {THRESHOLDS.map((t) => <option key={t} value={t}>{t} Å</option>)}
           </select>
         </label>
       </div>
       {segments.length ? (
-        <div className="row" role="group" aria-label="Tratti che deviano">
+        <div className="row" role="group" aria-label={T.deviatingStretches}>
           {segments.map((s) => (
-            <button key={s.start} type="button" className="chip" aria-pressed={s.start === active} title="Evidenzia nel 3D e mostra i dettagli" onClick={() => onPick(s)}>
+            <button key={s.start} type="button" className="chip" aria-pressed={s.start === active} title={T.highlightIn3dAndShow} onClick={() => onPick(s)}>
               {s.text}
             </button>
           ))}
         </div>
-      ) : <p className="small text-2">Nessun tratto di almeno 3 coppie consecutive oltre {threshold} Å.</p>}
+      ) : <p className="small text-2">{T.noStretchOfAtLeast(threshold)}</p>}
       {current && detail && (
         <DetailPanel
-          title={`Tratto ${current.from}–${current.to} di A`}
-          label={`Tratto ${current.from}–${current.to}`}
-          badges={<Badge tone="warn">fino a {fmtNum(detail.maxDistance, 1)} Å</Badge>}
+          title={T.stretchOfA(current.from, current.to)}
+          label={T.stretch(current.from, current.to)}
+          badges={<Badge tone="warn">{T.upTo(fmtNum(detail.maxDistance, 1))}</Badge>}
           actions={(
-            <button type="button" className="btn btn-sm" onClick={() => onZoom(current)} title="Ingrandisci il grafico sul tratto">
-              <Icon name="zoomIn" size={14} /> Ingrandisci nel grafico
+            <button type="button" className="btn btn-sm" onClick={() => onZoom(current)} title={T.zoomTheChartToThe}>
+              <Icon name="zoomIn" size={14} /> {T.zoomInTheChart}
             </button>
           )}
           onClose={onClose}
-          closeLabel="Chiudi i dettagli del tratto"
+          closeLabel={T.closeTheDetailsOfThe}
         >
           <DetailGrid items={[
-            { label: "Coppie", value: detail.count },
-            { label: "Residui di A", value: `${current.from}–${current.to}${detail.chainA ? ` (catena ${detail.chainA})` : ""}` },
-            { label: "Residui di B", value: `${detail.fromB}–${detail.toB}${detail.chainB ? ` (catena ${detail.chainB})` : ""}` },
-            { label: "Distanza media", value: fmtUnit(detail.meanDistance, 2, "Å") },
-            { label: "Distanza massima", value: fmtUnit(detail.maxDistance, 2, "Å") },
-            { label: "lDDT medio", value: fmtNum(detail.meanLddt, 2) },
-            { label: "Residui diversi", value: `${detail.differing} di ${detail.count}` },
+            { label: T.pairs, value: detail.count },
+            { label: T.residuesOfA, value: `${current.from}–${current.to}${detail.chainA ? T.chain(detail.chainA) : ""}` },
+            { label: T.residuesOfB, value: `${detail.fromB}–${detail.toB}${detail.chainB ? T.chain2(detail.chainB) : ""}` },
+            { label: T.meanDistance, value: fmtUnit(detail.meanDistance, 2, "Å") },
+            { label: T.maximumDistance, value: fmtUnit(detail.maxDistance, 2, "Å") },
+            { label: T.meanLDDT, value: fmtNum(detail.meanLddt, 2) },
+            { label: T.differentResidues, value: T.of2(detail.differing, detail.count) },
           ]} />
         </DetailPanel>
       )}
@@ -445,32 +446,32 @@ function PairDetail({ pairs, index, onSelect }: { pairs: StructuralPair[]; index
   const lddt = lddtReading(p.lddt);
   return (
     <DetailPanel
-      title={`Coppia ${index + 1} di ${pairs.length}`}
-      label="Coppia selezionata"
-      badges={<span className="small text-2">{pairResidue(p, "a", true)} di A ↔ {pairResidue(p, "b", true)} di B</span>}
+      title={T.pairOf2(index + 1, pairs.length)}
+      label={T.selectedPair3}
+      badges={<span className="small text-2">{T.ofAOfB(pairResidue(p, "a", true), pairResidue(p, "b", true))}</span>}
       actions={(
         <>
-          <button type="button" className="btn btn-sm btn-ghost" disabled={index <= 0} onClick={() => onSelect(index - 1)} title="Coppia precedente (ordine di A)">
-            <span style={{ transform: "rotate(180deg)", display: "inline-grid" }}><Icon name="chevron" size={14} /></span> Precedente
+          <button type="button" className="btn btn-sm btn-ghost" disabled={index <= 0} onClick={() => onSelect(index - 1)} title={T.previousPairOrderOfA}>
+            <span style={{ transform: "rotate(180deg)", display: "inline-grid" }}><Icon name="chevron" size={14} /></span> {T.previous}
           </button>
-          <button type="button" className="btn btn-sm btn-ghost" disabled={index >= pairs.length - 1} onClick={() => onSelect(index + 1)} title="Coppia successiva (ordine di A)">
-            Successiva <Icon name="chevron" size={14} />
+          <button type="button" className="btn btn-sm btn-ghost" disabled={index >= pairs.length - 1} onClick={() => onSelect(index + 1)} title={T.nextPairOrderOfA}>
+            {T.next} <Icon name="chevron" size={14} />
           </button>
         </>
       )}
     >
       <DetailGrid items={[
-        { label: "Residuo di A", value: `${residueText(p.aa_a)} ${p.resnum_a}` },
-        { label: "Catena di A", value: p.chain_a || "—" },
-        { label: "Residuo di B", value: `${residueText(p.aa_b)} ${p.resnum_b}` },
-        { label: "Catena di B", value: p.chain_b || "—" },
-        { label: "Numerazione", value: numberingText(p) },
-        { label: "Differenza di residuo", value: residueChange(p.aa_a, p.aa_b).text },
+        { label: T.residueOfA2, value: `${residueText(p.aa_a)} ${p.resnum_a}` },
+        { label: T.chainOfA, value: p.chain_a || "—" },
+        { label: T.residueOfB2, value: `${residueText(p.aa_b)} ${p.resnum_b}` },
+        { label: T.chainOfB, value: p.chain_b || "—" },
+        { label: T.numbering, value: numberingText(p) },
+        { label: T.residueDifference, value: residueChange(p.aa_a, p.aa_b).text },
         {
-          label: "Distanza Cα",
+          label: T.cDistance,
           value: <><i className="cmp-swatch" style={{ background: colorFor(DISTANCE_SCALE, p.distance) }} />{fmtNum(p.distance, 2)} Å <Badge tone={distance.tone}>{distance.text}</Badge></>,
         },
-        { label: "lDDT del residuo di A", value: lddt ? <>{fmtNum(p.lddt, 2)} <Badge tone={lddt.tone}>{lddt.text}</Badge></> : "—" },
+        { label: T.lDDTOfTheResidueOf, value: lddt ? <>{fmtNum(p.lddt, 2)} <Badge tone={lddt.tone}>{lddt.text}</Badge></> : "—" },
       ]} />
     </DetailPanel>
   );
@@ -494,7 +495,7 @@ function PairTable({ pairs, selected, onSelect }: { pairs: StructuralPair[]; sel
   // l'ordinamento è un pulsante dentro l'intestazione (raggiungibile da tastiera); aria-sort resta sulla colonna
   const head = (key: PairSort, label: string, num = false) => (
     <th className={`sortable${num ? " num" : ""}`} aria-sort={sort === key ? (key === "distance" ? "descending" : "ascending") : undefined}>
-      <button type="button" className="th-sort" onClick={() => setSort(key)} title={`Ordina per ${label}`}>
+      <button type="button" className="th-sort" onClick={() => setSort(key)} title={T.sortBy(label)}>
         {label}{sort === key && <span aria-hidden="true">{key === "distance" ? "▼" : "▲"}</span>}
       </button>
     </th>
@@ -503,16 +504,16 @@ function PairTable({ pairs, selected, onSelect }: { pairs: StructuralPair[]; sel
     <div className="stack-sm">
       <div className="row small">
         <label className="check">
-          Mostra
+          {T.show}
           <select className="input input-sm" style={{ width: 190 }} value={minDistance} onChange={(e) => setMinDistance(Number(e.target.value))}>
-            {MIN_DISTANCES.map((d) => <option key={d} value={d}>{d ? `solo coppie ≥ ${d} Å` : `tutte le coppie (${pairs.length})`}</option>)}
+            {MIN_DISTANCES.map((d) => <option key={d} value={d}>{d ? T.onlyPairs(d) : T.allThePairs(pairs.length)}</option>)}
           </select>
         </label>
-        <span className="text-2">{rows.length} righe · clic (o Invio) su una riga per evidenziare i due residui nel 3D e vederne i dettagli.</span>
+        <span className="text-2">{T.rowsClickOrEnterOn(rows.length)}</span>
       </div>
       <div ref={virtual.ref} onScroll={virtual.onScroll} className="table-wrap" style={{ maxHeight: 380, overflowY: "auto" }}>
         <table className="table">
-          <thead><tr>{head("position", "Posizione")}<th>Residuo di A</th><th>Residuo di B</th>{head("distance", "Distanza (Å)", true)}{head("lddt", "lDDT", true)}</tr></thead>
+          <thead><tr>{head("position", T.position2)}<th>{T.residueOfA2}</th><th>{T.residueOfB2}</th>{head("distance", T.distance2, true)}{head("lddt", "lDDT", true)}</tr></thead>
           <tbody>
             {virtual.range.padTop > 0 && <tr className="virtual-spacer" aria-hidden="true" style={{ height: virtual.range.padTop }}><td colSpan={5} /></tr>}
             {rows.slice(virtual.range.start, virtual.range.end).map((i, n) => {
@@ -525,7 +526,7 @@ function PairTable({ pairs, selected, onSelect }: { pairs: StructuralPair[]; sel
                   <td className="nowrap"><b>{p.aa_a}</b> {p.chain_a}{p.resnum_a}</td>
                   <td className="nowrap">
                     <b>{p.aa_b}</b> {p.chain_b}{p.resnum_b}
-                    {change !== "identical" && <> <Badge tone={change === "conservative" ? "info" : "warn"}>{change === "conservative" ? "simile" : "diverso"}</Badge></>}
+                    {change !== "identical" && <> <Badge tone={change === "conservative" ? "info" : "warn"}>{change === "conservative" ? T.similar : T.different}</Badge></>}
                   </td>
                   <td className="num nowrap"><i className="cmp-swatch" style={{ background: colorFor(DISTANCE_SCALE, p.distance) }} />{fmtNum(p.distance, 2)}</td>
                   <td className="num">{fmtNum(p.lddt, 2)}</td>
@@ -538,7 +539,7 @@ function PairTable({ pairs, selected, onSelect }: { pairs: StructuralPair[]; sel
       </div>
       {selected !== null && pairs[selected]
         ? <PairDetail pairs={pairs} index={selected} onSelect={onSelect} />
-        : <p className="small text-2">Seleziona una coppia (nella tabella, nel grafico o nel 3D) per i suoi dettagli.</p>}
+        : <p className="small text-2">{T.selectAPairInThe}</p>}
     </div>
   );
 }
@@ -601,16 +602,15 @@ export function StructuralComparison({ jobId, result }: { jobId: string; result:
       {result.note && <Alert tone="info">{result.note}</Alert>}
       {comparisonOutdated(result) && (
         <Alert tone="info">
-          Confronto per residuo non disponibile: risultato di una versione precedente di MakPhi. Rilancia l'allineamento
-          (i risultati precedenti in cache vengono ricalcolati) per distanze, GDT e lDDT.
+          {T.perResidueComparisonNotAvailable}
         </Alert>
       )}
       {result.superposed_file && (
         <Card
-          title="Sovrapposizione 3D"
+          title={T.n3dSuperposition}
           icon="cube"
-          sub={pairs.length ? `A = ${idA} (grigio chiaro), B = ${idB} colorata per ${by === "distance" ? "distanza dal residuo corrispondente" : "lDDT"}` : `${idA} (catena A) e ${idB} (catena B)`}
-          right={pairs.length > 0 && <Segmented label="Colora per" value={by} onChange={setBy} options={[{ value: "distance", label: "Distanza" }, { value: "lddt", label: "lDDT" }]} />}
+          sub={pairs.length ? T.aLightGrayBColored(idA, idB, by === "distance" ? T.distanceFromTheCorrespondingResidue : T.lDDT) : T.chainAAndChainB(idA, idB)}
+          right={pairs.length > 0 && <Segmented label={T.colorBy} value={by} onChange={setBy} options={[{ value: "distance", label: T.distance3 }, { value: "lddt", label: "lDDT" }]} />}
         >
           <div className="stack-sm">
             <Viewer3D url={api.jobFileUrl(jobId, result.superposed_file)} scheme="chain" coloring={coloring} highlight={focus} centerKey={centerKey}
@@ -618,9 +618,9 @@ export function StructuralComparison({ jobId, result }: { jobId: string; result:
             {pairs.length > 0 && (
               <div className="row small">
                 <button type="button" className="btn btn-sm btn-ghost" disabled={!focus.length} onClick={clearHighlight}>
-                  <Icon name="x" size={13} /> Nessuna evidenza
+                  <Icon name="x" size={13} /> {T.noHighlight}
                 </button>
-                <span className="text-2">Coppie evidenziate a bastoncini arancioni · clic su un residuo per selezionare la sua coppia.</span>
+                <span className="text-2">{T.highlightedPairsAsOrangeSticks}</span>
               </div>
             )}
           </div>
@@ -635,7 +635,7 @@ export function StructuralComparison({ jobId, result }: { jobId: string; result:
                 onPick={pickSegment} onZoom={zoomTo} onClose={clearHighlight} />
             </div>
           </Card>
-          <Card title="Coppie allineate" icon="list" sub={`${pairs.length} coppie · numerazione dei file originali`} collapsible storageKey="compare.pairs">
+          <Card title={T.alignedPairs} icon="list" sub={T.pairsNumberingOfTheOriginal(pairs.length)} collapsible storageKey="compare.pairs">
             <PairTable pairs={pairs} selected={selected} onSelect={(i) => select(i)} />
           </Card>
         </>

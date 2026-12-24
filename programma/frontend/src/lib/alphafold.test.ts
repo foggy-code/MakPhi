@@ -98,7 +98,7 @@ describe("fasce di pLDDT", () => {
     expect(plddtBand(49.9)).toBe("very_low");
   });
   it("etichette e toni", () => {
-    expect(plddtLabel(88.62)).toBe("pLDDT 88,6 (confidente)");
+    expect(plddtLabel(88.62)).toBe("pLDDT 88.6 (confident)");
     expect(plddtLabel(null)).toBe("pLDDT —");
     expect(plddtTone(95)).toBe("ok");
     expect(plddtTone(30)).toBe("err");
@@ -127,14 +127,14 @@ describe("opzione della soglia pLDDT", () => {
 describe("riepilogo del ritaglio", () => {
   const trim: PlddtTrim = { threshold: 70, total: 76, removed: 11, kept: 65, mean_before: 81.97, mean_after: 90, removed_ranges: [["1", "5", "A"], ["71", "76", "A"], ["40", "40", "A"]] };
   it("residui tolti e intervalli", () => {
-    expect(trimSummary({ predicted: true, plddt: trim })).toBe("rimossi 11 residui con pLDDT < 70 (restano 65 di 76)");
-    expect(trimSummary({ predicted: true, plddt: { ...trim, removed: 1, kept: 75 } })).toBe("rimosso 1 residuo con pLDDT < 70 (restano 75 di 76)");
-    expect(trimSummary({ predicted: true, plddt: { ...trim, removed: 0, kept: 76 } })).toBe("nessun residuo con pLDDT < 70");
-    expect(trimSummary({ predicted: true, plddt: null })).toBe("modello predetto, usato senza ritaglio pLDDT");
+    expect(trimSummary({ predicted: true, plddt: trim })).toBe("removed 11 residues with pLDDT < 70 (65 of 76 left)");
+    expect(trimSummary({ predicted: true, plddt: { ...trim, removed: 1, kept: 75 } })).toBe("removed 1 residue with pLDDT < 70 (75 of 76 left)");
+    expect(trimSummary({ predicted: true, plddt: { ...trim, removed: 0, kept: 76 } })).toBe("no residues with pLDDT < 70");
+    expect(trimSummary({ predicted: true, plddt: null })).toBe("predicted model, used without pLDDT trimming");
     expect(trimSummary({ predicted: false })).toBeNull();
     // frammenti isolati tolti dopo la soglia
     expect(trimSummary({ predicted: true, plddt: { ...trim, removed: 24, removed_threshold: 20, removed_fragments: 4, min_fragment: 5, kept: 52 } }))
-      .toBe("rimossi 20 residui con pLDDT < 70 e 4 in frammenti isolati (< 5 residui) (restano 52 di 76)");
+      .toBe("removed 20 residues with pLDDT < 70 and 4 in isolated fragments (< 5 residues) (52 of 76 left)");
     expect(removedRanges({ plddt: trim })).toBe("1–5:A, 71–76:A, 40:A");
     expect(removedRanges({})).toBe("");
   });
@@ -143,11 +143,11 @@ describe("riepilogo del ritaglio", () => {
 describe("predittore dei modelli predetti", () => {
   it("ESMFold e AlphaFold dal predittore riconosciuto, dal nome di AlphaFold DB per i metadati vecchi, altrimenti generico", () => {
     expect(predictorBadge({ id: "ESMUBQ", predictor: "esmfold" })).toBe("ESMFold");
-    expect(predictorTitle({ id: "ESMUBQ", predictor: "esmfold" })).toBe("Modello predetto da ESMFold, non struttura sperimentale");
+    expect(predictorTitle({ id: "ESMUBQ", predictor: "esmfold" })).toBe("Model predicted by ESMFold, not an experimental structure");
     expect(predictorBadge({ id: "AF-P69905-F1", predictor: "alphafold" })).toBe("AlphaFold");
     expect(predictorBadge({ id: "AF-P69905-F1" })).toBe("AlphaFold"); // metadati precedenti a F9.3
     expect(predictorBadge({ code: "AF-P69905-F1_A" })).toBe("AlphaFold"); // template preparato del job
-    expect(predictorBadge({ id: "MIO_MODELLO" })).toBe("predetto");
-    expect(predictorTitle({ id: "MIO_MODELLO" })).toBe("Modello predetto, non struttura sperimentale");
+    expect(predictorBadge({ id: "MIO_MODELLO" })).toBe("predicted");
+    expect(predictorTitle({ id: "MIO_MODELLO" })).toBe("Predicted model, not an experimental structure");
   });
 });

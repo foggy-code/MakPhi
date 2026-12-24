@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { METRIC_GUIDE, type MetricKey } from "../lib/compareMetrics";
 import { Badge, DetailGrid, Disclosure } from "./ui";
 import "../styles/compare.css";
+import { METRIC_NOTES as T } from "../text/components/common";
 
 /**
  * Spiegazione di una metrica: cosa misura, soglie di lettura e fonte. `values` aggiunge i valori grezzi del risultato
@@ -12,7 +13,7 @@ export function MetricNotes({ metric, values }: { metric: MetricKey; values?: { 
   return (
     <div className="cmp-notes">
       <p>{guide.what}</p>
-      <ul className="cmp-thresholds" aria-label={`Soglie di lettura: ${guide.name}`}>
+      <ul className="cmp-thresholds" aria-label={T.readingThresholds(guide.name)}>
         {guide.thresholds.map((t) => (
           <li key={t.range}><Badge tone={t.tone}>{t.range}</Badge>{t.reading}</li>
         ))}

@@ -12,6 +12,7 @@ import { FileButton, SequenceFileButton } from "./FileLoad";
 import { Icon } from "./Icon";
 import { useTemplateUpload } from "./TemplateUpload";
 import { Badge, DetailGrid, DropZone, ExpandButton, Segmented, useExpanded } from "./ui";
+import { PICKERS as T } from "../text/components/pickers";
 
 /** Attesa prima di scaricare da RCSB o AlphaFold DB un template che la libreria non ha (404). */
 export const AUTO_FETCH_DELAY_MS = 600;
@@ -21,20 +22,20 @@ function TemplateFacts({ a }: { a: TemplateAnalysis }) {
   const groups = a.ligands.map((g) => `${groupTitle(g)} (${g.label ?? CLASS_LABEL[groupClass(g)]})`);
   return (
     <DetailGrid items={[
-      { label: "Metodo", value: a.header.method || a.meta.method || "—" },
+      { label: T.method, value: a.header.method || a.meta.method || "—" },
       a.meta.predicted
-        ? { label: "Confidenza", value: plddtLabel(a.meta.plddt_mean) }
-        : { label: "Risoluzione", value: a.header.resolution ? `${fmtNum(a.header.resolution, 2)} Å` : "—" },
-      { label: "Catene", value: a.chains.map((c) => `${c.chain} ${c.first}–${c.last} (${fmtInt(c.residues)} aa)`).join(" · ") || "—" },
-      { label: "Residui mancanti", value: a.header.missing_residues.length ? residueRanges(a.header.missing_residues) : "nessuno" },
-      { label: "Interruzioni", value: a.chains.reduce((n, c) => n + c.breaks.length, 0) || "nessuna" },
-      { label: "Gruppi eteroatomici", value: groups.length ? groups.join(", ") : "nessuno" },
+        ? { label: T.confidence, value: plddtLabel(a.meta.plddt_mean) }
+        : { label: T.resolution, value: a.header.resolution ? `${fmtNum(a.header.resolution, 2)} Å` : "—" },
+      { label: T.chains, value: a.chains.map((c) => `${c.chain} ${c.first}–${c.last} (${fmtInt(c.residues)} aa)`).join(" · ") || "—" },
+      { label: T.missingResidues, value: a.header.missing_residues.length ? residueRanges(a.header.missing_residues) : T.none },
+      { label: T.breaks, value: a.chains.reduce((n, c) => n + c.breaks.length, 0) || T.none },
+      { label: T.heteroatomGroups, value: groups.length ? groups.join(", ") : T.none },
     ]} />
   );
 }
 
 /** Sequenza bersaglio: da progetto, incollata (FASTA o testo) oppure da file in qualunque formato comune. */
-export function SequencePicker({ value, onChange, label = "Sequenza bersaglio" }: {
+export function SequencePicker({ value, onChange, label = T.targetSequence }: {
   value: { name: string; sequence: string };
   onChange: (v: { name: string; sequence: string; id?: string }) => void;
   label?: string;
@@ -59,7 +60,7 @@ export function SequencePicker({ value, onChange, label = "Sequenza bersaglio" }
       <div className="row">
         <b className="small">{label}</b>
         <div className="right">
-          <Segmented label="Origine della sequenza" value={mode} onChange={setMode} options={[{ value: "project", label: "Dal progetto" }, { value: "paste", label: "Incolla" }, { value: "file", label: "Da file" }]} />
+          <Segmented label={T.originOfTheSequence} value={mode} onChange={setMode} options={[{ value: "project", label: T.fromTheProject }, { value: "paste", label: T.paste }, { value: "file", label: T.fromFile }]} />
         </div>
       </div>
       {mode === "file" ? (
@@ -72,12 +73,12 @@ export function SequencePicker({ value, onChange, label = "Sequenza bersaglio" }
                 onChange({ name: first.name, sequence: first.sequence });
               }}
             >
-              Scegli un file
+              {T.chooseAFile}
             </SequenceFileButton>
             {fromFile && <span className="small text-2 ellipsis" style={{ maxWidth: 260 }} title={fromFile.filename}>{fromFile.filename} · {fromFile.format_label}</span>}
           </div>
           {fromFile && fromFile.records.length > 1 && (
-            <select className="input" aria-label="Sequenza del file" value={fileIndex} onChange={(e) => {
+            <select className="input" aria-label={T.sequenceInTheFile} value={fileIndex} onChange={(e) => {
               const r = fromFile.records[Number(e.target.value)];
               if (r) onChange({ name: r.name, sequence: r.sequence });
             }}>
@@ -86,19 +87,19 @@ export function SequencePicker({ value, onChange, label = "Sequenza bersaglio" }
               ))}
             </select>
           )}
-          {!fromFile && <span className="small text-2">FASTA, PIR, Clustal, GenBank, UniProt, PDB/mmCIF (una sequenza per catena) o testo semplice.</span>}
+          {!fromFile && <span className="small text-2">{T.fastaPirClustalGenBankUniProt}</span>}
         </div>
       ) : mode === "project" ? (
         <select
           className="input"
-          aria-label="Sequenza del progetto"
+          aria-label={T.projectSequence}
           value={selectedId}
           onChange={(e) => {
             const s = seqs?.find((x) => x.id === e.target.value);
             if (s) onChange({ name: s.name, sequence: s.sequence, id: s.id });
           }}
         >
-          <option value="">{seqs?.length ? "— scegli una sequenza —" : "Nessuna sequenza nel progetto"}</option>
+          <option value="">{seqs?.length ? T.chooseASequence : T.noSequencesInTheProject}</option>
           {seqs?.map((s) => (
             <option key={s.id} value={s.id}>
               {s.name} · {s.length} aa
@@ -107,11 +108,11 @@ export function SequencePicker({ value, onChange, label = "Sequenza bersaglio" }
         </select>
       ) : (
         <>
-          <input className="input" placeholder="Nome (es. target)" value={value.name} onChange={(e) => onChange({ ...value, name: e.target.value })} />
+          <input className="input" placeholder={T.nameEGTarget} value={value.name} onChange={(e) => onChange({ ...value, name: e.target.value })} />
           <textarea
             className="input"
             rows={5}
-            placeholder="Sequenza amminoacidica (testo o FASTA)"
+            placeholder={T.aminoAcidSequenceTextOr}
             value={pasted}
             onChange={(e) => {
               setPasted(e.target.value);
@@ -121,7 +122,7 @@ export function SequencePicker({ value, onChange, label = "Sequenza bersaglio" }
           />
         </>
       )}
-      {value.sequence && <span className="small text-2">{value.name || "senza nome"} · {value.sequence.replace(/[^A-Za-z]/g, "").length} residui</span>}
+      {value.sequence && <span className="small text-2">{T.residues(value.name || T.unnamed, value.sequence.replace(/[^A-Za-z]/g, "").length)}</span>}
     </div>
   );
 }
@@ -238,7 +239,7 @@ export function TemplatePicker({ value, onChange, max = 10, ligands = true, onAn
       forget(t.id);
       onChange([...current, { id: t.id, chains: t.chains?.slice(0, 1) ?? [] }]);
     }
-    toast.push(replaced ? `Template ${t.id} sostituito nella libreria` : `Template ${t.id} caricato nella libreria`);
+    toast.push(replaced ? T.templateReplacedInTheLibrary(t.id) : T.templateAddedToTheLibrary(t.id));
   });
   const add = (id: string) => {
     if (!id || value.some((v) => v.id === id) || value.length >= max) return;
@@ -248,8 +249,8 @@ export function TemplatePicker({ value, onChange, max = 10, ligands = true, onAn
   return (
     <div className="stack-sm">
       <div className="row">
-        <select className="input" aria-label="Aggiungi un template dalla libreria" style={{ flex: 1 }} value={adding} onChange={(e) => setAdding(e.target.value)} onFocus={reload}>
-          <option value="">{templates?.length ? "— aggiungi un template dalla libreria —" : "Libreria vuota: scarica un template"}</option>
+        <select className="input" aria-label={T.addATemplateFromThe} style={{ flex: 1 }} value={adding} onChange={(e) => setAdding(e.target.value)} onFocus={reload}>
+          <option value="">{templates?.length ? T.addATemplateFromTheLibrary : T.libraryEmptyDownloadATemplate}</option>
           {templates?.filter((t) => !value.some((v) => v.id === t.id)).map((t) => (
             <option key={t.id} value={t.id}>
               {t.id} · {t.title ? t.title.slice(0, 60) : t.source} {t.resolution ? `· ${t.resolution} Å` : ""}
@@ -257,17 +258,17 @@ export function TemplatePicker({ value, onChange, max = 10, ligands = true, onAn
           ))}
         </select>
         <button className="btn" disabled={!adding} onClick={() => { add(adding); setAdding(""); }}>
-          <Icon name="plus" size={14} /> Aggiungi
+          <Icon name="plus" size={14} /> {T.add}
         </button>
         <FileButton
           accept=".pdb,.ent,.cif,.mmcif"
           small={false}
           disabled={value.length >= max}
           busy={uploading}
-          title="Carica un file PDB/mmCIF nella libreria e usalo come template"
+          title={T.uploadAPdbMmCIFFile}
           onFile={upload}
         >
-          Da file
+          {T.fromFile}
         </FileButton>
       </div>
       {value.map((t) => {
@@ -278,11 +279,11 @@ export function TemplatePicker({ value, onChange, max = 10, ligands = true, onAn
         return (
           <div key={t.id} className="card flat" style={{ padding: "10px 12px" }}>
             <div className="row">
-              {a && <ExpandButton open={isOpen} onClick={() => open.toggle(t.id)} label={`dati di ${t.id}`} />}
+              {a && <ExpandButton open={isOpen} onClick={() => open.toggle(t.id)} label={T.dataOf(t.id)} />}
               <b>{t.id}</b>
-              {status[t.id] === "loading" && <span className="small text-2 row" style={{ gap: 6 }}><span className="spinner" style={{ width: 12, height: 12 }} aria-hidden="true" /> analisi…</span>}
-              {status[t.id] === "fetching" && <span className="badge badge-info"><span className="spinner" style={{ width: 10, height: 10 }} aria-hidden="true" /> download da {isAlphaFoldId(t.id) ? "AlphaFold DB" : "RCSB"}…</span>}
-              {status[t.id] === "error" && <span className="badge badge-err">non disponibile</span>}
+              {status[t.id] === "loading" && <span className="small text-2 row" style={{ gap: 6 }}><span className="spinner" style={{ width: 12, height: 12 }} aria-hidden="true" /> {T.analyzing}</span>}
+              {status[t.id] === "fetching" && <span className="badge badge-info"><span className="spinner" style={{ width: 10, height: 10 }} aria-hidden="true" /> {T.downloadingFrom(isAlphaFoldId(t.id) ? "AlphaFold DB" : "RCSB")}</span>}
+              {status[t.id] === "error" && <span className="badge badge-err">{T.notAvailable}</span>}
               {a?.meta.predicted && (
                 <>
                   <Badge tone="warn" title={predictorTitle({ ...a.meta, id: t.id })}>{predictorBadge({ ...a.meta, id: t.id })}</Badge>
@@ -290,14 +291,14 @@ export function TemplatePicker({ value, onChange, max = 10, ligands = true, onAn
                 </>
               )}
               <span className="small text-2 ellipsis" style={{ maxWidth: 260 }} title={a?.header.title}>{a?.header.title}</span>
-              <button className="btn btn-ghost btn-icon right" onClick={() => { forget(t.id); onChange(value.filter((v) => v.id !== t.id)); }} aria-label={`Rimuovi ${t.id}`} title="Rimuovi">
+              <button className="btn btn-ghost btn-icon right" onClick={() => { forget(t.id); onChange(value.filter((v) => v.id !== t.id)); }} aria-label={T.remove(t.id)} title={T.remove2}>
                 <Icon name="x" size={14} />
               </button>
             </div>
             <div className="row small" style={{ marginTop: 6 }}>
-              <span className="text-2">Catene:</span>
+              <span className="text-2">{T.chains2}</span>
               {(a?.chains ?? []).map((c) => (
-                <label key={c.chain} className="check" title={`${c.residues} residui (${c.first}–${c.last})`}>
+                <label key={c.chain} className="check" title={T.residues2(c.residues, c.first, c.last)}>
                   <input
                     type="checkbox"
                     checked={t.chains.includes(c.chain)}
@@ -309,9 +310,9 @@ export function TemplatePicker({ value, onChange, max = 10, ligands = true, onAn
                 </label>
               ))}
               {transfer && transfer.names.length > 0 && (
-                <label className="check right" title={`Copia nel modello ligandi, cofattori e metalli della scelta predefinita${transfer.excluded.length ? `; esclusi: ${transfer.excluded.join("; ")}` : ""}`}>
+                <label className="check right" title={T.copyIntoTheModelThe(transfer.excluded.length ? T.excluded(transfer.excluded.join("; ")) : "")}>
                   <input type="checkbox" checked={!!t.hetatm} onChange={(e) => onChange(value.map((v) => (v.id === t.id ? { ...v, hetatm: e.target.checked } : v)))} />
-                  Ligandi ({transfer.names.join(", ")})
+                  {T.ligands(transfer.names.join(", "))}
                 </label>
               )}
             </div>
@@ -325,7 +326,7 @@ export function TemplatePicker({ value, onChange, max = 10, ligands = true, onAn
 }
 
 /** Scelta di una struttura: template della libreria, modello prodotto da un job o file PDB/mmCIF caricato. */
-export function StructurePicker({ value, onChange, label = "Struttura" }: { value: StructureSource | null; onChange: (v: StructureSource | null) => void; label?: string }) {
+export function StructurePicker({ value, onChange, label = T.structure }: { value: StructureSource | null; onChange: (v: StructureSource | null) => void; label?: string }) {
   const { projectId } = useProject();
   const toast = useToast();
   const { data: templates } = useAsync<TemplateItem[]>(() => api.templates(), []);
@@ -369,26 +370,26 @@ export function StructurePicker({ value, onChange, label = "Struttura" }: { valu
       <div className="row">
         <b className="small">{label}</b>
         <div className="right">
-          <Segmented label="Origine della struttura" value={kind} onChange={(k) => { setKind(k); onChange(k === "upload" && uploaded ? uploaded.source : null); }} options={[{ value: "template", label: "Libreria" }, { value: "job", label: "Modello" }, { value: "upload", label: "File" }]} />
+          <Segmented label={T.originOfTheStructure} value={kind} onChange={(k) => { setKind(k); onChange(k === "upload" && uploaded ? uploaded.source : null); }} options={[{ value: "template", label: T.library }, { value: "job", label: T.model }, { value: "upload", label: "File" }]} />
         </div>
       </div>
       {kind === "upload" ? (
         <div className="stack-sm">
           <DropZone
             accept=".pdb,.ent,.cif,.mmcif"
-            label={uploaded && value?.type === "upload" ? <><b>{uploaded.filename}</b> · catene {uploaded.chains.map((c) => c.chain).join(", ")} (trascina un altro file per cambiarlo)</>
-              : value?.type === "upload" && value.file ? <><b>{value.file}</b> (da un link; trascina un altro file per cambiarlo)</>
-              : <>Trascina un file <b>.pdb</b> o <b>.cif</b> oppure fai clic</>}
+            label={uploaded && value?.type === "upload" ? <><b>{uploaded.filename}</b> {T.chainsDragAnotherFileTo(uploaded.chains.map((c) => c.chain).join(", "))}</>
+              : value?.type === "upload" && value.file ? <><b>{value.file}</b> {T.fromALinkDragAnother}</>
+              : <>{T.dragAFile} <b>.pdb</b> o <b>.cif</b> {T.orClick}</>}
             onFile={(file) =>
               api.uploadStructure(file)
                 .then((u) => { setUploaded(u); onChange({ ...u.source, chain: value?.chain }); })
                 .catch(toast.error)
             }
           />
-          <span className="small text-2">Il file resta tra i caricamenti per i giorni impostati nella pulizia automatica; i risultati dei calcoli restano per sempre.</span>
+          <span className="small text-2">{T.theFileStaysAmongThe}</span>
         </div>
       ) : kind === "template" ? (
-        <select className="input" aria-label={`${label}: template della libreria`} value={value?.type === "template" ? value.id : ""} onChange={(e) => onChange(e.target.value ? { type: "template", id: e.target.value, chain: value?.chain } : null)}>
+        <select className="input" aria-label={T.libraryTemplate(label)} value={value?.type === "template" ? value.id : ""} onChange={(e) => onChange(e.target.value ? { type: "template", id: e.target.value, chain: value?.chain } : null)}>
           <option value="">— template —</option>
           {templates?.map((t) => (
             <option key={t.id} value={t.id}>{t.id} {t.title ? `· ${t.title.slice(0, 50)}` : ""}</option>
@@ -396,14 +397,14 @@ export function StructurePicker({ value, onChange, label = "Struttura" }: { valu
         </select>
       ) : (
         <div className="grid grid-2">
-          <select className="input" aria-label={`${label}: job di modellazione`} value={jobId} onChange={(e) => { setJobId(e.target.value); onChange(null); }}>
-            <option value="">— job di modellazione —</option>
+          <select className="input" aria-label={T.modelingJob(label)} value={jobId} onChange={(e) => { setJobId(e.target.value); onChange(null); }}>
+            <option value="">{T.modelingJob2}</option>
             {jobOptions.map((j) => (
               <option key={j.value} value={j.value}>{j.label}</option>
             ))}
           </select>
-          <select className="input" aria-label={`${label}: modello`} value={chosenFile ?? ""} disabled={!modelOptions.length} onChange={(e) => onChange(e.target.value ? { type: "job", job_id: jobId, file: e.target.value } : null)}>
-            <option value="">— modello —</option>
+          <select className="input" aria-label={T.model2(label)} value={chosenFile ?? ""} disabled={!modelOptions.length} onChange={(e) => onChange(e.target.value ? { type: "job", job_id: jobId, file: e.target.value } : null)}>
+            <option value="">{T.model3}</option>
             {modelOptions.map((m) => (
               <option key={m} value={m}>{m}</option>
             ))}

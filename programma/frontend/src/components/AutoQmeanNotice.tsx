@@ -2,11 +2,12 @@ import { api } from "../api/client";
 import { useAsync, useInterval } from "../lib/hooks";
 import { plural } from "../lib/format";
 import { Icon } from "./Icon";
+import { AUTO_QMEAN_NOTICE as T } from "../text/components/common";
 
 const WORD: Record<string, [string, string]> = {
-  completed: ["completato", "completati"],
-  failed: ["fallito", "falliti"],
-  cancelled: ["annullato", "annullati"],
+  completed: [T.completed, T.completed],
+  failed: [T.failed, T.failed],
+  cancelled: [T.cancelled, T.cancelled],
 };
 
 /** Esito dei QMEAN finiti, per stato: "28 completati, 1 fallito". */
@@ -32,8 +33,7 @@ export function AutoQmeanNotice({ jobId, completed, what }: { jobId: string; com
       <div className="inline-notice" role="status">
         <Icon name="activity" size={15} />
         <span>
-          QMEAN automatico in corso: {data.total ? `${data.done} di ${plural(data.total, "calcolo", "calcoli")} finiti` : "calcoli in preparazione"}.
-          {" "}{what} scaricato ora non contiene ancora i QMEAN mancanti: conviene aspettare la fine (l'avviso per email, se richiesto, parte allora).
+          {T.automaticQmeanRunningDownloadedNow(data.total ? T.ofFinished(data.done, plural(data.total, T.computation, T.computations)) : T.computationsBeingPrepared, what)}
         </span>
       </div>
     );
@@ -41,7 +41,7 @@ export function AutoQmeanNotice({ jobId, completed, what }: { jobId: string; com
   if (!data.total) return null;
   return (
     <p className="small text-2">
-      QMEAN automatico terminato: {plural(data.total, "calcolo", "calcoli")} ({autoQmeanDetail(data.counts)}). {what} scaricato ora li contiene.
+      {T.automaticQmeanFinishedDownloadedNow(plural(data.total, T.computation, T.computations), autoQmeanDetail(data.counts), what)}
     </p>
   );
 }

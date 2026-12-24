@@ -101,7 +101,7 @@ describe("Esci da tutti i dispositivi (modalità server)", () => {
     const { count } = server({ auth: true });
     renderLayout();
     await userEvent.click(await screen.findByRole("button", { name: LAYOUT.signOutEverywhere }));
-    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Annulla" }));
+    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Cancel" }));
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(count("POST", "/api/auth/logout-all")).toBe(0);
   });

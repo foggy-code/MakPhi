@@ -3,6 +3,7 @@ import { api } from "../api/client";
 import type { Project } from "../api/types";
 import { useLocalStorage } from "./hooks";
 import { pickProjectId } from "./projectSelection";
+import { CONTEXT as T } from "../text/lib/common";
 
 // ---------------------------------------------------------------------------------- notifiche
 type ToastTone = "ok" | "err" | "info" | "warn";
@@ -50,7 +51,7 @@ function Toast({ item, onDismiss }: { item: ToastItem; onDismiss: (id: number) =
       onFocus={() => setFocus(true)}
       onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setFocus(false); }}>
       <span className="toast-text">{item.text}</span>
-      <button type="button" className="toast-close" aria-label="Chiudi la notifica" title="Chiudi"
+      <button type="button" className="toast-close" aria-label={T.closeTheNotification} title={T.close}
         onClick={(e) => { e.stopPropagation(); onDismiss(item.id); }}>
         <span aria-hidden="true">×</span>
       </button>
@@ -80,7 +81,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
 export function useToast(): ToastApi {
   const ctx = useContext(ToastCtx);
-  if (!ctx) throw new Error("ToastProvider mancante");
+  if (!ctx) throw new Error("Missing ToastProvider");
   return ctx;
 }
 
@@ -158,6 +159,6 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
 
 export function useProject(): ProjectApi {
   const ctx = useContext(ProjectCtx);
-  if (!ctx) throw new Error("ProjectProvider mancante");
+  if (!ctx) throw new Error("Missing ProjectProvider");
   return ctx;
 }

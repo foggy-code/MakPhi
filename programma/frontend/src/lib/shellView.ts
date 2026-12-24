@@ -5,15 +5,16 @@ import type { JobKind, JobSummary, ModelEntry, Project } from "../api/types";
 import type { StackPart } from "../components/charts";
 import type { ChartData } from "./exportImage";
 import { isActive, JOB_STATUS_TONE, KIND_LABEL, plural, STATUS_LABEL } from "./format";
+import { SHELL_VIEW as T } from "../text/lib/shellView";
 
 /** "1 sequenza", "3 sequenze" (in lib/format; riesportato per le pagine generali). */
 export { plural };
 
 /** Saluto della Panoramica secondo l'ora del giorno. */
 export function greeting(hour: number): string {
-  if (hour >= 5 && hour < 13) return "Buongiorno";
-  if (hour >= 13 && hour < 18) return "Buon pomeriggio";
-  return "Buonasera";
+  if (hour >= 5 && hour < 13) return T.goodMorning;
+  if (hour >= 13 && hour < 18) return T.goodAfternoon;
+  return T.goodEvening;
 }
 
 // ---------------------------------------------------------------------------------- famiglie di job e indicatori
@@ -58,7 +59,7 @@ export function kindBreakdown(counts: JobCounts, group: JobGroup): { kind: JobKi
   return (Object.entries(counts.byKind) as [JobKind, number][])
     .filter(([kind]) => JOB_GROUP[kind] === group)
     .map(([kind, count]) => ({ kind, label: KIND_LABEL[kind], count }))
-    .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label, "it"));
+    .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label, "en"));
 }
 
 export interface FlowStep {
@@ -79,11 +80,11 @@ export function flowProgress(project: Pick<Project, "sequences"> | null, counts:
   const aligns = k("align") + k("align2d") + pipelines;
   const models = k("model") + k("loop") + pipelines;
   return [
-    { count: project?.sequences ?? 0, label: plural(project?.sequences ?? 0, "sequenza", "sequenze"), pipelines: 0 },
-    { count: k("search"), label: plural(k("search"), "ricerca", "ricerche"), pipelines },
-    { count: aligns, label: plural(aligns, "allineamento", "allineamenti"), pipelines: 0 },
-    { count: models, label: plural(models, "modellazione", "modellazioni"), pipelines: 0 },
-    { count: counts.done.analysis, label: plural(counts.done.analysis, "analisi", "analisi"), pipelines },
+    { count: project?.sequences ?? 0, label: plural(project?.sequences ?? 0, T.sequence, T.sequences), pipelines: 0 },
+    { count: k("search"), label: plural(k("search"), T.search, T.searches), pipelines },
+    { count: aligns, label: plural(aligns, T.alignment, T.alignments), pipelines: 0 },
+    { count: models, label: plural(models, T.model2, T.models), pipelines: 0 },
+    { count: counts.done.analysis, label: plural(counts.done.analysis, T.analysis, T.analyses), pipelines },
   ];
 }
 
@@ -96,10 +97,10 @@ export function nextFlowStep(progress: { count: number }[]): number {
 export type StatusFilter = "all" | "active" | "completed" | "problems";
 
 export const STATUS_FILTERS: { value: StatusFilter; label: string }[] = [
-  { value: "all", label: "Tutti gli stati" },
-  { value: "active", label: "Attivi" },
-  { value: "completed", label: "Completati" },
-  { value: "problems", label: "Falliti e annullati" },
+  { value: "all", label: T.allStatuses },
+  { value: "active", label: T.active },
+  { value: "completed", label: T.completed },
+  { value: "problems", label: T.failedAndCancelled },
 ];
 
 export function matchesStatus(job: Pick<JobSummary, "status">, filter: StatusFilter): boolean {
@@ -161,24 +162,24 @@ export interface ModelMetricDef {
 export const MODEL_METRICS: Record<ModelMetric, ModelMetricDef> = {
   dope: {
     label: "DOPE", digits: 0, better: "low", value: (m) => m.dope, references: [],
-    note: "energia statistica del modello, più negativa è migliore; si confronta tra modelli della stessa sequenza",
+    note: T.statisticalEnergyOfTheModel,
   },
   zdope: {
-    label: "zDOPE", digits: 2, better: "low", value: (m) => m.zdope, references: [{ value: -1, label: "−1 simile alle strutture native" }],
-    note: "DOPE normalizzato: sotto −1 simile alle strutture native, sopra 0 probabilmente scarso",
+    label: "zDOPE", digits: 2, better: "low", value: (m) => m.zdope, references: [{ value: -1, label: T.n1SimilarToNativeStructures }],
+    note: T.normalizedDopeBelow1Similar,
   },
   ga341: {
-    label: "GA341", digits: 2, better: "high", value: (m) => m.ga341 ?? null, references: [{ value: 0.7, label: "0,7 fold affidabile" }], domain: [0, 1],
-    note: "affidabilità del ripiegamento (0–1): da 0,7 il fold è considerato corretto",
+    label: "GA341", digits: 2, better: "high", value: (m) => m.ga341 ?? null, references: [{ value: 0.7, label: T.n07ReliableFold }], domain: [0, 1],
+    note: T.foldReliability01From,
   },
   molpdf: {
     label: "molpdf", digits: 0, better: "low", value: (m) => m.molpdf, references: [],
-    note: "funzione obiettivo di MODELLER (violazioni dei vincoli spaziali): più bassa è migliore",
+    note: T.modellerObjectiveFunctionViolationsOf,
   },
   grade: {
-    label: "Voto MakPhi", digits: 1, better: "high", value: (m) => m.quality?.grade_score ?? null,
+    label: T.makPhiGrade, digits: 1, better: "high", value: (m) => m.quality?.grade_score ?? null,
     references: [{ value: 85, label: "A" }, { value: 70, label: "B" }, { value: 55, label: "C" }], domain: [0, 100],
-    note: "punteggio di qualità 0–100 (Ramachandran, contatti sterici, zDOPE): A da 85, B da 70, C da 55",
+    note: T.qualityScore0100Ramachandran,
   },
 };
 
@@ -242,17 +243,17 @@ export function modelsData(models: ModelEntry[]): ChartData {
   return {
     columns: [
       { key: "n", label: "N.", num: true },
-      { key: "file", label: "Modello" },
+      { key: "file", label: T.model },
       { key: "dope", label: "DOPE", num: true },
       { key: "zdope", label: "zDOPE", num: true },
       { key: "ga341", label: "GA341", num: true },
       { key: "molpdf", label: "molpdf", num: true },
-      { key: "grade", label: "Voto" },
-      { key: "score", label: "Punteggio del voto", num: true },
-      { key: "favored", label: "Ramachandran favorite (%)", num: true },
+      { key: "grade", label: T.grade },
+      { key: "score", label: T.gradeScore, num: true },
+      { key: "favored", label: T.ramachandranFavoredPercent, num: true },
       { key: "clashscore", label: "Clashscore", num: true },
-      { key: "best", label: "Migliore" },
-      { key: "failure", label: "Errore" },
+      { key: "best", label: T.best },
+      { key: "failure", label: T.error },
     ],
     rows: models.map((m, i) => ({
       n: i + 1,
@@ -265,7 +266,7 @@ export function modelsData(models: ModelEntry[]): ChartData {
       score: m.quality?.grade_score ?? null,
       favored: m.quality?.rama_favored ?? null,
       clashscore: m.quality?.clashscore ?? null,
-      best: m.best ? "sì" : "no",
+      best: m.best ? T.yes : "no",
       failure: m.failure,
     })),
   };

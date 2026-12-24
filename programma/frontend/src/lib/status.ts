@@ -1,6 +1,7 @@
 // Logica pura per lo stato di licenze, database, QMEAN e job (testata con vitest).
 import type { DatabaseStatus, JobSummary, LicenseStatus, QmeanServiceStatus, ResumeItems, Settings } from "../api/types";
 import { isActive } from "./format";
+import { STATUS as T } from "../text/lib/status";
 
 export type QmeanRoute = {
   /** dove partirà il calcolo; null = non è possibile calcolare QMEAN */
@@ -11,8 +12,8 @@ export type QmeanRoute = {
   canFallback: boolean;
 };
 
-const LOCAL_MISSING = "Collega il disco con UniClust30/UniRef30 e avvia (o riavvia) MakPhi dall'avviatore.";
-const SLOW_DISK = " Dal disco condiviso HHblits è lento: copia gli indici su questo computer (Impostazioni → Database).";
+const LOCAL_MISSING = T.connectTheDiskWithUniClust30;
+const SLOW_DISK = T.hHblitsIsSlowFromThe;
 
 /** Il database in uso arriva da un disco condiviso (Docker Desktop, rete) senza la copia locale degli indici. */
 export function uniclustSlow(local: Pick<DatabaseStatus["qmean"], "databases" | "selected"> | null): boolean {
@@ -28,23 +29,23 @@ export function qmeanRoute(
   const remoteOk = settings.qmean_remote && !!settings.contact_email;
   if (settings.qmean_mode === "remote") {
     return remoteOk
-      ? { source: "remote", label: "Calcola QMEAN (SWISS-MODEL)", hint: "Il modello viene inviato ai server SWISS-MODEL.", canFallback: false }
-      : { source: null, label: "QMEAN su SWISS-MODEL non consentito", hint: "Consenti l'invio a SWISS-MODEL e indica la tua email nelle Impostazioni.", canFallback: false };
+      ? { source: "remote", label: T.computeQmeanSwissModel, hint: T.theModelIsSentTo, canFallback: false }
+      : { source: null, label: T.qmeanOnSwissModelNot, hint: T.allowSendingToSwissModel, canFallback: false };
   }
   if (local?.available) {
-    const extra = settings.qmean_fallback_remote && remoteOk ? " Se il calcolo locale non riesce, si passa a SWISS-MODEL." : "";
+    const extra = settings.qmean_fallback_remote && remoteOk ? T.ifTheLocalComputationFails : "";
     const slow = (uniclustSlow({ databases: local.databases ?? [], selected: local.selected ?? null }) ? SLOW_DISK : "")
-      + (local.uniclust?.memory === "swap" ? " Memoria di Docker al limite: il calcolo può durare ore (dettagli in Impostazioni → Database)." : "");
-    return { source: "local", label: "Calcola QMEAN (locale, UniClust30)", hint: `Il modello non lascia il computer.${extra}${slow}`, canFallback: remoteOk };
+      + (local.uniclust?.memory === "swap" ? T.dockerMemoryAtTheLimit : "");
+    return { source: "local", label: T.computeQmeanLocalUniClust30, hint: T.theModelDoesNotLeave(extra, slow), canFallback: remoteOk };
   }
   const reason = local?.message || LOCAL_MISSING;
   if (settings.qmean_fallback_remote && remoteOk) {
-    return { source: "remote", label: "Calcola QMEAN (SWISS-MODEL, fallback)", hint: `${reason} Fallback attivo: il modello viene inviato a SWISS-MODEL.`, canFallback: true };
+    return { source: "remote", label: T.computeQmeanSwissModelFallback, hint: T.fallbackActiveTheModelIs(reason), canFallback: true };
   }
   return {
     source: null,
-    label: "QMEAN locale non disponibile",
-    hint: remoteOk ? `${reason} Puoi usare il fallback su SWISS-MODEL.` : `${reason} In alternativa consenti SWISS-MODEL (con la tua email) nelle Impostazioni.`,
+    label: T.localQmeanNotAvailable,
+    hint: remoteOk ? T.youCanUseTheFallback(reason) : T.alternativelyAllowSwissModelWith(reason),
     canFallback: remoteOk,
   };
 }
@@ -60,20 +61,20 @@ export function qmeanMemoryNote(q: Pick<QmeanServiceStatus, "memory" | "memory_r
   const need = q?.memory_required;
   if (!total || !need?.bytes) return null;
   // un decimale anche sopra i 10 GB: vicino alla soglia "11,6 GB" e "12 GB" devono restare distinguibili
-  const gb = (n: number) => `${(n / 1024 ** 3).toLocaleString("it-IT", { maximumFractionDigits: 1 })} GB`;
-  const have = `Memoria di Docker: ${gb(total)}`;
+  const gb = (n: number) => `${(n / 1024 ** 3).toLocaleString("en-US", { maximumFractionDigits: 1 })} GB`;
+  const have = T.dockerMemory(gb(total));
   const worker = q?.uniclust?.memory;
   if (need.sufficient === true && worker === "ok" && need.basis === "estimate") {
-    return `${have}: sufficiente secondo il servizio QMEAN, che misura le dimensioni reali degli indici.`;
+    return T.sufficientAccordingToTheQmean(have);
   }
-  const basis = need.basis === "measured" ? "valore misurato" : "stima dalla dimensione del database";
-  const note = `${have}; richiesti circa ${gb(need.bytes)} (${basis})`;
-  if (need.sufficient === false) return `${note}: insufficiente.`;
+  const basis = need.basis === "measured" ? T.measuredValue : T.estimateFromTheDatabaseSize;
+  const note = T.aboutRequired(have, gb(need.bytes), basis);
+  if (need.sufficient === false) return T.notEnough(note);
   if (need.sufficient !== true) return `${note}.`; // server di una versione precedente: nessun esito
-  if (worker === "swap") return `${note}: sufficiente per partire, ma al limite secondo il servizio QMEAN.`;
+  if (worker === "swap") return T.enoughToStartButAt(note);
   // il container vede un po' meno della memoria assegnata (12 GB → circa 11,7): il server accetta il 95%
-  if (total < need.bytes) return `${note}: sufficiente (il container vede un po' meno della memoria assegnata a Docker).`;
-  return `${note}: sufficiente.`;
+  if (total < need.bytes) return T.sufficientTheContainerSeesSlightly(note);
+  return T.sufficient(note);
 }
 
 /** Avvisi da mostrare per le licenze (vuoto se tutto è a posto). */
@@ -81,11 +82,11 @@ export function licenseWarnings(s: LicenseStatus): string[] {
   const out: string[] = [];
   if (!s.modeller.available) {
     out.push(s.modeller.configured
-      ? `MODELLER rifiuta la chiave attuale${s.modeller.message ? `: ${s.modeller.message}` : ""}.`
-      : "Manca la chiave di licenza di MODELLER: senza, la modellazione non parte.");
+      ? T.modellerRejectsTheCurrentKey(s.modeller.message ? `: ${s.modeller.message}` : "")
+      : T.theModellerLicenseKeyIs);
   }
   if (s.prosa.installed && s.prosa.license && !s.prosa.mac_ok) {
-    out.push("ProSA: il MAC del container non coincide con quello della licenza. Riavvia MakPhi dall'avviatore per applicarlo.");
+    out.push(T.proSATheMacAddressOf);
   }
   return out;
 }
@@ -102,7 +103,7 @@ export type ResumeOptions = {
   text: string;
 };
 
-const fallite = (n: number) => `${n} ${n === 1 ? "fallita" : "fallite"}`;
+const failedCount = (n: number) => `${n} ${T.failed}`;
 
 /**
  * Pulsanti di ripresa di una pipeline terminata (fallita, annullata, oppure completata con elementi falliti);
@@ -115,23 +116,23 @@ export function resumeOptions(
   const items = job?.resumable_items;
   if (isActive(status) || !job?.resumable || !items || items.incomplete <= 0) return null;
   const done = Math.max(0, items.total - items.incomplete);
-  const head = `${done} di ${items.total} sequenze concluse`;
+  const head = T.ofSequencesFinished(done, items.total);
   if (status === "completed") {
     // completata: restano solo elementi falliti, e il pulsante principale riprova quelli
     return {
       incomplete: items.incomplete,
-      label: "Riprova i falliti",
-      hint: "Rielabora le sequenze fallite; quelle completate restano come sono",
+      label: T.retryTheFailedOnes,
+      hint: T.reprocessesTheFailedSequencesThe,
       failedOnly: false,
-      text: `${head} · ${fallite(items.incomplete)} da riprovare.`,
+      text: T.toRetry(head, failedCount(items.incomplete)),
     };
   }
   return {
     incomplete: items.incomplete,
-    label: "Riprendi",
-    hint: "Rielabora le sequenze non concluse; quelle completate restano come sono",
+    label: T.resume,
+    hint: T.reprocessesTheUnfinishedSequencesThe,
     failedOnly: items.failed > 0 && items.failed < items.incomplete,
-    text: `${head} · ${items.incomplete} da riprendere${items.failed > 0 ? ` (${fallite(items.failed)})` : ""}.`,
+    text: T.toResume(head, items.incomplete, items.failed > 0 ? ` (${failedCount(items.failed)})` : ""),
   };
 }
 

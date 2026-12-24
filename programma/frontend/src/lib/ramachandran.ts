@@ -2,6 +2,7 @@ import type { QualityReport, RamaRect } from "../api/types";
 import type { ChartData } from "./exportImage";
 import { fmtNum } from "./format";
 import { residueName } from "./residues";
+import { RAMACHANDRAN as T } from "../text/lib/ramachandran";
 
 /**
  * Grafico di Ramachandran: viste per classe di residui, etichette in italiano, conteggi per regione, dati per la
@@ -20,39 +21,39 @@ export type RamaView = "all" | "general" | "glycine" | "proline";
 export type RamaShow = "all" | "flagged" | "outliers";
 
 export const RAMA_VIEWS: { value: RamaView; label: string }[] = [
-  { value: "all", label: "Tutti" },
-  { value: "general", label: "Generale" },
-  { value: "glycine", label: "Glicina" },
-  { value: "proline", label: "Prolina" },
+  { value: "all", label: T.all },
+  { value: "general", label: T.general },
+  { value: "glycine", label: T.glycine },
+  { value: "proline", label: T.proline },
 ];
 
 export const RAMA_SHOW: { value: RamaShow; label: string }[] = [
-  { value: "all", label: "Tutti" },
-  { value: "flagged", label: "Consentiti e outlier" },
-  { value: "outliers", label: "Solo outlier" },
+  { value: "all", label: T.all },
+  { value: "flagged", label: T.allowedAndOutliers },
+  { value: "outliers", label: T.outliersOnly },
 ];
 
 export const VIEW_TITLE: Record<RamaView, string> = {
-  all: "Tutti i residui",
-  general: "Caso generale (anche pre-prolina)",
-  glycine: "Glicina",
-  proline: "Prolina",
+  all: T.allResidues,
+  general: T.generalCaseIncludingPreProline,
+  glycine: T.glycine,
+  proline: T.proline,
 };
 
 /** Etichetta lunga della regione (legenda, dettaglio e dati del grafico). */
 export const REGION_LABEL: Record<RamaRegion, string> = {
-  favored: "Favorita",
-  allowed: "Consentita",
-  outlier: "Non consentita (outlier)",
+  favored: T.favored,
+  allowed: T.allowed,
+  outlier: T.disallowedOutlier,
 };
 
 /** Etichetta breve della regione, per tabelle, suggerimenti e dettagli dei residui: la stessa in tutta l'interfaccia. */
-export const RAMA_SHORT_LABEL: Record<RamaRegion, string> = { favored: "favorita", allowed: "consentita", outlier: "outlier" };
+export const RAMA_SHORT_LABEL: Record<RamaRegion, string> = { favored: T.favored2, allowed: T.allowed2, outlier: "outlier" };
 
 /** Esito della regione (colore di badge e statistiche). */
 export const RAMA_TONE = { favored: "ok", allowed: "info", outlier: "err" } as const satisfies Record<RamaRegion, string>;
 
-const CLASS_LABEL: Record<string, string> = { general: "Generale", prepro: "Pre-prolina", glycine: "Glicina", proline: "Prolina" };
+const CLASS_LABEL: Record<string, string> = { general: T.general, prepro: T.preProline, glycine: T.glycine, proline: T.proline };
 
 export const classLabel = (cls: string) => CLASS_LABEL[cls] ?? cls;
 
@@ -85,9 +86,9 @@ export function regionCounts(points: RamaPoint[]) {
 /** Sottotitolo del grafico: vista, numero di residui, quota nelle regioni favorite, outlier. */
 export function ramaSubtitle(view: RamaView, points: RamaPoint[]): string {
   const c = regionCounts(points);
-  if (!c.total) return `${VIEW_TITLE[view]} · nessun residuo`;
-  const parts = [VIEW_TITLE[view], `${c.total} ${c.total === 1 ? "residuo" : "residui"}`, `${fmtNum((100 * c.favored) / c.total, 1)}% in regioni favorite`];
-  if (c.outlier) parts.push(`${c.outlier} outlier`);
+  if (!c.total) return T.noResidues(VIEW_TITLE[view]);
+  const parts = [VIEW_TITLE[view], `${c.total} ${c.total === 1 ? T.residue : T.residues}`, T.percentInFavoredRegions(fmtNum((100 * c.favored) / c.total, 1))];
+  if (c.outlier) parts.push(T.outliers(c.outlier));
   return parts.join(" · ");
 }
 
@@ -124,24 +125,24 @@ export function residueMatcher(query: string): ((p: RamaPoint) => boolean) | nul
 export function ramaData(points: RamaPoint[]): ChartData {
   return {
     columns: [
-      { key: "residuo", label: "Residuo" },
-      { key: "catena", label: "Catena" },
-      { key: "numero", label: "Numero" },
-      { key: "nome", label: "Nome" },
-      { key: "classe", label: "Classe" },
+      { key: "residue", label: T.residue2 },
+      { key: "chain", label: T.chain2 },
+      { key: "number", label: T.number2 },
+      { key: "name", label: T.name2 },
+      { key: "class", label: T.class2 },
       { key: "phi", label: "φ (°)", num: true },
       { key: "psi", label: "ψ (°)", num: true },
-      { key: "regione", label: "Regione" },
+      { key: "region", label: T.region2 },
     ],
     rows: points.map((p) => ({
-      residuo: residueName(p),
-      catena: p.chain,
-      numero: p.resnum,
-      nome: p.resname,
-      classe: classLabel(p.class),
+      residue: residueName(p),
+      chain: p.chain,
+      number: p.resnum,
+      name: p.resname,
+      class: classLabel(p.class),
       phi: p.phi,
       psi: p.psi,
-      regione: REGION_LABEL[p.region] ?? p.region,
+      region: REGION_LABEL[p.region] ?? p.region,
     })),
   };
 }

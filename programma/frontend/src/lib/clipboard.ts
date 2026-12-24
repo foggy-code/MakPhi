@@ -4,7 +4,9 @@
  * casi si ripiega su una textarea temporanea fuori vista e `document.execCommand("copy")`, che i browser accettano
  * durante un clic. Se nemmeno questo riesce la promessa è rifiutata con un messaggio in italiano.
  */
-export const COPY_FAILED = "Copia negli appunti non riuscita: il browser non lo consente su questa pagina. Seleziona il testo e copialo con Ctrl+C.";
+import { CLIPBOARD as T } from "../text/lib/common";
+
+export const COPY_FAILED = T.copyToTheClipboardFailed;
 
 export async function copyText(text: string): Promise<void> {
   const clipboard = typeof navigator !== "undefined" ? navigator.clipboard : undefined;

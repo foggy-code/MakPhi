@@ -6,10 +6,11 @@ import { niceTicks, svgPoint } from "../lib/zoom";
 import { ChartFrame } from "./ChartFrame";
 import { RefLine, tickDigits, useChartWidth, useTooltip } from "./charts";
 import { Segmented } from "./ui";
+import { MODEL_SCORES as T } from "../text/components/modelScores";
 
 const ORDERS: { value: ModelOrder; label: string }[] = [
-  { value: "table", label: "Per modello" },
-  { value: "value", label: "Dal migliore" },
+  { value: "table", label: T.byModel },
+  { value: "value", label: T.fromTheBest },
 ];
 
 /**
@@ -72,26 +73,26 @@ export function ModelScores({ models, selected, onSelect, filename }: {
   const selectedRow = models.findIndex((m) => m.file === selected);
   return (
     <ChartFrame
-      title="Punteggi dei modelli"
+      title={T.modelScores}
       subtitle={`${def.label}: ${def.note}`}
       filename={`${filename}_${current}`}
       controls={
         <>
-          <Segmented label="Metrica" value={current} onChange={setMetric} options={metrics.map((m) => ({ value: m, label: MODEL_METRICS[m].label }))} />
-          <Segmented label="Ordine" value={order} onChange={setOrder} options={ORDERS} />
+          <Segmented label={T.metric} value={current} onChange={setMetric} options={metrics.map((m) => ({ value: m, label: MODEL_METRICS[m].label }))} />
+          <Segmented label={T.order} value={order} onChange={setOrder} options={ORDERS} />
         </>
       }
       data={() => modelsData(models)}
       onRowClick={(row) => pick(String(row.file))}
       selectedIndex={selectedRow >= 0 ? selectedRow : undefined}
-      hint="Clic su un punto per mostrare quel modello nel 3D"
+      hint={T.clickAPointToShow}
       legend={
         <div className="legend">
-          <span><MarkSwatch kind="best" />migliore (DOPE più basso)</span>
-          <span><MarkSwatch kind="model" />altri modelli</span>
+          <span><MarkSwatch kind="best" />{T.bestLowestDope}</span>
+          <span><MarkSwatch kind="model" />{T.otherModels}</span>
           {hasLoop && <span><MarkSwatch kind="loop" />loop</span>}
-          <span><i style={{ background: "transparent", boxShadow: "inset 0 0 0 2px var(--text)" }} />mostrato nel 3D: {selected}</span>
-          <span>{def.better === "low" ? "più in basso è meglio" : "più in alto è meglio"}</span>
+          <span><i style={{ background: "transparent", boxShadow: "inset 0 0 0 2px var(--text)" }} />{T.shownIn3d(selected)}</span>
+          <span>{def.better === "low" ? T.lowerIsBetter : T.higherIsBetter}</span>
         </div>
       }
     >
@@ -135,7 +136,7 @@ function ScoresSvg({ expanded, points, def, selected, onPick }: {
         className="chart shell-scores"
         viewBox={`0 0 ${W} ${H}`}
         role="img"
-        aria-label={`${def.label} di ${n} modelli`}
+        aria-label={T.ofModels(def.label, n)}
         onMouseMove={(e) => {
           const i = indexAt(e);
           if (i === null) {
@@ -146,9 +147,9 @@ function ScoresSvg({ expanded, points, def, selected, onPick }: {
           const p = points[i];
           tip.show(e, (
             <>
-              <b>Modello {p.n}{p.best ? " · migliore" : ""}</b>
+              <b>{T.model(p.n, p.best ? T.best : "")}</b>
               <div className="mono">{p.file}</div>
-              <div>{def.label}: {p.value === null ? (p.failed ? "non riuscito" : "—") : fmtNum(p.value, def.digits)}</div>
+              <div>{def.label}: {p.value === null ? (p.failed ? T.failed : "—") : fmtNum(p.value, def.digits)}</div>
             </>
           ));
         }}

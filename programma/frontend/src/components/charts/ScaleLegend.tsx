@@ -1,5 +1,6 @@
 import { legendFor, NO_VALUE_COLOR, themedColor, type ColorScale } from "../../lib/colorscale";
 import { useDocumentTheme } from "../../lib/theme";
+import { SCALE_LEGEND as T } from "../../text/components/charts";
 
 /** Spostamento dell'etichetta di una tacca: agli estremi resta dentro la barra. */
 const tickShift = (position: number) => (position <= 0.02 ? "none" : position >= 0.98 ? "translateX(-100%)" : "translateX(-50%)");
@@ -32,7 +33,7 @@ export function ScaleLegend({ scale, title, noValue = false, extra }: {
         legend.items.map((it) => <span key={it.label}><i className="edged" style={{ background: themedColor(it.color, theme) }} />{it.label}</span>)
       )}
       {extra?.map((it) => <span key={it.label}><i className="edged" style={{ background: themedColor(it.color, theme) }} />{it.label}</span>)}
-      {legend.noValue && <span><i className="edged" style={{ background: NO_VALUE_COLOR }} />senza valore</span>}
+      {legend.noValue && <span><i className="edged" style={{ background: NO_VALUE_COLOR }} />{T.noValue}</span>}
     </div>
   );
 }

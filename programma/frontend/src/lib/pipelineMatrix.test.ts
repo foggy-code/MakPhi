@@ -38,8 +38,8 @@ describe("matrice M × N", () => {
   });
 
   it("scrive lo stato delle celle senza valore", () => {
-    expect(cellStatusText(matrix.cells[1][0])).toBe("fallita");
-    expect(cellStatusText(matrix.cells[1][1])).toBe("in corso");
+    expect(cellStatusText(matrix.cells[1][0])).toBe("failed");
+    expect(cellStatusText(matrix.cells[1][1])).toBe("running");
     expect(cellStatusText(null)).toBe("—");
   });
 });

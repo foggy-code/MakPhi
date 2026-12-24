@@ -27,15 +27,15 @@ describe("avvisi di disordine e domini", () => {
     }} />);
     expect(html).toContain('class="alert alert-warn"');
     expect(html).toContain("La regione 80–121 è predetta disordinata");
-    expect(html).toContain("<b>Suggerimento.</b> Valuta di escludere 80–121");
-    expect(html).toContain("9ZZZ: non valutato (Template 9ZZZ non presente nella libreria.)");
-    expect(html).toContain("Regione disordinata predetta: 80–121 (35% dei residui).");
+    expect(html).toContain("<b>Suggestion.</b> Valuta di escludere 80–121");
+    expect(html).toContain("9ZZZ: not assessed (Template 9ZZZ non presente nella libreria.)");
+    expect(html).toContain("Predicted disordered region: 80–121 (35% of the residues).");
     expect(html).toContain("Nessuna accessione UniProt");
   });
   it("in attesa, errore e nota del server al posto degli avvisi", () => {
-    expect(renderToStaticMarkup(<CoverageAlerts check={null} assessment={null} loading />)).toContain("Verifica di disordine e domini del bersaglio…");
+    expect(renderToStaticMarkup(<CoverageAlerts check={null} assessment={null} loading />)).toContain("Checking disorder and domains of the target…");
     expect(renderToStaticMarkup(<CoverageAlerts check={null} assessment={null} />)).toBe("");
-    expect(renderToStaticMarkup(<CoverageAlerts check={null} assessment={null} error="Errore 500" />)).toContain("non riuscita: Errore 500");
+    expect(renderToStaticMarkup(<CoverageAlerts check={null} assessment={null} error="Errore 500" />)).toContain("failed: Errore 500");
     expect(renderToStaticMarkup(<CoverageAlerts check={{ ...check, note: "Bersaglio con più catene" }} assessment={null} />)).toContain("Bersaglio con più catene");
   });
 });
@@ -44,8 +44,8 @@ describe("mappa delle caratteristiche", () => {
   it("un rettangolo per tratto con il colore del tratto, testo sulle tracce vuote", () => {
     const tracks = featureTracks({ disorder: check.disorder, gor: [{ type: "helix", start: 2, end: 20 }, { type: "strand", start: 30, end: 35 }] });
     const html = renderToStaticMarkup(<FeatureMap length={121} tracks={tracks} />);
-    expect(html).toContain(">Disordine (FoldIndex)<");
-    expect(html).toContain(">nessuna<"); // bassa complessità vuota
+    expect(html).toContain(">Disorder (FoldIndex)<");
+    expect(html).toContain(">none<"); // bassa complessità vuota
     expect((html.match(/<rect /g) ?? []).length).toBe(3); // 1 regione disordinata + 2 elementi GOR
     expect(html).toContain('fill="var(--helix)"');
     expect(html).toContain('fill="var(--strand)"');

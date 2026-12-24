@@ -53,9 +53,9 @@ describe("ErrorBoundary con sessionStorage che lancia", () => {
     failures = 2; // anche il secondo tentativo di React fallisce
     render(<ErrorBoundary><Boom message={STALE} /></ErrorBoundary>);
     const alert = screen.getByRole("alert");
-    expect(alert.textContent).toContain("Si è verificato un errore nell'interfaccia");
+    expect(alert.textContent).toContain("An error occurred in the interface");
     expect(alert.textContent).toContain(STALE);
-    expect(screen.getByRole("button", { name: /Ricarica la pagina/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Reload the page/ })).toBeTruthy();
     // una ricarica in jsdom finirebbe nel log come navigazione non implementata
     const logged = consoleError.mock.calls.map((c: unknown[]) => c.map(String).join(" ")).join("\n");
     expect(logged).not.toMatch(/Not implemented: navigation/);
@@ -66,10 +66,10 @@ describe("ErrorBoundary con sessionStorage che lancia", () => {
     const exec = vi.fn(() => true);
     Object.defineProperty(document, "execCommand", { configurable: true, writable: true, value: exec });
     render(<ErrorBoundary><Boom message="Cannot read properties of undefined (reading 'chains')" /></ErrorBoundary>);
-    await userEvent.click(screen.getByRole("button", { name: /Copia i dettagli/ }));
+    await userEvent.click(screen.getByRole("button", { name: /Copy the details/ }));
     expect(exec).toHaveBeenCalledWith("copy");
-    expect(await screen.findByRole("button", { name: /Copiato/ })).toBeTruthy();
-    await userEvent.click(screen.getByRole("button", { name: "Riprova" }));
+    expect(await screen.findByRole("button", { name: /Copied/ })).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(screen.getByText("pagina disegnata")).toBeTruthy();
     expect(screen.queryByRole("alert")).toBeNull();
   });

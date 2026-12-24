@@ -1,5 +1,6 @@
 import { gridHelp, shortcutHelp } from "../lib/shortcuts";
 import { Modal } from "./ui";
+import { SHORTCUTS_HELP as T } from "../text/components/common";
 
 type Row = { keys: string[]; label: string };
 
@@ -8,7 +9,7 @@ function Keys({ row }: { row: Row }) {
     <>
       {row.keys.map((k, i) => (
         <span key={k}>
-          {i > 0 && <span className="text-2">{row.keys[0] === "g" ? " poi " : " · "}</span>}
+          {i > 0 && <span className="text-2">{row.keys[0] === "g" ? T.then : " · "}</span>}
           <kbd>{k}</kbd>
         </span>
       ))}
@@ -40,14 +41,13 @@ function Group({ title, rows }: { title: string; rows: Row[] }) {
 export function ShortcutsHelp({ mac, onClose }: { mac: boolean; onClose: () => void }) {
   const rows = shortcutHelp(mac);
   return (
-    <Modal title="Scorciatoie da tastiera" onClose={onClose}>
+    <Modal title={T.keyboardShortcuts} onClose={onClose}>
       <div className="stack">
-        <Group title="Generali" rows={rows.filter((r) => r.keys[0] !== "g")} />
-        <Group title="Vai a una pagina" rows={rows.filter((r) => r.keys[0] === "g")} />
-        <Group title="Griglia degli allineamenti (Editor PIR, Allineamenti)" rows={gridHelp(mac)} />
+        <Group title={T.general} rows={rows.filter((r) => r.keys[0] !== "g")} />
+        <Group title={T.goToAPage} rows={rows.filter((r) => r.keys[0] === "g")} />
+        <Group title={T.alignmentGridPirEditorAlignments} rows={gridHelp(mac)} />
         <p className="small text-2">
-          Mentre scrivi in un campo valgono solo {mac ? "⌘" : "Ctrl"} K ed Esc: gli altri tasti restano al campo. Con un dialogo
-          aperto la navigazione è sospesa. Le lettere delle pagine compaiono anche accanto alle voci della barra laterale.
+          {T.whileYouTypeInA(mac ? "⌘" : "Ctrl")}
         </p>
       </div>
     </Modal>

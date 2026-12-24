@@ -7,6 +7,7 @@ import { CONTEXT_COLOR, drawColor, fmtScaleValue, ONE_METHOD_COLOR, PALETTES, un
 import { RAMA_SHORT_LABEL, type RamaRegion } from "./ramachandran";
 import { SS3_LABEL } from "./residues";
 import type { Theme } from "./theme";
+import { RESIDUE_COLORING as T } from "../text/lib/residueColoring";
 
 export type ColorBy = "ss" | "rama" | "clashes" | "dope" | "rsa" | "bfactor" | "plddt" | "qmean" | "consensus";
 
@@ -59,8 +60,8 @@ export function resiNumber(resnum: string): number {
 export const SS_SCALE: CategoricalScale = {
   kind: "categorical",
   categories: [
-    { key: "H", color: "#f472b6", label: "Elica" },
-    { key: "E", color: "#fbbf24", label: "Filamento β" },
+    { key: "H", color: "#f472b6", label: T.helix },
+    { key: "E", color: "#fbbf24", label: T.strand },
     { key: "C", color: "#94a3b8", label: "Coil" },
   ],
 };
@@ -68,8 +69,8 @@ export const SS_SCALE: CategoricalScale = {
 export const RAMA_SCALE: CategoricalScale = {
   kind: "categorical",
   categories: [
-    { key: "favored", color: "#34d399", label: "Favorita" },
-    { key: "allowed", color: "#fbbf24", label: "Consentita" },
+    { key: "favored", color: "#34d399", label: T.favored },
+    { key: "allowed", color: "#fbbf24", label: T.allowed },
     { key: "outlier", color: "#ef4444", label: "Outlier" },
   ],
 };
@@ -77,9 +78,9 @@ export const RAMA_SCALE: CategoricalScale = {
 export const CLASH_SCALE: BinnedScale = {
   kind: "binned",
   bins: [
-    { gt: 1, color: "#dc2626", label: "2 o più clash" },
+    { gt: 1, color: "#dc2626", label: T.n2OrMoreClashes },
     { gt: 0, color: "#f59e0b", label: "1 clash" },
-    { color: CONTEXT_COLOR, label: "Nessun clash" },
+    { color: CONTEXT_COLOR, label: T.noClashes },
   ],
   digits: 0,
 };
@@ -91,10 +92,10 @@ export const CLASH_SCALE: BinnedScale = {
 export const PLDDT_SCALE: BinnedScale = {
   kind: "binned",
   bins: [
-    { gte: PLDDT_BAND_MIN.very_high, color: "#0053D6", label: `Molto alta (≥ ${PLDDT_BAND_MIN.very_high})` },
-    { gte: PLDDT_BAND_MIN.confident, color: "#65CBF3", label: `Confidente (${PLDDT_BAND_MIN.confident}–${PLDDT_BAND_MIN.very_high})` },
-    { gte: PLDDT_BAND_MIN.low, color: "#FFDB13", label: `Bassa (${PLDDT_BAND_MIN.low}–${PLDDT_BAND_MIN.confident})` },
-    { color: "#FF7D45", label: `Molto bassa (< ${PLDDT_BAND_MIN.low})` },
+    { gte: PLDDT_BAND_MIN.very_high, color: "#0053D6", label: `Very high (≥ ${PLDDT_BAND_MIN.very_high})` },
+    { gte: PLDDT_BAND_MIN.confident, color: "#65CBF3", label: T.confident(PLDDT_BAND_MIN.confident, PLDDT_BAND_MIN.very_high) },
+    { gte: PLDDT_BAND_MIN.low, color: "#FFDB13", label: T.low(PLDDT_BAND_MIN.low, PLDDT_BAND_MIN.confident) },
+    { color: "#FF7D45", label: `Very low (< ${PLDDT_BAND_MIN.low})` },
   ],
   digits: 1,
 };
@@ -109,17 +110,17 @@ export const QMEAN_SCALE: ContinuousScale = {
     { value: QMEAN_LOCAL_THRESHOLD, color: "#92c5de" },
     { value: 1, color: "#2166ac" },
   ],
-  ticks: [{ value: 0 }, { value: QMEAN_LOCAL_THRESHOLD, label: "0,6 soglia" }, { value: 1 }],
+  ticks: [{ value: 0 }, { value: QMEAN_LOCAL_THRESHOLD, label: T.n06Threshold }, { value: 1 }],
   digits: 2,
 };
 
 export const CONSENSUS_SCALE: BinnedScale = {
   kind: "binned",
   bins: [
-    { gt: 2, color: "#dc2626", label: "3 o più metodi" },
-    { gt: 1, color: "#fb923c", label: "2 metodi" },
-    { gt: 0, color: ONE_METHOD_COLOR, label: "1 metodo" },
-    { color: CONTEXT_COLOR, label: "Nessuna segnalazione" },
+    { gt: 2, color: "#dc2626", label: T.n3OrMoreMethods },
+    { gt: 1, color: "#fb923c", label: T.n2Methods },
+    { gt: 0, color: ONE_METHOD_COLOR, label: T.n1Method },
+    { color: CONTEXT_COLOR, label: T.noFlags },
   ],
   digits: 0,
 };
@@ -127,7 +128,7 @@ export const CONSENSUS_SCALE: BinnedScale = {
 export const RSA_SCALE: ContinuousScale = {
   kind: "continuous",
   stops: uniformStops(0, 1, PALETTES.viridis),
-  ticks: [{ value: 0, label: "0 sepolto" }, { value: 0.2, label: "0,2" }, { value: 1, label: "≥ 1 esposto" }],
+  ticks: [{ value: 0, label: T.n0Buried }, { value: 0.2, label: "0.2" }, { value: 1, label: T.n1Exposed }],
   digits: 2,
 };
 
@@ -174,16 +175,16 @@ export function colorOptions(report: QualityReport, consensus?: ConsensusResult 
   const per = consensusArrays(report, consensus);
   const plddt = isPlddt(report);
   const opts: ColorOption[] = [
-    { value: "ss", label: "Struttura secondaria", available: true },
+    { value: "ss", label: T.secondaryStructure, available: true },
     { value: "rama", label: "Ramachandran", available: res.some((r) => r.rama !== null) },
-    { value: "clashes", label: "Clash", available: true },
-    { value: "dope", label: "DOPE per residuo", available: res.some((r) => r.dope !== null), note: "richiede il calcolo DOPE (MODELLER)" },
+    { value: "clashes", label: T.clashes, available: true },
+    { value: "dope", label: T.dopePerResidue, available: res.some((r) => r.dope !== null), note: T.requiresTheDopeComputationModeller },
     { value: "rsa", label: "RSA", available: res.some((r) => r.rsa !== null) },
     plddt
       ? { value: "plddt", label: "pLDDT (AlphaFold)", available: true }
       : { value: "bfactor", label: "B-factor", available: res.some((r) => r.bfactor !== null) },
-    { value: "qmean", label: "QMEAN locale", available: !!per?.values.qmean?.some((v) => v !== null), note: "calcola QMEAN su questa struttura" },
-    { value: "consensus", label: "Consenso per residuo", available: !!per, note: "consenso non disponibile" },
+    { value: "qmean", label: T.localQmean, available: !!per?.values.qmean?.some((v) => v !== null), note: T.computeQmeanOnThisStructure },
+    { value: "consensus", label: T.consensusPerResidue, available: !!per, note: T.consensusNotAvailable },
   ];
   return opts;
 }
@@ -196,25 +197,25 @@ export function residueColoring(report: QualityReport, by: ColorBy, consensus?: 
   const num = (digits: number, unit?: string) => (v: number | string | null) => (typeof v === "number" ? fmtScaleValue(v, digits, unit) : "—");
   switch (by) {
     case "ss":
-      return { key: by, title: "Struttura secondaria (DSSP)", values: map((r) => r.ss3), scale: SS_SCALE, describe: (v) => SS3_LABEL[String(v)] ?? "—" };
+      return { key: by, title: T.secondaryStructureDssp, values: map((r) => r.ss3), scale: SS_SCALE, describe: (v) => SS3_LABEL[String(v)] ?? "—" };
     case "rama":
-      return { key: by, title: "Ramachandran", values: map((r) => r.rama), scale: RAMA_SCALE, describe: (v) => (v ? RAMA_SHORT_LABEL[String(v) as RamaRegion] ?? String(v) : "senza φ/ψ") };
+      return { key: by, title: "Ramachandran", values: map((r) => r.rama), scale: RAMA_SCALE, describe: (v) => (v ? RAMA_SHORT_LABEL[String(v) as RamaRegion] ?? String(v) : T.without) };
     case "clashes":
-      return { key: by, title: "Contatti sterici gravi per residuo", values: map((r) => r.clashes), scale: CLASH_SCALE, describe: (v) => (typeof v === "number" ? `${v} clash` : "—") };
+      return { key: by, title: T.severeStericContactsPerResidue, values: map((r) => r.clashes), scale: CLASH_SCALE, describe: (v) => (typeof v === "number" ? T.clashes2(v) : "—") };
     case "dope": {
       const values = res.map((r) => r.dope);
       const threshold = consensus?.per_residue.dope_threshold;
-      const scale = rangeScale(values, PALETTES.blueWhiteRed, 3, undefined, threshold != null ? [{ value: threshold, label: "picco" }] : []);
+      const scale = rangeScale(values, PALETTES.blueWhiteRed, 3, undefined, threshold != null ? [{ value: threshold, label: T.peak }] : []);
       if (!scale) return null;
-      return { key: by, title: "DOPE per residuo (più alto = peggio)", values: map((r) => r.dope), scale, describe: num(3) };
+      return { key: by, title: T.dopePerResidueHigherWorse, values: map((r) => r.dope), scale, describe: num(3) };
     }
     case "rsa":
       if (!res.some((r) => r.rsa !== null)) return null;
-      return { key: by, title: "Accessibilità relativa (RSA)", values: map((r) => r.rsa), scale: RSA_SCALE, describe: num(2) };
+      return { key: by, title: T.relativeAccessibilityRsa, values: map((r) => r.rsa), scale: RSA_SCALE, describe: num(2) };
     case "bfactor": {
       const scale = rangeScale(res.map((r) => r.bfactor), PALETTES.blueWhiteRed, 1, "Å²");
       if (!scale) return null;
-      return { key: by, title: "B-factor medio", values: map((r) => r.bfactor), scale, describe: num(1, "Å²") };
+      return { key: by, title: T.meanBFactor, values: map((r) => r.bfactor), scale, describe: num(1, "Å²") };
     }
     case "plddt":
       if (!res.some((r) => r.bfactor !== null)) return null;
@@ -226,14 +227,14 @@ export function residueColoring(report: QualityReport, by: ColorBy, consensus?: 
       const per = consensusArrays(report, consensus);
       const q = per?.values.qmean;
       if (!q || !q.some((v) => v !== null)) return null;
-      return { key: by, title: "QMEAN locale (0–1)", values: map((_r, i) => q[i] ?? null), scale: QMEAN_SCALE, describe: num(2) };
+      return { key: by, title: T.localQmean01, values: map((_r, i) => q[i] ?? null), scale: QMEAN_SCALE, describe: num(2) };
     }
     case "consensus": {
       const per = consensusArrays(report, consensus);
       if (!per) return null;
       return {
-        key: by, title: "Metodi che segnalano il residuo", values: map((_r, i) => per.counts[i], (_r, i) => per.flags[i].map((k) => SIGNAL_LABEL[k] ?? k).join(", ") || undefined),
-        scale: CONSENSUS_SCALE, describe: (v) => (typeof v === "number" ? (v === 1 ? "1 metodo" : `${v} metodi`) : "—"),
+        key: by, title: T.methodsFlaggingTheResidue, values: map((_r, i) => per.counts[i], (_r, i) => per.flags[i].map((k) => SIGNAL_LABEL[k] ?? k).join(", ") || undefined),
+        scale: CONSENSUS_SCALE, describe: (v) => (typeof v === "number" ? (v === 1 ? T.n1Method : T.methods(v)) : "—"),
       };
     }
   }

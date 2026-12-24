@@ -1,40 +1,41 @@
 import type { SearchGroup, SearchGroupType, SearchItem } from "../api/types";
 import { normalizeTag } from "./tags";
+import { SEARCH as T } from "../text/lib/common";
 
 /**
  * Ricerca globale (barra nel Layout, Ctrl+K / ⌘K): lettura di ciò che si scrive, elenco piatto dei risultati per la
  * navigazione da tastiera, destinazione di ogni risultato, parti evidenziate.
  *
- * Sintassi: le parole si cercano nei nomi (ognuna come inizio di una parola, come nel backend); `#etichetta` cerca
- * solo fra gli elementi con quell'etichetta (da sola li elenca tutti); `tipo:job` (o `in:`) limita ai gruppi
- * indicati, anche più di uno (`tipo:job,template`). Senza testo né etichetta il server restituisce i preferiti.
+ * Sintassi: le parole si cercano nei nomi (ognuna come inizio di una parola, come nel backend); `#tag` cerca
+ * solo fra gli elementi con quell'etichetta (da sola li elenca tutti); `type:job` (o `in:`) limita ai gruppi
+ * indicati, anche più di uno (`type:job,template`). Senza testo né etichetta il server restituisce i preferiti.
  */
 export interface ParsedQuery {
   /** testo libero, spazi normalizzati */
   text: string;
   /** etichetta normalizzata (`#…`), null senza */
   tag: string | null;
-  /** gruppi richiesti (`tipo:`), vuoto = tutti */
+  /** gruppi richiesti (`type:`), vuoto = tutti */
   types: SearchGroupType[];
-  /** parti non riconosciute (`#` non valida, `tipo:` sconosciuto), mostrate come avviso */
+  /** parti non riconosciute (`#` non valida, `type:` sconosciuto), mostrate come avviso */
   invalid: string[];
 }
 
 const TYPE_ALIASES: Record<string, SearchGroupType> = {
-  progetto: "project", progetti: "project", project: "project", projects: "project",
-  sequenza: "sequence", sequenze: "sequence", seq: "sequence", sequence: "sequence",
-  documento: "document", documenti: "document", doc: "document", document: "document", pir: "document",
-  job: "job", jobs: "job", calcolo: "job", calcoli: "job",
-  template: "template", templates: "template", libreria: "template",
-  etichetta: "tag", etichette: "tag", tag: "tag", tags: "tag",
+  project: "project", projects: "project",
+  seq: "sequence", sequence: "sequence", sequences: "sequence",
+  doc: "document", document: "document", documents: "document", pir: "document",
+  job: "job", jobs: "job",
+  template: "template", templates: "template", library: "template",
+  tag: "tag", tags: "tag",
 };
 
-const TYPE_PREFIX = /^(tipo|in|type):(.*)$/i;
+const TYPE_PREFIX = /^(type|in):(.*)$/i;
 
-/** Nome italiano di ogni gruppo nei filtri (`tipo:sequenze`): il badge del filtro e il testo scritto nella barra. Sono
+/** Nome di ogni gruppo nei filtri (`type:sequences`): il badge del filtro e il testo scritto nella barra. Sono
  *  anche alias di `TYPE_ALIASES`, così il testo si rilegge uguale. */
 export const TYPE_LABEL: Record<SearchGroupType, string> = {
-  project: "progetti", sequence: "sequenze", document: "documenti", job: "job", template: "template", tag: "etichette",
+  project: T.projects, sequence: T.sequences, document: T.documents, job: T.jobs, template: T.templates, tag: T.tags,
 };
 
 export function parseSearchQuery(input: string): ParsedQuery {
@@ -107,7 +108,7 @@ export function moveSelection(current: number, key: string, count: number, page 
 /**
  * Dove porta un risultato: pagina e progetto da attivare prima (sequenze, documenti e job stanno in un progetto). Un
  * progetto si apre scegliendolo come progetto attivo e andando alla Panoramica. Un'etichetta non porta a una pagina:
- * la ricerca diventa `#etichetta` (null qui).
+ * la ricerca diventa `#tag` (null qui).
  */
 export function resultTarget(item: SearchItem): { path: string; projectId: string | null } | null {
   const id = encodeURIComponent(item.id);
@@ -127,9 +128,9 @@ export function resultTarget(item: SearchItem): { path: string; projectId: strin
   }
 }
 
-/** Testo della barra dopo la scelta di un'etichetta: `#etichetta` più i filtri di tipo già scritti (nomi italiani). */
+/** Testo della barra dopo la scelta di un'etichetta: `#tag` più i filtri di tipo già scritti (gli stessi nomi). */
 export function queryForTag(tag: string, current: ParsedQuery): string {
-  const types = current.types.length ? ` tipo:${current.types.map((t) => TYPE_LABEL[t]).join(",")}` : "";
+  const types = current.types.length ? ` type:${current.types.map((t) => TYPE_LABEL[t]).join(",")}` : "";
   return `#${tag}${types} `;
 }
 

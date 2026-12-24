@@ -16,17 +16,18 @@ import { ReportButton } from "./ReportButton";
 import { Viewer3D } from "./Viewer3D";
 import { Alert, Badge, Card, DetailGrid, Disclosure, Field, Grade, Modal, Stat } from "./ui";
 import "../styles/tools.css";
+import { REFINEMENT as T } from "../text/components/refinement";
 
-const PROTOCOL_TEXT = "PDBFixer completa gli atomi pesanti e aggiunge gli idrogeni a pH 7; OpenMM minimizza l'energia con il campo di forza AMBER ff14SB e il solvente implicito OBC2, tenendo la catena principale (N, CA, C, O) vicina alle posizioni di partenza con restrizioni armoniche di 10 kcal/mol/Å². Ligandi, ioni e acque sono esclusi; nessun residuo mancante viene ricostruito.";
+const PROTOCOL_TEXT = T.pDBFixerCompletesTheHeavyAtoms;
 
 /** Termini dell'energia del campo di forza, nell'ordine della tabella. */
 const ENERGY_TERMS: { key: keyof RefineEnergyComponents; label: string }[] = [
-  { key: "bonds", label: "Legami" },
-  { key: "angles", label: "Angoli" },
-  { key: "torsions", label: "Torsioni" },
-  { key: "nonbonded", label: "Non legate" },
-  { key: "solvation", label: "Solvatazione (OBC2)" },
-  { key: "total", label: "Totale" },
+  { key: "bonds", label: T.bonds },
+  { key: "angles", label: T.angles },
+  { key: "torsions", label: T.torsions },
+  { key: "nonbonded", label: T.nonbonded },
+  { key: "solvation", label: T.solvationObc2 },
+  { key: "total", label: T.total },
 ];
 
 /** Finestra di avvio: dinamica facoltativa e idrogeni nel PDB; dopo l'avvio apre il job nella pagina Modellazione. */
@@ -38,13 +39,13 @@ export function RefineDialog({ source, label, onClose }: { source: StructureSour
   const [ps, setPs] = useState(MD_DEFAULT_PS);
   const [hydrogens, setHydrogens] = useState(false);
   const { data: info } = useAsync<SystemInfo>(() => api.systemInfo(), []);
-  const missing = missingToolsText(missingTools(info, ["openmm", "pdbfixer"]), "Rifinitura energetica");
+  const missing = missingToolsText(missingTools(info, ["openmm", "pdbfixer"]), T.energyRefinement);
   const req = refineRequest(md, ps, hydrogens);
   const submit = async () => {
     if (!req.body) return;
     try {
       const j = await api.refine({ project_id: projectId ?? undefined, source, ...req.body });
-      toast.push("Rifinitura energetica avviata");
+      toast.push(T.energyRefinementStarted);
       onClose();
       navigate(`/modeling?job=${j.id}`);
     } catch (e) {
@@ -52,18 +53,18 @@ export function RefineDialog({ source, label, onClose }: { source: StructureSour
     }
   };
   return (
-    <Modal title={`Rifinitura energetica di ${label}`} onClose={onClose}
-      footer={<><button type="button" className="btn" onClick={onClose}>Annulla</button><button type="button" className="btn btn-primary" disabled={!!missing || !req.body} onClick={submit}><Icon name="play" size={13} /> Avvia</button></>}>
+    <Modal title={T.energyRefinementOf(label)} onClose={onClose}
+      footer={<><button type="button" className="btn" onClick={onClose}>{T.cancel}</button><button type="button" className="btn btn-primary" disabled={!!missing || !req.body} onClick={submit}><Icon name="play" size={13} /> {T.start}</button></>}>
       <div className="stack">
         {missing && <Alert tone="warn">{missing}</Alert>}
-        <p className="small text-2">{PROTOCOL_TEXT} Alla fine MakPhi confronta la qualità prima e dopo (Ramachandran, clashscore, DOPE) e lo spostamento della catena principale.</p>
-        <label className="check"><input type="checkbox" checked={md} onChange={(e) => setMd(e.target.checked)} /> Breve dinamica molecolare a 300 K con le stesse restrizioni, poi una seconda minimizzazione</label>
+        <p className="small text-2">{T.atTheEndMakPhiCompares(PROTOCOL_TEXT)}</p>
+        <label className="check"><input type="checkbox" checked={md} onChange={(e) => setMd(e.target.checked)} /> {T.shortMolecularDynamicsAt300}</label>
         {md && (
-          <Field label="Durata della dinamica (ps)" hint={`Da 0,5 a ${MD_MAX_PS} ps; passo di 2 fs. Sulla CPU 10 ps di una proteina di 76 residui richiedono circa 2 minuti.`}>
+          <Field label={T.durationOfTheDynamicsPs} hint={T.from05ToPs(MD_MAX_PS)}>
             <input className="input" style={{ width: 110 }} type="number" min={0.5} max={MD_MAX_PS} step={0.5} value={ps} onChange={(e) => setPs(Number(e.target.value))} />
           </Field>
         )}
-        <label className="check"><input type="checkbox" checked={hydrogens} onChange={(e) => setHydrogens(e.target.checked)} /> Conserva gli idrogeni nel PDB rifinito</label>
+        <label className="check"><input type="checkbox" checked={hydrogens} onChange={(e) => setHydrogens(e.target.checked)} /> {T.keepTheHydrogensInThe}</label>
         {req.error && <span className="small" style={{ color: "var(--warn)" }}>{req.error}</span>}
       </div>
     </Modal>
@@ -73,16 +74,16 @@ export function RefineDialog({ source, label, onClose }: { source: StructureSour
 /** Termini dell'energia prima, dopo ogni fase e alla fine (kJ/mol), con la differenza finale. */
 function EnergyTerms({ components }: { components: RefineResult["energy"]["components"] }) {
   const stages: { label: string; values: RefineEnergyComponents }[] = [
-    { label: "Prima", values: components.before },
-    { label: "Dopo la minimizzazione", values: components.after_minimization },
-    ...(components.after_md ? [{ label: "Dopo la dinamica", values: components.after_md }] : []),
-    { label: "Finale", values: components.final },
+    { label: T.before, values: components.before },
+    { label: T.afterTheMinimization, values: components.after_minimization },
+    ...(components.after_md ? [{ label: T.afterTheDynamics, values: components.after_md }] : []),
+    { label: T.final, values: components.final },
   ];
   return (
     <div className="table-wrap">
       <table className="table">
         <thead>
-          <tr><th>Termine</th>{stages.map((s) => <th key={s.label} className="num">{s.label}</th>)}<th className="num">Differenza</th></tr>
+          <tr><th>{T.term}</th>{stages.map((s) => <th key={s.label} className="num">{s.label}</th>)}<th className="num">{T.difference}</th></tr>
         </thead>
         <tbody>
           {ENERGY_TERMS.map((t) => {
@@ -115,63 +116,63 @@ export function RefineResults({ jobId, result }: { jobId: string; result: Refine
     <div className="stack">
       {result.warnings.map((w, i) => <Alert key={i} tone="warn">{w}</Alert>)}
       <div className="grid grid-4">
-        <Stat label="Voto dopo la rifinitura" value={<span className="row"><Grade grade={after.grade} large /> <span>{fmtNum(after.grade_score, 1)}<small>/100</small></span></span>} note={`prima ${before.grade} (${fmtNum(before.grade_score, 1)})`} />
-        <Stat label="Energia (campo di forza)" value={<span style={{ fontSize: 16 }}>{energyText(e)}</span>} note={e.decreased ? "diminuita (senza il termine delle restrizioni)" : "non diminuita"}
+        <Stat label={T.gradeAfterTheRefinement} value={<span className="row"><Grade grade={after.grade} large /> <span>{fmtNum(after.grade_score, 1)}<small>/100</small></span></span>} note={T.before2(before.grade, fmtNum(before.grade_score, 1))} />
+        <Stat label={T.energyForceField} value={<span style={{ fontSize: 16 }}>{energyText(e)}</span>} note={e.decreased ? T.decreasedWithoutTheRestraintTerm : T.notDecreased}
           tone={e.decreased ? "ok" : "warn"}
           detail={
             <DetailGrid items={[
-              { label: "Prima → dopo", value: `${fmtNum(e.before, 1)} → ${fmtNum(e.after, 1)} ${e.unit}` },
-              { label: "Restrizioni alla fine", value: `${fmtNum(e.restraint_final, 2)} ${e.unit}` },
+              { label: T.beforeAfter, value: `${fmtNum(e.before, 1)} → ${fmtNum(e.after, 1)} ${e.unit}` },
+              { label: T.restraintsAtTheEnd, value: `${fmtNum(e.restraint_final, 2)} ${e.unit}` },
             ]} />
           } />
-        <Stat label="RMSD catena principale" value={<>{fmtNum(result.rmsd.rmsd, 2)}<small> Å</small></>} note={`${result.rmsd.atoms} atomi N, CA, C, O; spostamento massimo ${fmtNum(result.rmsd.max_displacement, 2)} Å (${result.rmsd.max_atom ?? "—"})`}
-          detail={<span>Senza sovrapposizione: {fmtNum(result.rmsd.rmsd_no_fit, 2)} Å (le restrizioni tengono ferma la catena principale, quindi i due valori sono vicini).</span>} />
-        <Stat label="Clashscore" value={<>{fmtNum(before.clashscore, 2)} → {fmtNum(after.clashscore, 2)}</>} note={`${counts.better} metriche migliori, ${counts.worse} peggiori, ${counts.same} invariate`}
+        <Stat label={T.backboneRmsd} value={<>{fmtNum(result.rmsd.rmsd, 2)}<small> Å</small></>} note={T.nCaCOAtoms(result.rmsd.atoms, fmtNum(result.rmsd.max_displacement, 2), result.rmsd.max_atom ?? "—")}
+          detail={<span>{T.withoutSuperpositionTheRestraintsHold(fmtNum(result.rmsd.rmsd_no_fit, 2))}</span>} />
+        <Stat label="Clashscore" value={<>{fmtNum(before.clashscore, 2)} → {fmtNum(after.clashscore, 2)}</>} note={T.metricsBetterWorseUnchanged(counts.better, counts.worse, counts.same)}
           tone={counts.worse > counts.better ? "warn" : counts.better ? "ok" : undefined} />
       </div>
-      <Card icon="compare" title="Confronto prima/dopo" sub="prima = copia pulita data a OpenMM (stessi residui, senza ligandi né idrogeni)"
+      <Card icon="compare" title={T.beforeAfterComparison} sub={T.beforeCleanCopyGivenTo}
         right={
           <>
-            <Link className="btn btn-sm" to={refinedQualityLink(jobId, result)}><Icon name="shield" size={13} /> Qualità del rifinito</Link>
-            <Link className="btn btn-sm" to={refineCompareLink(jobId, result)} title="Sovrapposizione e deviazione per residuo rispetto alla struttura di partenza"><Icon name="compare" size={13} /> Confronta con l'originale</Link>
-            <a className="btn btn-sm" href={api.jobFileUrl(jobId, result.refined_file, true)}><Icon name="download" size={13} /> PDB rifinito</a>
+            <Link className="btn btn-sm" to={refinedQualityLink(jobId, result)}><Icon name="shield" size={13} /> {T.qualityOfTheRefinedStructure}</Link>
+            <Link className="btn btn-sm" to={refineCompareLink(jobId, result)} title={T.superpositionAndDeviationPerResidue}><Icon name="compare" size={13} /> {T.compareWithTheOriginal}</Link>
+            <a className="btn btn-sm" href={api.jobFileUrl(jobId, result.refined_file, true)}><Icon name="download" size={13} /> {T.refinedPdb}</a>
             <ReportButton jobId={jobId} model={result.refined_file} />
           </>
         }>
         <div className="table-wrap">
           <table className="table">
-            <thead><tr><th>Metrica</th><th className="num">Prima</th><th className="num">Dopo</th><th className="num">Differenza</th><th>Esito</th></tr></thead>
+            <thead><tr><th>{T.metric}</th><th className="num">{T.before}</th><th className="num">{T.after}</th><th className="num">{T.difference}</th><th>{T.outcome}</th></tr></thead>
             <tbody>
               {result.comparison.map((row) => (
                 <tr key={row.key}>
-                  <td>{row.label}<div className="tiny text-2">{row.higher_is_better ? "più alto è meglio" : "più basso è meglio"}</div></td>
+                  <td>{row.label}<div className="tiny text-2">{row.higher_is_better ? T.higherIsBetter : T.lowerIsBetter}</div></td>
                   <td className="num">{fmtRefineValue(row, row.before)}</td>
                   <td className="num">{fmtRefineValue(row, row.after)}</td>
                   <td className="num">{fmtDelta(row)}</td>
-                  <td>{row.verdict ? <Badge tone={verdictTone(row.verdict)}>{row.verdict}</Badge> : <span className="tiny text-2">non disponibile</span>}</td>
+                  <td>{row.verdict ? <Badge tone={verdictTone(row.verdict)}>{row.verdict}</Badge> : <span className="tiny text-2">{T.notAvailable}</span>}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
       </Card>
-      <Disclosure title="Termini dell'energia (kJ/mol)" extra={md ? "minimizzazione, dinamica, minimizzazione" : "minimizzazione"}>
+      <Disclosure title={T.energyTermsKJMol} extra={md ? T.minimizationDynamicsMinimization : T.minimization}>
         <div className="stack-sm">
           <EnergyTerms components={e.components} />
-          <span className="small text-2">Valgono per confrontare prima e dopo sulla stessa struttura, non strutture diverse; il termine delle restrizioni è escluso.</span>
+          <span className="small text-2">{T.theyAreMeantForComparing}</span>
         </div>
       </Disclosure>
-      <Card icon="cube" title={`Struttura rifinita · ${result.refined_file}`}>
+      <Card icon="cube" title={T.refinedStructure(result.refined_file)}>
         <Viewer3D url={api.jobFileUrl(jobId, result.refined_file)} height={380} />
       </Card>
-      <Disclosure title="Protocollo, preparazione e fonti">
+      <Disclosure title={T.protocolPreparationAndSources}>
         <ul className="tools-list">
-          <li><b>Preparazione</b>: {input.residues} residui{input.excluded.length ? `; esclusi ${input.excluded.join(", ")}` : ""}{input.modified.length ? `; residui modificati ${input.modified.join(", ")}` : ""}{input.breaks.length ? `; interruzioni della catena ${input.breaks.map((b) => `${b.chain} ${b.after}–${b.before}`).join(", ")}` : ""}{input.hydrogens_removed ? `; ${input.hydrogens_removed} idrogeni del file tolti` : ""}.</li>
-          <li><b>PDBFixer</b> (Eastman et al. 2017): {result.added.heavy_atoms} atomi pesanti e {result.added.terminal_atoms} terminali aggiunti, {result.added.hydrogens} idrogeni a pH {fmtNum(result.protocol.ph, 0)}{result.added.nonstandard.length ? `; sostituiti ${result.added.nonstandard.join(", ")}` : ""}.</li>
-          <li><b>OpenMM {result.openmm.openmm}</b> (Eastman et al. 2017; piattaforma {result.openmm.platform}, {result.openmm.threads} thread): {result.protocol.forcefield} (Maier et al. 2015), {result.protocol.solvent} (Onufriev, Bashford & Case 2004); interazioni non legate {result.openmm.nonbonded}; {result.openmm.atoms} atomi.</li>
-          <li><b>Restrizioni</b>: {result.protocol.restraint.form} su {result.openmm.restrained_atoms} atomi ({result.protocol.restraint.atoms.join(", ")}), k = {fmtNum(result.protocol.restraint.k_kcal_mol_A2, 0)} kcal·mol⁻¹·Å⁻²; energia residua delle restrizioni {fmtNum(e.restraint_final, 2)} kJ/mol.</li>
-          <li><b>Minimizzazione</b> L-BFGS fino a {fmtNum(result.protocol.minimization.tolerance_kj_mol_nm, 0)} kJ·mol⁻¹·nm⁻¹ (al massimo {result.protocol.minimization.max_iterations} iterazioni){md ? `; dinamica di Langevin di ${fmtNum(md.ps, 1)} ps a ${md.temperature_k} K (passo ${md.timestep_fs} fs, attrito ${md.friction_ps} ps⁻¹, seme ${md.seed}) e seconda minimizzazione` : "; nessuna dinamica"}.</li>
-          <li>Tempi: {Object.entries(result.openmm.timings).map(([k, v]) => `${k} ${fmtNum(v, 1)} s`).join(", ")}.</li>
+          <li><b>{T.preparation}</b>{T.residues(input.residues, input.excluded.length ? T.excluded(input.excluded.join(", ")) : "", input.modified.length ? T.modifiedResidues(input.modified.join(", ")) : "", input.breaks.length ? T.chainBreaks(input.breaks.map((b) => `${b.chain} ${b.after}–${b.before}`).join(", ")) : "", input.hydrogens_removed ? T.hydrogensOfTheFileRemoved(input.hydrogens_removed) : "")}</li>
+          <li><b>PDBFixer</b> {T.eastmanEtAl2017Heavy(result.added.heavy_atoms, result.added.terminal_atoms, result.added.hydrogens, fmtNum(result.protocol.ph, 0), result.added.nonstandard.length ? T.replaced(result.added.nonstandard.join(", ")) : "")}</li>
+          <li><b>OpenMM {result.openmm.openmm}</b> {T.eastmanEtAl2017Platform(result.openmm.platform, result.openmm.threads, result.protocol.forcefield, result.protocol.solvent, result.openmm.nonbonded, result.openmm.atoms)}</li>
+          <li><b>{T.restraints}</b>{T.onAtomsKKcalMol(result.protocol.restraint.form, result.openmm.restrained_atoms, result.protocol.restraint.atoms.join(", "), fmtNum(result.protocol.restraint.k_kcal_mol_A2, 0), fmtNum(e.restraint_final, 2))}</li>
+          <li><b>{T.minimization2}</b> {T.lBfgsDownToKJ(fmtNum(result.protocol.minimization.tolerance_kj_mol_nm, 0), result.protocol.minimization.max_iterations, md ? T.langevinDynamicsOfPsAt(fmtNum(md.ps, 1), md.temperature_k, md.timestep_fs, md.friction_ps, md.seed) : T.noDynamics)}</li>
+          <li>{T.times(Object.entries(result.openmm.timings).map(([k, v]) => `${k} ${fmtNum(v, 1)} s`).join(", "))}</li>
         </ul>
       </Disclosure>
     </div>

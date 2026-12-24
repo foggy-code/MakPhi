@@ -9,6 +9,7 @@ import { svgPoint, useDomain, useZoomAxis, type DomainState } from "../../lib/zo
 import { ChartFrame, ZoomBar } from "../ChartFrame";
 import { useChartWidth, useFollowSelection, useTooltip, ZOOM_HINT } from "./common";
 import { firstResnum, inView, manyChains, residueLabel, residueName, residueSpan, residueTicks, runs } from "./linearHelpers";
+import { CONSENSUS_TRACKS as T } from "../../text/components/charts";
 
 // ---------------------------------------------------------------------------------- consenso per residuo
 // colori per tema (styles.css, --sig-*): ≥ 3:1 sui pannelli anche nel tema chiaro (lib/chartTokens.test.ts)
@@ -67,22 +68,22 @@ export function ConsensusTracks({ residues, consensus, selected, onSelect, onReg
   const selIndex = selected ? residues.findIndex((r) => r.chain === selected.chain && r.resnum === selected.resnum) : -1;
   useFollowSelection(zoom, selIndex);
   const theme = useDocumentTheme();
-  if (!tracks) return <p className="muted small">Consenso per residuo non disponibile per questa struttura.</p>;
+  if (!tracks) return <p className="muted small">{T.perResidueConsensusNotAvailable}</p>;
   const { disorder: dis, predictor: pred } = tracks;
   const data = (): ChartData => ({
     columns: [
-      { key: "residuo", label: "Residuo" },
-      { key: "metodi", label: "Metodi", num: true },
+      { key: "residue", label: T.residue2 },
+      { key: "methods", label: T.methods2, num: true },
       ...per.signals.map((s) => ({ key: `s_${s.key}`, label: s.label, num: true })),
-      ...(dis ? [{ key: "disordine", label: "Disordine predetto", num: true }] : []),
-      ...(pred ? [{ key: "predizione", label: "Diverge dalla predizione", num: true }, { key: "lddt", label: "lDDT (predizione)", num: true }] : []),
+      ...(dis ? [{ key: "disorder", label: T.predictedDisorder, num: true }] : []),
+      ...(pred ? [{ key: "prediction", label: T.divergesFromThePrediction, num: true }, { key: "lddt", label: T.lDDTPrediction, num: true }] : []),
     ],
     rows: residues.map((r, i) => ({
-      residuo: residueName(r),
-      metodi: per.counts[i],
+      residue: residueName(r),
+      methods: per.counts[i],
       ...Object.fromEntries(per.signals.map((s) => [`s_${s.key}`, per.flags[i].includes(s.key) ? 1 : 0])),
-      ...(dis ? { disordine: dis.flags[i] ? 1 : 0 } : {}),
-      ...(pred ? { predizione: pred.flags[i] ? 1 : 0, lddt: pred.lddt[i] } : {}),
+      ...(dis ? { disorder: dis.flags[i] ? 1 : 0 } : {}),
+      ...(pred ? { prediction: pred.flags[i] ? 1 : 0, lddt: pred.lddt[i] } : {}),
     })),
   });
   const legend = (
@@ -91,15 +92,15 @@ export function ConsensusTracks({ residues, consensus, selected, onSelect, onReg
       {dis && <span title={dis.rule}><i style={{ background: DISORDER_COLOR }} />{dis.label}: {dis.rule}</span>}
       {pred && <span title={pred.rule}><i style={{ background: PREDICTOR_COLOR }} />{pred.label}: {pred.rule}</span>}
       {CONSENSUS_SCALE.bins.filter((b) => b.gt !== undefined).reverse().map((b) => <span key={b.label}><i className="edged" style={{ background: themedColor(b.color, theme) }} />{b.label}</span>)}
-      {consensus.regions.some((r) => !r.expected) && <span><i style={{ background: "var(--err)" }} />Regione problematica (piena)</span>}
-      {consensus.regions.some((r) => r.expected) && <span><i style={EXPECTED_SWATCH} />Regione in disordine predetto (attesa, tratteggiata)</span>}
+      {consensus.regions.some((r) => !r.expected) && <span><i style={{ background: "var(--err)" }} />{T.problemRegionSolid}</span>}
+      {consensus.regions.some((r) => r.expected) && <span><i style={EXPECTED_SWATCH} />{T.regionInPredictedDisorderExpected}</span>}
     </div>
   );
   return (
     <ChartFrame
-      title="Segnalazioni per residuo"
-      subtitle="Metodi che segnalano ogni residuo, quanti sono e regioni problematiche"
-      filename="consenso_per_residuo"
+      title={T.flagsPerResidue}
+      subtitle={T.methodsFlaggingEachResidueHow}
+      filename="consensus_per_residue"
       controls={<ZoomBar zoom={zoom} format={(lo, hi) => residueSpan(residues, { lo, hi }, multi)} />}
       hint={ZOOM_HINT}
       legend={legend}
@@ -182,7 +183,7 @@ function TracksSvg({ expanded, residues, consensus, tracks, zoom, selIndex, mult
         className="chart zoomable"
         viewBox={`0 0 ${W} ${H}`}
         role="img"
-        aria-label={`Segnalazioni per residuo: ${n} residui`}
+        aria-label={T.flagsPerResidueResidues(n)}
         {...axis.handlers}
         onMouseMove={(e) => {
           const h = axis.brush ? null : hit(e);
@@ -195,15 +196,15 @@ function TracksSvg({ expanded, residues, consensus, tracks, zoom, selIndex, mult
           tip.show(e, region ? (
             <>
               <b>{region.text}</b>
-              {region.expected && <div className="text-2">in una regione di disordine predetto: attesa poco affidabile</div>}
-              {onRegion && <div className="text-2">clic per selezionare la regione</div>}
+              {region.expected && <div className="text-2">{T.inARegionOfPredicted}</div>}
+              {onRegion && <div className="text-2">{T.clickToSelectTheRegion}</div>}
             </>
           ) : (
             <>
               <b>{residueName(residues[i])}</b>
-              <div>{per.flags[i].length ? per.flags[i].map((k) => per.signals.find((s) => s.key === k)?.label ?? k).join(", ") : "nessuna segnalazione"}</div>
-              {dis?.flags[i] && <div className="text-2">disordine predetto: atteso poco affidabile (non entra nel consenso)</div>}
-              {pred?.lddt[i] != null && <div className="text-2">lDDT rispetto alla predizione {fmtNum(pred.lddt[i], 2)}{pred.plddt[i] != null ? ` · pLDDT ${fmtNum(pred.plddt[i], 0)}` : ""}</div>}
+              <div>{per.flags[i].length ? per.flags[i].map((k) => per.signals.find((s) => s.key === k)?.label ?? k).join(", ") : T.noFlags}</div>
+              {dis?.flags[i] && <div className="text-2">{T.predictedDisorderExpectedToBe}</div>}
+              {pred?.lddt[i] != null && <div className="text-2">{T.lDDTWithRespectToThe(fmtNum(pred.lddt[i], 2), pred.plddt[i] != null ? ` · pLDDT ${fmtNum(pred.plddt[i], 0)}` : "")}</div>}
             </>
           ));
         }}
@@ -224,12 +225,12 @@ function TracksSvg({ expanded, residues, consensus, tracks, zoom, selIndex, mult
           </clipPath>
         </defs>
         {tracks.signals.map((s, k) => lane(rowY(k), `${s.label} (${s.flagged})`, s.key))}
-        {dis && lane(disTop, "disordine (info)", "disorder")}
-        {pred && lane(predTop, "predizione (info)", "predictor")}
-        <text x={label - 8} y={barsTop + barsH / 2 + 4} textAnchor="end">metodi</text>
+        {dis && lane(disTop, T.disorderInfo, "disorder")}
+        {pred && lane(predTop, T.predictionInfo, "predictor")}
+        <text x={label - 8} y={barsTop + barsH / 2 + 4} textAnchor="end">{T.methods}</text>
         <line className="grid-line" x1={label} x2={W - right} y1={barY(2)} y2={barY(2)} />
         <line x1={label} x2={W - right} y1={barsTop + barsH} y2={barsTop + barsH} stroke="var(--chart-axis)" />
-        <text x={label - 8} y={regionsTop + regionH - 1} textAnchor="end">regioni</text>
+        <text x={label - 8} y={regionsTop + regionH - 1} textAnchor="end">{T.regions}</text>
         <g clipPath={`url(#${clip})`}>
           {tracks.signals.map((s, k) => shown(s.spans).map((r) => (
             <rect key={`${s.key}${r.start}`} {...cells(r.start, r.end)} y={rowY(k)} height={rowH} fill={SIGNAL_COLOR[s.key]} />

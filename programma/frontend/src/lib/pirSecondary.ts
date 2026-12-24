@@ -6,6 +6,7 @@
 // richiedere di nuovo nulla, le colonne si ricalcolano qui dalla riga attuale.
 
 import type { PirEntry } from "./pir";
+import { PIR_SECONDARY as T } from "../text/lib/common";
 
 /** Stato a tre: H elica, E filamento, C coil; "?" residuo senza assegnazione; " " colonna senza residuo della voce. */
 export type SS3 = "H" | "E" | "C" | "?" | " ";
@@ -111,11 +112,11 @@ export function gapConflicts(rows: string[], kinds: string[], states: (SS3[] | n
   return out;
 }
 
-const ELEMENT = { H: "un'elica", E: "un filamento β" } as const;
+const ELEMENT = { H: T.aHelix, E: T.aStrand } as const;
 
 /** "Inserzione del bersaglio dentro un'elica" / "Delezione del bersaglio in un filamento β". */
 export function conflictText(c: Pick<GapConflict, "kind" | "element">): string {
-  return c.kind === "insertion" ? `Inserzione del bersaglio dentro ${ELEMENT[c.element]}` : `Delezione del bersaglio in ${ELEMENT[c.element]}`;
+  return c.kind === "insertion" ? T.insertionOfTheTargetInside(ELEMENT[c.element]) : T.deletionOfTheTargetIn(ELEMENT[c.element]);
 }
 
 /** Colonne in conflitto come "riga:colonna" (per evidenziarle nella griglia). */

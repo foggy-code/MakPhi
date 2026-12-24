@@ -7,6 +7,7 @@ import {
   polledLogChunk, RecentJobs, sliceLogChunk, streamSupported, throttle, wantJobStream,
 } from "./live";
 import { cancelAndSync, type JobSync, recordStatus, resumeAndSync } from "./status";
+import { HOOKS as T } from "../text/lib/common";
 
 /** Controllo lento di un job terminato ma riprendibile: la ripresa può arrivare da un'altra scheda. */
 const WATCH_RESUMABLE_MS = 5000;
@@ -251,7 +252,7 @@ export function useJob<R = unknown>(jobId: string | null | undefined, opts: { wi
             if (part.text) setLog((prev) => (prev + part.text).slice(-LOG_MAX_CHARS));
           }
         } else if (type === "end" && (data as { deleted?: boolean } | null)?.deleted) {
-          setError("Il job è stato eliminato.");
+          setError(T.theJobWasDeleted);
           setGone(true);
         } else if (isJobSummary(data) && recordStatus(sync, data)) {
           void loadFull(); // terminato ("end" porta lo stato finale, a log completo): risultato e file

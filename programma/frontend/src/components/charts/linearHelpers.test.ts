@@ -13,11 +13,11 @@ describe("asse dei residui", () => {
   });
   it("intervallo per la barra dello zoom, con la catena solo se ce n'è più d'una", () => {
     // numeri dei residui e totale distinti: "12–48 di 300" sembrerebbe una posizione su 300 (numerazione PDB)
-    expect(residueSpan(chainA, { lo: 11, hi: 47 }, false)).toBe("residui 12–48 (300 in tutto)");
+    expect(residueSpan(chainA, { lo: 11, hi: 47 }, false)).toBe("residues 12–48 (300 in total)");
     const two = [...chainA.slice(0, 2), { chain: "B", resnum: "1" }];
     expect(manyChains(two)).toBe(true);
     expect(manyChains(chainA)).toBe(false);
-    expect(residueSpan(two, { lo: 0, hi: 2 }, true)).toBe("residui A1–B1 (3 in tutto)");
+    expect(residueSpan(two, { lo: 0, hi: 2 }, true)).toBe("residues A1–B1 (3 in total)");
   });
   it("tacche intere e tonde nella numerazione da 1", () => {
     expect(integerTicks(1, 300, 6)).toEqual([50, 100, 150, 200, 250, 300]);

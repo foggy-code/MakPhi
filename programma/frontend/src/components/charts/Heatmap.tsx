@@ -7,6 +7,7 @@ import { ChartFrame } from "../ChartFrame";
 import { useChartWidth, useTooltip } from "./common";
 import { IDENTITY_SCALE, textOn } from "./linearHelpers";
 import { ScaleLegend } from "./ScaleLegend";
+import { HEATMAP as T } from "../../text/components/charts";
 
 // ---------------------------------------------------------------------------------- heatmap identità
 type Cell = { fill: string; ink: string };
@@ -15,7 +16,7 @@ type Cell = { fill: string; ink: string };
  * Matrice di identità tra coppie di sequenze, larga quanto lo spazio disponibile (anche nel PNG); i valori sono scritti
  * nelle celle abbastanza grandi, cioè quasi sempre nella vista espansa.
  */
-export function Heatmap({ ids, values, title = "Identità di sequenza a coppie", filename = "identita" }: {
+export function Heatmap({ ids, values, title = T.pairwiseSequenceIdentity, filename = T.identity }: {
   ids: string[];
   values: number[][];
   title?: string;
@@ -31,7 +32,7 @@ export function Heatmap({ ids, values, title = "Identità di sequenza a coppie",
     rows: values.map((row, i) => ({ id: ids[i], ...Object.fromEntries(row.map((v, j) => [`c${j}`, v])) })),
   });
   return (
-    <ChartFrame title={title} filename={filename} data={data} legend={<ScaleLegend scale={IDENTITY_SCALE} title="Identità" />}>
+    <ChartFrame title={title} filename={filename} data={data} legend={<ScaleLegend scale={IDENTITY_SCALE} title={T.identity2} />}>
       {({ expanded }) => <HeatSvg ids={ids} values={values} cells={cells} expanded={expanded} />}
     </ChartFrame>
   );
@@ -104,7 +105,7 @@ function HeatSvg({ ids, values, cells, expanded }: { ids: string[]; values: numb
   return (
     <div ref={ref}>
       <svg viewBox={`0 0 ${W} ${H}`} className="chart" style={{ maxWidth: W, maxHeight: "none" }} role="img"
-        aria-label={`Identità di sequenza tra ${n} sequenze`}
+        aria-label={T.sequenceIdentityBetweenSequences(n)}
         onMouseMove={(e) => {
           const c = cellAt(e);
           if (!c) {
@@ -118,7 +119,7 @@ function HeatSvg({ ids, values, cells, expanded }: { ids: string[]; values: numb
           tip.show(e, (
             <>
               <b>{ids[i]} ↔ {ids[j]}</b>
-              <div>{fmtNum(values[i][j], 1)}% di identità</div>
+              <div>{T.percentIdentity(fmtNum(values[i][j], 1))}</div>
             </>
           ));
         }}

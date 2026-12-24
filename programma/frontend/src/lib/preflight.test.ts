@@ -29,9 +29,9 @@ describe("esiti dei controlli", () => {
   });
 
   it("riga di sintesi", () => {
-    expect(countsText(result([check("error", "a"), check("warning", "b"), check("warning", "c"), check("info", "d")]))).toBe("1 errore · 2 avvisi · 1 informazione");
-    expect(countsText(result([check("info", "d"), check("info", "e")]))).toBe("nessun problema · 2 informazioni");
-    expect(countsText(result([]))).toBe("nessun problema");
+    expect(countsText(result([check("error", "a"), check("warning", "b"), check("warning", "c"), check("info", "d")]))).toBe("1 error · 2 warnings · 1 note");
+    expect(countsText(result([check("info", "d"), check("info", "e")]))).toBe("no problems · 2 notes");
+    expect(countsText(result([]))).toBe("no problems");
     expect(countsText(null)).toBe("");
   });
 });
@@ -55,8 +55,8 @@ describe("pulsante di avvio", () => {
   });
 
   it("titolo della conferma", () => {
-    expect(confirmTitle([check("warning", "a")])).toBe("C'è un avviso: vuoi avviare comunque?");
-    expect(confirmTitle([check("warning", "a"), check("warning", "b")])).toBe("Ci sono 2 avvisi: vuoi avviare comunque?");
+    expect(confirmTitle([check("warning", "a")])).toBe("There is a warning: start anyway?");
+    expect(confirmTitle([check("warning", "a"), check("warning", "b")])).toBe("There are 2 warnings: start anyway?");
   });
 });
 
@@ -67,8 +67,8 @@ describe("stime dei tempi", () => {
     expect(fmtSeconds(180)).toBe("3 min");
     expect(fmtSeconds(80 * 60)).toBe("1 h 20 min");
     expect(fmtSeconds(2 * 3600)).toBe("2 h");
-    expect(fmtSeconds(5 * 86400)).toBe("5 giorni");
-    expect(estimateText({ seconds: 13.9, low: 6.9, high: 27.8, detail: "", basis: "" })).toBe("circa 14 s (da 7 s a 28 s)");
+    expect(fmtSeconds(5 * 86400)).toBe("5 days");
+    expect(estimateText({ seconds: 13.9, low: 6.9, high: 27.8, detail: "", basis: "" })).toBe("about 14 s (from 7 s to 28 s)");
     expect(estimateText(null)).toBeNull();
   });
 });

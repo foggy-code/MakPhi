@@ -9,26 +9,26 @@ describe("qmeanMemoryNote", () => {
   const GB = 1024 ** 3;
   it("memoria del servizio e requisito del database scelto", () => {
     expect(qmeanMemoryNote({ memory: { total: 15.6 * GB, swap: 0 }, memory_required: { bytes: 12 * GB, basis: "measured" } }))
-      .toBe("Memoria di Docker: 15,6 GB; richiesti circa 12 GB (valore misurato).");
+      .toBe("Docker memory: 15.6 GB; about 12 GB required (measured value).");
     expect(qmeanMemoryNote({ memory: { total: 8 * GB, swap: 2 * GB }, memory_required: { bytes: 24 * GB, basis: "estimate" } }))
-      .toBe("Memoria di Docker: 8 GB; richiesti circa 24 GB (stima dalla dimensione del database).");
+      .toBe("Docker memory: 8 GB; about 24 GB required (estimate from the database size).");
   });
   it("con l'esito del server dice se la memoria basta", () => {
     const measured = { bytes: 12 * GB, basis: "measured" as const };
     expect(qmeanMemoryNote({ memory: { total: 15.6 * GB, swap: 0 }, memory_required: { ...measured, sufficient: true } }))
-      .toBe("Memoria di Docker: 15,6 GB; richiesti circa 12 GB (valore misurato): sufficiente.");
+      .toBe("Docker memory: 15.6 GB; about 12 GB required (measured value): sufficient.");
     expect(qmeanMemoryNote({ memory: { total: 8 * GB, swap: 0 }, memory_required: { ...measured, sufficient: false } }))
-      .toBe("Memoria di Docker: 8 GB; richiesti circa 12 GB (valore misurato): insufficiente.");
+      .toBe("Docker memory: 8 GB; about 12 GB required (measured value): not enough.");
     // 12 GB assegnati, 11,7 visti dal container: accettati dal server, e la nota non sembra un difetto
     expect(qmeanMemoryNote({ memory: { total: 11.7 * GB, swap: 0 }, memory_required: { ...measured, sufficient: true } }))
-      .toBe("Memoria di Docker: 11,7 GB; richiesti circa 12 GB (valore misurato): sufficiente (il container vede un po' meno della memoria assegnata a Docker).");
+      .toBe("Docker memory: 11.7 GB; about 12 GB required (measured value): sufficient (the container sees slightly less than the memory assigned to Docker).");
     expect(qmeanMemoryNote({ memory: { total: 11.7 * GB, swap: 0 }, memory_required: { ...measured, sufficient: true }, uniclust: { valid: true, prefix: "UniRef30_2020_06", error: null, memory: "swap" } }))
-      .toBe("Memoria di Docker: 11,7 GB; richiesti circa 12 GB (valore misurato): sufficiente per partire, ma al limite secondo il servizio QMEAN.");
+      .toBe("Docker memory: 11.7 GB; about 12 GB required (measured value): enough to start, but at the limit according to the QMEAN service.");
   });
   it("con il giudizio \"ok\" del worker non mostra una stima più alta della memoria", () => {
     const uniclust = { valid: true, prefix: "UniRef30_2023_02", error: null, memory: "ok" as const };
     const note = qmeanMemoryNote({ memory: { total: 16 * GB, swap: 0 }, memory_required: { bytes: 24 * GB, basis: "estimate", sufficient: true }, uniclust });
-    expect(note).toBe("Memoria di Docker: 16 GB: sufficiente secondo il servizio QMEAN, che misura le dimensioni reali degli indici.");
+    expect(note).toBe("Docker memory: 16 GB: sufficient according to the QMEAN service, which measures the real size of the indexes.");
     expect(note).not.toContain("24 GB");
   });
   it("nessuna nota senza i dati (worker o server di una versione precedente)", () => {
@@ -46,7 +46,7 @@ describe("qmeanRoute", () => {
   it("usa il servizio locale quando UniClust30 è disponibile", () => {
     const r = qmeanRoute(base, { available: true, message: null });
     expect(r.source).toBe("local");
-    expect(r.hint).toContain("non lascia il computer");
+    expect(r.hint).toContain("does not leave the computer");
     expect(r.canFallback).toBe(false);
   });
   it("senza fallback non invia nulla a SWISS-MODEL e spiega come fare", () => {
@@ -61,19 +61,19 @@ describe("qmeanRoute", () => {
     expect(qmeanRoute({ ...base, qmean_remote: true, qmean_fallback_remote: true }, off).source).toBeNull();
     const ok = qmeanRoute({ ...base, ...remote, qmean_fallback_remote: true }, { available: true, message: null });
     expect(ok.source).toBe("local");
-    expect(ok.hint).toContain("si passa a SWISS-MODEL");
+    expect(ok.hint).toContain("SWISS-MODEL is used");
   });
   it("suggerisce la copia locale degli indici quando il disco è condiviso", () => {
     const db = { id: "u", name: "UniRef30_2020_06", family: "UniRef30", version: "2020-06", state: "ready" as const, problems: [],
       format: "HH-suite 3" as const, hhm: true, cs219_source: "database" as const, legacy_cs219: false, size: 1, shared: true,
       local: { state: "none" as const, size: 1, used: 0 } };
     const slow = qmeanRoute(base, { available: true, message: null, databases: [db], selected: "u" });
-    expect(slow.hint).toContain("copia gli indici");
+    expect(slow.hint).toContain("copy the indexes");
     const fast = qmeanRoute(base, { available: true, message: null, databases: [{ ...db, local: { state: "ready", size: 1, used: 1 } }], selected: "u" });
-    expect(fast.hint).not.toContain("copia gli indici");
-    expect(qmeanRoute(base, { available: true, message: null, databases: [{ ...db, shared: false }], selected: "u" }).hint).not.toContain("copia gli indici");
+    expect(fast.hint).not.toContain("copy the indexes");
+    expect(qmeanRoute(base, { available: true, message: null, databases: [{ ...db, shared: false }], selected: "u" }).hint).not.toContain("copy the indexes");
     const swap = qmeanRoute(base, { available: true, message: null, uniclust: { valid: true, prefix: "u", error: null, memory: "swap" } });
-    expect(swap.hint).toContain("può durare ore");
+    expect(swap.hint).toContain("can take hours");
   });
   it("in modalità SWISS-MODEL ignora il servizio locale", () => {
     expect(qmeanRoute({ ...base, ...remote, qmean_mode: "remote" }, { available: true, message: null }).source).toBe("remote");
@@ -92,7 +92,7 @@ describe("licenseWarnings", () => {
     expect(licenseWarnings(lic())).toEqual([]);
   });
   it("segnala la chiave MODELLER mancante o rifiutata", () => {
-    expect(licenseWarnings(lic({ configured: false, available: false }))[0]).toContain("Manca la chiave");
+    expect(licenseWarnings(lic({ configured: false, available: false }))[0]).toContain("license key is missing");
     expect(licenseWarnings(lic({ available: false, message: "Invalid license key" }))[0]).toContain("Invalid license key");
   });
   it("segnala il MAC diverso per ProSA", () => {
@@ -107,23 +107,23 @@ describe("resumeOptions", () => {
     expect(r).not.toBeNull();
     expect(r!.incomplete).toBe(28);
     expect(r!.failedOnly).toBe(true);
-    expect(r!.text).toBe("12 di 40 sequenze concluse · 28 da riprendere (3 fallite).");
+    expect(r!.text).toBe("12 of 40 sequences finished · 28 to resume (3 failed).");
   });
   it("nasconde Riprova solo i falliti quando coincide con Riprendi o non ci sono falliti", () => {
     expect(resumeOptions("failed", job(5, 5))!.failedOnly).toBe(false); // dopo un riavvio: tutti falliti
     const onlyCancelled = resumeOptions("cancelled", job(3, 0, 5))!;
     expect(onlyCancelled.failedOnly).toBe(false);
-    expect(onlyCancelled.text).toBe("2 di 5 sequenze concluse · 3 da riprendere.");
-    expect(resumeOptions("failed", job(2, 1, 5))!.text).toContain("(1 fallita)");
-    expect(resumeOptions("cancelled", job(3, 1))!.label).toBe("Riprendi");
+    expect(onlyCancelled.text).toBe("2 of 5 sequences finished · 3 to resume.");
+    expect(resumeOptions("failed", job(2, 1, 5))!.text).toContain("(1 failed)");
+    expect(resumeOptions("cancelled", job(3, 1))!.label).toBe("Resume");
   });
   it("propone Riprova i falliti per una pipeline completata con elementi falliti", () => {
     const r = resumeOptions("completed", job(2, 2));
     expect(r).not.toBeNull();
-    expect(r!.label).toBe("Riprova i falliti");
+    expect(r!.label).toBe("Retry the failed ones");
     expect(r!.failedOnly).toBe(false); // un solo pulsante: coincide con il principale
-    expect(r!.text).toBe("38 di 40 sequenze concluse · 2 fallite da riprovare.");
-    expect(resumeOptions("completed", job(1, 1, 5))!.text).toBe("4 di 5 sequenze concluse · 1 fallita da riprovare.");
+    expect(r!.text).toBe("38 of 40 sequences finished · 2 failed to retry.");
+    expect(resumeOptions("completed", job(1, 1, 5))!.text).toBe("4 of 5 sequences finished · 1 failed to retry.");
   });
   it("niente ripresa per job attivi, completati senza falliti o senza elementi da rifare", () => {
     expect(resumeOptions("running", job(3, 1))).toBeNull(); // il job completo può essere vecchio: vale lo stato

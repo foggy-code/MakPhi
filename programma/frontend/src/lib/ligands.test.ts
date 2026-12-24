@@ -41,7 +41,7 @@ describe("scelta dei gruppi da trasferire", () => {
       { template: "1ABC", chain: "A", resnum: "101", resname: "ZN" },
       { template: "1ABC", chain: "A", resnum: "401", resname: "HEM" },
     ]);
-    expect(selectionSummary(c, sel)).toBe("2 di 5 gruppi scelti (additivi e ioni del tampone esclusi per default).");
+    expect(selectionSummary(c, sel)).toBe("2 of 5 groups chosen (additives and buffer ions excluded by default).");
   });
 
   it("le scelte dell'utente restano quando cambiano i candidati; i gruppi spariti escono", () => {
@@ -94,14 +94,14 @@ describe("scelta dei gruppi da trasferire", () => {
   });
 
   it("nessun candidato: messaggio chiaro", () => {
-    expect(selectionSummary([], {})).toBe("Nessun ligando, cofattore o metallo nelle catene scelte.");
+    expect(selectionSummary([], {})).toBe("No ligand, cofactor, or metal in the chosen chains.");
     expect(ligandKey("T", { chain: "A", resnum: "5A", resname: "HEM" })).toBe("T|A|5A|HEM");
   });
 });
 
 // Zn di ubq_zn.pdb (valori del backend: His68 NE2 e due acque a 2,10 Å, piramide a base quadrata, gRMSD 14,1°)
 function zincCheck(): LigandGroupCheck {
-  const donor = (label: string, chain: string, resnum: string, resname: string, water: boolean, coord: [number, number, number], status: MetalSite["donors"][number]["status"] = "nella norma") => ({
+  const donor = (label: string, chain: string, resnum: string, resname: string, water: boolean, coord: [number, number, number], status: MetalSite["donors"][number]["status"] = "normal") => ({
     chain, resnum, resname, atom: water ? "O" : "NE2", protein: !water, label, category: water ? "O_water" : "N_his", donor: water ? "O (acqua)" : "N (His)",
     distance: 2.1, expected: water ? 2.09 : 2.03, status, water, same_group: false, coord,
   });
@@ -109,14 +109,14 @@ function zincCheck(): LigandGroupCheck {
     atom: "ZN", element: "ZN", symbol: "Zn", coord: [20.137, 35.131, 16.359], coordination_number: 3,
     donors: [
       donor("His A68 NE2", "A", "68", "HIS", false, [22.045, 35.455, 17.173]),
-      donor("HOH A202 O", "A", "202", "HOH", true, [20.137, 37.231, 16.359], "lunga"),
-      donor("HOH A201 O", "A", "201", "HOH", true, [20.137, 35.131, 18.459], "troppo corta"),
+      donor("HOH A202 O", "A", "202", "HOH", true, [20.137, 37.231, 16.359], "long"),
+      donor("HOH A201 O", "A", "201", "HOH", true, [20.137, 35.131, 18.459], "too short"),
     ],
     geometry: { key: "square_pyramidal", name: "piramide a base quadrata", positions: 5, grmsd: 14.1, vacancy: 0.4 },
     cn_range: [4, 6], reference: true,
   };
   return {
-    resname: "ZN", chain: "A", resnum: "101", atoms: 1, class: "metal", label: "metallo", status: "da controllare", summary: "", reasons: [],
+    resname: "ZN", chain: "A", resnum: "101", atoms: 1, class: "metal", label: "metallo", status: "to be checked", summary: "", reasons: [],
     contacts: [{ chain: "A", resnum: "68", resname: "HIS", distance: 2.1 }], clashes: [{ atom: "ZN", partner: "Leu A43 CB", distance: 0.9 }], links: [], metals: [metal],
   };
 }
@@ -124,16 +124,16 @@ function zincCheck(): LigandGroupCheck {
 describe("verifica nel 3D e nelle tabelle", () => {
   it("testi della coordinazione", () => {
     const zn = zincCheck().metals[0];
-    expect(coordinationText(zn)).toBe("Zn · 3 donatori · piramide a base quadrata (gRMSD 14,1°)");
-    expect(coordinationText({ ...zn, coordination_number: 1, geometry: null })).toBe("Zn · 1 donatore");
-    expect(donorText(zn.donors[0])).toBe("His A68 NE2 2,10 Å (attesa 2,03)");
-    expect(donorText({ ...zn.donors[0], expected: null })).toBe("His A68 NE2 2,10 Å");
+    expect(coordinationText(zn)).toBe("Zn · 3 donors · piramide a base quadrata (gRMSD 14.1°)");
+    expect(coordinationText({ ...zn, coordination_number: 1, geometry: null })).toBe("Zn · 1 donor");
+    expect(donorText(zn.donors[0])).toBe("His A68 NE2 2.10 Å (expected 2.03)");
+    expect(donorText({ ...zn.donors[0], expected: null })).toBe("His A68 NE2 2.10 Å");
   });
 
   it("linee metallo → donatore colorate per esito della distanza", () => {
     const lines = coordinationLines(zincCheck());
     expect(lines).toHaveLength(3);
-    expect(lines[0]).toEqual({ start: [20.137, 35.131, 16.359], end: [22.045, 35.455, 17.173], color: DONOR_COLOR.ok, label: "Zn–His A68 NE2 2,10 Å", marker: false });
+    expect(lines[0]).toEqual({ start: [20.137, 35.131, 16.359], end: [22.045, 35.455, 17.173], color: DONOR_COLOR.ok, label: "Zn–His A68 NE2 2.10 Å", marker: false });
     expect(lines.map((l) => l.color)).toEqual([DONOR_COLOR.ok, DONOR_COLOR.warn, DONOR_COLOR.err]);
     expect(lines.map((l) => l.marker)).toEqual([false, true, true]); // le acque non sono disegnate: sfera alla fine
   });
@@ -167,22 +167,22 @@ describe("acque", () => {
     expect(c.filter(isWater).length).toBe(2);
     const sel = syncSelection({}, c);
     expect(sel).toEqual({ "3KS3|A|101|ZN": true, "3KS3|A|402|HOH": false, "3KS3|A|280|HOH": false });
-    expect(selectionSummary(c, sel)).toBe("1 di 1 gruppo scelto.");
+    expect(selectionSummary(c, sel)).toBe("1 of 1 group chosen.");
     const chosen = { ...sel, "3KS3|A|402|HOH": true };
     expect(ligandOptions(c, chosen)).toEqual([
       { template: "3KS3", chain: "A", resnum: "101", resname: "ZN" },
       { template: "3KS3", chain: "A", resnum: "402", resname: "HOH" },
     ]);
-    expect(selectionSummary(c, chosen)).toBe("1 di 1 gruppo scelto; 1 acqua scelta.");
+    expect(selectionSummary(c, chosen)).toBe("1 of 1 group chosen; 1 water chosen.");
     expect(selectionSummary(c.filter(isWater), { "3KS3|A|402|HOH": true, "3KS3|A|280|HOH": true }))
-      .toBe("Nessun ligando, cofattore o metallo nelle catene scelte; 2 acque scelte.");
+      .toBe("No ligand, cofactor, or metal in the chosen chains; 2 waters chosen.");
     // analisi in cache precedenti (senza acque) e la casella della Pipeline: nessuna acqua
     expect(waterCandidates({ id: "3KS3", chains: ["A"] }, analysis())).toEqual([]);
     expect(defaultTransfer({ id: "3KS3", chains: ["A"] }, withWaters).names).toEqual(["ZN"]);
   });
 
   it("intorno di un'acqua in una riga", () => {
-    expect(waterText(WATERS[0])).toBe("coordina ZN A262 (Zn, 1,90 Å) · Thr A199 OG1 2,71 Å · B 6,1");
-    expect(waterText(WATERS[1])).toBe("Asn A244 ND2 2,52 Å, His A96 ND1 2,81 Å, Phe A95 O 2,89 Å, Leu A60 O 3,01 Å e altri 1 · B 10,0");
+    expect(waterText(WATERS[0])).toBe("coordinates ZN A262 (Zn, 1,90 Å) · Thr A199 OG1 2,71 Å · B 6.1");
+    expect(waterText(WATERS[1])).toBe("Asn A244 ND2 2,52 Å, His A96 ND1 2,81 Å, Phe A95 O 2,89 Å, Leu A60 O 3,01 Å and 1 more · B 10.0");
   });
 });

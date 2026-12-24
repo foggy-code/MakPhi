@@ -1,4 +1,5 @@
 import type { ResidueRef } from "./residueColoring";
+import { RESIDUES as T } from "../text/lib/common";
 
 /**
  * Nomi e confronti dei residui comuni a grafici, tabelle e dettagli (un solo posto: prima c'erano copie con lo stesso
@@ -17,4 +18,4 @@ export function sameResidue(a: ResidueRef | null | undefined, b: ResidueRef): bo
 }
 
 /** Struttura secondaria a 3 stati (ss3): elica, filamento β, coil. */
-export const SS3_LABEL: Record<string, string> = { H: "elica", E: "filamento β", C: "coil" };
+export const SS3_LABEL: Record<string, string> = { H: T.helix, E: T.strand, C: "coil" };

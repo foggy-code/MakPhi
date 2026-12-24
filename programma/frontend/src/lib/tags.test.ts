@@ -25,7 +25,7 @@ describe("normalizzazione delle etichette (come domain/labels.py)", () => {
     for (const raw of ["", "   ", "#", "---", "a/b", "x".repeat(TAG_MAX_LENGTH + 1), "+uno", "😀", 'a"b', "a'b", "a;b", "<script>"]) {
       expect(normalizeTag(raw).ok, raw).toBe(false);
     }
-    expect(ok("x".repeat(33))).toContain("al massimo 32");
+    expect(ok("x".repeat(33))).toContain("at most 32");
   });
 });
 
@@ -33,7 +33,7 @@ describe("filtro degli elenchi", () => {
   it("valore della select e ritorno", () => {
     expect(parseFilterValue("")).toEqual({ kind: "all" });
     expect(parseFilterValue(null)).toEqual({ kind: "all" });
-    expect(parseFilterValue("*preferiti")).toEqual({ kind: "favorites" });
+    expect(parseFilterValue("*favorites")).toEqual({ kind: "favorites" });
     expect(parseFilterValue("Urgente")).toEqual({ kind: "tag", tag: "urgente" });
     expect(parseFilterValue("a/b")).toEqual({ kind: "all" });
     for (const f of [{ kind: "all" }, { kind: "favorites" }, { kind: "tag", tag: "zn2+" }] as const) {
@@ -58,8 +58,8 @@ describe("filtro degli elenchi", () => {
       { tag: "altro", count: 3, types: { project: 3 } },
       { tag: "bis", count: 3, types: { job: 3 } },
     ];
-    expect(filterOptions(counts, "job").map((o) => o.label)).toEqual(["Tutti", "★ Preferiti", "#bis (3)", "#comune (3)", "#rara (1)"]);
-    expect(filterOptions(null, "template").map((o) => o.value)).toEqual(["", "*preferiti"]);
+    expect(filterOptions(counts, "job").map((o) => o.label)).toEqual(["All", "★ Favorites", "#bis (3)", "#comune (3)", "#rara (1)"]);
+    expect(filterOptions(null, "template").map((o) => o.value)).toEqual(["", "*favorites"]);
   });
 
   it("preferiti prima", () => {

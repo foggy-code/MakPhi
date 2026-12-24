@@ -14,30 +14,30 @@ describe("allineamento", () => {
     expect(html).toContain("<span>1</span><span>0</span>"); // "10" sulle colonne 9–10
     expect(html).toContain('class="aln-end">22<');
     expect(html).toContain('class="aln-row aln-cons"');
-    expect(html).toContain("Passa sull&#x27;allineamento per i dettagli di una posizione.");
+    expect(html).toContain("Hover over the alignment for the details of a position.");
   });
 
   it("colonne identiche a colore pieno con testo nero, le altre tenui; legenda delle classi", () => {
     const html = renderToStaticMarkup(<AlignmentView ids={ids} aligned={aligned} />);
     expect(html).toContain('<span style="background:#80a0f0;color:#000000;font-weight:700">M</span>');
     expect(html).toContain('<span style="background:#15c01538">T</span>'); // T contro S: colonna non identica
-    expect(html).toContain("Idrofobici");
-    expect(html).toContain("colore pieno: colonna identica in tutte le sequenze");
+    expect(html).toContain("Hydrophobic");
+    expect(html).toContain("full color: column identical in all the sequences");
   });
 
   it("FASTA ed Espandi; senza FASTA dove la pagina ha già i suoi formati", () => {
     const html = renderToStaticMarkup(<AlignmentView ids={ids} aligned={aligned} />);
     expect(html).toContain("FASTA");
-    expect(html).toContain("Espandi");
-    expect(html).toMatch(/<button(?=[^>]*aria-haspopup="dialog")[^>]*>(?:(?!<\/button>).)*Espandi<\/button>/);
+    expect(html).toContain("Expand");
+    expect(html).toMatch(/<button(?=[^>]*aria-haspopup="dialog")[^>]*>(?:(?!<\/button>).)*Expand<\/button>/);
     expect(renderToStaticMarkup(<AlignmentView ids={ids} aligned={aligned} downloadable={false} />)).not.toContain("FASTA");
   });
 
   it("confidenza: riga del bersaglio in evidenza e riepilogo", () => {
     const html = renderToStaticMarkup(<AlignmentView ids={ids} aligned={aligned} initialMode="confidence" />);
     expect(html).toContain('class="aln-row aln-ref"');
-    expect(html).toContain("Identità locale su 9 colonne rispetto a <b>bersaglio</b>");
-    expect(html).not.toContain("Idrofobici");
+    expect(html).toContain("Local identity over 9 columns with respect to <b>bersaglio</b>");
+    expect(html).not.toContain("Hydrophobic");
   });
 
   it("senza sequenze non disegna nulla", () => {

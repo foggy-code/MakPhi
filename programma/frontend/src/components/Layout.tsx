@@ -290,13 +290,13 @@ export function Layout() {
                     .catch(toast.error)
                 }
               >
-                Crea
+                {LAYOUT.create}
               </button>
             </>
           }
         >
           <label className="field">
-            Nome del progetto
+            {LAYOUT.projectName}
             <input className="input" autoFocus value={newProject} onChange={(e) => setNewProject(e.target.value)} placeholder={LAYOUT.projectNamePlaceholder} />
           </label>
         </Modal>

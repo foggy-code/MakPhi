@@ -173,7 +173,7 @@ export function drawColor(scale: ColorScale, value: number | string | null | und
 }
 
 export function fmtScaleValue(value: number, digits = 2, unit?: string): string {
-  const text = value.toLocaleString("it-IT", { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  const text = value.toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits });
   return unit ? `${text} ${unit}` : text;
 }
 

@@ -6,6 +6,7 @@ import { reportImage, reportSavedMessage } from "../lib/report";
 import { Icon } from "./Icon";
 import type { Viewer3DHandle } from "./Viewer3D";
 import { Spinner } from "./ui";
+import { REPORT_BUTTON as T } from "../text/components/common";
 
 /**
  * Scarica il report HTML autonomo (stampabile in PDF dal browser) di un modello o, senza `model`, di un'analisi
@@ -41,11 +42,11 @@ export function ReportButton({ jobId, model = null, qmeanJob = null, predictJob 
       setBusy(false);
     }
   };
-  const title = "Report HTML autonomo, da aprire nel browser e stampare in PDF" + (viewer ? " (con la vista 3D se è aperta)" : "");
+  const title = T.selfContainedHtmlReportTo + (viewer ? T.withThe3dViewIf : "");
   return (
     <button type="button" className={`btn btn-sm${compact ? " btn-icon" : ""}`} disabled={disabled || busy} title={title}
-      aria-label={compact ? "Scarica il report HTML" : undefined} aria-busy={busy || undefined} onClick={run}>
-      {busy ? <Spinner label="Preparazione del report" /> : <Icon name="fileText" size={14} />}{compact ? "" : busy ? " Preparazione…" : " Report"}
+      aria-label={compact ? T.downloadTheHtmlReport : undefined} aria-busy={busy || undefined} onClick={run}>
+      {busy ? <Spinner label={T.preparingTheReport} /> : <Icon name="fileText" size={14} />}{compact ? "" : busy ? T.preparing : " Report"}
     </button>
   );
 }

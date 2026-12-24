@@ -3,6 +3,7 @@
 // Logica pura (stessa regola della scheda Interazioni, lib/interactions.followedAnalysis).
 
 import type { SystemInfo } from "../api/types";
+import { TOOL_JOBS as T } from "../text/lib/common";
 
 export interface ToolJobMemory {
   sourceKey: string;
@@ -25,6 +26,6 @@ export function missingTools(info: SystemInfo | null | undefined, keys: string[]
 /** Avviso per gli strumenti mancanti, con l'indicazione di dove si trovano. */
 export function missingToolsText(missing: string[], purpose: string): string | null {
   if (!missing.length) return null;
-  return `${purpose} non disponibile: ${missing.length === 1 ? "manca" : "mancano"} ${missing.join(", ")} in questa installazione. ` +
-    "fpocket, APBS, PDB2PQR, OpenMM e PDBFixer sono nell'immagine Docker aggiornata di MakPhi: ricostruiscila dall'avviatore.";
+  return T.notAvailableMissingInThis(purpose, missing.join(", "), missing.length === 1 ? T.is : T.are) +
+    T.fpocketApbsPdb2pqrOpenMMAnd;
 }

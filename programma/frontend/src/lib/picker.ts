@@ -1,6 +1,7 @@
 // Scelta di una struttura prodotta da un job (StructurePicker in components/Pickers.tsx). Logica pura, testata in
 // picker.test.ts.
 import type { JobSummary } from "../api/types";
+import { PICKER as T } from "../text/lib/common";
 
 export interface Choice {
   value: string;
@@ -15,7 +16,7 @@ export interface Choice {
 export function jobChoices(jobs: Pick<JobSummary, "id" | "title">[] | null | undefined, selected: string | null | undefined, selectedTitle?: string | null): Choice[] {
   const out = (jobs ?? []).map((j) => ({ value: j.id, label: j.title || `job ${j.id}` }));
   if (selected && !out.some((c) => c.value === selected)) {
-    out.unshift({ value: selected, label: `${selectedTitle || `job ${selected}`} (da un link)` });
+    out.unshift({ value: selected, label: T.fromALink(selectedTitle || `job ${selected}`) });
   }
   return out;
 }

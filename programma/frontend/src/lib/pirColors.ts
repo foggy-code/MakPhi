@@ -1,14 +1,16 @@
 // Colorazioni della griglia dell'Editor PIR oltre alla classe chimica: identità con il bersaglio, conservazione della
 // colonna, idrofobicità (Kyte & Doolittle 1982). Logica pura e testata (pirColors.test.ts).
 
+import { PIR_COLORS as T } from "../text/lib/common";
+
 export type ColorMode = "class" | "identity" | "conservation" | "hydro" | "none";
 
 export const COLOR_MODES: { value: ColorMode; label: string }[] = [
-  { value: "class", label: "Classe" },
-  { value: "identity", label: "Identità" },
-  { value: "conservation", label: "Conservazione" },
-  { value: "hydro", label: "Idrofobicità" },
-  { value: "none", label: "Nessuno" },
+  { value: "class", label: T.class },
+  { value: "identity", label: T.identity },
+  { value: "conservation", label: T.conservation },
+  { value: "hydro", label: T.hydrophobicity },
+  { value: "none", label: T.none },
 ];
 
 /** Scala di idropatia di Kyte & Doolittle (1982). */

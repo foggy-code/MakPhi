@@ -79,7 +79,7 @@ describe("chiusura automatica delle notifiche", () => {
     setup();
     click("Errore");
     elapse(7000);
-    focus("Chiudi la notifica");
+    focus("Close the notification");
     elapse(60_000);
     expect(shown("Server non raggiungibile")).toBe(true);
     focus("Altro"); // il focus esce dalla notifica
@@ -92,13 +92,13 @@ describe("chiusura automatica delle notifiche", () => {
   it("puntatore e focus insieme: finché resta uno dei due la notifica aspetta", () => {
     setup();
     click("Salva");
-    focus("Chiudi la notifica");
+    focus("Close the notification");
     hover("Impostazioni salvate");
     unhover("Impostazioni salvate");
     elapse(60_000);
     expect(shown("Impostazioni salvate")).toBe(true); // il focus è ancora dentro
     hover("Impostazioni salvate");
-    act(() => button("Chiudi la notifica").blur());
+    act(() => button("Close the notification").blur());
     elapse(60_000);
     expect(shown("Impostazioni salvate")).toBe(true); // ora c'è il puntatore
     unhover("Impostazioni salvate");
@@ -110,7 +110,7 @@ describe("chiusura automatica delle notifiche", () => {
     setup();
     click("Salva");
     hover("Impostazioni salvate");
-    click("Chiudi la notifica");
+    click("Close the notification");
     expect(shown("Impostazioni salvate")).toBe(false);
     expect(vi.getTimerCount()).toBe(0);
   });

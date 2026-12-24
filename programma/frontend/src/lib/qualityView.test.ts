@@ -31,15 +31,15 @@ const REPORT = {
 describe("voto", () => {
   it("una riga per penalità con la regola applicata ai valori", () => {
     expect(gradeSteps(REPORT)).toEqual([
-      { label: "Ramachandran", points: 8, rule: "1,5% di outlier: 8 punti per punto percentuale oltre lo 0,5% (al massimo 40)" },
-      { label: "Contatti sterici", points: 4.8, rule: "clashscore 7,20 / 1,5 (al massimo 30)" },
-      { label: "Energia zDOPE", points: 15, rule: "zDOPE 0,50: 10 punti per unità sopra −1 (al massimo 20)" },
+      { label: "Ramachandran", points: 8, rule: "1.5% outliers: 8 points per percentage point above 0.5% (at most 40)" },
+      { label: "Steric contacts", points: 4.8, rule: "clashscore 7.20 / 1.5 (at most 30)" },
+      { label: "zDOPE energy", points: 15, rule: "zDOPE 0.50: 10 points per unit above −1 (at most 20)" },
     ]);
   });
   it("senza zDOPE la penalità non c'è (non zero punti)", () => {
     const [, , dope] = gradeSteps({ ...REPORT, dope: null });
-    expect(dope).toEqual({ label: "Energia zDOPE", points: null, rule: "zDOPE non calcolato: nessuna penalità" });
-    expect([8, 0, null].map(fmtPenalty)).toEqual(["−8,0", "0,0", "—"]);
+    expect(dope).toEqual({ label: "zDOPE energy", points: null, rule: "zDOPE not computed: no penalty" });
+    expect([8, 0, null].map(fmtPenalty)).toEqual(["−8.0", "0.0", "—"]);
   });
 });
 
@@ -68,12 +68,12 @@ describe("superficie e struttura secondaria", () => {
   });
   it("stati DSSP nell'ordine di priorità, spazio come coil", () => {
     expect(dsspBreakdown({ E: 10, H: 20, " ": 5, "-": 5, T: 10 })).toEqual([
-      { code: "H", label: "α-elica", count: 20, pct: 40 },
-      { code: "E", label: "filamento β", count: 10, pct: 20 },
+      { code: "H", label: "α-helix", count: 20, pct: 40 },
+      { code: "E", label: "β-strand", count: 10, pct: 20 },
       { code: "T", label: "turn", count: 10, pct: 20 },
       { code: "-", label: "coil", count: 10, pct: 20 },
     ]);
-    expect(dsspLabel("G")).toBe("elica 3₁₀");
+    expect(dsspLabel("G")).toBe("3₁₀ helix");
     expect(dsspLabel("")).toBe("coil");
   });
 });
@@ -90,7 +90,7 @@ describe("consenso", () => {
   });
   it("scala lineare a tratti leggibile", () => {
     expect(scaleText(methods[0])).toBe("0 → 0 · 55 → 40 · 70 → 70 · 100 → 100");
-    expect(scaleText(methods[1])).toBe("−8,0 → 0 · −4,0 → 40 · −2,0 → 70 · 0,0 → 100");
+    expect(scaleText(methods[1])).toBe("−8.0 → 0 · −4.0 → 40 · −2.0 → 70 · 0.0 → 100");
   });
 });
 
@@ -128,11 +128,11 @@ describe("profilo ProSA", () => {
     const residues = Array.from({ length: 5 }, (_, i) => ({ chain: "A", resnum: String(i + 1), resname: "ALA" }));
     const aligned = profile.slice(0, 5);
     const named = prosaData(aligned, residues);
-    expect(named.columns.map((c) => c.key)).toEqual(["indice", "residuo", "w10", "w1", "sopra"]);
-    expect(named.rows[0]).toEqual({ indice: 3, residuo: "ALA A3", w10: 0.1, w1: 0.2, sopra: "sì" });
-    expect(named.rows[1].sopra).toBeNull();
-    expect(prosaData(aligned, residues.slice(1)).columns.map((c) => c.key)).toEqual(["indice", "w10", "w1", "sopra"]);
-    expect(prosaData(profile, [...residues, residues[0]]).columns.map((c) => c.key)).toEqual(["indice", "w10", "w1", "sopra"]);
+    expect(named.columns.map((c) => c.key)).toEqual(["index", "residue", "w10", "w1", "above"]);
+    expect(named.rows[0]).toEqual({ index: 3, residue: "ALA A3", w10: 0.1, w1: 0.2, above: "yes" });
+    expect(named.rows[1].above).toBeNull();
+    expect(prosaData(aligned, residues.slice(1)).columns.map((c) => c.key)).toEqual(["index", "w10", "w1", "above"]);
+    expect(prosaData(profile, [...residues, residues[0]]).columns.map((c) => c.key)).toEqual(["index", "w10", "w1", "above"]);
   });
 });
 
@@ -149,16 +149,16 @@ describe("nuova analisi e fasce del consenso", () => {
   it("elenco a parole e tono delle fasce", () => {
     expect(andList([])).toBe("");
     expect(andList(["DOPE"])).toBe("DOPE");
-    expect(andList(["PROCHECK", "ProSA"])).toBe("PROCHECK e ProSA");
-    expect(andList(["DOPE", "PROCHECK", "ProSA"])).toBe("DOPE, PROCHECK e ProSA");
-    expect(BAND_TONE).toEqual({ buona: "ok", intermedia: "warn", scarsa: "err" });
+    expect(andList(["PROCHECK", "ProSA"])).toBe("PROCHECK and ProSA");
+    expect(andList(["DOPE", "PROCHECK", "ProSA"])).toBe("DOPE, PROCHECK and ProSA");
+    expect(BAND_TONE).toEqual({ good: "ok", intermediate: "warn", poor: "err" });
   });
 });
 
 describe("procheckPlotsNote", () => {
   it("conta solo i grafici PostScript e dice quando non sono conservati", () => {
-    expect(procheckPlotsNote(["model.sum", ...Array.from({ length: 10 }, (_, i) => `model_${String(i + 1).padStart(2, "0")}.ps`)])).toBe("I grafici PostScript di PROCHECK sono tra i file del job (10).");
-    expect(procheckPlotsNote(["model.sum", "model_01.ps"])).toBe("Il grafico PostScript di PROCHECK (Ramachandran) è tra i file del job.");
-    expect(procheckPlotsNote(["model.sum"])).toMatch(/^Grafici PostScript di PROCHECK non conservati/);
+    expect(procheckPlotsNote(["model.sum", ...Array.from({ length: 10 }, (_, i) => `model_${String(i + 1).padStart(2, "0")}.ps`)])).toBe("The PROCHECK PostScript plots are among the job files (10).");
+    expect(procheckPlotsNote(["model.sum", "model_01.ps"])).toBe("The PROCHECK PostScript plot (Ramachandran) is among the job files.");
+    expect(procheckPlotsNote(["model.sum"])).toMatch(/^PROCHECK PostScript plots not kept/);
   });
 });

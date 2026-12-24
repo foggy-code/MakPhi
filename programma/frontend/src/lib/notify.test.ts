@@ -11,9 +11,9 @@ describe("notify", () => {
     for (const bad of ["", "utente", "utente@example", "a b@example.org", "a@b.it\nBcc: x@y.z", "a,b@example.org"]) expect(isEmail(bad)).toBe(false);
   });
   it("riassume lo stato del server di posta", () => {
-    expect(notifySummary(base)).toBe("Server di posta smtp.example.org:587, mittente makphi@example.org.");
-    expect(notifySummary({ ...base, configured: false, source: "none" })).toMatch(/licenses\/posta\.env della cartella dati/);
-    expect(notifySummary({ ...base, configured: false, error: "Configurazione della posta non valida: Porta: troppo lungo." })).toMatch(/^Avviso via email non disponibile: Configurazione/);
-    expect(notifySummary(null)).toMatch(/non letta/);
+    expect(notifySummary(base)).toBe("Mail server smtp.example.org:587, sender makphi@example.org.");
+    expect(notifySummary({ ...base, configured: false, source: "none" })).toMatch(/licenses\/posta\.env of the data folder/);
+    expect(notifySummary({ ...base, configured: false, error: "Configurazione della posta non valida: Porta: troppo lungo." })).toMatch(/^Email notice not available: Configurazione/);
+    expect(notifySummary(null)).toMatch(/not read/);
   });
 });

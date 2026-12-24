@@ -12,6 +12,7 @@ import { Icon } from "../Icon";
 import { Segmented } from "../ui";
 import { useTooltip } from "./common";
 import "../../styles/rama.css";
+import { RAMACHANDRAN as T } from "../../text/components/charts";
 
 // ---------------------------------------------------------------------------------- Ramachandran
 
@@ -255,8 +256,8 @@ function RamaPlane({ expanded, points, regions, phi, psi, selected, show, match,
               <>
                 <b>{residueName(p)}</b>
                 <div>φ {fmtAngle(p.phi, 1)}°, ψ {fmtAngle(p.psi, 1)}°</div>
-                <div>Regione {REGION_LABEL[p.region].toLowerCase()}</div>
-                <div>Classe: {classLabel(p.class)}</div>
+                <div>{T.region(REGION_LABEL[p.region].toLowerCase())}</div>
+                <div>{T.class(classLabel(p.class))}</div>
               </>
             ));
           } else tip.hide();
@@ -315,8 +316,8 @@ function RamaPlane({ expanded, points, regions, phi, psi, selected, show, match,
             <text x={area.x0 - 6} y={s.y(v) + 4} textAnchor="end">{fmtTick(v)}</text>
           </g>
         ))}
-        <text className="axis-title" x={(area.x0 + area.x1) / 2} y={H - 8} textAnchor="middle">φ (gradi)</text>
-        <text className="axis-title" x={13} y={(area.y0 + area.y1) / 2} textAnchor="middle" transform={`rotate(-90 13 ${(area.y0 + area.y1) / 2})`}>ψ (gradi)</text>
+        <text className="axis-title" x={(area.x0 + area.x1) / 2} y={H - 8} textAnchor="middle">{T.degrees}</text>
+        <text className="axis-title" x={13} y={(area.y0 + area.y1) / 2} textAnchor="middle" transform={`rotate(-90 13 ${(area.y0 + area.y1) / 2})`}>{T.degrees2}</text>
         {b && (
           <rect className="brush" x={Math.min(b.x0, b.x1)} y={Math.min(b.y0, b.y1)} width={Math.abs(b.x1 - b.x0)} height={Math.abs(b.y1 - b.y0)}
             style={{ fill: "rgba(29, 78, 216, 0.12)", stroke: C.selected }} />
@@ -335,18 +336,18 @@ function RamaPlane({ expanded, points, regions, phi, psi, selected, show, match,
 function PlaneZoom({ phi, psi }: { phi: DomainState; psi: DomainState }) {
   const full = phi.full && psi.full;
   return (
-    <span className="zoom-bar plane" data-export-ignore="" role="group" aria-label="Zoom del grafico">
-      <button type="button" className="btn btn-sm btn-ghost btn-icon" title="Riduci lo zoom" aria-label="Riduci lo zoom" disabled={full}
+    <span className="zoom-bar plane" data-export-ignore="" role="group" aria-label={T.chartZoom}>
+      <button type="button" className="btn btn-sm btn-ghost btn-icon" title={T.zoomOut} aria-label={T.zoomOut} disabled={full}
         onClick={() => { phi.zoomOut(); psi.zoomOut(); }}>
         <Icon name="zoomOut" size={14} />
       </button>
-      <span className="range">{full ? "Tutto il piano" : `φ ${fmtSpan(phi.domain.lo, phi.domain.hi)}, ψ ${fmtSpan(psi.domain.lo, psi.domain.hi)}`}</span>
-      <button type="button" className="btn btn-sm btn-ghost btn-icon" title="Ingrandisci" aria-label="Ingrandisci"
+      <span className="range">{full ? T.wholePlane : `φ ${fmtSpan(phi.domain.lo, phi.domain.hi)}, ψ ${fmtSpan(psi.domain.lo, psi.domain.hi)}`}</span>
+      <button type="button" className="btn btn-sm btn-ghost btn-icon" title={T.zoomIn} aria-label={T.zoomIn}
         onClick={() => { phi.zoomIn(); psi.zoomIn(); }}>
         <Icon name="zoomIn" size={14} />
       </button>
-      <button type="button" className="btn btn-sm btn-ghost" title="Mostra tutto il piano" disabled={full} onClick={() => { phi.reset(); psi.reset(); }}>
-        <Icon name="refresh" size={13} /> Tutto
+      <button type="button" className="btn btn-sm btn-ghost" title={T.showTheWholePlane} disabled={full} onClick={() => { phi.reset(); psi.reset(); }}>
+        <Icon name="refresh" size={13} /> {T.all}
       </button>
     </span>
   );
@@ -373,15 +374,15 @@ function MarkSwatch({ shape }: { shape: "square" | "triangle" | "ring" | "match"
 function RamaLegend({ view, selected, searching }: { view: RamaView; selected: boolean; searching: boolean }) {
   return (
     <div className="legend">
-      <span><i style={{ background: C.favored }} />Regioni favorite</span>
-      <span><i style={{ background: C.allowed, boxShadow: "inset 0 0 0 1px rgba(0, 0, 0, 0.3)" }} />Regioni consentite</span>
-      <span><i style={{ background: C.plane, boxShadow: "inset 0 0 0 1px #6b7280" }} />Non consentite (outlier)</span>
-      <span><MarkSwatch shape="square" />Residuo</span>
-      {(view === "all" || view === "glycine") && <span><MarkSwatch shape="triangle" />Glicina</span>}
-      <span><span className="rama-sample">A45</span>Outlier (etichettato)</span>
-      {selected && <span><MarkSwatch shape="ring" />Residuo selezionato</span>}
-      {searching && <span><MarkSwatch shape="match" />Risultati della ricerca</span>}
-      {view === "all" && <span className="muted">Regioni del caso generale; glicine e proline classificate con le proprie</span>}
+      <span><i style={{ background: C.favored }} />{T.favoredRegions}</span>
+      <span><i style={{ background: C.allowed, boxShadow: "inset 0 0 0 1px rgba(0, 0, 0, 0.3)" }} />{T.allowedRegions}</span>
+      <span><i style={{ background: C.plane, boxShadow: "inset 0 0 0 1px #6b7280" }} />{T.disallowedOutliers}</span>
+      <span><MarkSwatch shape="square" />{T.residue}</span>
+      {(view === "all" || view === "glycine") && <span><MarkSwatch shape="triangle" />{T.glycine}</span>}
+      <span><span className="rama-sample">A45</span>{T.outlierLabeled}</span>
+      {selected && <span><MarkSwatch shape="ring" />{T.selectedResidue}</span>}
+      {searching && <span><MarkSwatch shape="match" />{T.searchResults}</span>}
+      {view === "all" && <span className="muted">{T.regionsOfTheGeneralCase}</span>}
     </div>
   );
 }
@@ -407,9 +408,9 @@ function RamaSide({ points, all, selected, show, onShow, query, onQuery, matches
   return (
     <aside className="rama-side" data-export-ignore="">
       <section>
-        <h4>Esplora</h4>
-        <Segmented label="Residui da mostrare" value={show} onChange={onShow} options={RAMA_SHOW} />
-        <input className="input" type="search" value={query} onChange={(e) => onQuery(e.target.value)} placeholder="Cerca un residuo (es. A45, GLY)" aria-label="Cerca un residuo"
+        <h4>{T.explore}</h4>
+        <Segmented label={T.residuesToShow} value={show} onChange={onShow} options={RAMA_SHOW} />
+        <input className="input" type="search" value={query} onChange={(e) => onQuery(e.target.value)} placeholder={T.searchForAResidueE} aria-label={T.searchForAResidue}
           onKeyDown={(e) => {
             // Esc svuota la ricerca (in ogni browser) senza chiudere la vista espansa; a campo vuoto la chiude
             if (e.key === "Escape" && query) {
@@ -417,52 +418,52 @@ function RamaSide({ points, all, selected, show, onShow, query, onQuery, matches
               onQuery("");
             }
           }} />
-        {matches !== null && <span className="small">{matches === 0 ? "Nessun residuo trovato" : `${matches} ${matches === 1 ? "residuo trovato" : "residui trovati"}`}</span>}
+        {matches !== null && <span className="small">{matches === 0 ? T.noResiduesFound : `${matches} ${matches === 1 ? T.residueFound : T.residuesFound}`}</span>}
       </section>
       <section>
-        <h4>Regioni</h4>
+        <h4>{T.regions}</h4>
         <dl className="kv">
-          <dt>Favorite</dt>
+          <dt>{T.favored}</dt>
           <dd>{counts.favored} ({pct(counts.favored)})</dd>
-          <dt>Consentite</dt>
+          <dt>{T.allowed}</dt>
           <dd>{counts.allowed} ({pct(counts.allowed)})</dd>
-          <dt>Outlier</dt>
+          <dt>{T.outliers}</dt>
           <dd>{counts.outlier} ({pct(counts.outlier)})</dd>
         </dl>
       </section>
       <section>
-        <h4>Residuo selezionato</h4>
+        <h4>{T.selectedResidue}</h4>
         {current ? (
           <>
             <dl className="kv">
-              <dt>Residuo</dt>
+              <dt>{T.residue}</dt>
               <dd>{residueName(current)}</dd>
-              <dt>Classe</dt>
+              <dt>{T.class2}</dt>
               <dd>{classLabel(current.class)}</dd>
               <dt>φ, ψ</dt>
               <dd>{fmtAngle(current.phi, 1)}°, {fmtAngle(current.psi, 1)}°</dd>
-              <dt>Regione</dt>
+              <dt>{T.region2}</dt>
               <dd>{REGION_LABEL[current.region]}</dd>
             </dl>
             {visible ? (
               <button type="button" className="btn btn-sm" onClick={() => onCenter(current)}>
-                <Icon name="zoomIn" size={14} /> Centra sul residuo
+                <Icon name="zoomIn" size={14} /> {T.centerOnTheResidue}
               </button>
-            ) : <span className="small muted">Non è in questa vista.</span>}
+            ) : <span className="small muted">{T.notInThisView}</span>}
           </>
-        ) : <p className="small muted">Clic su un punto del grafico o su una riga della scheda Dati per i dettagli.</p>}
+        ) : <p className="small muted">{T.clickAPointOnThe}</p>}
       </section>
       <section>
-        <h4>Outlier ({outliers.length})</h4>
+        <h4>{T.outliers2(outliers.length)}</h4>
         {outliers.length ? (
           <div className="rama-outliers">
             {outliers.map((p) => (
-              <button key={`${p.chain}:${p.resnum}`} type="button" className="chip" title="Seleziona e centra" onClick={() => { onPick(p); onCenter(p); }}>
+              <button key={`${p.chain}:${p.resnum}`} type="button" className="chip" title={T.selectAndCenter} onClick={() => { onPick(p); onCenter(p); }}>
                 {residueName(p)} <span className="muted">({fmtAngle(p.phi)}, {fmtAngle(p.psi)})</span>
               </button>
             ))}
           </div>
-        ) : <p className="small muted">Nessun outlier in questa vista.</p>}
+        ) : <p className="small muted">{T.noOutliersInThisView}</p>}
       </section>
     </aside>
   );
@@ -522,18 +523,18 @@ export function RamachandranPlot({ report, onSelect, selected }: {
   };
   const plane = (expanded: boolean) => (
     <RamaPlane expanded={expanded} points={points} regions={regions} phi={phi} psi={psi} selected={current}
-      show={expanded ? show : "all"} match={expanded ? match : null} label={`Grafico di Ramachandran: ${subtitle}`} onPick={pick} />
+      show={expanded ? show : "all"} match={expanded ? match : null} label={T.ramachandranPlot(subtitle)} onPick={pick} />
   );
 
   return (
     <ChartFrame
-      title="Grafico di Ramachandran"
+      title={T.ramachandranPlot2}
       filename={`ramachandran_${viewName.toLowerCase()}`}
       subtitle={subtitle}
-      hint="Trascina per ingrandire un'area (in orizzontale o in verticale: un solo asse) · rotella per lo zoom attorno al mouse (Ctrl+rotella nella pagina) · clic su un punto per selezionare il residuo"
+      hint={T.dragToEnlargeAnArea}
       controls={({ expanded }) => (
         <>
-          <Segmented label="Vista del grafico" value={view} onChange={setView} options={RAMA_VIEWS} />
+          <Segmented label={T.viewOfThePlot} value={view} onChange={setView} options={RAMA_VIEWS} />
           {expanded ? (
             <>
               <ZoomBar zoom={phi} label="φ" format={fmtSpan} />

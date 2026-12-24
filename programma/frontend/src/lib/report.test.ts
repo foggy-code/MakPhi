@@ -23,7 +23,7 @@ describe("immagine del viewer nel report", () => {
     for (const uri of ["data:image/jpeg;base64,/9j/4AAQ", "data:image/png;base64,", "iVBORw0KGgo", "data:,"]) {
       const out = reportImage(uri);
       expect(out.image).toBeNull();
-      expect(out.note).toMatch(/non è disponibile come PNG/);
+      expect(out.note).toMatch(/is not available as a PNG/);
     }
   });
   it("oltre il limite del server il report si genera senza immagine", () => {
@@ -34,10 +34,10 @@ describe("immagine del viewer nel report", () => {
     expect(big.note).toMatch(/3 MB/);
   });
   it("il motivo della vista mancante arriva solo con il report salvato, unito all'avviso di successo", () => {
-    expect(reportSavedMessage(reportImage(PNG))).toEqual({ text: "Report scaricato, con la vista 3D corrente", tone: "ok" });
-    expect(reportSavedMessage(reportImage(null))).toEqual({ text: "Report scaricato", tone: "ok" });
+    expect(reportSavedMessage(reportImage(PNG))).toEqual({ text: "Report downloaded, with the current 3D view", tone: "ok" });
+    expect(reportSavedMessage(reportImage(null))).toEqual({ text: "Report downloaded", tone: "ok" });
     const big = reportSavedMessage(reportImage(`data:image/png;base64,${"A".repeat((REPORT_IMAGE_MAX_BYTES / 3) * 4 + 4)}`));
-    expect(big).toEqual({ text: "Report scaricato senza la vista 3D: la vista 3D supera 3 MB (riduci la finestra del viewer).", tone: "warn" });
+    expect(big).toEqual({ text: "Report downloaded without the 3D view: the 3D view exceeds 3 MB (make the viewer window smaller).", tone: "warn" });
     // il motivo da solo non dice che il report è stato generato: se la richiesta fallisce non contraddice l'errore
     expect(reportImage("data:image/jpeg;base64,/9j/4AAQ").note).not.toMatch(/report/i);
   });

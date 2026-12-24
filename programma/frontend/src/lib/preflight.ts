@@ -4,9 +4,10 @@ import type {
   PipelineRequest, PreflightCheck, PreflightEstimate, PreflightLevel, PreflightRequest, PreflightResult, TemplateRef,
 } from "../api/types";
 import { modelingCoverageRequest } from "./disorder";
+import { PREFLIGHT as T } from "../text/lib/preflight";
 
 export const LEVEL_TONE: Record<PreflightLevel, "err" | "warn" | "info"> = { error: "err", warning: "warn", info: "info" };
-export const LEVEL_LABEL: Record<PreflightLevel, string> = { error: "errore", warning: "avviso", info: "informazione" };
+export const LEVEL_LABEL: Record<PreflightLevel, string> = { error: T.error, warning: T.warning, info: T.note };
 
 /** Esiti divisi per livello; quelli di copertura (disordine e domini, `group: "coverage"`) a parte: l'interfaccia li
  *  mostra con CoverageAlerts, dalla verifica di copertura della stessa risposta. */
@@ -53,7 +54,7 @@ export function launchDecision(result: PreflightResult | null | undefined, o: { 
 
 /** Testo della richiesta di conferma. */
 export function confirmTitle(warnings: PreflightCheck[]): string {
-  return warnings.length === 1 ? "C'è un avviso: vuoi avviare comunque?" : `Ci sono ${warnings.length} avvisi: vuoi avviare comunque?`;
+  return warnings.length === 1 ? T.thereIsAWarningStart : T.thereAreWarningsStartAnyway(warnings.length);
 }
 
 /** Secondi come nel backend (domain/preflight.fmt_seconds): "45 s", "3 min", "1 h 20 min", "2 giorni". */
@@ -67,13 +68,13 @@ export function fmtSeconds(seconds: number): string {
     const m = total % 60;
     return `${h} h${m ? ` ${m} min` : ""}`;
   }
-  return `${Math.round(s / 86400)} giorni`;
+  return T.days(Math.round(s / 86400));
 }
 
 /** "circa 14 s (da 7 s a 28 s)". */
 export function estimateText(est: PreflightEstimate | null | undefined): string | null {
   if (!est) return null;
-  return `circa ${fmtSeconds(est.seconds)} (da ${fmtSeconds(est.low)} a ${fmtSeconds(est.high)})`;
+  return T.aboutFromTo(fmtSeconds(est.seconds), fmtSeconds(est.low), fmtSeconds(est.high));
 }
 
 /** Riga di sintesi: "2 errori · 1 avviso · 3 informazioni"; "nessun problema" senza errori né avvisi. */
@@ -81,10 +82,10 @@ export function countsText(result: PreflightResult | null | undefined): string {
   if (!result) return "";
   const c = result.counts;
   const parts: string[] = [];
-  if (c.error) parts.push(`${c.error} ${c.error === 1 ? "errore" : "errori"}`);
-  if (c.warning) parts.push(`${c.warning} ${c.warning === 1 ? "avviso" : "avvisi"}`);
-  if (!parts.length) parts.push("nessun problema");
-  if (c.info) parts.push(`${c.info} ${c.info === 1 ? "informazione" : "informazioni"}`);
+  if (c.error) parts.push(`${c.error} ${c.error === 1 ? T.error : T.errors}`);
+  if (c.warning) parts.push(`${c.warning} ${c.warning === 1 ? T.warning : T.warnings}`);
+  if (!parts.length) parts.push(T.noProblems);
+  if (c.info) parts.push(`${c.info} ${c.info === 1 ? T.note : T.notes}`);
   return parts.join(" · ");
 }
 

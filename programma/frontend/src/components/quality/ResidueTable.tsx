@@ -9,6 +9,7 @@ import { sameResidue } from "../../lib/residues";
 import { TABLE_ROW_HEIGHT, useVirtualRows } from "../../lib/virtual";
 import { Icon } from "../Icon";
 import { Alert, Badge, DetailGrid, DetailPanel, rowActivate } from "../ui";
+import { RESIDUE_TABLE as T } from "../../text/components/quality";
 
 /** Ricerca per nome, catena e numero ("A45", "gly", "ASP A4"), senza badare a maiuscole e spazi. */
 function matches(r: ResidueRow, query: string): boolean {
@@ -42,19 +43,19 @@ export function ResidueTable({ residues, onPick, selected, consensus, plddt }: {
   return (
     <div className="stack-sm">
       <div className="row small">
-        <label className="check"><input type="radio" checked={only === "problems"} onChange={() => setOnly("problems")} /> Solo residui problematici ({problems})</label>
-        <label className="check"><input type="radio" checked={only === "all"} onChange={() => setOnly("all")} /> Tutti ({residues.length})</label>
-        <input className="input input-sm quality-search" type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Cerca un residuo (es. A45, GLY)" aria-label="Cerca un residuo" />
-        {query && <span className="text-2">{plural(rows.length, "residuo trovato", "residui trovati")}</span>}
+        <label className="check"><input type="radio" checked={only === "problems"} onChange={() => setOnly("problems")} /> {T.onlyProblemResidues(problems)}</label>
+        <label className="check"><input type="radio" checked={only === "all"} onChange={() => setOnly("all")} /> {T.all(residues.length)}</label>
+        <input className="input input-sm quality-search" type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={T.searchForAResidueE} aria-label={T.searchForAResidue} />
+        {query && <span className="text-2">{plural(rows.length, T.residueFound, T.residuesFound)}</span>}
       </div>
-      {counts && <p className="small text-2">Problematici: outlier di Ramachandran, coinvolti in clash o segnalati da almeno 2 metodi del consenso.</p>}
+      {counts && <p className="small text-2">{T.problemResiduesRamachandranOutliersInvolved}</p>}
       {!rows.length ? (
-        query ? <Alert tone="info">Nessun residuo corrisponde a «{query}».</Alert>
-          : <Alert tone="ok">{counts ? "Nessun outlier di Ramachandran, residuo coinvolto in clash o segnalato da almeno 2 metodi del consenso." : "Nessun outlier di Ramachandran né residuo coinvolto in clash."}</Alert>
+        query ? <Alert tone="info">{T.noResidueMatches(query)}</Alert>
+          : <Alert tone="ok">{counts ? T.noRamachandranOutlierResidueInvolved : T.noRamachandranOutlierOrResidue}</Alert>
       ) : (
         <div ref={virtual.ref} onScroll={virtual.onScroll} className="table-wrap" style={{ maxHeight: 420, overflowY: "auto" }}>
           <table className="table">
-            <thead><tr><th>Residuo</th><th>DSSP</th><th className="num">φ</th><th className="num">ψ</th><th>Ramachandran</th><th className="num">Clash</th><th className="num">RSA</th><th className="num">DOPE</th><th className="num">{plddt ? "pLDDT" : "B-factor"}</th>{counts && <th>Consenso</th>}</tr></thead>
+            <thead><tr><th>{T.residue}</th><th>DSSP</th><th className="num">φ</th><th className="num">ψ</th><th>Ramachandran</th><th className="num">{T.clashes}</th><th className="num">RSA</th><th className="num">DOPE</th><th className="num">{plddt ? "pLDDT" : "B-factor"}</th>{counts && <th>{T.consensus}</th>}</tr></thead>
             <tbody>
               {virtual.range.padTop > 0 && <tr className="virtual-spacer" aria-hidden="true" style={{ height: virtual.range.padTop }}><td colSpan={columns} /></tr>}
               {rows.slice(virtual.range.start, virtual.range.end).map(({ r, i }, n) => {
@@ -114,46 +115,46 @@ export function ResidueDetail({ report, selected, consensus, onShow3d, onTable, 
       label: "Ramachandran",
       value: r.rama ? <><Badge tone={RAMA_TONE[r.rama]}>{RAMA_SHORT_LABEL[r.rama]}</Badge>{point && <span className="text-2"> {classLabel(point.class)}</span>}</> : "—",
     },
-    { label: "Contatti sterici", value: r.clashes ? plural(r.clashes, "contatto grave", "contatti gravi") : "nessuno" },
-    { label: "RSA", value: r.rsa === null ? "—" : `${fmtNum(r.rsa, 2)} · ${r.rsa < 0.2 ? "sepolto" : "esposto"}` },
-    { label: "DOPE (media mobile)", value: fmtNum(r.dope, 3) },
+    { label: T.stericContacts, value: r.clashes ? plural(r.clashes, T.severeContact, T.severeContacts) : T.none },
+    { label: "RSA", value: r.rsa === null ? "—" : `${fmtNum(r.rsa, 2)} · ${r.rsa < 0.2 ? T.buried : T.exposed}` },
+    { label: T.dopeMovingAverage, value: fmtNum(r.dope, 3) },
     { label: isPlddt(report) ? "pLDDT" : "B-factor", value: fmtNum(r.bfactor, 1) },
-    ...(qmean !== undefined ? [{ label: "QMEAN locale", value: qmean === null ? "—" : `${fmtNum(qmean, 2)}${qmean < QMEAN_LOCAL_THRESHOLD ? " · sotto 0,6" : ""}` }] : []),
-    ...(prosa !== undefined ? [{ label: "ProSA (finestra 10)", value: prosa === null ? "—" : `${fmtNum(prosa, 2)}${prosa > 0 ? " · sopra lo zero" : ""}` }] : []),
-    ...(per ? [{ label: "Consenso", value: flags.length ? `segnalato da ${flags.map((k) => SIGNAL_LABEL[k] ?? k).join(", ")}` : "nessuna segnalazione" }] : []),
+    ...(qmean !== undefined ? [{ label: T.localQmean, value: qmean === null ? "—" : `${fmtNum(qmean, 2)}${qmean < QMEAN_LOCAL_THRESHOLD ? T.below06 : ""}` }] : []),
+    ...(prosa !== undefined ? [{ label: T.proSAWindow10, value: prosa === null ? "—" : `${fmtNum(prosa, 2)}${prosa > 0 ? T.aboveZero : ""}` }] : []),
+    ...(per ? [{ label: T.consensus, value: flags.length ? T.flaggedBy(flags.map((k) => SIGNAL_LABEL[k] ?? k).join(", ")) : T.noFlags }] : []),
     ...(disorder ? [{
-      label: "Disordine predetto",
-      value: `${disorder.flags[i] ? "sì" : "no"}${disorder.scores[i] !== null && disorder.scores[i] !== undefined ? ` · FoldIndex ${fmtNum(disorder.scores[i], 2)}` : ""}`,
+      label: T.predictedDisorder,
+      value: `${disorder.flags[i] ? T.yes : "no"}${disorder.scores[i] !== null && disorder.scores[i] !== undefined ? ` · FoldIndex ${fmtNum(disorder.scores[i], 2)}` : ""}`,
     }] : []),
   ];
   return (
     <DetailPanel
       title={`${r.resname} ${r.chain}${r.resnum}`}
-      label={`Dettagli di ${r.resname} ${r.chain}${r.resnum}`}
-      badges={problem ? <Badge tone="err">problematico</Badge> : <Badge tone="ok">nessun problema</Badge>}
+      label={T.detailsOf(r.resname, r.chain, r.resnum)}
+      badges={problem ? <Badge tone="err">{T.problem}</Badge> : <Badge tone="ok">{T.noProblems}</Badge>}
       actions={(
         <>
           {onShow3d && (
-            <button type="button" className="btn btn-sm" onClick={onShow3d} title="Evidenzia e centra il residuo nella vista 3D">
-              <Icon name="cube" size={13} /> Mostra nel 3D
+            <button type="button" className="btn btn-sm" onClick={onShow3d} title={T.highlightAndCenterTheResidue}>
+              <Icon name="cube" size={13} /> {T.showIn3d}
             </button>
           )}
           {onTable && (
             <button type="button" className="btn btn-sm btn-ghost" onClick={onTable}>
-              <Icon name="list" size={13} /> Mostra nella tabella
+              <Icon name="list" size={13} /> {T.showInTheTable}
             </button>
           )}
         </>
       )}
       onClose={onClose}
-      closeLabel="Chiudi i dettagli del residuo"
+      closeLabel={T.closeTheDetailsOfThe}
     >
       <DetailGrid items={items} />
       {clashes.length > 0 && (
         <div className="small">
-          <span className="text-2">Scontri elencati: </span>
+          <span className="text-2">{T.listedClashes} </span>
           {clashes.map((c, k) => (
-            <span key={k} className="nowrap">{k > 0 && " · "}{c.own} – {c.partner} {fmtNum(c.distance, 2)} Å (sovrapposizione {fmtNum(c.overlap, 2)} Å)</span>
+            <span key={k} className="nowrap">{k > 0 && " · "}{T.overlap(c.own, c.partner, fmtNum(c.distance, 2), fmtNum(c.overlap, 2))}</span>
           ))}
         </div>
       )}

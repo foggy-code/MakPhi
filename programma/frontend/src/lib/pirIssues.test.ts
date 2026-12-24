@@ -10,7 +10,7 @@ const entry = (mismatches: PirSecondaryEntry["mismatches"]): PirSecondaryEntry =
 describe("controlli", () => {
   it("separatori di catena non allineati", () => {
     expect(chainBreakIssues(["MK/TA", "MKT/A"])).toEqual([
-      { row: null, from: 2, to: 3, severity: "err", text: "Separatore di catena «/» non nella stessa colonna in tutte le voci" },
+      { row: null, from: 2, to: 3, severity: "err", text: "Chain separator \"/\" not in the same column in all the entries" },
     ]);
     expect(chainBreakIssues(["MK/TA", "MK/TA"])).toEqual([]);
   });
@@ -28,7 +28,7 @@ describe("controlli", () => {
 
   it("lettere diverse dal file, nella colonna attuale del residuo", () => {
     const issues = mismatchIssues(["MKTA", "-M-KT"], [null, entry([{ index: 2, letter: "K", residue: "Q A:2" }])]);
-    expect(issues).toEqual([{ row: 1, from: 3, to: 3, severity: "err", text: "K nel PIR, Q A:2 nel file: MODELLER si fermerà" }]);
+    expect(issues).toEqual([{ row: 1, from: 3, to: 3, severity: "err", text: "K in the PIR, Q A:2 in the file: MODELLER will stop" }]);
   });
 
   it("gap dentro elementi come avvisi", () => {
@@ -67,6 +67,6 @@ describe("navigazione", () => {
   it("problemi nella cella e riepilogo", () => {
     expect(issuesAt(list, 1, 11).map((i) => i.text)).toEqual(["a"]);
     expect(issuesAt(list, 5, 3).map((i) => i.text)).toEqual(["b"]);
-    expect(issueSummary(list)).toBe("1 errore · 1 avviso · 1 nota");
+    expect(issueSummary(list)).toBe("1 error · 1 warning · 1 note");
   });
 });

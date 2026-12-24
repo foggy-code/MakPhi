@@ -6,6 +6,7 @@ import { fmtNum } from "../lib/format";
 import type { ResidueColoring } from "../lib/residueColoring";
 import { ExpandAll } from "./ToolParts";
 import { Alert, Badge, Card, DetailGrid, ExpandButton, rowActivate, Spinner, useExpanded } from "./ui";
+import { COMPLEX_RESULTS as T } from "../text/components/complexResults";
 
 export interface ComplexView {
   coloring: ResidueColoring | null;
@@ -21,20 +22,20 @@ function ComparisonDetail({ c }: { c: InterfaceComparison }) {
     <div className="stack-sm">
       <span className="small">{c.text}</span>
       <DetailGrid items={[
-        { label: "Area modello / template", value: `${fmtNum(c.area_model, 0)} / ${fmtNum(c.area_template, 0)} Å²${c.area_ratio != null ? ` (${fmtNum(c.area_ratio, 0)}%)` : ""}` },
-        { label: "Contatti del template riprodotti", value: `${c.reproduced_contacts} su ${c.native_contacts}` },
-        { label: "Residui d'interfaccia del template", value: `${c.template_residues} (${c.conserved} conservati, ${c.unaligned} non allineati)` },
-        { label: "DockQ", value: c.dockq != null ? `${fmtNum(c.dockq, 3)}${c.dockq_class ? ` · ${c.dockq_class}` : ""}` : "non valutabile" },
-        { label: "Recettore · ligando", value: c.receptor || c.ligand ? `${c.receptor ?? "—"} · ${c.ligand ?? "—"} (la catena più lunga sovrapposta, la più corta misurata)` : "—" },
+        { label: T.modelTemplateArea, value: `${fmtNum(c.area_model, 0)} / ${fmtNum(c.area_template, 0)} Å²${c.area_ratio != null ? ` (${fmtNum(c.area_ratio, 0)}%)` : ""}` },
+        { label: T.templateContactsReproduced, value: T.of(c.reproduced_contacts, c.native_contacts) },
+        { label: T.templateInterfaceResidues, value: T.conservedNotAligned(c.template_residues, c.conserved, c.unaligned) },
+        { label: "DockQ", value: c.dockq != null ? `${fmtNum(c.dockq, 3)}${c.dockq_class ? ` · ${c.dockq_class}` : ""}` : T.notAssessable },
+        { label: T.receptorLigand, value: c.receptor || c.ligand ? T.theLongerChainIsSuperposed(c.receptor ?? "—", c.ligand ?? "—") : "—" },
       ]} />
       <div className="grid grid-2">
         <div className="stack-sm">
-          <h4>Conservati ({c.conserved_residues.length})</h4>
-          {c.conserved_residues.length ? <div className="tools-chips">{c.conserved_residues.map((r) => <span key={r} className="chip mono">{r}</span>)}</div> : <span className="small text-2">nessuno</span>}
+          <h4>{T.conserved(c.conserved_residues.length)}</h4>
+          {c.conserved_residues.length ? <div className="tools-chips">{c.conserved_residues.map((r) => <span key={r} className="chip mono">{r}</span>)}</div> : <span className="small text-2">{T.none}</span>}
         </div>
         <div className="stack-sm">
-          <h4>Persi nel modello ({c.lost_residues.length})</h4>
-          {c.lost_residues.length ? <div className="tools-chips">{c.lost_residues.map((r) => <span key={r} className="chip mono">{r}</span>)}</div> : <span className="small text-2">nessuno</span>}
+          <h4>{T.lostInTheModel(c.lost_residues.length)}</h4>
+          {c.lost_residues.length ? <div className="tools-chips">{c.lost_residues.map((r) => <span key={r} className="chip mono">{r}</span>)}</div> : <span className="small text-2">{T.none}</span>}
         </div>
       </div>
     </div>
@@ -85,17 +86,16 @@ export function ComplexResults({ jobId, complex, selected, best, onView }: { job
   const current = pair === null ? null : assessment?.comparison[pair] ?? null;
   const rows = assessment?.comparison ?? [];
   return (
-    <Card icon="layers" title={`Complesso · ${complex.chains.length} catene`} sub={`interfacce di ${selected}${complex.template ? ` confrontate con il template ${complex.template}` : ""}`}
-      right={assessment ? <label className="check small"><input type="checkbox" checked={colorOn} onChange={(e) => setColorOn(e.target.checked)} /> Catene e interfacce nel 3D</label> : undefined}>
+    <Card icon="layers" title={T.complexChains(complex.chains.length)} sub={T.interfacesOf(selected, complex.template ? T.comparedWithTheTemplate(complex.template) : "")}
+      right={assessment ? <label className="check small"><input type="checkbox" checked={colorOn} onChange={(e) => setColorOn(e.target.checked)} /> {T.chainsAndInterfacesIn3d}</label> : undefined}>
       <div className="stack-sm">
         <div className="small text-2">
-          Catene del modello: {complex.chains.map((c) => `${c.model_chain}${c.template_chain ? ` ← catena ${c.template_chain} del template` : ""} (${c.length} aa${c.same_as ? `, come ${c.same_as}` : c.name && c.name !== c.template_chain ? `, ${c.name}` : ""})`).join("; ")}.
-          {" "}Residui numerati da 1 in ogni catena.
+          {T.modelChainsResiduesNumberedFrom(complex.chains.map((c) => T.aa(c.model_chain, c.template_chain ? T.chainOfTheTemplate(c.template_chain) : "", c.length, c.same_as ? T.sameAs(c.same_as) : c.name && c.name !== c.template_chain ? `, ${c.name}` : "")).join("; "))}
         </div>
         <div className="small text-2">
           {sym.applied
-            ? <>Restrizioni di simmetria sui C-alfa fra {sym.groups.map((g) => g.join(" = ")).join(", ")} (peso {fmtNum(sym.weight, 1)}).</>
-            : sym.requested ? "Simmetria richiesta ma non applicata: nessuna coppia di catene con la stessa sequenza." : "Senza restrizioni di simmetria."}
+            ? <>{T.symmetryRestraintsOnTheC(sym.groups.map((g) => g.join(" = ")).join(", "), fmtNum(sym.weight, 1))}</>
+            : sym.requested ? T.symmetryRequestedButNotApplied : T.withoutSymmetryRestraints}
         </div>
         {loadingOther ? <Spinner /> : !assessment ? (
           <Alert tone={missing.tone}>{missing.text}</Alert>
@@ -113,15 +113,15 @@ export function ComplexResults({ jobId, complex, selected, best, onView }: { job
                   <table className="table">
                     <thead>
                       <tr>
-                        <th style={{ width: 34 }} aria-label="Dettagli" />
-                        <th>Catene</th>
-                        <th className="num" title="Area d'interfaccia = metà dell'area sepolta (PISA); fra parentesi quella del template">Area (template), Å²</th>
-                        <th className="num" title="Residui d'interfaccia del template il cui residuo allineato è d'interfaccia anche nel modello">Conservati</th>
-                        <th className="num" title="Frazione dei contatti fra residui del template (entro 5 Å) presenti nel modello">Fnat</th>
-                        <th className="num" title="RMSD dello scheletro dei residui d'interfaccia dopo la sovrapposizione">iRMS</th>
-                        <th className="num" title="RMSD della catena più corta dopo la sovrapposizione della più lunga">LRMS</th>
-                        <th className="num" title="DockQ (Basu & Wallner 2016) con il template come riferimento">DockQ</th>
-                        <th>Esito</th>
+                        <th style={{ width: 34 }} aria-label={T.details} />
+                        <th>{T.chains}</th>
+                        <th className="num" title={T.interfaceAreaHalfOfThe}>{T.areaTemplate}</th>
+                        <th className="num" title={T.templateInterfaceResiduesWhoseAligned}>{T.conserved2}</th>
+                        <th className="num" title={T.fractionOfTheContactsBetween}>Fnat</th>
+                        <th className="num" title={T.backboneRmsdOfTheInterface}>iRMS</th>
+                        <th className="num" title={T.rmsdOfTheShorterChain}>LRMS</th>
+                        <th className="num" title={T.dockQBasuWallner2016With}>DockQ</th>
+                        <th>{T.outcome}</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -131,8 +131,8 @@ export function ComplexResults({ jobId, complex, selected, best, onView }: { job
                           <Fragment key={i}>
                             <tr className={`clickable${pair === i ? " selected" : isOpen ? " row-open" : ""}`} aria-selected={pair === i}
                               {...rowActivate(() => { setPair(pair === i ? null : i); setCenter((n) => n + 1); })}>
-                              <td><ExpandButton open={isOpen} onClick={() => open.toggle(i)} label="dettagli dell'interfaccia" /></td>
-                              <td className="nowrap"><b>{c.model_chains.map((m) => m ?? "?").join("–")}</b><div className="tiny text-2">{c.template_chains ? `template ${c.template_chains.join("–")}` : "assente nel template"}</div></td>
+                              <td><ExpandButton open={isOpen} onClick={() => open.toggle(i)} label={T.detailsOfTheInterface} /></td>
+                              <td className="nowrap"><b>{c.model_chains.map((m) => m ?? "?").join("–")}</b><div className="tiny text-2">{c.template_chains ? `template ${c.template_chains.join("–")}` : T.absentInTheTemplate}</div></td>
                               <td className="num">{fmtNum(c.area_model, 0)} ({fmtNum(c.area_template, 0)})</td>
                               <td className="num">{c.conserved_percent === null ? "—" : `${fmtNum(c.conserved_percent, 0)}% (${c.conserved}/${c.template_residues})`}</td>
                               <td className="num">{fmtNum(c.fnat, 2)}</td>
@@ -153,9 +153,9 @@ export function ComplexResults({ jobId, complex, selected, best, onView }: { job
                   </table>
                 </div>
               </>
-            ) : <p className="small text-2">{assessment.interfaces.pairs.length ? "Interfacce del modello senza un template da confrontare." : "Nessuna interfaccia fra le catene del modello."}</p>}
+            ) : <p className="small text-2">{assessment.interfaces.pairs.length ? T.modelInterfacesWithoutATemplate : T.noInterfaceBetweenTheModel}</p>}
             {current ? <Alert tone={current.tone}>{current.text}</Alert>
-              : rows.length > 0 && <span className="small text-2">Clic su una riga per vederne il testo e centrare l'interfaccia nel 3D (verde: conservata dal template, arancione: solo nel modello, rosso: persa); la freccia apre contatti e residui.</span>}
+              : rows.length > 0 && <span className="small text-2">{T.clickARowToSee}</span>}
             {assessment.notes.map((n, i) => <Alert key={i} tone="warn">{n}</Alert>)}
             <span className="small text-2">{assessment.limits}</span>
           </>

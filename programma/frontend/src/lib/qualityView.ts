@@ -3,11 +3,12 @@
 import type { ConsensusBand, ConsensusMethod, ConsensusResult, ProsaResult, QualityReport, ResidueRow } from "../api/types";
 import type { ChartData } from "./exportImage";
 import { fmtNum, type Tone } from "./format";
+import { QUALITY_VIEW as T } from "../text/lib/qualityView";
 
 export type { Tone } from "./format";
 
 /** Tono delle fasce del consenso (buona ≥ 70, scarsa < 40; domain/consensus): badge, statistica, tabelle. */
-export const BAND_TONE: Record<ConsensusBand, Tone> = { buona: "ok", intermedia: "warn", scarsa: "err" };
+export const BAND_TONE: Record<ConsensusBand, Tone> = { good: "ok", intermediate: "warn", poor: "err" };
 
 /** Outlier di Ramachandran: nessuna penalità nel voto fino allo 0,5% (domain/grading), oltre il 2% problematico. */
 export function outlierTone(pct: number): Tone {
@@ -49,7 +50,7 @@ export function gFactorTone(v: number | null | undefined): Tone | undefined {
 }
 
 // ---------------------------------------------------------------------------------- voto
-export const GRADE_RULE = "A da 85, B da 70, C da 55, D sotto";
+export const GRADE_RULE = T.aFrom85BFrom;
 
 export interface GradeStep {
   label: string;
@@ -66,13 +67,13 @@ export function gradeSteps(report: Pick<QualityReport, "grade" | "ramachandran" 
     {
       label: "Ramachandran",
       points: pen.ramachandran,
-      rule: `${fmtNum(report.ramachandran.summary.outlier_pct)}% di outlier: 8 punti per punto percentuale oltre lo 0,5% (al massimo 40)`,
+      rule: T.percentOutliers8PointsPer(fmtNum(report.ramachandran.summary.outlier_pct)),
     },
-    { label: "Contatti sterici", points: pen.clashes, rule: `clashscore ${fmtNum(report.clashes.clashscore, 2)} / 1,5 (al massimo 30)` },
+    { label: T.stericContacts, points: pen.clashes, rule: T.clashscore15AtMost(fmtNum(report.clashes.clashscore, 2)) },
     {
-      label: "Energia zDOPE",
+      label: T.zDOPEEnergy,
       points: z === null ? null : pen.dope,
-      rule: z === null ? "zDOPE non calcolato: nessuna penalità" : `zDOPE ${fmtNum(z, 2)}: 10 punti per unità sopra −1 (al massimo 20)`,
+      rule: z === null ? T.zDOPENotComputedNoPenalty : T.zDOPE10PointsPerUnit(fmtNum(z, 2)),
     },
   ];
 }
@@ -92,7 +93,7 @@ export function missingAnalyses(report: Pick<QualityReport, "dope" | "procheck" 
 
 /** Elenco a parole: "DOPE", "DOPE e ProSA", "DOPE, PROCHECK e ProSA". */
 export function andList(items: string[]): string {
-  return items.length > 1 ? `${items.slice(0, -1).join(", ")} e ${items[items.length - 1]}` : items[0] ?? "";
+  return items.length > 1 ? T.listAnd(items.slice(0, -1).join(", "), items[items.length - 1]) : items[0] ?? "";
 }
 
 /** Punti tolti con il segno meno tipografico ("−8,0"); zero senza segno. */
@@ -154,11 +155,11 @@ export function buriedCount(residues: Pick<ResidueRow, "rsa">[]): { buried: numb
 // ---------------------------------------------------------------------------------- struttura secondaria
 /** Stati DSSP nell'ordine di priorità (domain/secondary.SS_LABELS). */
 export const DSSP_STATES: { code: string; label: string; group: "H" | "E" | "C" }[] = [
-  { code: "H", label: "α-elica", group: "H" },
-  { code: "G", label: "elica 3₁₀", group: "H" },
-  { code: "I", label: "π-elica", group: "H" },
-  { code: "E", label: "filamento β", group: "E" },
-  { code: "B", label: "ponte β isolato", group: "E" },
+  { code: "H", label: T.helix, group: "H" },
+  { code: "G", label: T.n3Helix, group: "H" },
+  { code: "I", label: T.helix2, group: "H" },
+  { code: "E", label: T.strand, group: "E" },
+  { code: "B", label: T.isolatedBridge, group: "E" },
   { code: "T", label: "turn", group: "C" },
   { code: "S", label: "bend", group: "C" },
   { code: "-", label: "coil", group: "C" },
@@ -261,20 +262,20 @@ export function prosaData(profile: ProsaResult["profile"], residues: Pick<Residu
   const named = prosaResidues(profile, residues);
   return {
     columns: [
-      { key: "indice", label: "Indice", num: true },
-      ...(named ? [{ key: "residuo", label: "Residuo" }] : []),
-      { key: "w10", label: "Energia (finestra 10)", num: true },
-      { key: "w1", label: "Energia (finestra 1)", num: true },
-      { key: "sopra", label: "Sopra lo zero" },
+      { key: "index", label: T.index2, num: true },
+      ...(named ? [{ key: "residue", label: T.residue2 }] : []),
+      { key: "w10", label: T.energyWindow10, num: true },
+      { key: "w1", label: T.energyWindow1, num: true },
+      { key: "above", label: T.aboveZero },
     ],
     rows: profile.map((p) => {
       const r = named?.[p.index - 1];
       return {
-        indice: p.index,
-        ...(named ? { residuo: r ? `${r.resname} ${r.chain}${r.resnum}` : null } : {}),
+        index: p.index,
+        ...(named ? { residue: r ? `${r.resname} ${r.chain}${r.resnum}` : null } : {}),
         w10: p.energy_w10,
         w1: p.energy,
-        sopra: p.energy_w10 === null ? null : p.energy_w10 > 0 ? "sì" : "no",
+        above: p.energy_w10 === null ? null : p.energy_w10 > 0 ? T.yes : "no",
       };
     }),
   };
@@ -283,6 +284,6 @@ export function prosaData(profile: ProsaResult["profile"], residues: Pick<Residu
 /** Nota sui grafici PostScript di PROCHECK conservati fra i file del job (Impostazioni → Esecuzione). */
 export function procheckPlotsNote(files: string[]): string {
   const plots = files.filter((f) => f.toLowerCase().endsWith(".ps")).length;
-  if (!plots) return "Grafici PostScript di PROCHECK non conservati (Impostazioni → Esecuzione): le metriche qui sopra vengono dal riepilogo.";
-  return plots === 1 ? "Il grafico PostScript di PROCHECK (Ramachandran) è tra i file del job." : `I grafici PostScript di PROCHECK sono tra i file del job (${plots}).`;
+  if (!plots) return T.procheckPostScriptPlotsNotKept;
+  return plots === 1 ? T.theProcheckPostScriptPlotRamachandran : T.theProcheckPostScriptPlotsAre(plots);
 }

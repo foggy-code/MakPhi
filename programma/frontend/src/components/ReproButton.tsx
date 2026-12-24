@@ -5,6 +5,7 @@ import { saveFile } from "../lib/exportImage";
 import { canExport } from "../lib/rerun";
 import { Icon } from "./Icon";
 import { Spinner } from "./ui";
+import { REPRO_BUTTON as T } from "../text/components/common";
 
 /**
  * «Pacchetto riproducibile» (F9.4): ZIP del job con manifest (versioni, parametri, semi, checksum), input, output,
@@ -20,7 +21,7 @@ export function ReproButton({ jobId, kind, status, compact = false }: { jobId: s
     try {
       const file = await api.downloadPackage(jobId);
       saveFile(file.blob, file.filename);
-      toast.push("Pacchetto riproducibile scaricato: rieseguilo da Job → «Riesegui da pacchetto».");
+      toast.push(T.reproducibilityPackageDownloadedRerunIt);
     } catch (e) {
       toast.error(e);
     } finally {
@@ -28,9 +29,9 @@ export function ReproButton({ jobId, kind, status, compact = false }: { jobId: s
     }
   };
   return (
-    <button type="button" className="btn btn-sm" disabled={busy} onClick={run} aria-label={compact ? "Scarica il pacchetto riproducibile" : undefined}
-      title="Archivio per rieseguire e verificare il calcolo: versioni, parametri completi, semi casuali, input e risultati con checksum (senza chiavi di licenza né dati personali)">
-      {busy ? <Spinner /> : <Icon name="download" size={13} />}{compact ? "" : " Pacchetto riproducibile"}
+    <button type="button" className="btn btn-sm" disabled={busy} onClick={run} aria-label={compact ? T.downloadTheReproducibilityPackage : undefined}
+      title={T.archiveForRerunningAndChecking}>
+      {busy ? <Spinner /> : <Icon name="download" size={13} />}{compact ? "" : T.reproducibilityPackage}
     </button>
   );
 }

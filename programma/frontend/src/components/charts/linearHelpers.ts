@@ -2,6 +2,7 @@ import type { ResidueRow } from "../../api/types";
 import { PALETTES, uniformStops, type ContinuousScale } from "../../lib/colorscale";
 import { contrastRatio, parseColor, type RGBA } from "../../lib/contrast";
 import { niceTicks, type Domain } from "../../lib/zoom";
+import { LINEAR_HELPERS as T } from "../../text/components/charts";
 
 /**
  * Funzioni pure dei grafici lineari (profili, consenso, mappe delle regioni, identità): asse dei residui ingrandibile,
@@ -55,13 +56,13 @@ export function residueTicks(d: Domain, count: number, n: number, first = 1): nu
 }
 
 /**
- * Intervallo visibile per la barra dello zoom: "residui 12–48 (300 in tutto)". I numeri sono quelli dei residui (PDB,
+ * Intervallo visibile per la barra dello zoom: "residues 12–48 (300 in total)". I numeri sono quelli dei residui (PDB,
  * con lacune o non da 1): "12–48 di 300" sembrerebbe una posizione su 300.
  */
 export function residueSpan(residues: ResidueId[], d: Domain, multi: boolean): string {
   const [first, last] = centeredRange(d, residues.length);
-  if (last < first) return `${residues.length} residui`;
-  return `residui ${residueLabel(residues[first], multi)}–${residueLabel(residues[last], multi)} (${residues.length} in tutto)`;
+  if (last < first) return T.residues(residues.length);
+  return T.residuesOfTotal(residueLabel(residues[first], multi), residueLabel(residues[last], multi), residues.length);
 }
 
 /** Decimali delle etichette di un asse con tacche a passo costante (passi 1, 2, 5 × 10ⁿ); una tacca sola: come i valori. */

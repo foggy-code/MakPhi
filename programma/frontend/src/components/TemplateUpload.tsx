@@ -4,6 +4,7 @@ import type { TemplateItem } from "../api/types";
 import { useToast } from "../lib/context";
 import { replaceQuestion } from "../lib/templateUpload";
 import { Confirm } from "./ui";
+import { TEMPLATE_UPLOAD as T } from "../text/components/common";
 
 /**
  * Caricamento di un file nella libreria dei template (pagina Libreria, «Da file» del selettore dei template). Se il
@@ -36,10 +37,9 @@ export function useTemplateUpload(onUploaded: (t: TemplateItem, replaced: boolea
   const dialog = pending && (
     <Confirm
       text={<>
-        {pending.message} «Sostituisci» mette al suo posto il file «{pending.file.name}». Per tenerli entrambi annulla e
-        ricarica il file con un altro nome: l'identificativo del template viene dal nome del file.
+        {T.replacePutsTheFileIn(pending.message, pending.file.name)}
       </>}
-      confirmLabel="Sostituisci"
+      confirmLabel={T.replace}
       onCancel={() => setPending(null)}
       onConfirm={() => {
         setPending(null);

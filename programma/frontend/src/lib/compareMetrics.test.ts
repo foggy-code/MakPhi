@@ -13,7 +13,7 @@ const pair = (i: number, extra: Partial<StructuralPair> = {}): StructuralPair =>
 describe("toni delle statistiche", () => {
   it("TM-score come la lettura di tmVerdict", () => {
     expect(tmTone(0.51)).toBe("ok");
-    expect(tmVerdict(0.5)).toContain("debole");
+    expect(tmVerdict(0.5)).toContain("weak");
     expect(tmTone(0.5)).toBe("warn");
     expect(tmTone(0.17)).toBe("warn");
     expect(tmTone(0.16)).toBe("err");
@@ -39,35 +39,35 @@ describe("toni delle statistiche", () => {
     expect(percentOf(25, 50)).toBe(50);
     expect(percentOf(3, 0)).toBeNull();
     expect(percentOf(undefined, 10)).toBeNull();
-    expect(fmtUnit(2.345, 2, "Å")).toBe("2,35 Å");
+    expect(fmtUnit(2.345, 2, "Å")).toBe("2.35 Å");
     expect(fmtUnit(null, 2, "Å")).toBe("—");
   });
 });
 
 describe("lettura di una coppia", () => {
   it("distanza e lDDT per fasce", () => {
-    expect(distanceReading(0.4).text).toContain("coincidenti");
+    expect(distanceReading(0.4).text).toContain("coincident");
     expect(distanceReading(1.5).tone).toBe("ok");
     expect(distanceReading(3).tone).toBe("warn");
-    expect(distanceReading(5).text).toBe("lontane (≥ 5 Å)");
+    expect(distanceReading(5).text).toBe("far (≥ 5 Å)");
     expect(lddtReading(null)).toBeNull();
-    expect(lddtReading(0.95)?.text).toBe("accordo molto alto");
-    expect(lddtReading(0.4)).toEqual({ tone: "err", text: "diverge" });
+    expect(lddtReading(0.95)?.text).toBe("very high agreement");
+    expect(lddtReading(0.4)).toEqual({ tone: "err", text: "diverges" });
   });
   it("residui: codice a tre lettere, classe, differenza", () => {
     expect(residueText("K")).toBe("K (LYS)");
     expect(residueText("X")).toBe("X");
-    expect(residueClass("i")?.one).toBe("idrofobico");
+    expect(residueClass("i")?.one).toBe("hydrophobic");
     expect(residueClass("X")).toBeNull();
     expect(residueChange("K", "k").kind).toBe("identical");
-    expect(residueChange("K", "R")).toEqual({ kind: "conservative", text: "sostituzione conservativa (entrambi: positivo)" });
-    expect(residueChange("L", "D")).toEqual({ kind: "different", text: "sostituzione: idrofobico → negativo" });
-    expect(residueChange("X", "G").text).toBe("sostituzione: X → glicina");
+    expect(residueChange("K", "R")).toEqual({ kind: "conservative", text: "conservative substitution (both: positive)" });
+    expect(residueChange("L", "D")).toEqual({ kind: "different", text: "substitution: hydrophobic → negative" });
+    expect(residueChange("X", "G").text).toBe("substitution: X → glycine");
   });
   it("numerazione dei due file ed etichette", () => {
     expect(numberingText({ resnum_a: "10", resnum_b: "12" })).toBe("B = A + 2");
     expect(numberingText({ resnum_a: "10", resnum_b: "7" })).toBe("B = A − 3");
-    expect(numberingText({ resnum_a: "52A", resnum_b: "52" })).toBe("stessa numerazione");
+    expect(numberingText({ resnum_a: "52A", resnum_b: "52" })).toBe("same numbering");
     expect(numberingText({ resnum_a: "?", resnum_b: "1" })).toBe("—");
     expect(pairResidue(pair(0), "a")).toBe("K1");
     expect(pairResidue(pair(0), "b", true)).toBe("B:K3");
@@ -89,22 +89,22 @@ describe("tratti e intervallo visibile", () => {
   });
   it("barra dello zoom: residui di A visibili e conteggio", () => {
     const pairs = Array.from({ length: 50 }, (_, i) => pair(i));
-    expect(pairSpan(pairs, 0, 49)).toBe("A: 1–50 · 50 coppie");
-    expect(pairSpan(pairs, 9.4, 20.2)).toBe("A: 11–21 · 11 di 50 coppie");
+    expect(pairSpan(pairs, 0, 49)).toBe("A: 1–50 · 50 pairs");
+    expect(pairSpan(pairs, 9.4, 20.2)).toBe("A: 11–21 · 11 of 50 pairs");
     const multi = [pair(0), pair(1, { chain_a: "C", resnum_a: "7" })];
-    expect(pairSpan(multi, 0, 1)).toBe("A: A1–C7 · 2 coppie");
-    expect(pairSpan([], 0, 0)).toBe("0 coppie");
+    expect(pairSpan(multi, 0, 1)).toBe("A: A1–C7 · 2 pairs");
+    expect(pairSpan([], 0, 0)).toBe("0 pairs");
   });
 });
 
 describe("esito a parole e formattatori comuni", () => {
   it("TM-score: la lettura della sua soglia, senza numeri", () => {
-    expect([0.81, 0.3, 0.1].map(tmReading)).toEqual(["stesso ripiegamento", "somiglianza debole", "come due strutture casuali"]);
+    expect([0.81, 0.3, 0.1].map(tmReading)).toEqual(["same fold", "weak similarity", "like two random structures"]);
     expect(tmReading(null)).toBeUndefined();
     expect(tmReading(Number.NaN)).toBeUndefined();
   });
   it("valore con unità da lib/format, riesportato: NaN e mancanti diventano un trattino", () => {
-    expect(fmtUnit(2.314, 2, "Å")).toBe("2,31 Å");
+    expect(fmtUnit(2.314, 2, "Å")).toBe("2.31 Å");
     expect(fmtUnit(Number.NaN, 2, "Å")).toBe("—");
     expect(fmtUnit(undefined, 0, "%")).toBe("—");
   });

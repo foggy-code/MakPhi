@@ -61,7 +61,7 @@ describe("opzioni Colora per", () => {
   });
   it("DOPE non disponibile senza MODELLER", () => {
     const opts = colorOptions(report([row(1, { dope: null })]));
-    expect(opts.find((o) => o.value === "dope")).toMatchObject({ available: false, note: "richiede il calcolo DOPE (MODELLER)" });
+    expect(opts.find((o) => o.value === "dope")).toMatchObject({ available: false, note: "requires the DOPE computation (MODELLER)" });
     expect(residueColoring(report([row(1, { dope: null })]), "dope")).toBeNull();
   });
 });
@@ -75,7 +75,7 @@ describe("valori per residuo", () => {
     expect(colors.get("A:2")).toBe("#ef4444");
     expect(colors.get("A:3")).toBe("#34d399");
     expect(hasMissing(c)).toBe(true);
-    expect(describeResidue(c, { chain: "A", resnum: "1" })).toBe("senza φ/ψ");
+    expect(describeResidue(c, { chain: "A", resnum: "1" })).toBe("without φ/ψ");
     expect(describeResidue(c, { chain: "A", resnum: "2" })).toBe("outlier");
     expect(describeResidue(c, { chain: "Z", resnum: "2" })).toBe("—");
   });
@@ -86,10 +86,10 @@ describe("valori per residuo", () => {
     expect(c.scale).toBe(PLDDT_SCALE);
     expect([...coloringMap(c).values()]).toEqual(["#0053D6", "#0053D6", "#65CBF3", "#65CBF3", "#FFDB13", "#FFDB13", "#FF7D45", "#FF7D45"]);
     // stessa fascia di badge, libreria e ritaglio (70 resta nel template ed è "confidente")
-    values.forEach((v, i) => expect(describeResidue(c, { chain: "A", resnum: String(i + 1) })).toBe(`${v.toLocaleString("it-IT", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} · ${PLDDT_BAND_LABEL[plddtBand(v)]}`));
-    expect(describeResidue(c, { chain: "A", resnum: "4" })).toBe("70,0 · confidente");
-    expect(describeResidue(c, { chain: "A", resnum: "1" })).toBe("95,0 · molto alta");
-    expect(PLDDT_SCALE.bins.map((b) => b.label)).toEqual(["Molto alta (≥ 90)", "Confidente (70–90)", "Bassa (50–70)", "Molto bassa (< 50)"]);
+    values.forEach((v, i) => expect(describeResidue(c, { chain: "A", resnum: String(i + 1) })).toBe(`${v.toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} · ${PLDDT_BAND_LABEL[plddtBand(v)]}`));
+    expect(describeResidue(c, { chain: "A", resnum: "4" })).toBe("70.0 · confident");
+    expect(describeResidue(c, { chain: "A", resnum: "1" })).toBe("95.0 · very high");
+    expect(PLDDT_SCALE.bins.map((b) => b.label)).toEqual(["Very high (≥ 90)", "Confident (70–90)", "Low (50–70)", "Very low (< 50)"]);
     expect(c.title).toContain("pLDDT");
   });
   it("DOPE su scala dal minimo al massimo, con la soglia dei picchi del consenso", () => {
@@ -99,14 +99,14 @@ describe("valori per residuo", () => {
     if (c.scale.kind !== "continuous") return;
     expect(c.scale.stops[0]).toEqual({ value: -0.05, color: "#2166ac" });
     expect(c.scale.stops[c.scale.stops.length - 1]).toEqual({ value: -0.01, color: "#b2182b" });
-    expect(c.scale.ticks?.map((t) => t.label ?? t.value)).toEqual([-0.05, "picco", -0.01]);
+    expect(c.scale.ticks?.map((t) => t.label ?? t.value)).toEqual([-0.05, "peak", -0.01]);
     expect(colorFor(c.scale, -0.01)).toBe("#b2182b"); // più alto = peggio = rosso
   });
   it("B-factor dal minimo al massimo", () => {
     const c = residueColoring(report([row(1, { bfactor: 10 }), row(2, { bfactor: 40 })]), "bfactor")!;
     expect(coloringMap(c).get("A:1")).toBe("#2166ac");
     expect(coloringMap(c).get("A:2")).toBe("#b2182b");
-    expect(describeResidue(c, { chain: "A", resnum: "2" })).toBe("40,0 Å²");
+    expect(describeResidue(c, { chain: "A", resnum: "2" })).toBe("40.0 Å²");
   });
   it("QMEAN locale con salto di colore a 0,6", () => {
     const res = [row(1), row(2), row(3)];
@@ -121,8 +121,8 @@ describe("valori per residuo", () => {
     const c = residueColoring(report(res), "consensus", consensusFor(res, [[], ["dope"], ["rama", "dope"], ["rama", "clash", "dope"]]))!;
     expect(c.scale).toBe(CONSENSUS_SCALE);
     expect([...coloringMap(c).values()]).toEqual(["#e2e8f0", "#fde047", "#fb923c", "#dc2626"]);
-    expect(describeResidue(c, { chain: "A", resnum: "3" })).toBe("2 metodi (Ramachandran, DOPE)");
-    expect(describeResidue(c, { chain: "A", resnum: "1" })).toBe("0 metodi");
+    expect(describeResidue(c, { chain: "A", resnum: "3" })).toBe("2 methods (Ramachandran, DOPE)");
+    expect(describeResidue(c, { chain: "A", resnum: "1" })).toBe("0 methods");
   });
   it("struttura secondaria, clash e RSA", () => {
     const rep = report([row(1, { ss3: "E", clashes: 2, rsa: 1.4 }), row(2, { ss3: "C", clashes: 1, rsa: 0 })]);

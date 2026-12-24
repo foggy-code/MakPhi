@@ -38,10 +38,10 @@ const result = (extra: Partial<SearchResult> = {}): SearchResult => ({
 
 describe("fasce del punteggio", () => {
   it("confini come nel backend: buona ≥ 70, intermedia 40–70, scarsa < 40", () => {
-    expect(rankBand(70)).toBe("buona");
-    expect(rankBand(69.9)).toBe("intermedia");
-    expect(rankBand(40)).toBe("intermedia");
-    expect(rankBand(39.9)).toBe("scarsa");
+    expect(rankBand(70)).toBe("good");
+    expect(rankBand(69.9)).toBe("intermediate");
+    expect(rankBand(40)).toBe("intermediate");
+    expect(rankBand(39.9)).toBe("poor");
     expect(rankTone(95.3)).toBe("ok");
     expect(rankTone(55)).toBe("warn");
     expect(rankTone(10)).toBe("err");
@@ -52,9 +52,9 @@ describe("fasce del punteggio", () => {
 
 describe("motivazioni", () => {
   it("riga per componente: conteggiata, informativa o non disponibile", () => {
-    expect(reasonLine(reason("identity", 97.6, 30, "96,1% su 76 residui"))).toBe("Identità · 97,6/100 (peso 30): 96,1% su 76 residui");
-    expect(reasonLine(reason("ligands", null, 0, "apo"))).toBe("Ligandi e cofattori · informativa: apo");
-    expect(reasonLine(reason("rfree", null, 5, "non depositato"))).toBe("rfree · non conteggiata: non depositato");
+    expect(reasonLine(reason("identity", 97.6, 30, "96,1% su 76 residui"))).toBe("Identità · 97.6/100 (weight 30): 96,1% su 76 residui");
+    expect(reasonLine(reason("ligands", null, 0, "apo"))).toBe("Ligandi e cofattori · informative: apo");
+    expect(reasonLine(reason("rfree", null, 5, "non depositato"))).toBe("rfree · not counted: non depositato");
   });
   it("prima le componenti conteggiate, per peso", () => {
     const list = [reason("ligands", null, 0), reason("gaps", 100, 7), reason("identity", 97.6, 30), reason("rfree", null, 5)];
@@ -64,25 +64,25 @@ describe("motivazioni", () => {
   it("tooltip con punteggio, fascia, zona crepuscolare e una riga per componente", () => {
     const text = rankTooltip({ rank_score: 43.6, rank_twilight: true, rank_reasons: [reason("identity", 34.5, 30, "sotto la curva")] });
     expect(text.split("\n")).toEqual([
-      "Punteggio 43,6/100, fascia intermedia · zona crepuscolare (sotto la curva di Rost)",
-      "• Identità · 34,5/100 (peso 30): sotto la curva",
+      "Score 43.6/100, intermediate band · twilight zone (below the Rost curve)",
+      "• Identità · 34.5/100 (weight 30): sotto la curva",
     ]);
-    expect(rankTooltip({})).toMatch(/versione precedente/);
+    expect(rankTooltip({})).toMatch(/earlier version/);
   });
 });
 
 describe("template consigliati", () => {
   it("ruoli dalla selezione del backend, oppure il solo best per i risultati precedenti", () => {
-    const sel = { templates: [suggested("1UBQ_A", "principale"), suggested("2XYZ_B", "complementare")], excluded: [], not_examined: 0, coverage: 100, covered_residues: 76, query_length: 76, max_templates: 3, min_new_residues: 10, version: 1 };
+    const sel = { templates: [suggested("1UBQ_A", "primary"), suggested("2XYZ_B", "complementary")], excluded: [], not_examined: 0, coverage: 100, covered_residues: 76, query_length: 76, max_templates: 3, min_new_residues: 10, version: 1 };
     const roles = suggestedRoles(result({ suggested: sel }));
     expect([...roles.keys()]).toEqual(["1UBQ_A", "2XYZ_B"]);
-    expect(roles.get("2XYZ_B")?.role).toBe("complementare");
+    expect(roles.get("2XYZ_B")?.role).toBe("complementary");
     const old = suggestedRoles(result());
     expect([...old.entries()]).toEqual([["1UBQ_A", null]]);
     expect(suggestedRoles(result({ best: null })).size).toBe(0);
   });
   it("template per la Modellazione e collegamento con un t=ID:CATENA per template", () => {
-    const sel = { templates: [suggested("1UBQ_A", "principale"), suggested("AF-P0CG48-F1_A", "complementare", { pdb_id: "AF-P0CG48-F1", chain: "A" })], excluded: [], not_examined: 0, coverage: 100, covered_residues: 76, query_length: 76, max_templates: 3, min_new_residues: 10, version: 1 };
+    const sel = { templates: [suggested("1UBQ_A", "primary"), suggested("AF-P0CG48-F1_A", "complementary", { pdb_id: "AF-P0CG48-F1", chain: "A" })], excluded: [], not_examined: 0, coverage: 100, covered_residues: 76, query_length: 76, max_templates: 3, min_new_residues: 10, version: 1 };
     const refs = suggestionTemplates(result({ suggested: sel }));
     expect(refs).toEqual([{ id: "1UBQ", chains: ["A"] }, { id: "AF-P0CG48-F1", chains: ["A"] }]);
     const link = modelingLink(result(), refs);
@@ -110,18 +110,18 @@ describe("pipeline in modalità multi", () => {
       template: "1UBQ_A,2XYZ_B",
       metrics: {
         templates: [
-          { template_id: "1UBQ_A", role: "principale" as const, reason: "miglior punteggio", identity: 96, coverage: 50, rank_score: 80, predicted: false },
-          { template_id: "2XYZ_B", role: "complementare" as const, reason: "copre 38 residui", identity: 90, coverage: 50, rank_score: 70, predicted: false },
+          { template_id: "1UBQ_A", role: "primary" as const, reason: "miglior punteggio", identity: 96, coverage: 50, rank_score: 80, predicted: false },
+          { template_id: "2XYZ_B", role: "complementary" as const, reason: "copre 38 residui", identity: 90, coverage: 50, rank_score: 70, predicted: false },
         ],
         combined_coverage: 100, excluded_templates: 2,
       },
     } satisfies Pick<PipelineItem, "template" | "metrics">;
-    expect(itemTemplates(multi).map((t) => [t.id, t.role])).toEqual([["1UBQ_A", "principale"], ["2XYZ_B", "complementare"]]);
+    expect(itemTemplates(multi).map((t) => [t.id, t.role])).toEqual([["1UBQ_A", "primary"], ["2XYZ_B", "complementary"]]);
     expect(itemTemplatesTooltip(multi)?.split("\n")).toEqual([
-      "1UBQ_A (principale): miglior punteggio",
-      "2XYZ_B (complementare): copre 38 residui",
-      "Copertura complessiva 100,0%",
-      "2 candidati esclusi (motivi nel log)",
+      "1UBQ_A (primary): miglior punteggio",
+      "2XYZ_B (complementary): copre 38 residui",
+      "Overall coverage 100.0%",
+      "2 candidates excluded (reasons in the log)",
     ]);
     const fixed = { template: "1UBQ, 2XYZ", metrics: {} };
     expect(itemTemplates(fixed)).toEqual([{ id: "1UBQ" }, { id: "2XYZ" }]);

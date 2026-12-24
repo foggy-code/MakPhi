@@ -8,11 +8,12 @@ import { dataUriToBlob, viewerPngName } from "../lib/viewerImage";
 import { Icon } from "./Icon";
 import { Spinner } from "./ui";
 import "../styles/viewer.css";
+import { VIEWER3_D as T } from "../text/components/viewer3D";
 
 type Scheme = "ss" | "chain" | "rainbow" | "bfactor";
 const SCHEMES: { value: Scheme; label: string }[] = [
-  { value: "ss", label: "Struttura sec." },
-  { value: "chain", label: "Catene" },
+  { value: "ss", label: T.secStructure },
+  { value: "chain", label: T.chains },
   { value: "rainbow", label: "N→C" },
   { value: "bfactor", label: "B-factor" },
 ];
@@ -144,7 +145,7 @@ function ViewerLegend({ coloring, theme }: { coloring: ResidueColoring; theme: T
         legend.items.map((it) => <span key={it.label} className="sw"><i style={{ background: themedColor(it.color, theme) }} />{it.label}</span>)
       )}
       {coloring.legendExtra?.map((it) => <span key={it.label} className="sw"><i style={{ background: themedColor(it.color, theme) }} />{it.label}</span>)}
-      {legend.noValue && <span className="sw"><i style={{ background: NO_VALUE_COLOR }} />senza valore</span>}
+      {legend.noValue && <span className="sw"><i style={{ background: NO_VALUE_COLOR }} />{T.noValue}</span>}
     </div>
   );
 }
@@ -258,7 +259,7 @@ export function Viewer3D({ pdb, url, height = 420, scheme: initial = "ss", highl
       .then((t) => { if (!stale) setText(t); })
       .catch((e) => {
         if (stale || e?.name === "AbortError") return;
-        setError(e instanceof ApiError ? `Struttura non disponibile: ${e.message}` : String(e));
+        setError(e instanceof ApiError ? T.structureNotAvailable(e.message) : String(e));
       })
       .finally(() => { if (!stale) setLoading(false); });
     return () => {
@@ -293,7 +294,7 @@ export function Viewer3D({ pdb, url, height = 420, scheme: initial = "ss", highl
       })
       .catch((e) => {
         setDrawn(false);
-        setError(`Impossibile avviare il visualizzatore 3D: ${e}`);
+        setError(T.the3dViewerCannotBe(e));
       });
     return () => {
       cancelled = true;
@@ -379,7 +380,7 @@ export function Viewer3D({ pdb, url, height = 420, scheme: initial = "ss", highl
       <div ref={host} style={{ position: "absolute", inset: 0 }} />
       {(loading || (!text && !error)) && (
         <div className="empty" style={{ position: "absolute", inset: 0, placeContent: "center" }}>
-          {loading ? <Spinner /> : "Nessuna struttura selezionata"}
+          {loading ? <Spinner /> : T.noStructureSelected}
         </div>
       )}
       {error && <div className="empty viewer3d-error" style={{ position: "absolute", inset: 0, placeContent: "center" }}>{error}</div>}
@@ -392,17 +393,17 @@ export function Viewer3D({ pdb, url, height = 420, scheme: initial = "ss", highl
               {s.label}
             </button>
           ))}
-          <button type="button" className="btn btn-sm" onClick={() => { viewer.current?.zoomTo(); viewer.current?.render(); }}>Centra</button>
+          <button type="button" className="btn btn-sm" onClick={() => { viewer.current?.zoomTo(); viewer.current?.render(); }}>{T.center}</button>
         </div>
       )}
       <div className="overlay-tr">
         <button type="button" className="btn btn-sm" disabled={!ready} onClick={savePng}
-          title={pngFailed ? "Esportazione non riuscita: riprova" : "Scarica la vista corrente come immagine PNG"}>
+          title={pngFailed ? T.exportFailedTryAgain : T.downloadTheCurrentViewAs}>
           <Icon name={pngFailed ? "alert" : "image"} size={14} /> PNG
         </button>
         <button type="button" className="btn btn-sm" disabled={!text && !full} onClick={toggleFull}
-          title={full ? "Torna alla vista normale (Esc)" : "Mostra la struttura a schermo intero"}>
-          <Icon name={full ? "minimize" : "maximize"} size={14} /> {full ? "Esci (Esc)" : "Espandi"}
+          title={full ? T.backToTheNormalView : T.showTheStructureInFull}>
+          <Icon name={full ? "minimize" : "maximize"} size={14} /> {full ? T.exitEsc : T.expand}
         </button>
       </div>
     </div>

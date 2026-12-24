@@ -36,8 +36,8 @@ describe("grafico di Ramachandran", () => {
 
   it("vista Tutti (predefinita): tutti i residui, glicine a triangolo, gli altri quadratini neri", () => {
     const html = renderToStaticMarkup(<RamachandranPlot report={report} />);
-    expect(html).toContain("Grafico di Ramachandran");
-    expect(html).toContain("Tutti i residui · 4 residui · 50,0% in regioni favorite · 1 outlier");
+    expect(html).toContain("Ramachandran plot");
+    expect(html).toContain("All residues · 4 residues · 50.0% in favored regions · 1 outliers");
     const svg = plane(html);
     const glycine = svg.match(/data-mark="glycine" d="([^"]+)"/);
     expect(glycine?.[1]).toMatch(/^M[\d. ]+L[\d. ]+L[\d. ]+z$/); // un triangolo
@@ -76,14 +76,14 @@ describe("grafico di Ramachandran", () => {
 
   it("legenda, assi e comandi", () => {
     const html = renderToStaticMarkup(<RamachandranPlot report={report} />);
-    for (const text of ["Regioni favorite", "Regioni consentite", "Non consentite", "Residuo", "Glicina", "Outlier (etichettato)", "φ (gradi)", "ψ (gradi)"]) {
+    for (const text of ["Favored regions", "Allowed regions", "Disallowed", "Residue", "Glycine", "Outlier (labeled)", "φ (degrees)", "ψ (degrees)"]) {
       expect(html).toContain(text);
     }
-    for (const view of ["Tutti", "Generale", "Glicina", "Prolina"]) expect(html).toContain(`>${view}</button>`);
-    expect(html).toContain('aria-label="Ingrandisci"');
+    for (const view of ["All", "General", "Glycine", "Proline"]) expect(html).toContain(`>${view}</button>`);
+    expect(html).toContain('aria-label="Zoom in"');
     expect(html).toContain("PNG");
     expect(html).toContain("CSV");
-    expect(html).toContain("Espandi");
+    expect(html).toContain("Expand");
     // tacche di 45° con il meno tipografico
     expect(plane(html)).toContain(">−135</text>");
   });
@@ -91,10 +91,10 @@ describe("grafico di Ramachandran", () => {
   it("zoom del piano: comandi fissi (Tutto disattivato a piano intero), gruppi di scelta con un nome", () => {
     const html = renderToStaticMarkup(<RamachandranPlot report={report} />);
     expect(html).toContain('class="zoom-bar plane"');
-    expect(html).toContain('aria-label="Riduci lo zoom" disabled=""');
-    expect(html).toMatch(/title="Mostra tutto il piano" disabled=""/);
-    expect(html).toContain('role="radiogroup" aria-label="Vista del grafico"');
+    expect(html).toContain('aria-label="Zoom out" disabled=""');
+    expect(html).toMatch(/title="Show the whole plane" disabled=""/);
+    expect(html).toContain('role="radiogroup" aria-label="View of the plot"');
     // regione non consentita con il nome usato nel resto dell'interfaccia
-    expect(html).toContain("Non consentite (outlier)");
+    expect(html).toContain("Disallowed (outliers)");
   });
 });

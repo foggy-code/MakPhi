@@ -8,6 +8,7 @@ import { KIND_LABEL, STATUS_LABEL } from "../lib/format";
 import { enterAction, flattenResults, highlightParts, moveSelection, parseSearchQuery, queryForTag, queryKey, resultTarget, TYPE_LABEL } from "../lib/search";
 import { Icon } from "./Icon";
 import { TagChips } from "./Labels";
+import { GLOBAL_SEARCH as T } from "../text/components/globalSearch";
 
 const GROUP_ICON: Record<SearchGroupType, string> = {
   project: "folder", sequence: "dna", document: "file", job: "activity", template: "library", tag: "tag",
@@ -21,7 +22,7 @@ function Highlighted({ text, query }: { text: string; query: string }) {
 /**
  * Ricerca globale (Ctrl+K / ⌘K): progetti, sequenze, documenti, job, template ed etichette. Risultati raggruppati e
  * ordinati dal server; ↑/↓ (Home/End, PagSu/PagGiù) scelgono, Invio apre, Esc chiude. Un'etichetta scelta diventa il
- * filtro `#etichetta`. Senza testo mostra i preferiti. Finché la risposta per il testo attuale non arriva le voci di
+ * filtro `#tag`. Senza testo mostra i preferiti. Finché la risposta per il testo attuale non arriva le voci di
  * prima restano visibili ma attenuate, e Invio aspetta la risposta giusta per aprirne la prima voce (`enterAction`).
  */
 export function GlobalSearch({ onClose }: { onClose: () => void }) {
@@ -119,35 +120,35 @@ export function GlobalSearch({ onClose }: { onClose: () => void }) {
   const groups = result?.groups ?? [];
   return (
     <div className="modal-back palette-back" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="palette" role="dialog" aria-modal="true" aria-label="Ricerca globale">
+      <div className="palette" role="dialog" aria-modal="true" aria-label={T.globalSearch}>
         <div className="palette-input">
           <Icon name="search" />
           <input ref={input} value={text} onChange={(e) => { setText(e.target.value); setPendingEnter(false); }} onKeyDown={onKeyDown}
-            placeholder="Cerca progetti, sequenze, documenti, job, template…" aria-label="Cerca"
+            placeholder={T.searchProjectsSequencesDocumentsJobs} aria-label={T.search}
             role="combobox" aria-expanded={flat.length > 0} aria-controls="palette-results"
             aria-activedescendant={flat[active] ? `palette-result-${active}` : undefined} spellCheck={false} autoComplete="off" />
-          {loading && <span className="spinner" style={{ width: 14, height: 14 }} role="status" aria-label="Ricerca in corso" />}
+          {loading && <span className="spinner" style={{ width: 14, height: 14 }} role="status" aria-label={T.searching} />}
           <kbd>Esc</kbd>
         </div>
         {(parsed.tag || parsed.types.length > 0 || parsed.invalid.length > 0) && (
           <div className="palette-filters small">
             {parsed.tag && <span className="tag-chip">#{parsed.tag}</span>}
             {parsed.types.map((t) => <span key={t} className="badge">{TYPE_LABEL[t]}</span>)}
-            {parsed.invalid.length > 0 && <span className="text-2">Ignorati: {parsed.invalid.join(" ")} (etichette: lettere, cifre e - _ . : +; tipi: progetti, sequenze, documenti, job, template, etichette)</span>}
+            {parsed.invalid.length > 0 && <span className="text-2">{T.ignoredTagsLettersDigitsAnd(parsed.invalid.join(" "))}</span>}
           </div>
         )}
         <div className={`palette-results${stale ? " stale" : ""}`} id="palette-results" role="listbox" ref={list} aria-busy={stale || undefined}>
           {error && <div className="palette-empty" style={{ color: "var(--err)" }}>{error.message}</div>}
           {!error && result && !groups.length && (
             <div className="palette-empty">
-              {result.favorites ? "Nessun preferito: usa la stella accanto a progetti, sequenze, job e template." : "Nessun risultato."}
+              {result.favorites ? T.noFavoritesUseTheStar : T.noResults}
             </div>
           )}
           {groups.map((g) => (
             <div key={g.type} className="palette-group">
               <div className="palette-group-head">
-                <Icon name={GROUP_ICON[g.type]} size={13} /> {result?.favorites ? `${g.label} preferiti` : g.label}
-                {g.truncated && <span className="muted"> · altri risultati: affina la ricerca</span>}
+                <Icon name={GROUP_ICON[g.type]} size={13} /> {result?.favorites ? T.favorite(g.label) : g.label}
+                {g.truncated && <span className="muted"> {T.moreResultsRefineTheSearch}</span>}
               </div>
               {g.items.map((it) => {
                 const index = flat.find((f) => f.item === it)?.index ?? -1;
@@ -155,7 +156,7 @@ export function GlobalSearch({ onClose }: { onClose: () => void }) {
                   it.type === "job" && it.kind ? KIND_LABEL[it.kind] ?? it.kind : null,
                   it.type === "job" && it.status ? STATUS_LABEL[it.status] ?? it.status : null,
                   it.type === "job" ? null : it.subtitle,
-                  it.project_name && it.type !== "project" ? `progetto ${it.project_name}` : null,
+                  it.project_name && it.type !== "project" ? T.project(it.project_name) : null,
                 ].filter(Boolean).join(" · ");
                 return (
                   <div key={`${it.type}:${it.id}`} id={`palette-result-${index}`} data-result={index} role="option" aria-selected={index === active}
@@ -175,11 +176,11 @@ export function GlobalSearch({ onClose }: { onClose: () => void }) {
           ))}
         </div>
         <div className="palette-foot tiny text-2">
-          <span><kbd>↑</kbd> <kbd>↓</kbd> scegli</span>
-          <span><kbd>Invio</kbd> apri</span>
-          <span><b>#etichetta</b> filtra per etichetta</span>
-          <span><b>tipo:job</b> solo un tipo</span>
-          {result && <span className="right" title="Indice della ricerca">{result.engine === "fts5" ? "indice FTS5" : "ricerca LIKE"}</span>}
+          <span><kbd>↑</kbd> <kbd>↓</kbd> {T.choose}</span>
+          <span><kbd>{T.enter}</kbd> {T.open}</span>
+          <span><b>{T.tagExample}</b> {T.filterByTag}</span>
+          <span><b>{T.typeExample}</b> {T.onlyOneType}</span>
+          {result && <span className="right" title={T.searchIndex}>{result.engine === "fts5" ? T.fts5Index : T.likeSearch}</span>}
         </div>
       </div>
     </div>

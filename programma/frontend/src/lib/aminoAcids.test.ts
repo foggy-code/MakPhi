@@ -5,7 +5,7 @@ import * as compareMetrics from "./compareMetrics";
 describe("classi chimiche degli amminoacidi (Clustal X)", () => {
   it("ogni residuo standard in una sola classe; gap e non standard in nessuna", () => {
     for (const aa of Object.keys(AMINO)) expect(RESIDUE_CLASSES.filter((c) => c.letters.includes(aa))).toHaveLength(1);
-    expect(residueClass("m")?.label).toBe("Idrofobici");
+    expect(residueClass("m")?.label).toBe("Hydrophobic");
     expect(residueClass("H")?.label).toBe("His/Tyr");
     expect(residueClass("-")).toBeNull();
     expect(residueClass("X")).toBeNull();

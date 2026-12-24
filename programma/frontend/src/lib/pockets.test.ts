@@ -33,7 +33,7 @@ describe("tasche di fpocket", () => {
   it("soglia di druggability 0,5 (Schmidtke & Barril 2010)", () => {
     expect(isDruggable({ druggability: 0.5 })).toBe(true);
     expect(isDruggable({ druggability: 0.498 })).toBe(false);
-    expect(druggabilityLabel({ druggability: 0.535 })).toBe("probabilmente druggabile");
+    expect(druggabilityLabel({ druggability: 0.535 })).toBe("probably druggable");
     expect(druggabilityLabel({ druggability: undefined })).toBe("—");
   });
 
@@ -52,7 +52,7 @@ describe("tasche di fpocket", () => {
     expect(map.get("A:18")).toBe(pocketColor(1)); // in entrambe: vale la tasca 2 (prima per druggability)
     expect(map.has("A:30")).toBe(false);
     expect(c.chainColors).toEqual({ A: OUTSIDE_COLOR });
-    expect(describeResidue(c, { chain: "A", resnum: "57" })).toBe("tasca 2 (druggability 0,54)");
+    expect(describeResidue(c, { chain: "A", resnum: "57" })).toBe("pocket 2 (druggability 0.54)");
     const legend = legendFor(c.scale, c.title);
     expect(legend.kind).toBe("swatches");
     expect(colorFor(c.scale, "4")).toBe(pocketColor(2));
@@ -61,7 +61,7 @@ describe("tasche di fpocket", () => {
   it("con una tasca scelta colora solo quella", () => {
     const c = pocketColoring(RESULT, 4)!;
     expect(c.values.map((v) => v.resnum)).toEqual(["7", "18", "69"]);
-    expect(c.title).toContain("Tasca 4");
+    expect(c.title).toContain("Pocket 4");
     expect(pocketColoring(RESULT, 99)).toBeNull();
     expect(pocketColoring({ ...RESULT, pockets: [] })).toBeNull();
   });

@@ -7,6 +7,7 @@ import {
   selectionSummary, syncSelection, waterCandidates, waterText, type LigandCandidate, type LigandLookup,
 } from "../lib/ligands";
 import { Badge, Disclosure } from "./ui";
+import { LIGAND_PICKER as T } from "../text/components/ligandPicker";
 
 // Template scelto da un link (Ricerca) e non ancora in libreria: il selettore dei template lo sta scaricando da RCSB
 // o AlphaFold DB, quindi un 404 si riprova qualche volta (come la verifica di copertura, useCoverageCheck).
@@ -94,12 +95,12 @@ export function LigandPicker({ templates, known = {}, enabled, onEnabled, select
   };
   return (
     <div className="stack-sm">
-      <label className="check" title="MODELLER copia nel modello i gruppi HETATM scelti, come corpi rigidi dal template">
-        <input type="checkbox" checked={enabled} onChange={(e) => onEnabled(e.target.checked)} /> Trasferisci ligandi, cofattori, metalli e acque dai template
+      <label className="check" title={T.modellerCopiesTheChosenHetatm}>
+        <input type="checkbox" checked={enabled} onChange={(e) => onEnabled(e.target.checked)} /> {T.transferLigandsCofactorsMetalsAnd}
       </label>
       {enabled && (
         <div className="stack-sm card flat" style={{ padding: "8px 10px" }}>
-          {!templates.length && <span className="small text-2">Scegli prima i template.</span>}
+          {!templates.length && <span className="small text-2">{T.chooseTheTemplatesFirst}</span>}
           {templates.map((t) => {
             const all = candidates.filter((c) => c.template === t.id);
             const list = all.filter((c) => !isWater(c));
@@ -110,19 +111,19 @@ export function LigandPicker({ templates, known = {}, enabled, onEnabled, select
             return (
               <div key={t.id} className="stack-sm">
                 <div className="row small">
-                  <b>{t.id}{t.chains.length ? ` · catene ${t.chains.join(", ")}` : ""}</b>
-                  {usable.length > 0 && <Badge tone={chosen ? "accent" : undefined}>{chosen} di {usable.length} scelti</Badge>}
+                  <b>{t.id}{t.chains.length ? T.chains(t.chains.join(", ")) : ""}</b>
+                  {usable.length > 0 && <Badge tone={chosen ? "accent" : undefined}>{T.ofChosen(chosen, usable.length)}</Badge>}
                 </div>
-                {!a || a === "loading" ? <span className="small text-2">Lettura dei gruppi eteroatomici del template…</span>
+                {!a || a === "loading" ? <span className="small text-2">{T.readingTheHeteroatomGroupsOf}</span>
                   : isLookupError(a) ? (
-                    a.retrying ? <span className="small text-2">Template non ancora in libreria (download in corso?): nuovo tentativo fra qualche secondo…</span> : (
+                    a.retrying ? <span className="small text-2">{T.templateNotInTheLibrary}</span> : (
                       <span className="row small" style={{ color: "var(--warn)" }}>
-                        Gruppi di {t.id} non disponibili: {a.error}
-                        <button className="btn btn-sm btn-ghost" onClick={() => retry(t.id)}>Riprova</button>
+                        {T.groupsOfNotAvailable(t.id, a.error)}
+                        <button className="btn btn-sm btn-ghost" onClick={() => retry(t.id)}>{T.tryAgain}</button>
                       </span>
                     )
                   )
-                  : !list.length ? <span className="small text-2">Nessun gruppo eteroatomico nelle catene scelte.</span>
+                  : !list.length ? <span className="small text-2">{T.noHeteroatomGroupInThe}</span>
                   : list.map((c) => {
                     const cls = groupClass(c.group);
                     return (
@@ -142,12 +143,9 @@ export function LigandPicker({ templates, known = {}, enabled, onEnabled, select
             );
           })}
           <span className="small text-2">{selectionSummary(candidates, selection)}</span>
-          <Disclosure title="Come funziona il trasferimento">
-            I gruppi scelti entrano nell'allineamento come colonne «.» e MODELLER li copia dal template. Le acque si trasferiscono solo se
-            scelte una per una (colonne «w» nel PIR letto da MODELLER): restano nella posizione del template rispetto ai residui vicini, senza
-            ottimizzare la rete di legami idrogeno.
-            {templates.length > 1 && " Lo stesso gruppo nello stesso sito di più template diventa un solo gruppo del modello, con i vincoli di tutti."} Dopo
-            la modellazione MakPhi verifica contatti, scontri e coordinazione dei metalli (pagina Qualità).
+          <Disclosure title={T.howTheTransferWorks}>
+            {T.theChosenGroupsEnterThe}
+            {templates.length > 1 && T.theSameGroupInThe} {T.afterModelingMakPhiChecksContacts}
           </Disclosure>
         </div>
       )}
@@ -163,7 +161,7 @@ function WaterChoice({ waters, others, selection, onChange }: {
   onChange: (keys: string[], on: boolean) => void;
 }) {
   if (!waters.length) {
-    return <span className="small text-2">Nessuna acqua legata alla struttura nelle catene scelte{others ? ` (${others} di solvatazione, non elencate)` : ""}.</span>;
+    return <span className="small text-2">{T.noWaterBoundToThe(others ? T.solvationWatersNotListed(others) : "")}</span>;
   }
   const suggested = waters.filter((c) => c.group.suggested);
   const chosen = waters.filter((c) => selection[c.key]);
@@ -180,25 +178,25 @@ function WaterChoice({ waters, others, selection, onChange }: {
   return (
     <div className="stack-sm">
       <div className="row small">
-        <b>Acque</b>
-        <Badge tone={chosen.length ? "accent" : undefined}>{chosen.length} di {waters.length} scelte</Badge>
+        <b>{T.waters}</b>
+        <Badge tone={chosen.length ? "accent" : undefined}>{T.ofChosen2(chosen.length, waters.length)}</Badge>
         {suggested.some((c) => !selection[c.key]) && (
           <button type="button" className="btn btn-sm btn-ghost" onClick={() => onChange(suggested.map((c) => c.key), true)}>
-            Scegli le suggerite ({suggested.length})
+            {T.chooseTheSuggestedOnes(suggested.length)}
           </button>
         )}
         {chosen.length > 0 && (
-          <button type="button" className="btn btn-sm btn-ghost" onClick={() => onChange(chosen.map((c) => c.key), false)}>Nessuna</button>
+          <button type="button" className="btn btn-sm btn-ghost" onClick={() => onChange(chosen.map((c) => c.key), false)}>{T.none}</button>
         )}
       </div>
       {shown.map(row)}
-      {!suggested.length && <span className="small text-2">Nessuna acqua suggerita (che coordini un metallo o faccia da ponte con un ligando).</span>}
+      {!suggested.length && <span className="small text-2">{T.noSuggestedWaterOneThat}</span>}
       {hidden.length > 0 && (
-        <Disclosure title={`Altre ${hidden.length} ${hidden.length === 1 ? "acqua legata" : "acque legate"} alla struttura`} lazy>
+        <Disclosure title={T.moreBoundToTheStructure(hidden.length, hidden.length === 1 ? T.water : T.waters2)} lazy>
           <div className="stack-sm">{hidden.map(row)}</div>
         </Disclosure>
       )}
-      {others > 0 && <span className="small text-2">{others} {others === 1 ? "acqua" : "acque"} di solvatazione senza legami con la struttura non {others === 1 ? "è elencata" : "sono elencate"}.</span>}
+      {others > 0 && <span className="small text-2">{T.solvationWithoutBondsToThe(others, others === 1 ? T.water : T.waters2, others === 1 ? T.is : T.are)}</span>}
     </div>
   );
 }

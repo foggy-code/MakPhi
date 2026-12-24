@@ -13,8 +13,8 @@ describe("nome del PNG della vista 3D", () => {
     expect(viewerPngName("/api/jobs/abc/files/rotto%E0.pdb")).toBe("rotto_E0_3d.png");
   });
   it("senza URL un nome generico", () => {
-    expect(viewerPngName(null)).toBe("struttura_3d.png");
-    expect(viewerPngName("")).toBe("struttura_3d.png");
+    expect(viewerPngName(null)).toBe("structure_3d.png");
+    expect(viewerPngName("")).toBe("structure_3d.png");
   });
 });
 

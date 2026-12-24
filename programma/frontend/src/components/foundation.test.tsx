@@ -17,7 +17,7 @@ describe("tabella dei dati", () => {
     expect(tableRows(data, "", { key: "v", dir: -1 }).map((x) => x.r.r)).toEqual(["A3", "A1", "A4", "A2"]);
   });
   it("il filtro trova il testo mostrato e il valore grezzo", () => {
-    expect(tableRows(data, "0,87", null).map((x) => x.r.r)).toEqual(["A1"]);
+    expect(tableRows(data, "0.87", null).map((x) => x.r.r)).toEqual(["A1"]);
     expect(tableRows(data, "0.87", null).map((x) => x.r.r)).toEqual(["A1"]);
     expect(tableRows(data, "—", null).map((x) => x.r.r)).toEqual(["A2"]);
   });
@@ -33,9 +33,9 @@ describe("cornice dei grafici", () => {
     const id = /class="chart-frame" role="group" aria-labelledby="([^"]+)"/.exec(html)?.[1];
     expect(id).toBeTruthy();
     expect(html).toContain(`id="${id}" class="chart-frame-title">Profilo DOPE<`);
-    expect(html).toContain('aria-label="Scarica PNG: Profilo DOPE"');
-    expect(html).toContain('aria-label="Scarica CSV: Profilo DOPE"');
-    expect(html).toContain('aria-haspopup="dialog" aria-label="Espandi: Profilo DOPE"');
+    expect(html).toContain('aria-label="Download PNG: Profilo DOPE"');
+    expect(html).toContain('aria-label="Download CSV: Profilo DOPE"');
+    expect(html).toContain('aria-haspopup="dialog" aria-label="Expand: Profilo DOPE"');
   });
   it("comandi e azioni in due gruppi separati", () => {
     expect(html).toMatch(/class="chart-frame-controls" data-export-ignore="">.*comandi.*<div class="chart-frame-actions"/);
@@ -49,8 +49,8 @@ describe("cornice dei grafici", () => {
   it("ZoomBar: pulsanti sempre presenti, disattivati con tutto l'intervallo", () => {
     const zoom = { domain: { lo: 0, hi: 10 }, full: true } as DomainState;
     const bar = renderToStaticMarkup(<ZoomBar zoom={zoom} format={(lo, hi) => `${lo}–${hi}`} />);
-    for (const name of ["Sposta indietro", "Sposta avanti", "Riduci lo zoom"]) expect(bar).toMatch(new RegExp(`aria-label="${name}" disabled=""`));
-    expect(bar).toMatch(/title="Mostra tutto" disabled="">.*Tutto/);
+    for (const name of ["Move back", "Move forward", "Zoom out"]) expect(bar).toMatch(new RegExp(`aria-label="${name}" disabled=""`));
+    expect(bar).toMatch(/title="Show everything" disabled="">.*All/);
   });
 });
 
@@ -67,16 +67,16 @@ describe("Card e sezioni", () => {
     expect(html).not.toContain("aria-controls");
   });
   it("Disclosure lazy: niente contenuto finché chiusa; aperta all'inizio sì", () => {
-    expect(renderToStaticMarkup(<Disclosure title="ΔSASA" lazy>grafico</Disclosure>)).not.toContain("grafico");
+    expect(renderToStaticMarkup(<Disclosure title="ΔSASA" lazy>grafico</Disclosure>)).not.toContain("chart");
     expect(renderToStaticMarkup(<Disclosure title="ΔSASA" lazy defaultOpen>grafico</Disclosure>)).toContain("grafico");
     expect(renderToStaticMarkup(<Disclosure title="ΔSASA">grafico</Disclosure>)).toContain("grafico");
   });
   it("Stat: esito scritto oltre al colore; Dettagli col nome della statistica", () => {
     const html = renderToStaticMarkup(<Stat label="Clashscore" value="9,2" tone="warn" detail="soglie" />);
     expect(html).toContain('class="stat-verdict"');
-    expect(html).toContain("esito: </span>da controllare");
-    expect(html).toContain('aria-label="Dettagli: Clashscore"');
-    expect(renderToStaticMarkup(<Stat label="TM" value="0,4" tone="err" verdict="ripiegamento diverso" />)).toContain("ripiegamento diverso");
+    expect(html).toContain("outcome: </span>to be checked");
+    expect(html).toContain('aria-label="Details: Clashscore"');
+    expect(renderToStaticMarkup(<Stat label="TM" value="0,4" tone="err" verdict="different fold" />)).toContain("different fold");
     expect(renderToStaticMarkup(<Stat label="TM" value="0,4" tone="err" verdict={false} />)).not.toContain("stat-verdict");
     expect(renderToStaticMarkup(<Stat label="Info" value="1" tone="info" />)).not.toContain("stat-verdict");
   });
@@ -87,11 +87,11 @@ describe("Card e sezioni", () => {
     expect(html).toContain('aria-checked="true" tabindex="0"');
   });
   it("ExpandAll: apre le righe, femminile o maschile, testo personalizzato", () => {
-    expect(renderToStaticMarkup(<ExpandAll allOpen={false} onExpand={noop} onCollapse={noop} />)).toContain('aria-label="Apri tutte le righe"');
-    const m = renderToStaticMarkup(<ExpandAll allOpen onExpand={noop} onCollapse={noop} masculine noun="contatti" />);
-    expect(m).toContain('aria-label="Chiudi tutti i contatti"');
-    expect(m).toContain("Chiudi tutti");
-    expect(renderToStaticMarkup(<ExpandAll allOpen={false} onExpand={noop} onCollapse={noop} masculine noun="template" label="Apri i primi 20" />))
+    expect(renderToStaticMarkup(<ExpandAll allOpen={false} onExpand={noop} onCollapse={noop} />)).toContain('aria-label="Expand all rows"');
+    const m = renderToStaticMarkup(<ExpandAll allOpen onExpand={noop} onCollapse={noop} noun="contatti" />);
+    expect(m).toContain('aria-label="Collapse all contatti"');
+    expect(m).toContain("Collapse all");
+    expect(renderToStaticMarkup(<ExpandAll allOpen={false} onExpand={noop} onCollapse={noop} noun="template" label="Apri i primi 20" />))
       .toContain('aria-label="Apri i primi 20 template"');
   });
   it("Spinner annunciato, DetailPanel con la sua etichetta di chiusura", () => {

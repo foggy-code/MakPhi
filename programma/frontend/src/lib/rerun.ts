@@ -4,6 +4,7 @@ import type {
   PackageCheck, PackageEnvironment, PackageRole, PackageSummary, PackageVersion, PreflightLevel, PreflightRequest,
   RerunFile, RerunFileStatus, RerunMetricRow, RerunResult, RerunScientificCheck, RerunVerdict,
 } from "../api/types";
+import { RERUN as T } from "../text/lib/rerun";
 
 /** Tipi di job con un pacchetto di riproducibilità (domain/reproducibility.EXPORTABLE). */
 export const EXPORTABLE_KINDS: readonly string[] = [
@@ -19,23 +20,23 @@ export function canExport(kind: string, status: string): boolean {
   return status === "completed" && EXPORTABLE_KINDS.includes(kind);
 }
 
-export const VERDICT_LABEL: Record<RerunVerdict, string> = { identico: "Identico", equivalente: "Equivalente", compatibile: "Compatibile", diverso: "Diverso" };
-export const VERDICT_TONE: Record<RerunVerdict, "ok" | "info" | "warn" | "err"> = { identico: "ok", equivalente: "info", compatibile: "warn", diverso: "err" };
+export const VERDICT_LABEL: Record<RerunVerdict, string> = { identical: T.identical, equivalent: T.equivalent, compatible: T.compatible, different: T.different };
+export const VERDICT_TONE: Record<RerunVerdict, "ok" | "info" | "warn" | "err"> = { identical: "ok", equivalent: "info", compatible: "warn", different: "err" };
 export const VERDICT_HELP: Record<RerunVerdict, string> = {
-  identico: "Tutti i file sono uguali (a parte la data di MODELLER nella riga EXPDTA, la durata dei passi e i thread).",
-  equivalente: "Nessuna differenza oltre le tolleranze: valori uguali entro la tolleranza, formattazione o file accessori diversi.",
-  compatibile: "Differenze oltre l'arrotondamento ma entro le tolleranze scientifiche del calcolo (per esempio la rifinitura con OpenMM su più thread): rumore numerico atteso, non un risultato diverso.",
-  diverso: "Ci sono differenze oltre le tolleranze o file mancanti: vedi le righe evidenziate.",
+  identical: T.allTheFilesAreThe,
+  equivalent: T.noDifferencesBeyondTheTolerances,
+  compatible: T.differencesBeyondRoundingButWithin,
+  different: T.thereAreDifferencesBeyondThe,
 };
 
 /** Riga del controllo con le tolleranze scientifiche: "Energia dopo (kJ/mol): Δ -38.23 (limite 62.2) entro". */
 export function scientificLine(c: RerunScientificCheck): string {
   const delta = c.delta == null ? "—" : fmtValue(c.delta);
   const limit = c.limit == null ? "—" : fmtValue(c.limit);
-  return `${c.what}: Δ ${delta} (limite ${limit}) ${c.within ? "entro" : "oltre"}${c.detail ? `; ${c.detail}` : ""}`;
+  return T.limit(c.what, delta, limit, c.within ? T.within : T.beyond, c.detail ? `; ${c.detail}` : "");
 }
 export const FILE_STATUS_LABEL: Record<RerunFileStatus, string> = {
-  identical: "identico", equivalent: "equivalente", different: "diverso", missing: "mancante", extra: "in più",
+  identical: T.identical2, equivalent: T.equivalent2, different: T.different2, missing: T.missing, extra: T.extra,
 };
 export const FILE_STATUS_TONE: Record<RerunFileStatus, "ok" | "info" | "warn" | "err"> = {
   identical: "ok", equivalent: "info", different: "err", missing: "err", extra: "warn",
@@ -43,9 +44,9 @@ export const FILE_STATUS_TONE: Record<RerunFileStatus, "ok" | "info" | "warn" | 
 const STATUS_ORDER: Record<RerunFileStatus, number> = { missing: 0, different: 1, equivalent: 2, extra: 3, identical: 4 };
 
 export const ROLE_LABEL: Record<PackageRole, string> = {
-  params: "parametri", sequences: "sequenze", template: "template della libreria", template_meta: "metadati dei template",
-  template_prepared: "template preparati", alignment: "allineamento PIR", structure: "strutture", msa: "allineamento della conservazione",
-  output: "risultati", script: "script MODELLER", log: "log", documentation: "LEGGIMI",
+  params: T.parameters, sequences: T.sequences, template: T.libraryTemplates, template_meta: T.templateMetadata,
+  template_prepared: T.preparedTemplates, alignment: T.pirAlignment, structure: T.structures, msa: T.conservationAlignment,
+  output: T.results, script: T.modellerScript, log: "log", documentation: "LEGGIMI",
 };
 const INPUT_ROLES: PackageRole[] = ["params", "sequences", "template", "template_meta", "template_prepared", "alignment", "structure", "msa"];
 
@@ -54,13 +55,13 @@ export function contentText(byRole: PackageSummary["files"]["by_role"]): string 
   const count = (roles: PackageRole[]) => roles.reduce((n, r) => n + (byRole[r]?.count ?? 0), 0);
   const parts: string[] = [];
   const inputs = count(INPUT_ROLES);
-  if (inputs) parts.push(`${inputs} file d'ingresso`);
+  if (inputs) parts.push(T.inputFiles(inputs));
   const outputs = count(["output"]);
-  if (outputs) parts.push(`${outputs} ${outputs === 1 ? "risultato" : "risultati"}`);
+  if (outputs) parts.push(`${outputs} ${outputs === 1 ? T.result : T.results}`);
   const scripts = count(["script"]);
-  if (scripts) parts.push(`${scripts} script MODELLER`);
+  if (scripts) parts.push(T.modellerScripts(scripts));
   if (count(["log"])) parts.push("log");
-  return parts.join(", ") || "nessun file";
+  return parts.join(", ") || T.noFiles;
 }
 
 export interface VersionRow {
@@ -81,14 +82,14 @@ export function versionRows(packaged: { makphi: PackageVersion; environment: Pac
   const add = (label: string, a: string | null | undefined, b: string | null | undefined) =>
     rows.push({ label, packaged: dash(a), current: dash(b), same: !a || !b || a === b });
   add("MakPhi", packaged.makphi?.version, current.makphi?.version);
-  if (packaged.makphi?.image || current.makphi?.image) add("Immagine Docker", packaged.makphi?.image, current.makphi?.image);
+  if (packaged.makphi?.image || current.makphi?.image) add(T.dockerImage, packaged.makphi?.image, current.makphi?.image);
   add("Python", packaged.environment?.python, current.environment?.python);
   const libs = { ...(packaged.environment?.libraries ?? {}) };
   for (const [name, version] of Object.entries(libs)) add(name === "biopython" ? "Biopython" : name === "numpy" ? "NumPy" : name, version, current.environment?.libraries?.[name]);
   for (const [key, tool] of Object.entries(packaged.environment?.tools ?? {})) {
     const here = current.environment?.tools?.[key];
-    const now = here?.available ? here.version ?? "versione non nota" : "non installato";
-    const before = tool.available ? tool.version ?? "versione non nota" : "non installato";
+    const now = here?.available ? here.version ?? T.unknownVersion : T.notInstalled;
+    const before = tool.available ? tool.version ?? T.unknownVersion : T.notInstalled;
     rows.push({ label: tool.label || key, packaged: before, current: now, same: !tool.available || before === now });
   }
   return rows;
@@ -118,7 +119,7 @@ export function fmtValue(v: unknown, max = 60): string {
     if (abs >= 1e5 || abs < 1e-4) return v.toExponential(3);
     return String(Number(v.toFixed(4)));
   }
-  if (typeof v === "boolean") return v ? "sì" : "no";
+  if (typeof v === "boolean") return v ? T.yes : "no";
   const text = typeof v === "string" ? v : JSON.stringify(v);
   return text.length > max ? `${text.slice(0, max - 1)}…` : text;
 }
@@ -149,24 +150,24 @@ export function sortFiles(files: RerunFile[] | null | undefined): RerunFile[] {
 
 /** Dettaglio di un file non identico: coordinate (RMSD, scarto massimo) o differenze dei valori. */
 export function fileDetail(f: RerunFile): string {
-  if (f.status === "missing") return "non prodotto dalla riesecuzione";
-  if (f.status === "extra") return "prodotto solo dalla riesecuzione";
+  if (f.status === "missing") return T.notProducedByTheRerun;
+  if (f.status === "extra") return T.producedOnlyByTheRerun;
   const parts: string[] = [];
   if (f.coordinates) {
     const c = f.coordinates;
-    parts.push(`RMSD ${fmtValue(c.rmsd)} Å, scarto massimo ${fmtValue(c.max_deviation)} Å${c.max_atom && c.max_deviation ? ` (${c.max_atom})` : ""}`);
-    if (c.only_original || c.only_rerun) parts.push(`${c.only_original} atomi solo nell'originale, ${c.only_rerun} solo nella riesecuzione`);
+    parts.push(T.rmsdMaximumDeviation(fmtValue(c.rmsd), fmtValue(c.max_deviation), c.max_atom && c.max_deviation ? ` (${c.max_atom})` : ""));
+    if (c.only_original || c.only_rerun) parts.push(T.atomsOnlyInTheOriginal(c.only_original, c.only_rerun));
   }
   const d = f.diff;
   if (d && (d.beyond_tolerance || d.text || d.structure || d.numbers)) {
     const bits: string[] = [];
-    if (d.beyond_tolerance) bits.push(`${d.beyond_tolerance} ${d.beyond_tolerance === 1 ? "numero" : "numeri"} oltre la tolleranza (Δ massimo ${fmtValue(d.max_delta)}${d.max_delta_at ? ` in ${d.max_delta_at}` : ""})`);
-    else if (d.numbers && d.max_delta) bits.push(`numeri entro la tolleranza (Δ massimo ${fmtValue(d.max_delta)})`);
-    if (d.text) bits.push(`${d.text} ${d.text === 1 ? "testo diverso" : "testi diversi"}`);
-    if (d.structure) bits.push(`${d.structure} ${d.structure === 1 ? "differenza" : "differenze"} di struttura`);
+    if (d.beyond_tolerance) bits.push(T.beyondTheToleranceMaximum(d.beyond_tolerance, d.beyond_tolerance === 1 ? T.number : T.numbers, fmtValue(d.max_delta), d.max_delta_at ? ` in ${d.max_delta_at}` : ""));
+    else if (d.numbers && d.max_delta) bits.push(T.numbersWithinTheToleranceMaximum(fmtValue(d.max_delta)));
+    if (d.text) bits.push(`${d.text} ${d.text === 1 ? T.differentText : T.differentTexts}`);
+    if (d.structure) bits.push(T.structural(d.structure, d.structure === 1 ? T.difference : T.differences));
     if (bits.length) parts.push(bits.join(", "));
     const ex = d.examples?.[0];
-    if (ex && (d.beyond_tolerance || d.text || d.structure)) parts.push(`es. ${ex.where}: ${fmtValue(ex.original, 30)} → ${fmtValue(ex.rerun, 30)}`);
+    if (ex && (d.beyond_tolerance || d.text || d.structure)) parts.push(T.example(ex.where, fmtValue(ex.original, 30), fmtValue(ex.rerun, 30)));
   }
   if (!parts.length && f.detail) parts.push(f.detail);
   return parts.join("; ");
@@ -175,12 +176,12 @@ export function fileDetail(f: RerunFile): string {
 /** Nota sulle tolleranze del confronto (domain/reproducibility.py): "… numeri |Δ| ≤ max(0.001; 1e-6·|valore|) …". */
 export function toleranceText(t: RerunResult["tolerance"]): string {
   const num = (x: number) => (x > 0 && x < 1e-3 ? x.toExponential(0) : String(x));
-  return `Tolleranze: coordinate ${t.coordinates_angstrom} Å per atomo, senza sovrapposizione (tre decimali del formato PDB); `
-    + `numeri |Δ| ≤ max(${num(t.score_abs)}; ${num(t.score_rel)}·|valore|). Non confrontati: ${t.ignored.join(", ")}, `
-    + "data di MODELLER nella riga EXPDTA.";
+  return T.tolerancesCoordinatesPerAtomWithout(t.coordinates_angstrom)
+    + T.numbersMaxValueNotCompared(num(t.score_abs), num(t.score_rel), t.ignored.join(", "))
+    + T.modellerDateInTheExpdta;
 }
 
 /** Nome del file del pacchetto proposto quando il server non lo indica. */
 export function packageFallbackName(kind: string, jobId: string): string {
-  return `makphi_riproducibile_${kind.replace(/[^A-Za-z0-9_-]+/g, "_") || "job"}_${jobId}.zip`;
+  return T.makphiReproducibleZip(kind.replace(/[^A-Za-z0-9_-]+/g, "_") || "job", jobId);
 }

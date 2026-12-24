@@ -46,33 +46,33 @@ describe("tipi con un pacchetto", () => {
 
 describe("esito compatibile (tolleranze scientifiche)", () => {
   it("etichetta, tono e righe dei controlli", () => {
-    expect(VERDICT_LABEL.compatibile).toBe("Compatibile");
-    expect(VERDICT_TONE.compatibile).toBe("warn");
+    expect(VERDICT_LABEL.compatible).toBe("Compatible");
+    expect(VERDICT_TONE.compatible).toBe("warn");
     expect(scientificLine({ what: "Energia dopo (kJ/mol)", original: -12431.37, rerun: -12392.22, delta: 39.15, limit: 62.2, within: true }))
-      .toBe("Energia dopo (kJ/mol): Δ 39.15 (limite 62.2) entro");
+      .toBe("Energia dopo (kJ/mol): Δ 39.15 (limit 62.2) within");
     expect(scientificLine({ what: "catena principale di m.pdb", original: null, rerun: null, delta: null, limit: 0.05, within: false, detail: "atomi diversi" }))
-      .toBe("catena principale di m.pdb: Δ — (limite 0.05) oltre; atomi diversi");
+      .toBe("catena principale di m.pdb: Δ — (limit 0.05) beyond; atomi diversi");
   });
 });
 
 describe("anteprima del pacchetto", () => {
   it("riassume il contenuto per ruolo", () => {
-    expect(contentText(summary().files.by_role)).toBe("4 file d'ingresso, 3 risultati, 2 script MODELLER, log");
-    expect(contentText({ output: { count: 1, bytes: 1 } })).toBe("1 risultato");
-    expect(contentText({})).toBe("nessun file");
+    expect(contentText(summary().files.by_role)).toBe("4 input files, 3 results, 2 MODELLER scripts, log");
+    expect(contentText({ output: { count: 1, bytes: 1 } })).toBe("1 result");
+    expect(contentText({})).toBe("no files");
   });
 
   it("confronta le versioni riga per riga", () => {
     const same = versionRows(summary(), summary().current);
     expect(same.every((r) => r.same)).toBe(true);
-    expect(same.map((r) => r.label)).toEqual(["MakPhi", "Immagine Docker", "Python", "Biopython", "NumPy", "MODELLER", "DSSP", "ProSA II 2003"]);
+    expect(same.map((r) => r.label)).toEqual(["MakPhi", "Docker image", "Python", "Biopython", "NumPy", "MODELLER", "DSSP", "ProSA II 2003"]);
     const current = { makphi: { version: "4.2.0", image: null }, environment: { python: "3.12.3", libraries: { biopython: "1.88", numpy: "2.5.3" }, tools: { dssp: { label: "DSSP", available: true, version: "4.4.0" } } } };
     const rows = Object.fromEntries(versionRows(summary(), current).map((r) => [r.label, r]));
     expect(rows.MakPhi).toMatchObject({ packaged: "4.1.0", current: "4.2.0", same: false });
-    expect(rows["Immagine Docker"]).toMatchObject({ packaged: "4.1.0", current: "—", same: true });
-    expect(rows.MODELLER).toMatchObject({ current: "non installato", same: false });
+    expect(rows["Docker image"]).toMatchObject({ packaged: "4.1.0", current: "—", same: true });
+    expect(rows.MODELLER).toMatchObject({ current: "not installed", same: false });
     expect(rows.DSSP).toMatchObject({ packaged: "4.2.2", current: "4.4.0", same: false });
-    expect(rows["ProSA II 2003"]).toMatchObject({ packaged: "non installato", same: true }); // non usato dal calcolo
+    expect(rows["ProSA II 2003"]).toMatchObject({ packaged: "not installed", same: true }); // non usato dal calcolo
   });
 
   it("parametri leggibili senza il progetto, valori lunghi abbreviati", () => {
@@ -102,7 +102,7 @@ describe("confronto", () => {
     expect(fmtValue(0.0000123)).toBe("1.230e-5");
     expect(fmtValue(76)).toBe("76");
     expect(fmtValue(null)).toBe("—");
-    expect(fmtValue(true)).toBe("sì");
+    expect(fmtValue(true)).toBe("yes");
     expect(fmtValue("x".repeat(100), 10)).toBe("xxxxxxxxx…");
     expect(fmtDelta({ delta: 0 })).toBe("Δ 0");
     expect(fmtDelta({ delta: 12.5 })).toBe("Δ +12.5");
@@ -125,20 +125,20 @@ describe("confronto", () => {
 
   it("descrive le differenze quantificate", () => {
     const by = Object.fromEntries(files.map((f) => [f.path, fileDetail(f)]));
-    expect(by["m.B99990001.pdb"]).toBe("RMSD 0.109 Å, scarto massimo 1.7134 Å (OE1 GLN A62)");
-    expect(by["result.json"]).toBe("numeri entro la tolleranza (Δ massimo 0.0001)");
-    expect(by["model.py"]).toBe("1 testo diverso; es. riga 3: a → b");
-    expect(by["models.json"]).toBe("non prodotto dalla riesecuzione");
-    expect(by["nuovo.txt"]).toBe("prodotto solo dalla riesecuzione");
+    expect(by["m.B99990001.pdb"]).toBe("RMSD 0.109 Å, maximum deviation 1.7134 Å (OE1 GLN A62)");
+    expect(by["result.json"]).toBe("numbers within the tolerance (maximum Δ 0.0001)");
+    expect(by["model.py"]).toBe("1 different text; e.g. riga 3: a → b");
+    expect(by["models.json"]).toBe("not produced by the rerun");
+    expect(by["nuovo.txt"]).toBe("produced only by the rerun");
     const beyond = fileDetail({ path: "r.json", status: "different", role: "output", principal: true, diff: { numbers: 2, beyond_tolerance: 1, max_delta: 23.4568, max_delta_at: "dope", text: 0, structure: 1, examples: [{ where: "dope", original: -8123.4568, rerun: -8100 }] } });
-    expect(beyond).toBe("1 numero oltre la tolleranza (Δ massimo 23.4568 in dope), 1 differenza di struttura; es. dope: -8123.4568 → -8100");
+    expect(beyond).toBe("1 number beyond the tolerance (maximum Δ 23.4568 in dope), 1 structural difference; e.g. dope: -8123.4568 → -8100");
   });
 
   it("nome di riserva del pacchetto e nota sulle tolleranze", () => {
-    expect(packageFallbackName("model", "abc")).toBe("makphi_riproducibile_model_abc.zip");
+    expect(packageFallbackName("model", "abc")).toBe("makphi_reproducible_model_abc.zip");
     const text = toleranceText({ coordinates_angstrom: 0.002, score_abs: 0.001, score_rel: 1e-6, ignored: ["cached", "timings"] });
-    expect(text).toContain("coordinate 0.002 Å per atomo");
-    expect(text).toContain("|Δ| ≤ max(0.001; 1e-6·|valore|)");
-    expect(text).toContain("Non confrontati: cached, timings, data di MODELLER");
+    expect(text).toContain("coordinates 0.002 Å per atom");
+    expect(text).toContain("|Δ| ≤ max(0.001; 1e-6·|value|)");
+    expect(text).toContain("Not compared: cached, timings, MODELLER date");
   });
 });

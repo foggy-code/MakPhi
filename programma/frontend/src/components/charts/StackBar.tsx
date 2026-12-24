@@ -3,6 +3,7 @@ import type { ChartData } from "../../lib/exportImage";
 import { fmtNum } from "../../lib/format";
 import { ChartFrame } from "../ChartFrame";
 import { BarCell } from "../ui";
+import { STACK_BAR as T } from "../../text/components/charts";
 
 // ---------------------------------------------------------------------------------- barre composizione
 export interface StackPart {
@@ -55,8 +56,8 @@ export function StackBar({ parts, title, subtitle, filename, titleHidden, classN
     );
   }
   const data = (): ChartData => ({
-    columns: [{ key: "categoria", label: "Categoria" }, { key: "percentuale", label: "Percentuale", num: true }],
-    rows: parts.map((p) => ({ categoria: p.label, percentuale: p.value })),
+    columns: [{ key: "category", label: T.category2 }, { key: "percentage", label: T.percentage2, num: true }],
+    rows: parts.map((p) => ({ category: p.label, percentage: p.value })),
   });
   return (
     <ChartFrame title={title} subtitle={subtitle} filename={filename ?? title} data={data} legend={<Legend parts={parts} />} titleHidden={titleHidden} className={className}>

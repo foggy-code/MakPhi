@@ -6,6 +6,7 @@ import { niceTicks, svgPoint, useDomain, useZoomAxis, visibleIndices, type Domai
 import { ChartFrame, ZoomBar } from "./ChartFrame";
 import { RefLine, tickDigits, useChartWidth, useFollowSelection, useTooltip, ZOOM_HINT } from "./charts";
 import "../styles/tools.css";
+import { VALUE_BARS as T } from "../text/components/common";
 
 /** oltre queste barre l'asse x si ingrandisce; ampiezza minima dello zoom (barre) */
 const ZOOM_FROM = 60;
@@ -19,7 +20,7 @@ const MIN_SPAN = 10;
  * sostituite (stesso numero, altre chiavi) riportano lo zoom a tutto l'asse. `titleHidden` e `className` vanno alla
  * cornice (ChartFrame).
  */
-export function ValueBars({ title, subtitle, filename, series, data, noun = "elementi", selected, onSelect, describe, legend, controls, band, height = 190, titleHidden, className }: {
+export function ValueBars({ title, subtitle, filename, series, data, noun = T.items, selected, onSelect, describe, legend, controls, band, height = 190, titleHidden, className }: {
   title: string;
   subtitle?: ReactNode;
   filename: string;

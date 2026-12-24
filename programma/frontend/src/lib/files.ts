@@ -2,6 +2,8 @@
 // Le sequenze e gli allineamenti in formati complessi (GenBank, Clustal, PDB...) li legge il server
 // (api.parseSequenceFile); qui restano i testi da mettere direttamente in un campo.
 
+import { FILES as T } from "../text/lib/common";
+
 export const MAX_TEXT_FILE = 10 * 1024 * 1024;
 
 /** Byte → testo: BOM UTF-8/UTF-16, altrimenti UTF-8 (o Windows-1252 se non valido); fine riga Unix. */
@@ -17,12 +19,12 @@ export function decodeText(bytes: Uint8Array): string {
       text = new TextDecoder("windows-1252").decode(bytes);
     }
   }
-  if (text.includes("\u0000")) throw new Error("Il file sembra binario: serve un file di testo.");
+  if (text.includes("\u0000")) throw new Error(T.theFileLooksBinaryA);
   return text.replace(/\r\n?/g, "\n");
 }
 
 export async function readTextFile(file: File): Promise<string> {
-  if (file.size > MAX_TEXT_FILE) throw new Error(`File troppo grande (massimo ${MAX_TEXT_FILE / 1024 / 1024} MB).`);
+  if (file.size > MAX_TEXT_FILE) throw new Error(T.fileTooLargeMaximumMb(MAX_TEXT_FILE / 1024 / 1024));
   return decodeText(new Uint8Array(await file.arrayBuffer()));
 }
 
@@ -38,7 +40,7 @@ export function extractModellerKey(text: string): string | null {
   const patterns = [
     /license\s*=\s*r?['"]([A-Za-z0-9_-]{4,64})['"]/i,
     /(?:MODELLER_KEY|KEY_MODELLER)\s*[=:]\s*['"]?([A-Za-z0-9_-]{4,64})/,
-    /(?:licen[sc]e key|chiave(?: di licenza)?)[^A-Za-z0-9]{1,20}([A-Za-z0-9_-]{6,64})/i,
+    /licen[sc]e key[^A-Za-z0-9]{1,20}([A-Za-z0-9_-]{6,64})/i,
     /\b(MODEL[A-Z0-9]{4,40})\b/,
   ];
   for (const p of patterns) {
@@ -81,20 +83,20 @@ export function parseRestraints(text: string): { restraints: RestraintRow[]; err
     const type = TYPE_ALIASES[parts[0].toLowerCase()];
     if (!type) {
       if (i === 0 && /tipo|type/i.test(parts[0])) return; // riga di intestazione di un CSV
-      errors.push(`Riga ${i + 1}: tipo "${parts[0]}" sconosciuto (usa helix, strand o distance).`);
+      errors.push(T.lineUnknownTypeUseHelix(i + 1, parts[0]));
       return;
     }
     if (type === "distance") {
       const mean = Number(parts[3]);
       const stdev = parts[4] !== undefined ? Number(parts[4]) : 0.5;
       if (parts.length < 4 || !Number.isFinite(mean) || !Number.isFinite(stdev)) {
-        errors.push(`Riga ${i + 1}: serve "distance ATOMO:RES:CATENA ATOMO:RES:CATENA distanza [deviazione]".`);
+        errors.push(T.lineExpectedDistanceAtomRes(i + 1));
         return;
       }
       restraints.push({ type, atom1: parts[1].toUpperCase(), atom2: parts[2].toUpperCase(), mean, stdev });
     } else {
       if (parts.length < 3) {
-        errors.push(`Riga ${i + 1}: serve "${type} INIZIO FINE" (es. ${type} 10:A 20:A).`);
+        errors.push(T.lineExpectedStartEndE(i + 1, type));
         return;
       }
       restraints.push({ type, start: parts[1].toUpperCase(), end: parts[2].toUpperCase() });
@@ -104,7 +106,7 @@ export function parseRestraints(text: string): { restraints: RestraintRow[]; err
 }
 
 export function formatRestraints(rows: RestraintRow[]): string {
-  const lines = ["# Vincoli MakPhi: tipo inizio fine  |  distance atomo1 atomo2 distanza deviazione"];
+  const lines = ["# MakPhi restraints: type start end  |  distance atom1 atom2 distance deviation"];
   for (const r of rows) {
     if (r.type === "distance") lines.push(`distance ${r.atom1 ?? ""} ${r.atom2 ?? ""} ${r.mean ?? ""} ${r.stdev ?? 0.5}`);
     else lines.push(`${r.type} ${r.start ?? ""} ${r.end ?? ""}`);

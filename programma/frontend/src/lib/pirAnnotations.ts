@@ -3,6 +3,7 @@
 // testata (pirAnnotations.test.ts).
 
 import { columnOfResidue } from "./pirMutations";
+import { PIR_ANNOTATIONS as T } from "../text/lib/common";
 
 export interface PirAnnotation {
   id: string;
@@ -14,10 +15,10 @@ export interface PirAnnotation {
 }
 
 export const ANNOTATION_COLORS: { value: string; label: string }[] = [
-  { value: "#a855f7", label: "viola" },
-  { value: "#22c55e", label: "verde" },
-  { value: "#ef4444", label: "rosso" },
-  { value: "#0ea5e9", label: "azzurro" },
+  { value: "#a855f7", label: T.purple },
+  { value: "#22c55e", label: T.green },
+  { value: "#ef4444", label: T.red },
+  { value: "#0ea5e9", label: T.skyBlue },
 ];
 
 const isLetter = (c: string | undefined) => !!c && /[A-Za-z]/.test(c);

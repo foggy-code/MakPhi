@@ -8,6 +8,7 @@
 import type { AlignResult, ModelEntry, PreparedTemplate, StructuralPair, StructureSource } from "../api/types";
 import { fmtScaleValue, NO_VALUE_COLOR, REFERENCE_COLOR, type ContinuousScale } from "./colorscale";
 import { resiNumber, type ResidueColoring, type ResidueRef, type ResidueValue } from "./residueColoring";
+import { COMPARE as T } from "../text/lib/compare";
 
 /** Distanza oltre la quale una coppia non è più "vicina": la soglia dei ":" di TM-align e dell'RMSD entro 5 Å. */
 export const DISTANCE_MAX = 5;
@@ -132,7 +133,7 @@ export function compareTargets(jobId: string, model: string, models: ModelEntry[
   }));
   for (const m of models) {
     if (m.file === model || m.failure) continue;
-    out.push({ label: `${m.file}${m.best ? " (migliore)" : ""}`, href: compareLink({ type: "job", job_id: jobId, file: m.file }, self) });
+    out.push({ label: `${m.file}${m.best ? T.best : ""}`, href: compareLink({ type: "job", job_id: jobId, file: m.file }, self) });
   }
   return out;
 }
@@ -148,19 +149,19 @@ export function comparisonColoring(pairs: StructuralPair[], by: CompareColorBy =
   const values: ResidueValue[] = [];
   for (const p of pairs) {
     const value = distance ? p.distance : p.lddt;
-    values.push({ chain: CHAIN_B, resnum: p.resnum_b, value, note: `con ${p.aa_a}${p.resnum_a} di A` });
-    values.push({ chain: CHAIN_A, resnum: p.resnum_a, value, note: `con ${p.aa_b}${p.resnum_b} di B`, color: REFERENCE_COLOR });
+    values.push({ chain: CHAIN_B, resnum: p.resnum_b, value, note: T.withOfA(p.aa_a, p.resnum_a) });
+    values.push({ chain: CHAIN_A, resnum: p.resnum_a, value, note: T.withOfB(p.aa_b, p.resnum_b), color: REFERENCE_COLOR });
   }
   return {
     key: by,
-    title: distance ? "Distanza Cα dopo la sovrapposizione (B)" : "lDDT per residuo (B, riferimento A)",
+    title: distance ? T.cDistanceAfterSuperpositionB : T.lDDTPerResidueBReference,
     values,
     scale: distance ? DISTANCE_SCALE : LDDT_SCALE,
     describe: (v) => (typeof v === "number" ? (distance ? fmtScaleValue(v, 2, "Å") : `lDDT ${fmtScaleValue(v, 2)}`) : "—"),
     chainColors: { [CHAIN_A]: REFERENCE_COLOR, [CHAIN_B]: NO_VALUE_COLOR },
     legendExtra: [
-      { color: REFERENCE_COLOR, label: "A (riferimento)" },
-      { color: NO_VALUE_COLOR, label: "B senza coppia" },
+      { color: REFERENCE_COLOR, label: T.aReference },
+      { color: NO_VALUE_COLOR, label: T.bWithoutAPair },
     ],
   };
 }
@@ -225,7 +226,7 @@ export function deviatingSegments(pairs: StructuralPair[], threshold = 2, minLen
       const max = Math.max(...seg.map((p) => p.distance));
       const from = pairs[start].resnum_a;
       const to = pairs[end].resnum_a;
-      out.push({ start, end, from, to, max, text: `${from}–${to}${pairs[start].chain_a ? ` (catena ${pairs[start].chain_a})` : ""}: fino a ${fmtScaleValue(max, 1, "Å")}` });
+      out.push({ start, end, from, to, max, text: T.upTo(from, to, pairs[start].chain_a ? T.chain(pairs[start].chain_a) : "", fmtScaleValue(max, 1, "Å")) });
     }
     start = -1;
   };
@@ -276,7 +277,7 @@ export function comparisonOutdated(result: Pick<AlignResult, "pairs" | "comparis
 /** Lettura del TM-score (Xu & Zhang, Bioinformatics 26:889, 2010; Zhang & Skolnick, Proteins 57:702, 2004). */
 export function tmVerdict(tm: number | null | undefined): string {
   if (tm === null || tm === undefined) return "—";
-  if (tm > 0.5) return "stesso ripiegamento (> 0,5)";
-  if (tm < 0.17) return "come due strutture casuali (< 0,17)";
-  return "somiglianza debole (0,17–0,5)";
+  if (tm > 0.5) return T.sameFold05;
+  if (tm < 0.17) return T.likeTwoRandomStructures0;
+  return T.weakSimilarity0170;
 }

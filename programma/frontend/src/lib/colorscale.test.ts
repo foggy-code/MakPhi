@@ -40,7 +40,7 @@ describe("scala continua", () => {
     if (legend.kind !== "gradient") return;
     expect(legend.css).toBe("linear-gradient(to right, #000000 0.0%, #ffffff 100.0%)");
     expect(legend.ticks).toEqual([
-      { position: 0, label: "0,0 Å²" }, { position: 0.25, label: "soglia" }, { position: 1, label: "10,0 Å²" },
+      { position: 0, label: "0.0 Å²" }, { position: 0.25, label: "soglia" }, { position: 1, label: "10.0 Å²" },
     ]);
     expect(legend.noValue).toBe(true);
   });

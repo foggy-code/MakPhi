@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { THEME as T } from "../text/lib/common";
 
 /**
  * Tema dell'interfaccia: scelta dell'utente (`ThemePref`) e tema effettivo (`Theme`).
@@ -17,9 +18,9 @@ export const DEFAULT_THEME: ThemePref = "dark";
 export const DARK_QUERY = "(prefers-color-scheme: dark)";
 
 export const THEME_OPTIONS: { value: ThemePref; label: string; icon: string; hint: string }[] = [
-  { value: "dark", label: "Scuro", icon: "moon", hint: "Tema scuro" },
-  { value: "light", label: "Chiaro", icon: "sun", hint: "Tema chiaro" },
-  { value: "system", label: "Sistema", icon: "monitor", hint: "Segue il tema chiaro o scuro del sistema operativo" },
+  { value: "dark", label: T.dark, icon: "moon", hint: T.darkTheme },
+  { value: "light", label: T.light, icon: "sun", hint: T.lightTheme },
+  { value: "system", label: T.system, icon: "monitor", hint: T.followsTheLightOrDark },
 ];
 
 const PREFS: readonly string[] = ["dark", "light", "system"];

@@ -5,6 +5,7 @@ import { TABLE_ROW_HEIGHT, useVirtualRows } from "../lib/virtual";
 import type { DomainState } from "../lib/zoom";
 import { Icon } from "./Icon";
 import { Modal, rowActivate, Segmented } from "./ui";
+import { CHART_FRAME as T } from "../text/components/chartFrame";
 
 /**
  * Cornice comune dei grafici: titolo, comandi, "Espandi" (finestra a tutto schermo con il grafico più grande e la
@@ -66,8 +67,8 @@ function PngButton({ target, name, chart }: { target: () => HTMLElement | null; 
         type="button"
         className="btn btn-sm btn-ghost"
         disabled={busy}
-        aria-label={`Scarica PNG: ${chart}`}
-        title={error ? `Esportazione non riuscita: ${error}` : "Scarica il grafico come immagine PNG"}
+        aria-label={T.downloadPng(chart)}
+        title={error ? T.exportFailed(error) : T.downloadTheChartAsA}
         onClick={async () => {
           const node = target();
           if (!node) return;
@@ -84,7 +85,7 @@ function PngButton({ target, name, chart }: { target: () => HTMLElement | null; 
       >
         {busy ? <span className="spinner" style={{ width: 12, height: 12 }} /> : <Icon name={error ? "alert" : "image"} size={14} />} PNG
       </button>
-      {error && <span className="chart-frame-error" role="status">PNG non riuscito</span>}
+      {error && <span className="chart-frame-error" role="status">{T.pngFailed}</span>}
     </>
   );
 }
@@ -118,19 +119,19 @@ export function ChartFrame({ title, filename, subtitle, controls, legend, data, 
     <div className="chart-frame-actions" data-export-ignore="">
       <PngButton target={() => (ctx.expanded ? bigCapture.current : capture.current)} name={filename} chart={chartName} />
       {data && (
-        <button type="button" className="btn btn-sm btn-ghost" aria-label={`Scarica CSV: ${chartName}`} title="Scarica i dati del grafico (CSV)"
+        <button type="button" className="btn btn-sm btn-ghost" aria-label={T.downloadCsv(chartName)} title={T.downloadTheChartDataCsv}
           onClick={() => { const d = getData(); if (d) downloadCsv(d, filename); }}>
           <Icon name="download" size={14} /> CSV
         </button>
       )}
       {expandable && !ctx.expanded && (
-        <button type="button" className="btn btn-sm" aria-haspopup="dialog" aria-label={`Espandi: ${chartName}`} title="Espandi il grafico per analizzarlo nel dettaglio"
+        <button type="button" className="btn btn-sm" aria-haspopup="dialog" aria-label={T.expand(chartName)} title={T.expandTheChartToAnalyze}
           onClick={() => {
             setPlaceholder(capture.current?.offsetHeight ?? 0);
             setView("chart");
             setExpanded(true);
           }}>
-          <Icon name="maximize" size={14} /> Espandi
+          <Icon name="maximize" size={14} /> {T.expand2}
         </button>
       )}
     </div>
@@ -164,7 +165,7 @@ export function ChartFrame({ title, filename, subtitle, controls, legend, data, 
           title={title}
           onClose={() => setExpanded(false)}
           tools={data && (
-            <Segmented label="Contenuto della finestra" value={view} onChange={setView} options={[{ value: "chart", label: "Grafico" }, { value: "data", label: "Dati" }]} />
+            <Segmented label={T.windowContent} value={view} onChange={setView} options={[{ value: "chart", label: T.chart }, { value: "data", label: T.data }]} />
           )}
         >
           <div className="chart-expanded">
@@ -204,24 +205,24 @@ export function ZoomBar({ zoom, format, panning = true, label }: { zoom: DomainS
     <span className="zoom-bar" data-export-ignore="" role="group" aria-label={label ? `Zoom ${label}` : "Zoom"}>
       {label && <span className="tiny muted" aria-hidden="true">{label}</span>}
       {panning && (
-        <button type="button" className="btn btn-sm btn-ghost btn-icon" title="Sposta indietro" aria-label="Sposta indietro" disabled={zoom.full} onClick={() => zoom.pan(-0.5)}>
+        <button type="button" className="btn btn-sm btn-ghost btn-icon" title={T.moveBack} aria-label={T.moveBack} disabled={zoom.full} onClick={() => zoom.pan(-0.5)}>
           <span style={{ transform: "rotate(180deg)", display: "inline-grid" }}><Icon name="chevron" size={14} /></span>
         </button>
       )}
-      <button type="button" className="btn btn-sm btn-ghost btn-icon" title="Riduci lo zoom" aria-label="Riduci lo zoom" disabled={zoom.full} onClick={() => zoom.zoomOut()}>
+      <button type="button" className="btn btn-sm btn-ghost btn-icon" title={T.zoomOut} aria-label={T.zoomOut} disabled={zoom.full} onClick={() => zoom.zoomOut()}>
         <Icon name="zoomOut" size={14} />
       </button>
       <span className="range">{format(zoom.domain.lo, zoom.domain.hi)}</span>
-      <button type="button" className="btn btn-sm btn-ghost btn-icon" title="Ingrandisci" aria-label="Ingrandisci" onClick={() => zoom.zoomIn()}>
+      <button type="button" className="btn btn-sm btn-ghost btn-icon" title={T.zoomIn} aria-label={T.zoomIn} onClick={() => zoom.zoomIn()}>
         <Icon name="zoomIn" size={14} />
       </button>
       {panning && (
-        <button type="button" className="btn btn-sm btn-ghost btn-icon" title="Sposta avanti" aria-label="Sposta avanti" disabled={zoom.full} onClick={() => zoom.pan(0.5)}>
+        <button type="button" className="btn btn-sm btn-ghost btn-icon" title={T.moveForward} aria-label={T.moveForward} disabled={zoom.full} onClick={() => zoom.pan(0.5)}>
           <Icon name="chevron" size={14} />
         </button>
       )}
-      <button type="button" className="btn btn-sm btn-ghost" title="Mostra tutto" disabled={zoom.full} onClick={zoom.reset}>
-        <Icon name="refresh" size={13} /> Tutto
+      <button type="button" className="btn btn-sm btn-ghost" title={T.showEverything} disabled={zoom.full} onClick={zoom.reset}>
+        <Icon name="refresh" size={13} /> {T.all}
       </button>
     </span>
   );
@@ -244,7 +245,7 @@ const isEmpty = (v: DataValue) => v === null || v === undefined || v === "";
 /** Confronto di due celle piene (le vuote le mette in fondo chi ordina, in entrambe le direzioni). */
 function compare(a: DataValue, b: DataValue, num: boolean): number {
   if (num) return Number(a) - Number(b);
-  return String(a).localeCompare(String(b), "it", { numeric: true });
+  return String(a).localeCompare(String(b), "en", { numeric: true });
 }
 
 /** Righe filtrate (testo mostrato o valore grezzo: "0,87" e "0.87" trovano 0,873) e ordinate; vuote sempre in fondo. */
@@ -294,10 +295,10 @@ export function DataTable({ data, filename, onRowClick, selectedIndex, maxHeight
   return (
     <div className="stack-sm">
       <div className="data-table-tools">
-        <input className="input" placeholder="Filtra le righe…" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Filtra le righe" />
-        <span className="small muted">{rows.length} di {data.rows.length} righe{onRowClick ? " · clic o Invio su una riga per selezionarla" : ""}</span>
+        <input className="input" placeholder={T.filterTheRows} value={query} onChange={(e) => setQuery(e.target.value)} aria-label={T.filterTheRows2} />
+        <span className="small muted">{T.ofRows(rows.length, data.rows.length, onRowClick ? T.clickOrEnterOnA : "")}</span>
         {filename && (
-          <button type="button" className="btn btn-sm right" aria-label={`Scarica CSV: ${filename}`} title="Scarica i dati del grafico (CSV)" onClick={() => downloadCsv(data, filename)}>
+          <button type="button" className="btn btn-sm right" aria-label={T.downloadCsv2(filename)} title={T.downloadTheChartDataCsv} onClick={() => downloadCsv(data, filename)}>
             <Icon name="download" size={14} /> CSV
           </button>
         )}
@@ -309,7 +310,7 @@ export function DataTable({ data, filename, onRowClick, selectedIndex, maxHeight
               {data.columns.map((c) => (
                 <th key={c.key} className={`sortable${c.num ? " num" : ""}`}
                   aria-sort={sort?.key === c.key ? (sort.dir === 1 ? "ascending" : "descending") : undefined}>
-                  <button type="button" className="th-sort" title="Ordina per questa colonna"
+                  <button type="button" className="th-sort" title={T.sortByThisColumn}
                     onClick={() => setSort((s) => (s?.key === c.key ? (s.dir === 1 ? { key: c.key, dir: -1 } : null) : { key: c.key, dir: 1 }))}>
                     {c.label}
                     {sort?.key === c.key && <span aria-hidden="true">{sort.dir === 1 ? "▲" : "▼"}</span>}
@@ -329,7 +330,7 @@ export function DataTable({ data, filename, onRowClick, selectedIndex, maxHeight
               </tr>
             ))}
             {virtual.range.padBottom > 0 && <tr className="virtual-spacer" aria-hidden="true" style={{ height: virtual.range.padBottom }}><td colSpan={span} /></tr>}
-            {!rows.length && <tr><td colSpan={span} className="muted">Nessuna riga.</td></tr>}
+            {!rows.length && <tr><td colSpan={span} className="muted">{T.noRows}</td></tr>}
           </tbody>
         </table>
       </div>

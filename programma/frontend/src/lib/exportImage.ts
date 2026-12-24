@@ -6,6 +6,8 @@
  * selettori) restano fuori dall'immagine. Lo sfondo è quello del pannello del tema corrente.
  */
 
+import { EXPORT_IMAGE as T } from "../text/lib/common";
+
 export interface DataColumn {
   key: string;
   label: string;
@@ -29,7 +31,7 @@ export function safeFilename(name: string, ext: string): string {
     .replace(/_+/g, "_")
     .replace(/^[_.-]+|[_.-]+$/g, "")
     .slice(0, 120);
-  return `${base || "grafico"}.${ext.replace(/^\./, "")}`;
+  return `${base || T.chart}.${ext.replace(/^\./, "")}`;
 }
 
 /** Cella CSV: virgolette quando servono; i numeri col punto decimale (leggibili da qualunque programma). */
@@ -136,7 +138,7 @@ export async function nodeToPng(node: HTMLElement, pixelRatio = 2): Promise<Blob
       pixelRatio, backgroundColor: exportBackground(node), filter, cacheBust: false, style,
       ...(css ? { fontEmbedCSS: css } : { skipFonts: true }),
     });
-    if (!blob) throw new Error("immagine vuota");
+    if (!blob) throw new Error(T.emptyImage);
     return blob;
   } finally {
     copy.remove();

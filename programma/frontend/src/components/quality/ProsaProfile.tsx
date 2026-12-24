@@ -6,6 +6,7 @@ import type { ResidueRef } from "../../lib/residueColoring";
 import { niceTicks, svgPoint, useDomain, useZoomAxis, type DomainState } from "../../lib/zoom";
 import { ChartFrame, ZoomBar } from "../ChartFrame";
 import { integerTicks, manyChains, residueLabel, residueName, tickDigits, useChartWidth, useFollowSelection, useTooltip, ZOOM_HINT } from "../charts";
+import { PROSA_PROFILE as T } from "../../text/components/quality";
 
 /** ampiezza minima dello zoom (residui) e margine attorno a un tratto scelto */
 const MIN_SPAN = 10;
@@ -47,13 +48,13 @@ export function ProsaProfile({ profile, residues, selected, onSelect }: {
   if (pts.length < 2) return null;
   const label = (i: number) => (named?.[i - 1] ? residueLabel(named[i - 1], multi) : String(i));
   // stesso formato dei profili per residuo (residueSpan): "residui 12–48 (300 in tutto)"
-  const span = (lo: number, hi: number) => `residui ${label(Math.max(first, Math.ceil(lo)))}–${label(Math.min(last, Math.floor(hi)))} (${profile.length} in tutto)`;
+  const span = (lo: number, hi: number) => T.residuesInAll(label(Math.max(first, Math.ceil(lo))), label(Math.min(last, Math.floor(hi))), profile.length);
   return (
     <div className="stack-sm">
       <ChartFrame
-        title="Profilo di energia ProSA (finestra 10)"
-        subtitle="Energia media su 10 residui: i tratti sopra lo zero sono potenzialmente problematici (Wiederstein & Sippl 2007)."
-        filename="prosa_profilo_energia"
+        title={T.proSAEnergyProfileWindow10}
+        subtitle={T.meanEnergyOver10Residues}
+        filename="prosa_energy_profile"
         controls={<ZoomBar zoom={zoom} format={span} />}
         hint={ZOOM_HINT}
         data={() => prosaData(profile, named)}
@@ -64,10 +65,10 @@ export function ProsaProfile({ profile, residues, selected, onSelect }: {
         selectedIndex={selRow >= 0 ? selRow : undefined}
         legend={(
           <div className="legend">
-            <span><i style={{ background: "var(--accent)", height: 3, verticalAlign: 3 }} />Energia (finestra 10)</span>
-            <span><i style={{ background: "var(--err)", borderRadius: "50%" }} />Sopra lo zero</span>
-            <span><i style={{ background: "var(--err-soft)", boxShadow: "inset 0 0 0 1px var(--err)" }} />Zona potenzialmente problematica</span>
-            {selIndex > 0 && <span><i style={{ background: "var(--warn)", width: 3 }} />Residuo selezionato</span>}
+            <span><i style={{ background: "var(--accent)", height: 3, verticalAlign: 3 }} />{T.energyWindow10}</span>
+            <span><i style={{ background: "var(--err)", borderRadius: "50%" }} />{T.aboveZero}</span>
+            <span><i style={{ background: "var(--err-soft)", boxShadow: "inset 0 0 0 1px var(--err)" }} />{T.potentiallyProblematicArea}</span>
+            {selIndex > 0 && <span><i style={{ background: "var(--warn)", width: 3 }} />{T.selectedResidue}</span>}
           </div>
         )}
       >
@@ -78,9 +79,9 @@ export function ProsaProfile({ profile, residues, selected, onSelect }: {
       </ChartFrame>
       {stretches.length > 0 && (
         <div className="row small">
-          <span className="text-2">Tratti sopra lo zero ({stretches.length}):</span>
+          <span className="text-2">{T.stretchesAboveZero(stretches.length)}</span>
           {stretches.map((s) => (
-            <button key={s.start} type="button" className="chip" title="Ingrandisci il tratto nel grafico"
+            <button key={s.start} type="button" className="chip" title={T.enlargeTheStretchInThe}
               onClick={() => zoom.set({ lo: s.start - RUN_MARGIN, hi: s.end + RUN_MARGIN })}>
               {s.start === s.end ? label(s.start) : `${label(s.start)}–${label(s.end)}`}
               <span className="text-2">max {fmtNum(s.max, 2)}</span>
@@ -149,7 +150,7 @@ function ProsaSvg({ expanded, pts, zoom, min, max, named, label, selIndex, onSel
         className="chart zoomable"
         viewBox={`0 0 ${W} ${H}`}
         role="img"
-        aria-label={`Profilo di energia ProSA: ${pts.length} valori, ${above.length} sopra lo zero nell'intervallo visibile`}
+        aria-label={T.proSAEnergyProfileValuesAbove(pts.length, above.length)}
         {...axis.handlers}
         onMouseMove={(e) => {
           const k = axis.brush ? null : pointAt(e);
@@ -162,10 +163,10 @@ function ProsaSvg({ expanded, pts, zoom, min, max, named, label, selIndex, onSel
           const r = named?.[p.index - 1];
           tip.show(e, (
             <>
-              <b>{r ? residueName(r) : `Residuo ${p.index}`}</b>
-              <div>Finestra 10: {fmtNum(p.energy_w10, 3)}</div>
-              <div className="text-2">Finestra 1: {fmtNum(p.energy, 3)} · indice {p.index}</div>
-              {p.energy_w10 > 0 && <div style={{ color: "var(--err)" }}>Sopra lo zero: tratto potenzialmente problematico</div>}
+              <b>{r ? residueName(r) : T.residue(p.index)}</b>
+              <div>{T.window10(fmtNum(p.energy_w10, 3))}</div>
+              <div className="text-2">{T.window1Index(fmtNum(p.energy, 3), p.index)}</div>
+              {p.energy_w10 > 0 && <div style={{ color: "var(--err)" }}>{T.aboveZeroPotentiallyProblematicStretch}</div>}
             </>
           ));
         }}
@@ -194,7 +195,7 @@ function ProsaSvg({ expanded, pts, zoom, min, max, named, label, selIndex, onSel
         ))}
         {expanded && (
           <text className="axis-title" x={14} y={(pad.t + bottom) / 2} textAnchor="middle" transform={`rotate(-90 14 ${(pad.t + bottom) / 2})`}>
-            Energia ProSA (finestra 10)
+            {T.proSAEnergyWindow10}
           </text>
         )}
         <line x1={pad.l} x2={W - pad.r} y1={y(0)} y2={y(0)} stroke="var(--err)" strokeDasharray="5 4" />
