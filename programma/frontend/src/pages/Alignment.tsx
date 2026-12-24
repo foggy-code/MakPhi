@@ -21,22 +21,23 @@ import { useProject, useToast } from "../lib/context";
 import { recordsToFasta } from "../lib/files";
 import { downloadText, fmtNum } from "../lib/format";
 import { useAsync, useJob } from "../lib/hooks";
+import { ALIGNMENT as T } from "../text/pages/alignment";
 
 type Mode = "pairwise" | "multiple" | "structural" | "seq2struct";
 const MATRICES = ["BLOSUM62", "BLOSUM45", "BLOSUM80", "PAM250", "PAM30", "GONNET1992"];
-const MODE_LABEL: Record<Mode, string> = { pairwise: "Pairwise", multiple: "Multiplo", structural: "Strutturale", seq2struct: "Seq → struttura" };
+const MODE_LABEL: Record<Mode, string> = { pairwise: "Pairwise", multiple: T.multiple, structural: T.structural, seq2struct: T.seqStructure };
 /** Una riga di spiegazione per modalità, sotto il selettore. */
 const MODE_HINT: Record<Mode, string> = {
-  pairwise: "Due sequenze, algoritmo globale o locale.",
-  multiple: "Tre o più sequenze (Clustal Omega, MAFFT, MUSCLE o integrato).",
-  seq2struct: "Bersaglio su uno o più template con MODELLER: il PIR per la modellazione, da correggere qui.",
-  structural: "Sovrapposizione di due strutture 3D e deviazione per residuo.",
+  pairwise: T.twoSequencesGlobalOrLocal,
+  multiple: T.threeOrMoreSequencesClustal,
+  seq2struct: T.targetOnOneOrMore,
+  structural: T.superpositionOfTwo3dStructures,
 };
-const ALGORITHM_LABEL: Record<string, string> = { global: "Globale (Needleman-Wunsch)", local: "Locale (Smith-Waterman)" };
+const ALGORITHM_LABEL: Record<string, string> = { global: T.globalNeedlemanWunsch, local: T.localSmithWaterman };
 /** Scelta automatica e programma integrato per modalità (i programmi esterni prendono il nome dalle informazioni di sistema). */
 const BUILTIN_TOOLS: Record<"multiple" | "structural", Record<string, string>> = {
-  multiple: { auto: "Automatico (migliore disponibile)", builtin: "Center-star integrato" },
-  structural: { auto: "Automatico", builtin: "Kabsch + TM-score integrato" },
+  multiple: { auto: T.automaticBestAvailable, builtin: T.builtInCenterStar },
+  structural: { auto: T.automatic, builtin: T.builtInKabschTmScore },
 };
 
 /** Parametro del job come testo ("—" se manca); `labels` traduce i valori noti. */
@@ -52,36 +53,36 @@ function AlignmentStats({ stats: s, score, params }: { stats: AlignStats; score?
   const ungapped = s.length - s.gaps;
   return (
     <div className="grid grid-4">
-      <Stat label="Identità" value={`${fmtNum(s.identity)}%`} note={`${s.identities} residui identici`} tone={identityTone(s.identity)}
+      <Stat label={T.identity} value={`${fmtNum(s.identity)}%`} note={T.identicalResidues(s.identities)} tone={identityTone(s.identity)}
         detail={<MetricNotes metric="identity" values={[
-          { label: "Posizioni senza gap", value: ungapped },
-          { label: "Sulla sequenza più corta", value: `${fmtNum(s.identity_over_shorter)}%` },
-          { label: "Copertura di A", value: `${fmtNum(s.coverage_a)}%` },
-          { label: "Copertura di B", value: `${fmtNum(s.coverage_b)}%` },
+          { label: T.positionsWithoutGaps, value: ungapped },
+          { label: T.onTheShorterSequence, value: `${fmtNum(s.identity_over_shorter)}%` },
+          { label: T.coverageOfA, value: `${fmtNum(s.coverage_a)}%` },
+          { label: T.coverageOfB, value: `${fmtNum(s.coverage_b)}%` },
         ]} />} />
-      <Stat label="Similarità" value={`${fmtNum(s.similarity)}%`} note="BLOSUM62 > 0"
+      <Stat label={T.similarity} value={`${fmtNum(s.similarity)}%`} note="BLOSUM62 > 0"
         detail={(
           <>
-            <p>Posizioni senza gap con punteggio BLOSUM62 positivo: i residui identici più le sostituzioni frequenti tra proteine omologhe (es. I↔L, K↔R, D↔E).</p>
-            <DetailGrid items={[{ label: "Posizioni senza gap", value: ungapped }, { label: "Identità", value: `${fmtNum(s.identity)}%` }]} />
+            <p>{T.positionsWithoutGapsWithA}</p>
+            <DetailGrid items={[{ label: T.positionsWithoutGaps, value: ungapped }, { label: T.identity, value: `${fmtNum(s.identity)}%` }]} />
           </>
         )} />
-      <Stat label="Gap" value={`${fmtNum(s.gap_percent)}%`} note={`${s.gaps} posizioni`}
+      <Stat label="Gap" value={`${fmtNum(s.gap_percent)}%`} note={T.positions(s.gaps)}
         detail={(
           <>
-            <p>Colonne con un gap in una delle due sequenze, sul totale delle colonne. Un tratto di gap è un'inserzione o una delezione: nel modello diventa un loop da costruire senza template.</p>
-            <DetailGrid items={[{ label: "Colonne", value: s.length }, { label: "Con un gap", value: s.gaps }]} />
+            <p>{T.columnsWithAGapIn}</p>
+            <DetailGrid items={[{ label: T.columns, value: s.length }, { label: T.withAGap, value: s.gaps }]} />
           </>
         )} />
-      <Stat label="Punteggio" value={fmtNum(score, 1)} note={`lunghezza ${s.length}`}
+      <Stat label={T.score} value={fmtNum(score, 1)} note={T.length(s.length)}
         detail={(
           <>
-            <p>Punteggio dell'allineamento ottimo con la matrice e le penalità scelte: si confronta solo tra allineamenti fatti con gli stessi parametri.</p>
+            <p>{T.scoreOfTheOptimalAlignment}</p>
             <DetailGrid items={[
-              { label: "Algoritmo", value: param(params, "algorithm", ALGORITHM_LABEL) },
-              { label: "Matrice", value: param(params, "matrix") },
-              { label: "Apertura gap", value: param(params, "gap_open") },
-              { label: "Estensione gap", value: param(params, "gap_extend") },
+              { label: T.algorithm, value: param(params, "algorithm", ALGORITHM_LABEL) },
+              { label: T.matrix, value: param(params, "matrix") },
+              { label: T.gapOpening, value: param(params, "gap_open") },
+              { label: T.gapExtension, value: param(params, "gap_extend") },
             ]} />
           </>
         )} />
@@ -99,7 +100,7 @@ function Results({ jobId, result, params }: { jobId: string; result: AlignResult
   const exportAs = async (format: "fasta" | "clustal" | "pir") => {
     try {
       const text = await api.convertAlignment(result.ids, rows, format);
-      downloadText(`allineamento.${format === "clustal" ? "aln" : format}`, text);
+      downloadText(`alignment.${format === "clustal" ? "aln" : format}`, text);
     } catch (e) {
       toast.error(e);
     }
@@ -108,8 +109,8 @@ function Results({ jobId, result, params }: { jobId: string; result: AlignResult
     if (!projectId) return;
     try {
       const text = await api.convertAlignment(result.ids, rows, "fasta");
-      await api.saveDocument(projectId, { name: `${result.method.split(" ")[0]} ${result.ids.join(" / ").slice(0, 60)}${edited ? " (modificato)" : ""}`, kind: "fasta", content: text, meta: { job_id: jobId, edited } });
-      toast.push("Allineamento salvato nei documenti del progetto");
+      await api.saveDocument(projectId, { name: `${result.method.split(" ")[0]} ${result.ids.join(" / ").slice(0, 60)}${edited ? " (edited)" : ""}`, kind: "fasta", content: text, meta: { job_id: jobId, edited } });
+      toast.push(T.alignmentSavedInTheProject);
     } catch (e) {
       toast.error(e);
     }
@@ -119,8 +120,8 @@ function Results({ jobId, result, params }: { jobId: string; result: AlignResult
     if (!projectId) return;
     try {
       const text = await api.convertAlignment(result.ids, rows, "pir");
-      const d = await api.saveDocument(projectId, { name: `PIR da ${result.method.split(" ")[0]} ${result.ids.join(" / ").slice(0, 50)}`, kind: "pir", content: text, meta: { job_id: jobId } });
-      toast.push("Convertito in PIR: nell'Editor PIR indica quali voci sono template (Seconda riga…, tipo structureX).", "info");
+      const d = await api.saveDocument(projectId, { name: T.pirFrom(result.method.split(" ")[0], result.ids.join(" / ").slice(0, 50)), kind: "pir", content: text, meta: { job_id: jobId } });
+      toast.push(T.convertedToPirInThe, "info");
       navigate(`/pir?doc=${d.id}`);
     } catch (e) {
       toast.error(e);
@@ -134,7 +135,7 @@ function Results({ jobId, result, params }: { jobId: string; result: AlignResult
       {(result.cached || sources) && (
         <div className="row">
           {result.cached && <CachedBadge result={result} />}
-          {sources && <Link className="btn btn-sm right" to={compareLink(sources[0], sources[1], jobId)}><Icon name="compare" size={14} /> Apri in Confronto</Link>}
+          {sources && <Link className="btn btn-sm right" to={compareLink(sources[0], sources[1], jobId)}><Icon name="compare" size={14} /> {T.openInComparison}</Link>}
         </div>
       )}
       {result.mode === "structural" ? (
@@ -145,43 +146,43 @@ function Results({ jobId, result, params }: { jobId: string; result: AlignResult
       ) : null}
       {result.note && result.mode !== "structural" && <Alert tone="info">{result.note}</Alert>}
       <Card
-        title="Allineamento"
+        title={T.alignment}
         icon="align"
-        sub={`${result.method} · ${result.ids.length} sequenze · ${columns} colonne`}
+        sub={T.sequencesColumns(result.method, result.ids.length, columns)}
         collapsible
         right={
           <>
-            <span className="small text-2">Esporta</span>
+            <span className="small text-2">{T.export}</span>
             <button type="button" className="btn btn-sm" onClick={() => exportAs("fasta")}>FASTA</button>
             <button type="button" className="btn btn-sm" onClick={() => exportAs("clustal")}>Clustal</button>
             <button type="button" className="btn btn-sm" onClick={() => exportAs("pir")}>PIR</button>
             {result.mode !== "structural" && (
-              <button type="button" className="btn btn-sm" disabled={!projectId} onClick={toPir} title="Salva come PIR e lo apre nell'Editor PIR">Converti in PIR</button>
+              <button type="button" className="btn btn-sm" disabled={!projectId} onClick={toPir} title={T.savesAsPirAndOpens}>{T.convertToPir}</button>
             )}
-            <button type="button" className="btn btn-sm btn-primary" onClick={save}><Icon name="save" size={14} /> Salva nel progetto</button>
+            <button type="button" className="btn btn-sm btn-primary" onClick={save}><Icon name="save" size={14} /> {T.saveToTheProject}</button>
           </>
         }
       >
         <div className="stack">
-          {edited && <Alert tone="info">Allineamento modificato a mano: statistiche e grafici si riferiscono a quello calcolato; esportazione e salvataggio usano quello modificato.</Alert>}
+          {edited && <Alert tone="info">{T.alignmentEditedByHandStatistics}</Alert>}
           <AlignmentEditor kind={result.mode} ids={result.ids} rows={rows} onRows={setRows} structures={sources ?? []} />
-          <Disclosure title="Vista di sola lettura (confidenza, consenso)">
+          <Disclosure title={T.readOnlyViewConfidenceConsensus}>
             <AlignmentView ids={result.ids} aligned={rows} conservation={edited ? undefined : result.conservation} downloadable={false} />
           </Disclosure>
-          <Disclosure title="Metodo e parametri" extra={MODE_LABEL[result.mode]}>
+          <Disclosure title={T.methodAndParameters} extra={MODE_LABEL[result.mode]}>
             <DetailGrid items={[
-              { label: "Metodo", value: result.method },
-              { label: "Sequenze", value: result.ids.length },
-              { label: "Colonne", value: columns },
+              { label: T.method, value: result.method },
+              { label: T.sequences, value: result.ids.length },
+              { label: T.columns, value: columns },
               ...(result.mode === "pairwise"
                 ? [
-                  { label: "Algoritmo", value: param(params, "algorithm", ALGORITHM_LABEL) },
-                  { label: "Matrice", value: param(params, "matrix") },
-                  { label: "Apertura gap", value: param(params, "gap_open") },
-                  { label: "Estensione gap", value: param(params, "gap_extend") },
+                  { label: T.algorithm, value: param(params, "algorithm", ALGORITHM_LABEL) },
+                  { label: T.matrix, value: param(params, "matrix") },
+                  { label: T.gapOpening, value: param(params, "gap_open") },
+                  { label: T.gapExtension, value: param(params, "gap_extend") },
                 ]
-                : [{ label: "Programma richiesto", value: param(params, "tool", BUILTIN_TOOLS[result.mode]) }]),
-              ...(result.score != null ? [{ label: "Punteggio", value: fmtNum(result.score, 1) }] : []),
+                : [{ label: T.requestedProgram, value: param(params, "tool", BUILTIN_TOOLS[result.mode]) }]),
+              ...(result.score != null ? [{ label: T.score, value: fmtNum(result.score, 1) }] : []),
               { label: "Job", value: <span className="mono">{jobId}</span> },
             ]} />
           </Disclosure>
@@ -190,9 +191,9 @@ function Results({ jobId, result, params }: { jobId: string; result: AlignResult
       {result.identity_matrix && result.ids.length > 2 && (
         <Card>
           <div className="stack-sm">
-            <Heatmap ids={result.identity_matrix.ids} values={result.identity_matrix.values} title="Matrice di identità a coppie"
-              filename={`identita_${result.ids.length}_sequenze`} />
-            <p className="small text-2">Percentuale di residui identici tra due sequenze, sulle posizioni allineate senza gap. «Espandi» mostra il valore di ogni cella e la tabella dei dati.</p>
+            <Heatmap ids={result.identity_matrix.ids} values={result.identity_matrix.values} title={T.pairwiseIdentityMatrix}
+              filename={T.identitySequences(result.ids.length)} />
+            <p className="small text-2">{T.percentageOfIdenticalResiduesBetween}</p>
           </div>
         </Card>
       )}
@@ -212,7 +213,7 @@ function SequenceStructureResult({ jobId, result }: { jobId: string; result: Ali
   const [ws, setWs] = useState<PirWorkspaceState>({ content: result.pir, meta: { templates }, dirty: true, valid: false });
   const [savedKey, setSavedKey] = useState(0);
   const [docId, setDocId] = useState<string | null>(null);
-  const [name, setName] = useState(`Allineamento MODELLER · ${templates.map((t) => t.id).join(", ")} (job ${jobId.slice(0, 6)})`);
+  const [name, setName] = useState(T.modellerAlignmentJob(templates.map((t) => t.id).join(", "), jobId.slice(0, 6)));
   useEffect(() => {
     for (const w of result.warnings ?? []) toast.push(w, "warn");
     // eslint-disable-next-line react-hooks/exhaustive-deps -- avvisi una volta per job
@@ -220,14 +221,14 @@ function SequenceStructureResult({ jobId, result }: { jobId: string; result: Ali
   /** Salva (o aggiorna) il documento PIR del progetto; restituisce il suo id. */
   const save = async (): Promise<string | null> => {
     if (!projectId) {
-      toast.push("Scegli un progetto per salvare l'allineamento.", "warn");
+      toast.push(T.chooseAProjectToSave, "warn");
       return null;
     }
     try {
-      const d = await api.saveDocument(projectId, { name: name || "Allineamento PIR", kind: "pir", content: ws.content, meta: { ...ws.meta, job_id: jobId } }, docId ?? undefined);
+      const d = await api.saveDocument(projectId, { name: name || T.pirAlignment, kind: "pir", content: ws.content, meta: { ...ws.meta, job_id: jobId } }, docId ?? undefined);
       setDocId(d.id);
       setSavedKey((k) => k + 1);
-      toast.push("Allineamento salvato nei documenti del progetto");
+      toast.push(T.alignmentSavedInTheProject);
       return d.id;
     } catch (e) {
       toast.error(e);
@@ -240,15 +241,15 @@ function SequenceStructureResult({ jobId, result }: { jobId: string; result: Ali
       source={{ key: jobId, text: result.pir, meta: { templates }, dirty: true }}
       savedKey={savedKey}
       onState={setWs}
-      title={<input className="input" style={{ minWidth: 260, fontWeight: 600 }} aria-label="Nome del documento" value={name} onChange={(e) => setName(e.target.value)} />}
+      title={<input className="input" style={{ minWidth: 260, fontWeight: 600 }} aria-label={T.documentName} value={name} onChange={(e) => setName(e.target.value)} />}
       right={
         <>
           <button className="btn btn-sm" disabled={!ws.content} onClick={() => downloadText(`${name || "alignment"}.ali`, ws.content)}><Icon name="download" size={14} /> .ali</button>
-          <button className="btn btn-sm" disabled={!projectId} onClick={() => save()}><Icon name="save" size={14} /> Salva</button>
+          <button className="btn btn-sm" disabled={!projectId} onClick={() => save()}><Icon name="save" size={14} /> {T.save}</button>
           <button className="btn btn-sm" disabled={!projectId} onClick={async () => { const id = await saved(); if (id) navigate(`/pir?doc=${id}`); }}
-            title="Salva e apre l'allineamento nell'Editor PIR">Editor PIR</button>
+            title={T.savesAndOpensTheAlignment}>{T.pirEditor}</button>
           <button className="btn btn-sm btn-primary" disabled={!ws.valid || !projectId} onClick={async () => { const id = await saved(); if (id) navigate(`/modeling?doc=${id}`); }}>
-            <Icon name="cube" size={14} /> Modella
+            <Icon name="cube" size={14} /> {T.model}
           </button>
         </>
       }
@@ -323,7 +324,7 @@ export default function Alignment() {
   const toolName = (m: "multiple" | "structural", key: string) => BUILTIN_TOOLS[m][key] ?? info?.tools[key]?.label ?? key;
   // riepilogo della sezione chiusa: il programma e, se attivo, il ricalcolo senza cache (vale per ogni calcolo
   // successivo, anche dopo il cambio di modalità, quando la sezione della nuova modalità parte chiusa)
-  const methodExtra = (m: "multiple" | "structural", key: string) => [toolName(m, key), recompute && "ricalcolo senza cache"].filter(Boolean).join(" · ");
+  const methodExtra = (m: "multiple" | "structural", key: string) => [toolName(m, key), recompute && T.recomputationWithoutCache].filter(Boolean).join(" · ");
   const canSubmit =
     mode === "pairwise" ? !!(a.sequence.trim() && b.sequence.trim())
       : mode === "multiple" ? (msaText.match(/^>/gm)?.length ?? 0) >= 2
@@ -332,62 +333,62 @@ export default function Alignment() {
 
   return (
     <div className="page">
-      <PageHead title="Allineamenti" lead="Allineamenti di sequenza (pairwise o multipli), di una sequenza su una o più strutture (MODELLER, per la modellazione) e sovrapposizione di strutture 3D. I risultati si esportano in FASTA, Clustal o PIR per MODELLER." />
+      <PageHead title={T.alignments} lead={T.alignmentsOfSequencesPairwiseOr} />
       {/* con un risultato la pagina va a tutta larghezza: il modulo si richiude in una barra e il job si riduce */}
       <div className={jobId ? "stack" : "split"}>
-        <Card key={jobId ? "with-result" : "new"} title="Nuovo allineamento" icon="align" collapsible defaultOpen={!jobId}
-          sub={jobId ? `${MODE_LABEL[mode]} · apri per cambiare i parametri o avviarne un altro` : undefined}>
+        <Card key={jobId ? "with-result" : "new"} title={T.newAlignment} icon="align" collapsible defaultOpen={!jobId}
+          sub={jobId ? T.openToChangeTheParameters(MODE_LABEL[mode]) : undefined}>
           <Tabs value={mode} onChange={setMode} tabs={(["pairwise", "multiple", "seq2struct", "structural"] as const).map((m) => ({ value: m, label: MODE_LABEL[m] }))} />
           <p className="small text-2" style={{ margin: "6px 0 10px" }}>{MODE_HINT[mode]}</p>
           <div className="stack">
             {mode === "pairwise" && (
               <>
-                <SequencePicker label="Sequenza A" value={a} onChange={setA} />
-                <SequencePicker label="Sequenza B" value={b} onChange={setB} />
-                <Field label="Algoritmo">
-                  <Segmented label="Algoritmo" value={algorithm} onChange={setAlgorithm} options={[{ value: "global", label: "Globale (NW)" }, { value: "local", label: "Locale (SW)" }]} />
+                <SequencePicker label={T.sequenceA} value={a} onChange={setA} />
+                <SequencePicker label={T.sequenceB} value={b} onChange={setB} />
+                <Field label={T.algorithm}>
+                  <Segmented label={T.algorithm} value={algorithm} onChange={setAlgorithm} options={[{ value: "global", label: T.globalNw }, { value: "local", label: T.localSw }]} />
                 </Field>
-                <Disclosure title="Matrice e penalità di gap" extra={`${matrix} · ${fmtNum(gapOpen, 1)} / ${fmtNum(gapExtend, 1)}`}>
+                <Disclosure title={T.matrixAndGapPenalties} extra={`${matrix} · ${fmtNum(gapOpen, 1)} / ${fmtNum(gapExtend, 1)}`}>
                   <div className="grid grid-3">
-                    <Field label="Matrice">
+                    <Field label={T.matrix}>
                       <select className="input" value={matrix} onChange={(e) => setMatrix(e.target.value)}>
                         {MATRICES.map((m) => <option key={m}>{m}</option>)}
                       </select>
                     </Field>
-                    <Field label="Apertura gap"><input className="input" type="number" step={0.5} value={gapOpen} onChange={(e) => setGapOpen(Number(e.target.value))} /></Field>
-                    <Field label="Estensione gap"><input className="input" type="number" step={0.1} value={gapExtend} onChange={(e) => setGapExtend(Number(e.target.value))} /></Field>
+                    <Field label={T.gapOpening}><input className="input" type="number" step={0.5} value={gapOpen} onChange={(e) => setGapOpen(Number(e.target.value))} /></Field>
+                    <Field label={T.gapExtension}><input className="input" type="number" step={0.1} value={gapExtend} onChange={(e) => setGapExtend(Number(e.target.value))} /></Field>
                   </div>
                 </Disclosure>
               </>
             )}
             {mode === "multiple" && (
               <>
-                <Field label="Sequenze (multi-FASTA)" hint="Almeno due record con nomi univoci.">
+                <Field label={T.sequencesMultiFasta} hint={T.atLeastTwoRecordsWith}>
                   <textarea className="input" rows={10} value={msaText} onChange={(e) => setMsaText(e.target.value)} placeholder={">seq1\nMKT...\n>seq2\nMKS..."} />
                 </Field>
                 <div className="row">
                   {!!projectSeqs?.length && (
                     <button type="button" className="btn btn-sm" onClick={() => setMsaText(projectSeqs.map((s) => `>${s.name}\n${s.sequence}`).join("\n"))}>
-                      <Icon name="dna" size={14} /> Usa tutte le sequenze del progetto ({projectSeqs.length})
+                      <Icon name="dna" size={14} /> {T.allProjectSequencesAction(projectSeqs.length)}
                     </button>
                   )}
                   <SequenceFileButton
                     onLoaded={(parsed) => {
                       setMsaText(recordsToFasta(parsed.records));
-                      if (parsed.aligned) toast.push("Il file era già allineato: i gap sono stati tolti e le sequenze verranno riallineate.", "info");
+                      if (parsed.aligned) toast.push(T.theFileWasAlreadyAligned, "info");
                     }}
                   >
-                    Carica da file
+                    {T.loadFromAFile}
                   </SequenceFileButton>
                 </div>
-                <Disclosure title="Metodo e opzioni" extra={methodExtra("multiple", msaTool)}>
+                <Disclosure title={T.methodAndOptions} extra={methodExtra("multiple", msaTool)}>
                   <div className="stack-sm">
-                    <Field label="Programma">
+                    <Field label={T.program}>
                       <select className="input" value={msaTool} onChange={(e) => setMsaTool(e.target.value)}>
                         <option value="auto">{BUILTIN_TOOLS.multiple.auto}</option>
                         <option value="builtin">{BUILTIN_TOOLS.multiple.builtin}</option>
                         {["clustalo", "mafft", "muscle"].map((t) => (
-                          <option key={t} value={t} disabled={!toolAvailable(t)}>{info?.tools[t]?.label ?? t}{toolAvailable(t) ? "" : " (non installato)"}</option>
+                          <option key={t} value={t} disabled={!toolAvailable(t)}>{info?.tools[t]?.label ?? t}{toolAvailable(t) ? "" : T.notInstalled}</option>
                         ))}
                       </select>
                     </Field>
@@ -398,13 +399,11 @@ export default function Alignment() {
             )}
             {mode === "seq2struct" && (
               <>
-                <SequencePicker label="Sequenza bersaglio" value={target} onChange={setTarget} />
-                <FormSection title="Template (strutture)" hint={templates.length ? `${templates.length} scelti` : undefined}>
+                <SequencePicker label={T.targetSequence} value={target} onChange={setTarget} />
+                <FormSection title={T.templatesStructures} hint={templates.length ? T.chosen(templates.length) : undefined}>
                   <TemplatePicker value={templates} onChange={setTemplates} ligands={false} />
                   <p className="small text-2">
-                    Allineatore di MODELLER (align2d): con un template allinea il bersaglio alla sua struttura, con penalità di gap più alte
-                    nelle eliche e nei filamenti; con più template prima li sovrappone fra loro (salign) e poi allinea il bersaglio sul profilo
-                    comune. Il risultato è un PIR da controllare e correggere qui sotto.
+                    {T.modellerAlignerAlign2dWithOne}
                   </p>
                 </FormSection>
               </>
@@ -412,21 +411,21 @@ export default function Alignment() {
             {mode === "structural" && (
               <>
                 <div className="cmp-slot">
-                  <StructurePicker label="Struttura di riferimento" value={s1} onChange={setS1} />
-                  <Field label="Catena di riferimento" hint="Vuoto = prima catena"><input className="input" maxLength={2} value={chain1} onChange={(e) => setChain1(e.target.value.trim())} /></Field>
+                  <StructurePicker label={T.referenceStructure} value={s1} onChange={setS1} />
+                  <Field label={T.referenceChain} hint={T.emptyFirstChain}><input className="input" maxLength={2} value={chain1} onChange={(e) => setChain1(e.target.value.trim())} /></Field>
                 </div>
                 <div className="cmp-slot">
-                  <StructurePicker label="Struttura da sovrapporre" value={s2} onChange={setS2} />
-                  <Field label="Catena da sovrapporre" hint="Vuoto = prima catena"><input className="input" maxLength={2} value={chain2} onChange={(e) => setChain2(e.target.value.trim())} /></Field>
+                  <StructurePicker label={T.structureToSuperpose} value={s2} onChange={setS2} />
+                  <Field label={T.chainToSuperpose} hint={T.emptyFirstChain}><input className="input" maxLength={2} value={chain2} onChange={(e) => setChain2(e.target.value.trim())} /></Field>
                 </div>
-                <Disclosure title="Metodo e opzioni" extra={methodExtra("structural", structTool)}>
+                <Disclosure title={T.methodAndOptions} extra={methodExtra("structural", structTool)}>
                   <div className="stack-sm">
-                    <Field label="Programma">
+                    <Field label={T.program}>
                       <select className="input" value={structTool} onChange={(e) => setStructTool(e.target.value)}>
                         <option value="auto">{BUILTIN_TOOLS.structural.auto}</option>
                         <option value="builtin">{BUILTIN_TOOLS.structural.builtin}</option>
                         {["usalign", "tmalign"].map((t) => (
-                          <option key={t} value={t} disabled={!toolAvailable(t)}>{info?.tools[t]?.label ?? t}{toolAvailable(t) ? "" : " (non installato)"}</option>
+                          <option key={t} value={t} disabled={!toolAvailable(t)}>{info?.tools[t]?.label ?? t}{toolAvailable(t) ? "" : T.notInstalled}</option>
                         ))}
                       </select>
                     </Field>
@@ -435,11 +434,11 @@ export default function Alignment() {
                 </Disclosure>
               </>
             )}
-            <button type="button" className="btn btn-primary" disabled={!canSubmit} onClick={submit}><Icon name="play" size={14} /> Allinea</button>
+            <button type="button" className="btn btn-primary" disabled={!canSubmit} onClick={submit}><Icon name="play" size={14} /> {T.align}</button>
           </div>
         </Card>
         <div className="stack">
-          {jobId ? <JobPanel summary={summary} log={log} onCancel={cancel} compact={summary?.status === "completed"} /> : <Card><Empty icon="align" title="Configura e avvia un allineamento">Pairwise e multiplo allineano sequenze; Sequenza → struttura allinea il bersaglio a uno o più template con MODELLER e apre il PIR da correggere; Strutturale sovrappone due strutture 3D e ne misura la deviazione per residuo.</Empty></Card>}
+          {jobId ? <JobPanel summary={summary} log={log} onCancel={cancel} compact={summary?.status === "completed"} /> : <Card><Empty icon="align" title={T.setUpAndStartAn}>{T.pairwiseAndMultipleAlignSequences}</Empty></Card>}
           {job?.status === "completed" && job.result && (job.kind === "align2d"
             ? <SequenceStructureResult key={job.id} jobId={job.id} result={job.result as Align2dResult} />
             : <Results key={job.id} jobId={job.id} result={job.result as AlignResult} params={job.params} />)}

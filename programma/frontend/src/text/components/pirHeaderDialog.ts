@@ -1,0 +1,31 @@
+/** Testi rivolti all'utente di src/components/PirHeaderDialog.tsx. */
+export const PIR_HEADER_DIALOG = {
+  sequenceTargetSequenceToModel: "sequence: target (sequence to model)",
+  structureXTemplateFromAnX: "structureX: template from an X-ray structure",
+  structureNTemplateFromNmr: "structureN: template from NMR",
+  structureMTemplateFromAModel: "structureM: template from a model",
+  entryCodeAndSecondLine: (initialCode: string) => `Entry ${initialCode}: code and second line`,
+  cancel: "Cancel",
+  apply: "Apply",
+  entryCodeP1: "Entry code (>P1;…)",
+  forTheTemplatesMakPhiUses: "For the templates MakPhi uses <ID>_<chains>, e.g. 1ABC_A.",
+  type: "Type",
+  structureFile: "Structure file",
+  codeOfTheFileThat: "Code of the file that MODELLER opens (<code>.pdb); MakPhi sets it equal to the entry code.",
+  firstResidue: "First residue",
+  numberInTheFileE: "Number in the file (e.g. 5 or 52A); FIRST or empty for the first.",
+  usuallyEmptyForTheTarget: "Usually empty for the target.",
+  firstChain: "First chain",
+  lastResidue: "Last residue",
+  numberInTheFileLast: "Number in the file; LAST or empty for the last.",
+  lastChain: "Last chain",
+  proteinName: "Protein name",
+  organismOrSource: "Organism or source",
+  resolution: "Resolution (Å)",
+  n100IfUnknown: "−1.00 if unknown.",
+  rFactor: "R factor",
+  previewOfTheSecondLine: "Preview of the second line",
+  ifYouChangeTheCode:
+    "If you change the code of a template, MakPhi matches it to the chosen template by position instead of " +
+    "by code: check the order of the templates before modeling.",
+};

@@ -47,7 +47,7 @@ describe("interprete di MODELLER (esecuzione nativa)", () => {
     server({ container: false, auth: true });
     renderSettings();
     // la nota compare con le informazioni di sistema (modalità server): da lì il campo è bloccato
-    await screen.findByText(/In modalità server lo imposta l'amministratore sul server \(variabile d'ambiente MAKPHI_MODELLER_PYTHON\)/);
+    await screen.findByText(/In server mode the administrator sets it on the server \(environment variable MAKPHI_MODELLER_PYTHON\)/);
     expect(document.body.textContent).not.toMatch(/MAKPHI_MODELLER_PYTHON in server\.env/); // in esecuzione nativa server.env non conta
     const field = screen.getByDisplayValue("/opt/python/bin/python3");
     expect((field as HTMLInputElement).readOnly).toBe(true);
@@ -58,7 +58,7 @@ describe("interprete di MODELLER (esecuzione nativa)", () => {
     server({ container: false, auth: false });
     renderSettings();
     const field = await screen.findByDisplayValue("/opt/python/bin/python3");
-    await screen.findByText(/MODELLER 10\.5 pronto/); // informazioni di sistema arrivate
+    await screen.findByText(/MODELLER 10\.5 ready/); // informazioni di sistema arrivate
     expect((field as HTMLInputElement).readOnly).toBe(false);
   });
 });
@@ -67,13 +67,13 @@ describe("spazio massimo della cache dei calcoli", () => {
   it("campo in MB (100–102400) accanto alla cache dei calcoli, salvato con le altre impostazioni", async () => {
     const { calls } = server({ container: true, auth: false });
     renderSettings("/settings?tab=storage");
-    const field = await screen.findByLabelText(/Spazio massimo della cache dei calcoli/) as HTMLInputElement;
+    const field = await screen.findByLabelText(/Maximum size of the computation cache/) as HTMLInputElement;
     expect(field.value).toBe("2048");
     expect(field.min).toBe("100");
     expect(field.max).toBe("102400");
     await userEvent.clear(field);
     await userEvent.type(field, "4096");
-    await userEvent.click(screen.getByRole("button", { name: /Salva/ }));
+    await userEvent.click(screen.getByRole("button", { name: /Save/ }));
     const put = calls.find((c) => c.method === "PUT" && c.url === "/api/settings");
     expect(JSON.parse(String(put?.init.body)).compute_cache_max_mb).toBe(4096);
   });
@@ -83,13 +83,13 @@ describe("lunghezza massima della sequenza", () => {
   it("campo in residui (100–9999) fra le impostazioni di esecuzione, salvato con le altre", async () => {
     const { calls } = server({ container: true, auth: false });
     renderSettings("/settings");
-    const field = await screen.findByLabelText(/Lunghezza massima della sequenza/) as HTMLInputElement;
+    const field = await screen.findByLabelText(/Maximum sequence length/) as HTMLInputElement;
     expect(field.value).toBe("5000");
     expect(field.min).toBe("100");
     expect(field.max).toBe("9999");
     await userEvent.clear(field);
     await userEvent.type(field, "8000");
-    await userEvent.click(screen.getByRole("button", { name: /Salva/ }));
+    await userEvent.click(screen.getByRole("button", { name: /Save/ }));
     const put = calls.find((c) => c.method === "PUT" && c.url === "/api/settings");
     expect(JSON.parse(String(put?.init.body)).max_sequence_length).toBe(8000);
   });

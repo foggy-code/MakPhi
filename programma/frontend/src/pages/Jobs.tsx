@@ -16,6 +16,7 @@ import { paramRows } from "../lib/rerun";
 import { logTail, matchesStatus, STATUS_FILTERS, type StatusFilter } from "../lib/shellView";
 import { filterParams, filterValue, itemLabels, matchesFilter, parseFilterValue, type ItemLabels, type LabelFilter } from "../lib/tags";
 import { jobTimes } from "../lib/toolsView";
+import { JOBS as T } from "../text/pages/jobs";
 
 const OPEN_IN: Record<JobKind, (id: string) => string> = {
   search: (id) => `/search?job=${id}`,
@@ -72,39 +73,39 @@ const JobPeek = memo(function JobPeek({ job: s, onOpen }: { job: JobSummary; onO
   return (
     <div className="shell-peek">
       <DetailGrid items={[
-        { label: "Tipo", value: KIND_LABEL[s.kind] },
-        { label: "Stato", value: s.stage && s.status !== "completed" ? `${STATUS_LABEL[s.status] ?? s.status} · ${s.stage}` : STATUS_LABEL[s.status] ?? s.status },
+        { label: T.type, value: KIND_LABEL[s.kind] },
+        { label: T.status, value: s.stage && s.status !== "completed" ? `${STATUS_LABEL[s.status] ?? s.status} · ${s.stage}` : STATUS_LABEL[s.status] ?? s.status },
         ...jobTimes(s),
-        ...(isActive(s.status) ? [{ label: "Avanzamento", value: `${Math.round(s.progress * 100)}%${fmtEta(s.eta_seconds) ? ` · ${fmtEta(s.eta_seconds)}` : ""}` }] : []),
-        { label: "Identificativo", value: <span className="mono">{s.id}</span> },
+        ...(isActive(s.status) ? [{ label: T.progress, value: `${Math.round(s.progress * 100)}%${fmtEta(s.eta_seconds) ? ` · ${fmtEta(s.eta_seconds)}` : ""}` }] : []),
+        { label: T.identifier, value: <span className="mono">{s.id}</span> },
       ]} />
       {s.status === "failed" && s.error && (
         <Alert tone="err"><pre className="shell-error-text">{s.error}</pre></Alert>
       )}
-      {error && <span className="small text-2">Dettagli non letti: {error.message}</span>}
+      {error && <span className="small text-2">{T.detailsNotRead(error.message)}</span>}
       {params.length > 0 && (
-        <Disclosure title="Parametri" extra={`${params.length} voci`}>
+        <Disclosure title={T.parameters} extra={T.entries(params.length)}>
           <ParamList rows={params.slice(0, PEEK_ROWS)} />
-          {params.length > PEEK_ROWS && <span className="small text-2">E altri {params.length - PEEK_ROWS}: elenco completo nei dettagli.</span>}
+          {params.length > PEEK_ROWS && <span className="small text-2">{T.andMoreFullListIn(params.length - PEEK_ROWS)}</span>}
         </Disclosure>
       )}
       {files.length > 0 && (
-        <Disclosure title="File prodotti" extra={full?.files_truncated ? `più di ${files.length}` : `${files.length} · ${fmtBytes(bytes)}`}>
+        <Disclosure title={T.producedFiles} extra={full?.files_truncated ? T.moreThan(files.length) : `${files.length} · ${fmtBytes(bytes)}`}>
           <ul className="shell-file-list">
             {files.slice(0, 12).map((f) => <li key={f.path}><span className="mono">{f.path}</span> · {fmtBytes(f.size)}</li>)}
-            {files.length > 12 && <li>e altri {files.length - 12}: {full?.files_truncated ? "elenco dei primi file nei dettagli" : "elenco completo nei dettagli"}.</li>}
+            {files.length > 12 && <li>{T.andMore(files.length - 12, full?.files_truncated ? T.listOfTheFirstFiles : T.fullListInTheDetails)}</li>}
           </ul>
         </Disclosure>
       )}
       {tail && (
         <div className="stack-sm">
-          <h4>Ultime righe del log</h4>
+          <h4>{T.lastLinesOfTheLog}</h4>
           <pre className="log shell-log-tail">{tail}</pre>
         </div>
       )}
       <div className="shell-peek-actions">
-        <button type="button" className="btn btn-sm" onClick={() => onOpen(s.id)}><Icon name="list" size={13} /> Tutti i dettagli</button>
-        {s.status === "completed" && <Link className="btn btn-sm btn-ghost" to={OPEN_IN[s.kind](s.id)}><Icon name="external" size={13} /> Apri risultati</Link>}
+        <button type="button" className="btn btn-sm" onClick={() => onOpen(s.id)}><Icon name="list" size={13} /> {T.allTheDetails}</button>
+        {s.status === "completed" && <Link className="btn btn-sm btn-ghost" to={OPEN_IN[s.kind](s.id)}><Icon name="external" size={13} /> {T.openResults}</Link>}
       </div>
     </div>
   );
@@ -118,8 +119,8 @@ function Detail({ id, labels, onDeleted, onChanged, onLabels }: { id: string; la
   // link a un job che non è in questa installazione (pacchetto di un altro computer, job eliminato)
   if (!summary && (gone || error)) {
     return gone
-      ? <Card><Empty icon="activity" title="Job non trovato in questa installazione">Il job {id} non esiste qui: è stato eliminato, a mano o da una pulizia, o viene da un'altra installazione (per esempio il job originale di un pacchetto di riproducibilità).</Empty></Card>
-      : <Card><Empty icon="activity" title="Job non letto">{error}</Empty></Card>;
+      ? <Card><Empty icon="activity" title={T.jobNotFoundInThis}>{T.jobDoesNotExistHere(id)}</Empty></Card>
+      : <Card><Empty icon="activity" title={T.jobNotRead}>{error}</Empty></Card>;
   }
   if (!summary) return null;
   const remove = async () => {
@@ -128,9 +129,9 @@ function Detail({ id, labels, onDeleted, onChanged, onLabels }: { id: string; la
     try {
       const r = await api.deleteJob(id);
       setConfirm(false);
-      toast.push("Job eliminato");
+      toast.push(T.jobDeleted);
       if (r.leftover > 0) {
-        toast.push("Alcuni file del job non si sono potuti rimuovere (in uso?): chiudi i programmi che li usano e premi «Pulisci file temporanei» in Impostazioni.", "warn");
+        toast.push(T.someFilesOfTheJob, "warn");
       }
       onDeleted();
     } catch (e) {
@@ -143,7 +144,7 @@ function Detail({ id, labels, onDeleted, onChanged, onLabels }: { id: string; la
     const retry = scope === "failed" || summary.status === "completed"; // da completata restano solo i falliti
     try {
       await resume(scope);
-      toast.push(retry ? "Nuovo tentativo sulle sequenze fallite" : "Pipeline ripresa");
+      toast.push(retry ? T.newAttemptOnTheFailed : T.pipelineResumed);
       onChanged();
     } catch (e) {
       toast.error(e);
@@ -156,14 +157,14 @@ function Detail({ id, labels, onDeleted, onChanged, onLabels }: { id: string; la
       <JobPanel summary={summary} log={log} onCancel={cancel} resume={job} onResume={doResume} compact defaultLogOpen />
       <Card
         icon="info"
-        title="Dettagli"
+        title={T.details}
         right={
           <>
-            <Link className="btn btn-sm btn-primary" to={OPEN_IN[summary.kind](summary.id)}>Apri risultati</Link>
-            <a className="btn btn-sm" href={api.archiveUrl(id)}><Icon name="download" size={14} /> Archivio</a>
+            <Link className="btn btn-sm btn-primary" to={OPEN_IN[summary.kind](summary.id)}>{T.openResults}</Link>
+            <a className="btn btn-sm" href={api.archiveUrl(id)}><Icon name="download" size={14} /> {T.archive}</a>
             <ReproButton jobId={id} kind={summary.kind} status={summary.status} />
-            <button type="button" className="btn btn-sm btn-danger" disabled={isActive(summary.status)} onClick={() => setConfirm(true)} aria-label="Elimina il job"
-              title={isActive(summary.status) ? "Un job attivo non si elimina: annullalo prima" : "Elimina il job e tutti i suoi file"}>
+            <button type="button" className="btn btn-sm btn-danger" disabled={isActive(summary.status)} onClick={() => setConfirm(true)} aria-label={T.deleteTheJob}
+              title={isActive(summary.status) ? T.anActiveJobCannotBe : T.deleteTheJobAndAll}>
               <Icon name="trash" size={14} />
             </button>
           </>
@@ -171,20 +172,20 @@ function Detail({ id, labels, onDeleted, onChanged, onLabels }: { id: string; la
       >
         <div className="stack">
           <dl className="kv">
-            <dt>Etichette</dt><dd><LabelEditor type="job" id={id} initial={labels} onChange={onLabels} /></dd>
-            <dt>Tipo</dt><dd>{KIND_LABEL[summary.kind]}</dd>
-            <dt>Creato</dt><dd>{fmtDate(summary.created_at)}</dd>
-            <dt>Durata</dt><dd>{fmtDuration(summary.started_at, summary.finished_at)}</dd>
-            <dt>Identificativo</dt><dd className="mono">{summary.id}</dd>
+            <dt>{T.tags}</dt><dd><LabelEditor type="job" id={id} initial={labels} onChange={onLabels} /></dd>
+            <dt>{T.type}</dt><dd>{KIND_LABEL[summary.kind]}</dd>
+            <dt>{T.created}</dt><dd>{fmtDate(summary.created_at)}</dd>
+            <dt>{T.duration}</dt><dd>{fmtDuration(summary.started_at, summary.finished_at)}</dd>
+            <dt>{T.identifier}</dt><dd className="mono">{summary.id}</dd>
           </dl>
           {params.length > 0 && (
-            <Disclosure title="Parametri" extra={`${params.length} voci`}>
+            <Disclosure title={T.parameters} extra={T.entries(params.length)}>
               <ParamList rows={params} />
             </Disclosure>
           )}
           {files.length > 0 && (
-            <Disclosure title="File prodotti" extra={job?.files_truncated ? `primi ${files.length}` : `${files.length} · ${fmtBytes(files.reduce((sum, f) => sum + f.size, 0))}`} defaultOpen>
-              {job?.files_truncated && <p className="small text-2">Il job ha più di {files.length} file: qui ci sono i primi; tutti i file sono nell'archivio.</p>}
+            <Disclosure title={T.producedFiles} extra={job?.files_truncated ? T.first(files.length) : `${files.length} · ${fmtBytes(files.reduce((sum, f) => sum + f.size, 0))}`} defaultOpen>
+              {job?.files_truncated && <p className="small text-2">{T.theJobHasMoreThan(files.length)}</p>}
               <div className="table-wrap" style={{ maxHeight: 300, overflowY: "auto" }}>
                 <table className="table">
                   <tbody>
@@ -193,7 +194,7 @@ function Detail({ id, labels, onDeleted, onChanged, onLabels }: { id: string; la
                         <td className="mono">{f.path}</td>
                         <td className="num small">{fmtBytes(f.size)}</td>
                         <td style={{ width: 40 }}>
-                          <a className="btn btn-sm btn-ghost" href={api.jobFileUrl(id, f.path, true)} aria-label={`Scarica ${f.path}`} title="Scarica"><Icon name="download" size={13} /></a>
+                          <a className="btn btn-sm btn-ghost" href={api.jobFileUrl(id, f.path, true)} aria-label={T.download(f.path)} title={T.download2}><Icon name="download" size={13} /></a>
                         </td>
                       </tr>
                     ))}
@@ -205,7 +206,7 @@ function Detail({ id, labels, onDeleted, onChanged, onLabels }: { id: string; la
         </div>
       </Card>
       {confirm && (
-        <Confirm text="Eliminare il job e tutti i suoi file? Non si può annullare." confirmLabel="Elimina" onCancel={() => setConfirm(false)}
+        <Confirm text={T.deleteTheJobAndAllIts} confirmLabel={T.delete} onCancel={() => setConfirm(false)}
           onConfirm={() => void remove()} />
       )}
     </div>
@@ -268,13 +269,13 @@ export default function Jobs() {
   }), [setParams]);
   return (
     <div className="page">
-      <PageHead title="Job"
-        lead="Tutti i calcoli eseguiti in background, con stato, log, file prodotti e durata. I job attivi possono essere annullati; quelli terminati si eliminano dal dettaglio o in blocco con «Pulisci job…»; la freccia di una riga mostra parametri, file e ultime righe del log."
+      <PageHead title={T.jobs}
+        lead={T.allTheComputationsRunIn}
         actions={
           <>
-            <Link className="btn" to="/rerun" title="Ricrea un calcolo da un pacchetto riproducibile e confronta i risultati"><Icon name="refresh" size={14} /> Riesegui da pacchetto</Link>
-            <button type="button" className="btn" onClick={() => setCleanupOpen(true)} title="Elimina in blocco i job terminati che non servono più, con anteprima e conferma">
-              <Icon name="trash" size={14} /> Pulisci job…
+            <Link className="btn" to="/rerun" title={T.recreateAComputationFromA}><Icon name="refresh" size={14} /> {T.rerunFromPackage}</Link>
+            <button type="button" className="btn" onClick={() => setCleanupOpen(true)} title={T.deleteInBulkTheFinished}>
+              <Icon name="trash" size={14} /> {T.cleanUpJobs}
             </button>
           </>
         } />
@@ -282,23 +283,23 @@ export default function Jobs() {
         <JobCleanupDialog initial={{ scope, kind: kind || null }} onClose={() => setCleanupOpen(false)} onCleaned={onCleaned} />
       )}
       <div className="split">
-        <Card icon="list" title="Elenco" sub={jobs ? `${shown.length} di ${jobs.length}` : undefined}>
+        <Card icon="list" title={T.list} sub={jobs ? T.of(shown.length, jobs.length) : undefined}>
           <div className="shell-list-tools">
-            <select className="input input-sm" style={{ width: 150 }} value={scope} onChange={(e) => setScope(e.target.value as "project" | "all")} aria-label="Progetti">
-              <option value="project">Questo progetto</option>
-              <option value="all">Tutti i progetti</option>
+            <select className="input input-sm" style={{ width: 150 }} value={scope} onChange={(e) => setScope(e.target.value as "project" | "all")} aria-label={T.projects}>
+              <option value="project">{T.thisProject}</option>
+              <option value="all">{T.allProjects}</option>
             </select>
-            <select className="input input-sm" style={{ width: 160 }} value={kind} onChange={(e) => setKind(e.target.value)} aria-label="Tipo di job">
-              <option value="">Tutti i tipi</option>
+            <select className="input input-sm" style={{ width: 160 }} value={kind} onChange={(e) => setKind(e.target.value)} aria-label={T.jobType}>
+              <option value="">{T.allTypes}</option>
               {Object.entries(KIND_LABEL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
             </select>
             <LabelFilterSelect type="job" value={labelFilter} onChange={setLabelFilter} width={150} />
-            <select className="input input-sm" style={{ width: 160 }} value={status} onChange={(e) => setStatus(e.target.value as StatusFilter)} aria-label="Stato">
+            <select className="input input-sm" style={{ width: 160 }} value={status} onChange={(e) => setStatus(e.target.value as StatusFilter)} aria-label={T.status}>
               {STATUS_FILTERS.map((f) => <option key={f.value} value={f.value}>{f.label}</option>)}
             </select>
           </div>
-          {!jobs ? <div className="empty"><Spinner label="Caricamento dei job" /></div> : !shown.length ? (
-            <Empty icon="activity" title="Nessun job">{labelFilter.kind !== "all" || status !== "all" ? "Nessun job con questo filtro." : undefined}</Empty>
+          {!jobs ? <div className="empty"><Spinner label={T.loadingTheJobs} /></div> : !shown.length ? (
+            <Empty icon="activity" title={T.noJobs}>{labelFilter.kind !== "all" || status !== "all" ? T.noJobsWithThisFilter : undefined}</Empty>
           ) : (
             <div className="table-wrap" style={{ maxHeight: "70vh", overflowY: "auto" }}>
               <table className="table">
@@ -309,7 +310,7 @@ export default function Jobs() {
                       <Fragment key={j.id}>
                         <tr className={`clickable${j.id === selected ? " selected" : ""}${isOpen ? " row-open" : ""}`} aria-current={j.id === selected || undefined} {...rowActivate(() => choose(j.id))}>
                           <td style={{ width: 30, verticalAlign: "top" }}>
-                            <ExpandButton open={isOpen} onClick={() => open.toggle(j.id)} label={`dettagli di ${j.title || KIND_LABEL[j.kind]}`} />
+                            <ExpandButton open={isOpen} onClick={() => open.toggle(j.id)} label={T.detailsOf(j.title || KIND_LABEL[j.kind])} />
                           </td>
                           <td>
                             <div className="row" style={{ gap: 6 }}>
@@ -337,7 +338,7 @@ export default function Jobs() {
             </div>
           )}
         </Card>
-        <div>{selected ? <Detail key={selected} id={selected} labels={itemLabels(jobs?.find((j) => j.id === selected))} onDeleted={() => { setParams(labelKey ? { tag: labelKey } : {}); reload(); }} onChanged={reload} onLabels={patchLabels} /> : <Card><Empty icon="activity" title="Seleziona un job per i dettagli">Clic su una riga per stato, log in tempo reale, parametri e file; la freccia mostra un'anteprima nell'elenco.</Empty></Card>}</div>
+        <div>{selected ? <Detail key={selected} id={selected} labels={itemLabels(jobs?.find((j) => j.id === selected))} onDeleted={() => { setParams(labelKey ? { tag: labelKey } : {}); reload(); }} onChanged={reload} onLabels={patchLabels} /> : <Card><Empty icon="activity" title={T.selectAJobForThe}>{T.clickARowForStatus}</Empty></Card>}</div>
       </div>
     </div>
   );

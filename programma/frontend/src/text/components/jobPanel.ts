@@ -1,0 +1,25 @@
+/** Testi rivolti all'utente di src/components/JobPanel.tsx. */
+export const JOB_PANEL = {
+  jobLog: "Job log",
+  noOutputYet: "No output yet.",
+  copy: "Copy",
+  downloadTheLogAsA: "Download the log as a text file",
+  download: "Download",
+  line: "line",
+  lines: "lines",
+  empty: "empty",
+  openTheLogAtFull: "Open the log at full height",
+  expand: "Expand",
+  parametersFilesAndFullLog: "Parameters, files, and full log of the job",
+  jobPage: "Job page",
+  cancel: "Cancel",
+  waitingForAComputeSlot: "Waiting for a compute slot",
+  beingPrepared: "Being prepared",
+  shortInteractiveComputationsStartBefore:
+    "Short interactive computations start before modeling and pipelines; otherwise, in order of creation",
+  estimateFromThePaceOf: "Estimate from the pace of the computation so far",
+  theComputationFailed: "The computation failed",
+  theLogBelowReportsThe: "The log below reports the steps up to the error.",
+  reprocessesOnlyTheFailedSequences: "Reprocesses only the failed sequences; the cancelled ones remain to be resumed",
+  retryOnlyTheFailedOnes: "Retry only the failed ones",
+};

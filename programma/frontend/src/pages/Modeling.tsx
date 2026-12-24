@@ -43,12 +43,13 @@ import { useAsync, useJob } from "../lib/hooks";
 import { parsePir } from "../lib/pir";
 import { clashTone, favoredTone, gFactorTone, GRADE_RULE, outlierTone, prosaTone, zdopeTone } from "../lib/qualityView";
 import { dopePerResidue, plural } from "../lib/shellView";
+import { MODELING as T } from "../text/pages/modeling";
 
 const REFINEMENT = [
-  { value: "very_fast", label: "Rapidissimo", note: "Test o screening: ottimizzazione minima senza dinamica; i modelli sono tutti uguali (ne basta uno)." },
-  { value: "fast", label: "Rapido", note: "Impostazioni predefinite di MODELLER: buon compromesso per molti modelli." },
-  { value: "normal", label: "Standard", note: "Dinamica di raffinamento più lunga (refine.fast): circa 1,4× il tempo di Rapido." },
-  { value: "thorough", label: "Accurato", note: "Ottimizzazione ripetuta, dinamica lenta: circa 4× il tempo di Rapido." },
+  { value: "very_fast", label: T.veryFast, note: T.testsOrScreeningMinimalOptimization },
+  { value: "fast", label: T.fast, note: T.defaultModellerSettingsAGood },
+  { value: "normal", label: "Standard", note: T.longerRefinementDynamicsRefineFast },
+  { value: "thorough", label: T.thorough, note: T.repeatedOptimizationSlowDynamicsAbout },
 ];
 
 type Restraint = RestraintRow;
@@ -60,10 +61,10 @@ function CompareSelect({ jobId, model, models, templates }: { jobId: string; mod
   const targets = compareTargets(jobId, model.file, models, templates);
   if (model.failure || !targets.length) return null;
   return (
-    <select className="input input-sm" style={{ width: 118, display: "inline-block" }} value="" title="Confronto strutturale del modello (GDT, lDDT, deviazione per residuo)"
+    <select className="input input-sm" style={{ width: 118, display: "inline-block" }} value="" title={T.structuralComparisonOfTheModel}
       onChange={(e) => { const t = targets[Number(e.target.value)]; if (t) navigate(t.href); }}>
-      <option value="">Confronta…</option>
-      {targets.map((t, i) => <option key={t.href} value={i}>con {t.label}</option>)}
+      <option value="">{T.compare}</option>
+      {targets.map((t, i) => <option key={t.href} value={i}>{T.with(t.label)}</option>)}
     </select>
   );
 }
@@ -79,19 +80,19 @@ function ModelDetail({ model: m, templates }: { model: ModelEntry; templates?: P
   const perResidue = dopePerResidue(m);
   const items: { label: string; value: ReactNode }[] = [
     { label: "DOPE", value: fmtNum(m.dope, 1) },
-    { label: "DOPE per residuo", value: perResidue === null ? "—" : fmtNum(perResidue, 2) },
-    { label: "zDOPE (normalizzato)", value: <Toned tone={zdopeTone(m.zdope)}>{fmtNum(m.zdope, 2)}</Toned> },
+    { label: T.dopePerResidue, value: perResidue === null ? "—" : fmtNum(perResidue, 2) },
+    { label: T.zDOPENormalized, value: <Toned tone={zdopeTone(m.zdope)}>{fmtNum(m.zdope, 2)}</Toned> },
     { label: "GA341", value: <Toned tone={m.ga341 == null ? undefined : m.ga341 >= 0.7 ? "ok" : "warn"}>{fmtNum(m.ga341 ?? null, 2)}</Toned> },
     { label: "molpdf", value: fmtNum(m.molpdf, 1) },
   ];
   if (q) {
     items.push(
-      { label: "Voto MakPhi", value: <span className="row" style={{ gap: 6 }}><Grade grade={q.grade} /> {fmtNum(q.grade_score, 1)}/100</span> },
-      { label: "Ramachandran favorite", value: <Toned tone={favoredTone(q.rama_favored)}>{`${fmtNum(q.rama_favored)}%`}</Toned> },
-      { label: "Ramachandran outlier", value: <Toned tone={outlierTone(q.rama_outliers)}>{`${fmtNum(q.rama_outliers)}%`}</Toned> },
+      { label: T.makPhiGrade, value: <span className="row" style={{ gap: 6 }}><Grade grade={q.grade} /> {fmtNum(q.grade_score, 1)}/100</span> },
+      { label: T.ramachandranFavored, value: <Toned tone={favoredTone(q.rama_favored)}>{`${fmtNum(q.rama_favored)}%`}</Toned> },
+      { label: T.ramachandranOutliers, value: <Toned tone={outlierTone(q.rama_outliers)}>{`${fmtNum(q.rama_outliers)}%`}</Toned> },
       { label: "Clashscore", value: <Toned tone={clashTone(q.clashscore)}>{fmtNum(q.clashscore, 2)}</Toned> },
-      { label: "Struttura secondaria", value: `${fmtNum(q.helix_pct, 0)}% elica · ${fmtNum(q.strand_pct, 0)}% filamento β` },
-      { label: "Residui", value: String(q.residues) },
+      { label: T.secondaryStructure, value: T.percentHelixPercentStrand(fmtNum(q.helix_pct, 0), fmtNum(q.strand_pct, 0)) },
+      { label: T.residues, value: String(q.residues) },
     );
     if (q.prosa_z != null) items.push({ label: "ProSA II z-score", value: <Toned tone={prosaTone(q.prosa_z)}>{fmtNum(q.prosa_z, 2)}</Toned> });
     if (q.procheck_core != null) {
@@ -103,18 +104,18 @@ function ModelDetail({ model: m, templates }: { model: ModelEntry; templates?: P
   }
   if (m.ligands) {
     const c = m.ligands.counts;
-    items.push({ label: "Ligandi verificati", value: `${plural(m.ligands.groups, "gruppo", "gruppi")}: ${c.buono ?? 0} buoni, ${c["da controllare"] ?? 0} da controllare, ${c.problematico ?? 0} problematici` });
+    items.push({ label: T.checkedLigands, value: T.goodToBeCheckedProblematic(plural(m.ligands.groups, T.group, T.groups), c.good ?? 0, c["to be checked"] ?? 0, c.problematic ?? 0) });
   }
   if (m.complex) {
-    items.push({ label: "Interfacce", value: `${plural(m.complex.interfaces, "interfaccia", "interfacce")} · ${m.complex.status}${m.complex.dockq != null ? ` · DockQ minimo ${fmtNum(m.complex.dockq, 2)}` : ""}` });
+    items.push({ label: T.interfaces, value: `${plural(m.complex.interfaces, T.interface, T.interfaces2)} · ${m.complex.status}${m.complex.dockq != null ? T.minimumDockQ(fmtNum(m.complex.dockq, 2)) : ""}` });
   }
-  if (templates?.length) items.push({ label: "Template usati", value: templates.map((t) => `${t.code} (${t.first}–${t.last})`).join(", ") });
+  if (templates?.length) items.push({ label: T.templatesUsed, value: templates.map((t) => `${t.code} (${t.first}–${t.last})`).join(", ") });
   items.push({ label: "File", value: <span className="mono">{m.file}</span> });
   return (
     <div className="shell-peek">
       {m.failure && <Alert tone="err">{m.failure}</Alert>}
       <DetailGrid items={items} />
-      {!q && !m.failure && <span className="small text-2">Analisi di qualità non calcolata per questo modello: «Qualità» nella riga la esegue.</span>}
+      {!q && !m.failure && <span className="small text-2">{T.qualityAnalysisNotComputedFor}</span>}
     </div>
   );
 }
@@ -139,13 +140,13 @@ function ModelsTable({ jobId, models, selected, onSelect, templates, viewer, onR
       <table className="table">
         <thead>
           <tr>
-            <th style={{ width: 34 }} aria-label="Dettagli" />
-            <th>Modello</th>
-            <th className="num" title="Energia statistica DOPE: più negativa è migliore">DOPE</th>
-            <th className="num" title="DOPE normalizzato: &lt; −1 simile a strutture native">zDOPE</th>
-            <th className="num" title="GA341 &gt; 0,7: fold affidabile">GA341</th>
-            <th className="num" title="Funzione obiettivo di MODELLER: più bassa è migliore">molpdf</th>
-            <th>Qualità</th>
+            <th style={{ width: 34 }} aria-label={T.details} />
+            <th>{T.model}</th>
+            <th className="num" title={T.dopeStatisticalEnergyMoreNegative}>DOPE</th>
+            <th className="num" title={T.normalizedDope1SimilarTo}>zDOPE</th>
+            <th className="num" title={T.ga34107ReliableFold}>GA341</th>
+            <th className="num" title={T.modellerObjectiveFunctionLowerIs}>molpdf</th>
+            <th>{T.quality}</th>
             <th />
           </tr>
         </thead>
@@ -157,9 +158,9 @@ function ModelsTable({ jobId, models, selected, onSelect, templates, viewer, onR
                 {/* riga del modello: clic, oppure Tab e Invio/Spazio, lo mostra nel 3D (un modello fallito non si sceglie) */}
                 <tr className={`${m.failure ? "" : "clickable"}${m.file === selected ? " selected" : ""}${isOpen ? " row-open" : ""}`}
                   aria-current={m.file === selected || undefined} {...(m.failure ? {} : rowActivate(() => onSelect(m.file)))}>
-                  <td><ExpandButton open={isOpen} onClick={() => open.toggle(m.file)} label={`dettagli di ${m.file}`} /></td>
+                  <td><ExpandButton open={isOpen} onClick={() => open.toggle(m.file)} label={T.detailsOf(m.file)} /></td>
                   <td className="nowrap">
-                    <b>{m.file}</b> {m.best && <Badge tone="ok">migliore</Badge>} {m.kind === "loop" && <Badge tone="accent">loop</Badge>}
+                    <b>{m.file}</b> {m.best && <Badge tone="ok">{T.best}</Badge>} {m.kind === "loop" && <Badge tone="accent">loop</Badge>}
                     {m.failure && <div className="tiny" style={{ color: "var(--err)" }}>{m.failure}</div>}
                   </td>
                   <td className="num">{fmtNum(m.dope, 1)}</td>
@@ -168,28 +169,28 @@ function ModelsTable({ jobId, models, selected, onSelect, templates, viewer, onR
                   <td className="num">{fmtNum(m.molpdf, 1)}</td>
                   <td>
                     {m.quality ? <span className="row" style={{ gap: 6 }}><Grade grade={m.quality.grade} /> <span className="shell-sub">{fmtNum(m.quality.rama_favored)}% fav.</span></span> : <span className="shell-sub">—</span>}
-                    {m.ligands && <Badge tone={STATUS_TONE[m.ligands.status]} title="Verifica dei ligandi trasferiti (contatti, scontri, coordinazione)">ligandi: {m.ligands.status}</Badge>}
-                    {m.complex && <Badge tone={COMPLEX_TONE[m.complex.status]} title={`Interfacce confrontate con il template${m.complex.dockq != null ? `: DockQ minimo ${fmtNum(m.complex.dockq, 2)}` : ""}`}>interfacce: {m.complex.status}</Badge>}
+                    {m.ligands && <Badge tone={STATUS_TONE[m.ligands.status]} title={T.checkOfTheTransferredLigands}>{T.ligandsStatus(m.ligands.status)}</Badge>}
+                    {m.complex && <Badge tone={COMPLEX_TONE[m.complex.status]} title={T.interfacesComparedWithTheTemplate(m.complex.dockq != null ? T.minimumDockQ2(fmtNum(m.complex.dockq, 2)) : "")}>{T.interfacesStatus(m.complex.status)}</Badge>}
                   </td>
                   <td className="nowrap" onClick={(e) => e.stopPropagation()}>
                     <span className="shell-actions">
-                      <button type="button" className="btn btn-sm" disabled={!!m.failure} title="Analisi di qualità completa" aria-label={`Qualità di ${m.file}`}
+                      <button type="button" className="btn btn-sm" disabled={!!m.failure} title={T.fullQualityAnalysis} aria-label={T.qualityOf(m.file)}
                         onClick={() => navigate(`/quality?job=${jobId}&file=${encodeURIComponent(m.file)}`)}>
                         <Icon name="shield" size={13} />
                       </button>
-                      <a className="btn btn-sm" href={api.jobFileUrl(jobId, m.file, true)} title="Scarica PDB" aria-label={`Scarica ${m.file}`}><Icon name="download" size={13} /></a>
-                      <a className="btn btn-sm" href={api.pymolUrl(jobId, m.file)} title="Sessione PyMOL (.pml)">PyMOL</a>
+                      <a className="btn btn-sm" href={api.jobFileUrl(jobId, m.file, true)} title={T.downloadPdb} aria-label={T.download(m.file)}><Icon name="download" size={13} /></a>
+                      <a className="btn btn-sm" href={api.pymolUrl(jobId, m.file)} title={T.pyMOLSessionPml}>PyMOL</a>
                       <CompareSelect jobId={jobId} model={m} models={models} templates={templates} />
                       {/* il viewer mostra il modello selezionato: solo il suo report riceve la vista 3D */}
                       <ReportButton jobId={jobId} model={m.file} viewer={m.file === selected ? viewer : undefined} disabled={!!m.failure} />
                       {onRefine && (
-                        <button type="button" className="btn btn-sm" disabled={!!m.failure} title="Rifinitura energetica con OpenMM (minimizzazione con restrizioni sulla catena principale)" onClick={() => onRefine(m.file)}>
-                          <Icon name="flask" size={13} /> Rifinisci
+                        <button type="button" className="btn btn-sm" disabled={!!m.failure} title={T.energyRefinementWithOpenMMMinimization} onClick={() => onRefine(m.file)}>
+                          <Icon name="flask" size={13} /> {T.refine}
                         </button>
                       )}
                       {onMutate && (
-                        <button type="button" className="btn btn-sm" disabled={!!m.failure} title="Mutagenesi in silico o scansione di alanina del modello (MODELLER), con la stima dell'effetto" onClick={() => onMutate(m.file)}>
-                          <Icon name="dna" size={13} /> Mutagenesi
+                        <button type="button" className="btn btn-sm" disabled={!!m.failure} title={T.inSilicoMutagenesisOrAlanine} onClick={() => onMutate(m.file)}>
+                          <Icon name="dna" size={13} /> {T.mutagenesis}
                         </button>
                       )}
                     </span>
@@ -221,7 +222,7 @@ function LoopDialog({ source, label, onClose }: { source: StructureSource; label
   const submit = async () => {
     try {
       const j = await api.loop({ project_id: projectId ?? undefined, source, chain, start, end, models, level });
-      toast.push("Raffinamento del loop avviato");
+      toast.push(T.loopRefinementStarted);
       onClose();
       navigate(`/modeling?job=${j.id}`);
     } catch (e) {
@@ -229,19 +230,19 @@ function LoopDialog({ source, label, onClose }: { source: StructureSource; label
     }
   };
   return (
-    <Modal title={`Raffina un loop di ${label}`} onClose={onClose} footer={<><button className="btn" onClick={onClose}>Annulla</button><button className="btn btn-primary" onClick={submit}>Avvia</button></>}>
+    <Modal title={T.refineALoopOf(label)} onClose={onClose} footer={<><button className="btn" onClick={onClose}>{T.cancel}</button><button className="btn btn-primary" onClick={submit}>{T.start}</button></>}>
       <div className="stack">
-        <p className="small text-2">MODELLER ricostruisce la regione indicata con il protocollo DOPE-loop mantenendo fisso il resto del modello. Numerazione del modello (catena A per un bersaglio a catena singola).</p>
+        <p className="small text-2">{T.modellerRebuildsTheGivenRegion}</p>
         <div className="grid grid-3">
-          <Field label="Catena"><input className="input" value={chain} maxLength={1} onChange={(e) => setChain(e.target.value.toUpperCase())} /></Field>
-          <Field label="Primo residuo"><input className="input" type="number" value={start} onChange={(e) => setStart(Number(e.target.value))} /></Field>
-          <Field label="Ultimo residuo"><input className="input" type="number" value={end} onChange={(e) => setEnd(Number(e.target.value))} /></Field>
-          <Field label="Modelli di loop"><input className="input" type="number" min={1} max={50} value={models} onChange={(e) => setModels(Number(e.target.value))} /></Field>
-          <Field label="Dinamica">
+          <Field label={T.chain}><input className="input" value={chain} maxLength={1} onChange={(e) => setChain(e.target.value.toUpperCase())} /></Field>
+          <Field label={T.firstResidue}><input className="input" type="number" value={start} onChange={(e) => setStart(Number(e.target.value))} /></Field>
+          <Field label={T.lastResidue}><input className="input" type="number" value={end} onChange={(e) => setEnd(Number(e.target.value))} /></Field>
+          <Field label={T.loopModels}><input className="input" type="number" min={1} max={50} value={models} onChange={(e) => setModels(Number(e.target.value))} /></Field>
+          <Field label={T.dynamics}>
             <select className="input" value={level} onChange={(e) => setLevel(e.target.value)}>
-              <option value="very_fast">Molto rapida</option>
-              <option value="fast">Rapida</option>
-              <option value="slow">Lenta</option>
+              <option value="very_fast">{T.veryFast}</option>
+              <option value="fast">{T.fast}</option>
+              <option value="slow">{T.slow}</option>
             </select>
           </Field>
         </div>
@@ -270,8 +271,8 @@ function Results({ jobId, result, kind }: { jobId: string; result: ModelResult |
     if (!projectId || !full) return;
     try {
       const templates: TemplateRef[] = full.templates.map((t) => ({ id: t.id, chains: t.chains }));
-      await api.saveDocument(projectId, { name: `Allineamento ${full.target.code} (job ${jobId.slice(0, 6)})`, kind: "pir", content: full.alignment, meta: { templates, job_id: jobId } });
-      toast.push("PIR salvato nei documenti del progetto");
+      await api.saveDocument(projectId, { name: T.alignmentJob(full.target.code, jobId.slice(0, 6)), kind: "pir", content: full.alignment, meta: { templates, job_id: jobId } });
+      toast.push(T.pirSavedInTheProject);
     } catch (e) {
       toast.error(e);
     }
@@ -281,79 +282,79 @@ function Results({ jobId, result, kind }: { jobId: string; result: ModelResult |
       {full?.warnings?.map((w, i) => <Alert key={i} tone="warn">{w}</Alert>)}
       {full?.modeller_workers != null && (
         <p className="small text-2">
-          Modelli costruiti in parallelo da {full.modeller_workers === 1 ? "un processo" : `${full.modeller_workers} processi`} MODELLER (stesso seme, stessi modelli con qualunque numero di processi).
+          {T.modelsBuiltInParallelBy(full.modeller_workers === 1 ? T.oneModellerProcess : T.modellerProcesses(full.modeller_workers))}
         </p>
       )}
       {best && q && (
         <div className="grid grid-4">
-          <Stat label="Voto del modello migliore" tone={gTone === "muted" ? undefined : gTone}
+          <Stat label={T.gradeOfTheBestModel} tone={gTone === "muted" ? undefined : gTone}
             value={<span className="row"><Grade grade={q.grade} large /> <span>{fmtNum(q.grade_score, 1)}<small>/100</small></span></span>}
-            detail={<><span>{GRADE_RULE}.</span><span>Il voto parte da 100 e toglie punti per gli outlier di Ramachandran, i contatti sterici e lo zDOPE sopra −1; il dettaglio è nella pagina Qualità.</span></>} />
-          <Stat label="Ramachandran" tone={favoredTone(q.rama_favored)} value={<>{fmtNum(q.rama_favored)}<small>% favorite</small></>} note={`${fmtNum(q.rama_outliers)}% outlier`}
-            detail={<><span>Favorite: obiettivo oltre il 98% (MolProbity), sotto il 90% problematico.</span><span>Outlier: fino allo 0,5% nessuna penalità, oltre il 2% problematico.</span></>} />
-          <Stat label="Clashscore" tone={clashTone(q.clashscore)} value={fmtNum(q.clashscore, 2)} note="contatti gravi / 1000 atomi"
-            detail={<span>Contatti sterici gravi tra atomi pesanti ogni 1000 atomi: fino a 5 buono, oltre 20 problematico.</span>} />
+            detail={<><span>{GRADE_RULE}.</span><span>{T.theGradeStartsFrom100}</span></>} />
+          <Stat label="Ramachandran" tone={favoredTone(q.rama_favored)} value={<>{fmtNum(q.rama_favored)}<small>{T.percentFavored}</small></>} note={T.percentOutliers(fmtNum(q.rama_outliers))}
+            detail={<><span>{T.favoredGoalAbove98Percent}</span><span>{T.outliersUpTo05}</span></>} />
+          <Stat label="Clashscore" tone={clashTone(q.clashscore)} value={fmtNum(q.clashscore, 2)} note={T.seriousClashes1000Atoms}
+            detail={<span>{T.seriousStericClashesBetweenHeavy}</span>} />
           <Stat label="DOPE" tone={zdopeTone(best.zdope)} value={fmtNum(best.dope, 0)} note={`zDOPE ${fmtNum(best.zdope, 2)} · GA341 ${fmtNum(best.ga341, 2)}`}
-            detail={<><span>DOPE: energia statistica, si confronta tra modelli della stessa sequenza (più negativa è migliore).</span><span>zDOPE sotto −1: simile alle strutture native; sopra 0 probabilmente scarso. GA341 da 0,7: fold affidabile.</span></>} />
+            detail={<><span>{T.dopeStatisticalEnergyToBe}</span><span>{T.zDOPEBelow1SimilarTo}</span></>} />
         </div>
       )}
       {q && (q.prosa_z != null || q.procheck_core != null) && (
         <div className="grid grid-4">
-          <Stat label="ProSA II z-score" tone={prosaTone(q.prosa_z)} value={fmtNum(q.prosa_z ?? null, 2)} note="energia del ripiegamento"
-            detail={<span>Confrontato con le strutture sperimentali di lunghezza simile: intorno a −6 o meno buono, sopra −2 segnala problemi (dipende dalla lunghezza).</span>} />
+          <Stat label="ProSA II z-score" tone={prosaTone(q.prosa_z)} value={fmtNum(q.prosa_z ?? null, 2)} note={T.energyOfTheFold}
+            detail={<span>{T.comparedWithTheExperimentalStructures}</span>} />
           <Stat label="PROCHECK core" tone={gFactorTone(q.procheck_g_overall)} value={<>{fmtNum(q.procheck_core ?? null)}<small>%</small></>} note={`G-factor ${fmtNum(q.procheck_g_overall ?? null, 2)}`}
-            detail={<span>Residui nelle regioni più favorite del grafico di Ramachandran di PROCHECK; G-factor globale sopra −0,5 normale, sotto −1 insolito.</span>} />
+            detail={<span>{T.residuesInTheMostFavored}</span>} />
         </div>
       )}
       <Card
         icon="cube"
-        title={`${result.models.length} modelli`}
-        sub="Il migliore ha il DOPE più basso; clic su una riga per vederlo nel 3D, freccia per tutti i valori"
+        title={T.models(result.models.length)}
+        sub={T.theBestHasTheLowest}
         right={
           <>
             {result.models.length > 1 && (
-              <ExpandAll allOpen={open.size === result.models.length} onExpand={() => open.expandAll(result.models.map((m) => m.file))} onCollapse={open.collapseAll} noun="righe dei modelli" />
+              <ExpandAll allOpen={open.size === result.models.length} onExpand={() => open.expandAll(result.models.map((m) => m.file))} onCollapse={open.collapseAll} noun={T.rowsOfTheModels} />
             )}
-            <button type="button" className="btn btn-sm" onClick={() => setLoop(true)}><Icon name="wand" size={14} /> Raffina un loop</button>
-            <a className="btn btn-sm" href={api.archiveUrl(jobId)}><Icon name="download" size={14} /> Archivio completo</a>
+            <button type="button" className="btn btn-sm" onClick={() => setLoop(true)}><Icon name="wand" size={14} /> {T.refineALoop}</button>
+            <a className="btn btn-sm" href={api.archiveUrl(jobId)}><Icon name="download" size={14} /> {T.fullArchive}</a>
           </>
         }
       >
         <div className="stack">
-          <AutoQmeanNotice jobId={jobId} completed what="Il report" />
+          <AutoQmeanNotice jobId={jobId} completed what={T.theReport} />
           <ModelsTable jobId={jobId} models={result.models} selected={selected} onSelect={setSelected} templates={full?.templates} viewer={viewer} onRefine={setRefine} onMutate={setMutate} open={open} />
-          <ModelScores models={result.models} selected={selected} onSelect={setSelected} filename={`punteggi_modelli_${jobId.slice(0, 8)}`} />
+          <ModelScores models={result.models} selected={selected} onSelect={setSelected} filename={`model_scores_${jobId.slice(0, 8)}`} />
         </div>
       </Card>
       {full?.ligands && (
-        <Card icon="flask" title="Ligandi, cofattori e metalli trasferiti" sub="verifica del modello migliore; il dettaglio e la vista 3D sono nella pagina Qualità"
+        <Card icon="flask" title={T.transferredLigandsCofactorsAndMetals} sub={T.checkOfTheBestModel}
           collapsible storageKey="modeling.ligands">
           <div className="stack-sm">
             <div className="small text-2">
-              Trasferiti: {full.ligands.transferred.length ? full.ligands.transferred.map((g) => `${groupTitle(g)} (${g.label}, da ${g.template})`).join(", ") : "nessuno"}
+              {T.transferred(full.ligands.transferred.length ? full.ligands.transferred.map((g) => T.from(groupTitle(g), g.label, g.template)).join(", ") : T.none)}
             </div>
-            {full.ligands.verification ? <LigandTable report={full.ligands.verification} /> : <Alert tone="warn">Nessun gruppo eteroatomico nel modello migliore.</Alert>}
+            {full.ligands.verification ? <LigandTable report={full.ligands.verification} /> : <Alert tone="warn">{T.noHeteroatomGroupInThe}</Alert>}
           </div>
         </Card>
       )}
       {full?.complex && <ComplexResults jobId={jobId} complex={full.complex} selected={selected} best={result.best_model} onView={setComplexView} />}
-      <Card icon="cube" title={`Struttura 3D · ${selected}`} sub="Il report del modello selezionato include questa vista">
+      <Card icon="cube" title={T.n3dStructure(selected)} sub={T.theReportOfTheSelected}>
         <Viewer3D url={api.jobFileUrl(jobId, selected)} handle={viewer} coloring={complexView?.coloring ?? null} highlight={complexView?.highlight ?? []} centerKey={complexView?.centerKey} />
       </Card>
       {/* controllo di plausibilità del modello selezionato con una predizione esterna (F9.3) */}
       <PredictionPanel key={selected} source={{ type: "job", job_id: jobId, file: selected }} label={selected} residues={full && !full.complex ? full.target.sequence.length : null} />
       {full && (
-        <Card icon="align" title="Allineamento usato da MODELLER" collapsible storageKey="modeling.alignment"
-          sub={plural(full.templates.length, "template", "template")}
-          right={<button type="button" className="btn btn-sm" onClick={savePir}><Icon name="save" size={14} /> Salva PIR nel progetto</button>}>
+        <Card icon="align" title={T.alignmentUsedByModeller} collapsible storageKey="modeling.alignment"
+          sub={plural(full.templates.length, T.template, T.templates2)}
+          right={<button type="button" className="btn btn-sm" onClick={savePir}><Icon name="save" size={14} /> {T.savePirToTheProject}</button>}>
           <div className="stack-sm">
             <div className="small text-2">
-              Template: {full.templates.map((t) => `${t.code} (${t.first}–${t.last}${t.ligands ? `, ${t.ligands} ligandi` : ""}${t.waters ? `, ${t.waters} ${t.waters === 1 ? "acqua" : "acque"}` : ""})`).join(", ")}
+              {T.templates(full.templates.map((t) => `${t.code} (${t.first}–${t.last}${t.ligands ? T.ligands(t.ligands) : ""}${t.waters ? `, ${t.waters} ${t.waters === 1 ? T.water : T.waters}` : ""})`).join(", "))}
             </div>
             {full.templates.filter((t) => t.predicted).map((t) => (
               <div key={t.code} className="small row" style={{ gap: 6 }}>
                 <Badge tone="warn" title={predictorTitle(t)}>{predictorBadge(t)}</Badge>
-                <span className="text-2">{t.code}: {trimSummary(t)}{removedRanges(t) && <span> · tolti {removedRanges(t)}</span>}</span>
+                <span className="text-2">{t.code}: {trimSummary(t)}{removedRanges(t) && <span> {T.removed(removedRanges(t))}</span>}</span>
               </div>
             ))}
             {entries.length > 1 && <AlignmentView ids={entries.map((e) => e.code)} aligned={entries.map((e) => e.sequence)} reference={pirReference(entries.map((e) => e.kind))} />}
@@ -524,10 +525,10 @@ export default function Modeling() {
     try {
       let alignment: string | null = null;
       if (mode === "pir") {
-        if (!projectId || !docId) throw new Error("Scegli un documento PIR.");
+        if (!projectId || !docId) throw new Error(T.chooseAPirDocument);
         alignment = (await api.document(projectId, docId)).content ?? "";
       }
-      if (mode === "complex" && !complexCheck.request) throw new Error(complexCheck.errors[0] ?? "Complesso incompleto.");
+      if (mode === "complex" && !complexCheck.request) throw new Error(complexCheck.errors[0] ?? T.incompleteComplex);
       const j = await api.model({ ...body, alignment });
       setParams({ job: j.id });
     } catch (e) {
@@ -541,14 +542,14 @@ export default function Modeling() {
     try {
       const report = await api.validatePir(text);
       if (!report.entries.length) {
-        toast.push("Il file non contiene blocchi PIR ('>P1;'). Per altri formati di allineamento usa l'Editor PIR (Apri file).", "warn");
+        toast.push(T.theFileContainsNoPir, "warn");
         return;
       }
       const doc = await api.saveDocument(projectId, { name: fileStem(file.name), kind: "pir", content: text });
       reloadDocs();
       setDocId(doc.id);
-      if (!report.valid) toast.push(`PIR caricato ma con errori: ${report.errors.join(" ")}`, "warn");
-      else toast.push("PIR caricato e salvato nei documenti del progetto");
+      if (!report.valid) toast.push(T.pirLoadedButWithErrors(report.errors.join(" ")), "warn");
+      else toast.push(T.pirLoadedAndSavedIn);
     } catch (e) {
       toast.error(e);
     }
@@ -559,13 +560,13 @@ export default function Modeling() {
     errors.slice(0, 3).forEach((e) => toast.push(e, "warn"));
     if (rows.length) {
       setRestraints(rows);
-      toast.push(`${rows.length} vincoli caricati`);
-    } else if (!errors.length) toast.push("Nessun vincolo nel file.", "warn");
+      toast.push(T.restraintsLoaded(rows.length));
+    } else if (!errors.length) toast.push(T.noRestraintsInTheFile, "warn");
   };
 
   const pirDocs = docs?.filter((d) => d.kind === "pir") ?? [];
   // riepilogo delle opzioni avanzate accanto al titolo (visibile anche a sezione chiusa)
-  const advancedSummary = [loopOn && "loop", restraints.length && plural(restraints.length, "vincolo", "vincoli"), `seme ${seed}`].filter(Boolean).join(" · ");
+  const advancedSummary = [loopOn && "loop", restraints.length && plural(restraints.length, T.restraint, T.restraints), T.seed(seed)].filter(Boolean).join(" · ");
   const modellerMissing = info && !info.modeller.available;
   const canSubmit = (mode === "complex" ? !!complexCheck.request
     : templates.length > 0 && templates.every((t) => t.chains.length > 0) && (mode === "auto" ? !!target.sequence.trim() : !!docId))
@@ -573,150 +574,149 @@ export default function Modeling() {
 
   return (
     <div className="page">
-      <PageHead title="Modellazione" lead="Costruzione di modelli 3D con MODELLER: allineamento automatico (align2d/salign) oppure da un PIR rifinito, ottimizzazione con vincoli spaziali e selezione del modello migliore per DOPE." />
-      {modellerMissing && <Alert tone="err">MODELLER non è disponibile su questo computer. Configura l'interprete Python con MODELLER nelle Impostazioni.</Alert>}
+      <PageHead title={T.modeling} lead={T.buildingOf3dModelsWith} />
+      {modellerMissing && <Alert tone="err">{T.modellerIsNotAvailableOn}</Alert>}
       <div className="split">
         <div className="stack">
-          <Card icon="dna" title="Bersaglio e template">
+          <Card icon="dna" title={T.targetAndTemplate}>
             <div className="stack">
-              <Segmented label="Modalità di modellazione" value={mode} onChange={setMode} options={[{ value: "auto", label: "Allineamento automatico" }, { value: "pir", label: "Da documento PIR" }, { value: "complex", label: "Complesso" }]} />
+              <Segmented label={T.modelingMode} value={mode} onChange={setMode} options={[{ value: "auto", label: T.automaticAlignment }, { value: "pir", label: T.fromAPirDocument }, { value: "complex", label: T.complex }]} />
               {mode === "complex" ? (
                 <ComplexInput value={complexState} onChange={setComplexState} />
               ) : mode === "auto" ? (
                 <SequencePicker value={target} onChange={setTarget} />
               ) : (
                 <div className="stack-sm">
-                  <Field label="Documento PIR" hint="Crealo o modificalo nell'Editor PIR, oppure caricalo da file.">
+                  <Field label={T.pirDocument} hint={T.createOrEditItIn}>
                     <select className="input" value={docId} onChange={(e) => setDocId(e.target.value)}>
-                      <option value="">— scegli —</option>
+                      <option value="">{T.choose}</option>
                       {pirDocs.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
                     </select>
                   </Field>
                   <div className="row">
-                    <TextFileButton accept=".pir,.ali,.txt" onText={loadPirFile} disabled={!projectId}>Carica un file PIR</TextFileButton>
-                    <span className="small text-2">viene salvato tra i documenti del progetto</span>
+                    <TextFileButton accept=".pir,.ali,.txt" onText={loadPirFile} disabled={!projectId}>{T.loadAPirFile}</TextFileButton>
+                    <span className="small text-2">{T.itIsSavedAmongThe}</span>
                   </div>
                 </div>
               )}
               {mode !== "complex" && (
                 <div className="stack-sm">
-                  <span className="small text-2" style={{ fontWeight: 550 }}>Template {mode === "pir" && "(stessi del PIR, nello stesso ordine)"}</span>
+                  <span className="small text-2" style={{ fontWeight: 550 }}>{T.templates2} {mode === "pir" && T.theSameAsInThe}</span>
                   <TemplatePicker value={templates} onChange={setTemplates} ligands={false} onAnalysis={(id, a) => setTemplateInfo((prev) => ({ ...prev, [id]: a }))} />
                 </div>
               )}
             </div>
           </Card>
-          <Card icon="settings" title="Parametri">
+          <Card icon="settings" title={T.parameters}>
             <div className="stack">
               <div className="grid grid-2">
-                <Field label="Numero di modelli" hint="5–10 per scegliere il migliore"><input className="input" type="number" min={1} max={100} value={nModels} onChange={(e) => setNModels(Number(e.target.value))} /></Field>
-                <Field label="Analisi di qualità">
+                <Field label={T.numberOfModels} hint={T.n510ToChooseThe}><input className="input" type="number" min={1} max={100} value={nModels} onChange={(e) => setNModels(Number(e.target.value))} /></Field>
+                <Field label={T.qualityAnalysis}>
                   <select className="input" value={quality} onChange={(e) => setQuality(e.target.value as "best" | "all" | "none")}>
-                    <option value="best">Solo sul modello migliore</option>
-                    <option value="all">Su tutti i modelli</option>
-                    <option value="none">Nessuna</option>
+                    <option value="best">{T.onlyOnTheBestModel}</option>
+                    <option value="all">{T.onAllTheModels}</option>
+                    <option value="none">{T.none2}</option>
                   </select>
                 </Field>
               </div>
               {quality !== "none" && (
-                <label className="check"><input type="checkbox" checked={extended} onChange={(e) => setExtended(e.target.checked)} /> Includi PROCHECK e ProSA II nell'analisi</label>
+                <label className="check"><input type="checkbox" checked={extended} onChange={(e) => setExtended(e.target.checked)} /> {T.includeProcheckAndProSAIi}</label>
               )}
-              <label className="check"><input type="checkbox" checked={qmeanOn} onChange={(e) => setQmeanOn(e.target.checked)} /> Calcola QMEAN sul modello migliore alla fine (job separato, come da Impostazioni: locale o SWISS-MODEL)</label>
-              <Field label="Raffinamento" hint={REFINEMENT.find((r) => r.value === refinement)?.note}>
-                <Segmented label="Raffinamento" value={refinement} onChange={setRefinement} options={REFINEMENT.map((r) => ({ value: r.value, label: r.label }))} />
+              <label className="check"><input type="checkbox" checked={qmeanOn} onChange={(e) => setQmeanOn(e.target.checked)} /> {T.computeQmeanOnTheBest}</label>
+              <Field label={T.refinement} hint={REFINEMENT.find((r) => r.value === refinement)?.note}>
+                <Segmented label={T.refinement} value={refinement} onChange={setRefinement} options={REFINEMENT.map((r) => ({ value: r.value, label: r.label }))} />
               </Field>
               {predictedChosen && <PlddtOption enabled={plddtTrim} threshold={plddtMin} onEnabled={setPlddtTrim} onThreshold={setPlddtMin} />}
               <LigandPicker templates={activeTemplates} known={templateInfo} enabled={ligandsOn} onEnabled={setLigandsOn} selection={ligandSel}
                 onSelection={(sel, refs, ready, failed) => { setLigandSel(sel); setLigandRefs(refs); setLigandsReady(ready); setLigandsFailed(failed); }} />
-              <Disclosure title="Opzioni avanzate" extra={advancedSummary}>
+              <Disclosure title={T.advancedOptions} extra={advancedSummary}>
                 <div className="stack">
-                  <label className="check"><input type="checkbox" checked={loopOn} onChange={(e) => setLoopOn(e.target.checked)} /> Raffinamento dei loop (DOPE-loop)</label>
+                  <label className="check"><input type="checkbox" checked={loopOn} onChange={(e) => setLoopOn(e.target.checked)} /> {T.loopRefinementDopeLoop}</label>
                   {loopOn && (
                     <div className="grid grid-2">
-                      <Field label="Modelli di loop per modello"><input className="input" type="number" min={1} max={50} value={loopModels} onChange={(e) => setLoopModels(Number(e.target.value))} /></Field>
-                      <Field label="Regioni (facoltative)" hint="Es. 45:A-52:A, 80:A-86:A. Vuoto = gap dell'allineamento."><input className="input" value={loopRegions} onChange={(e) => setLoopRegions(e.target.value)} /></Field>
+                      <Field label={T.loopModelsPerModel}><input className="input" type="number" min={1} max={50} value={loopModels} onChange={(e) => setLoopModels(Number(e.target.value))} /></Field>
+                      <Field label={T.regionsOptional} hint={T.eG45A52}><input className="input" value={loopRegions} onChange={(e) => setLoopRegions(e.target.value)} /></Field>
                     </div>
                   )}
                   <div className="stack-sm">
-                    <div className="row"><b className="small">Vincoli aggiuntivi</b>
+                    <div className="row"><b className="small">{T.additionalRestraints}</b>
                       <div className="right row">
-                        <TextFileButton accept=".txt,.csv,.tsv,.rsr" onText={loadRestraints}>Da file</TextFileButton>
+                        <TextFileButton accept=".txt,.csv,.tsv,.rsr" onText={loadRestraints}>{T.fromFile}</TextFileButton>
                         {!!restraints.length && (
-                          <button type="button" className="btn btn-sm" onClick={() => downloadText("vincoli_makphi.txt", formatRestraints(restraints))}><Icon name="download" size={13} /> Esporta</button>
+                          <button type="button" className="btn btn-sm" onClick={() => downloadText("makphi_restraints.txt", formatRestraints(restraints))}><Icon name="download" size={13} /> {T.export}</button>
                         )}
-                        <button type="button" className="btn btn-sm" onClick={() => setRestraints([...restraints, { type: "helix", start: "", end: "" }])}><Icon name="plus" size={13} /> Vincolo</button>
+                        <button type="button" className="btn btn-sm" onClick={() => setRestraints([...restraints, { type: "helix", start: "", end: "" }])}><Icon name="plus" size={13} /> {T.restraint2}</button>
                       </div>
                     </div>
                     {restraints.map((r, i) => (
                       <div key={i} className="shell-restraint">
-                        <select className="input" style={{ width: 120 }} value={r.type} aria-label={`Tipo del vincolo ${i + 1}`}
+                        <select className="input" style={{ width: 120 }} value={r.type} aria-label={T.typeOfRestraint(i + 1)}
                           onChange={(e) => setRestraints(restraints.map((x, k) => (k === i ? { type: e.target.value as Restraint["type"] } : x)))}>
-                          <option value="helix">α-elica</option>
-                          <option value="strand">filamento β</option>
-                          <option value="distance">distanza</option>
+                          <option value="helix">{T.helix}</option>
+                          <option value="strand">{T.strand}</option>
+                          <option value="distance">{T.distance}</option>
                         </select>
                         {r.type === "distance" ? (
                           <>
-                            <input className="input" style={{ width: 100 }} placeholder="CA:10:A" aria-label="Primo atomo" value={r.atom1 ?? ""} onChange={(e) => setRestraints(restraints.map((x, k) => (k === i ? { ...x, atom1: e.target.value } : x)))} />
-                            <input className="input" style={{ width: 100 }} placeholder="CA:50:A" aria-label="Secondo atomo" value={r.atom2 ?? ""} onChange={(e) => setRestraints(restraints.map((x, k) => (k === i ? { ...x, atom2: e.target.value } : x)))} />
-                            <input className="input" style={{ width: 70 }} type="number" placeholder="Å" aria-label="Distanza (Å)" value={r.mean ?? ""} onChange={(e) => setRestraints(restraints.map((x, k) => (k === i ? { ...x, mean: Number(e.target.value), stdev: x.stdev ?? 0.5 } : x)))} />
+                            <input className="input" style={{ width: 100 }} placeholder="CA:10:A" aria-label={T.firstAtom} value={r.atom1 ?? ""} onChange={(e) => setRestraints(restraints.map((x, k) => (k === i ? { ...x, atom1: e.target.value } : x)))} />
+                            <input className="input" style={{ width: 100 }} placeholder="CA:50:A" aria-label={T.secondAtom} value={r.atom2 ?? ""} onChange={(e) => setRestraints(restraints.map((x, k) => (k === i ? { ...x, atom2: e.target.value } : x)))} />
+                            <input className="input" style={{ width: 70 }} type="number" placeholder="Å" aria-label={T.distance2} value={r.mean ?? ""} onChange={(e) => setRestraints(restraints.map((x, k) => (k === i ? { ...x, mean: Number(e.target.value), stdev: x.stdev ?? 0.5 } : x)))} />
                           </>
                         ) : (
                           <>
-                            <input className="input" style={{ width: 90 }} placeholder="10:A" aria-label="Primo residuo" value={r.start ?? ""} onChange={(e) => setRestraints(restraints.map((x, k) => (k === i ? { ...x, start: e.target.value } : x)))} />
-                            <input className="input" style={{ width: 90 }} placeholder="20:A" aria-label="Ultimo residuo" value={r.end ?? ""} onChange={(e) => setRestraints(restraints.map((x, k) => (k === i ? { ...x, end: e.target.value } : x)))} />
+                            <input className="input" style={{ width: 90 }} placeholder="10:A" aria-label={T.firstResidue} value={r.start ?? ""} onChange={(e) => setRestraints(restraints.map((x, k) => (k === i ? { ...x, start: e.target.value } : x)))} />
+                            <input className="input" style={{ width: 90 }} placeholder="20:A" aria-label={T.lastResidue} value={r.end ?? ""} onChange={(e) => setRestraints(restraints.map((x, k) => (k === i ? { ...x, end: e.target.value } : x)))} />
                           </>
                         )}
-                        <button type="button" className="btn btn-ghost btn-icon" aria-label={`Togli il vincolo ${i + 1}`} title="Togli il vincolo" onClick={() => setRestraints(restraints.filter((_, k) => k !== i))}>
+                        <button type="button" className="btn btn-ghost btn-icon" aria-label={T.removeRestraint(i + 1)} title={T.removeTheRestraint} onClick={() => setRestraints(restraints.filter((_, k) => k !== i))}>
                           <Icon name="x" size={14} />
                         </button>
                       </div>
                     ))}
                     <span className="small text-2">
-                      Residui nella numerazione del modello (es. 10:A); atomi come NOME:residuo:catena. Da file: una riga per vincolo,
-                      es. <span className="mono">helix 10:A 20:A</span>, <span className="mono">strand 30:A 35:A</span>, <span className="mono">distance CA:10:A CA:50:A 8.0 0.5</span>.
+                      {T.residuesInTheNumberingOf} <span className="mono">helix 10:A 20:A</span>, <span className="mono">strand 30:A 35:A</span>, <span className="mono">distance CA:10:A CA:50:A 8.0 0.5</span>.
                     </span>
                   </div>
-                  <Field label="Seme casuale MODELLER" hint="Tra −50000 e −2: cambia per ottenere modelli diversi."><input className="input" type="number" value={seed} onChange={(e) => setSeed(Number(e.target.value))} /></Field>
+                  <Field label={T.modellerRandomSeed} hint={T.between50000And2Change}><input className="input" type="number" value={seed} onChange={(e) => setSeed(Number(e.target.value))} /></Field>
                 </div>
               </Disclosure>
               {/* controlli preventivi: disordine e domini, template, licenze, tempi, spazio (errori bloccano, avvisi con conferma) */}
               <PreflightPanel state={preflight} />
-              <LaunchButton preflight={preflight} disabled={!canSubmit || !!modellerMissing} onLaunch={submit}>Avvia modellazione</LaunchButton>
-              {mode !== "complex" && templates.some((t) => !t.chains.length) && <span className="small" style={{ color: "var(--warn)" }}>Seleziona almeno una catena per ogni template.</span>}
+              <LaunchButton preflight={preflight} disabled={!canSubmit || !!modellerMissing} onLaunch={submit}>{T.startModeling}</LaunchButton>
+              {mode !== "complex" && templates.some((t) => !t.chains.length) && <span className="small" style={{ color: "var(--warn)" }}>{T.selectAtLeastOneChain}</span>}
               {mode === "complex" && !complexCheck.request && complexCheck.errors[0] && <span className="small" style={{ color: "var(--warn)" }}>{complexCheck.errors[0]}</span>}
               {ligandsOn && !ligandsReady && activeTemplates.length > 0 && (ligandsFailed.length
-                ? <span className="small" style={{ color: "var(--warn)" }}>Ligandi di {ligandsFailed.join(", ")} non letti: usa «Riprova» nel riquadro dei ligandi oppure togli la spunta.</span>
-                : <span className="small text-2">Lettura dei ligandi dei template in corso…</span>)}
+                ? <span className="small" style={{ color: "var(--warn)" }}>{T.ligandsOfNotReadUse(ligandsFailed.join(", "))}</span>
+                : <span className="small text-2">{T.readingTheLigandsOfThe}</span>)}
             </div>
           </Card>
-          <Card icon="wand" title="Raffinamento dei loop e rifinitura energetica" sub="di un modello, un template o un file PDB/mmCIF">
+          <Card icon="wand" title={T.loopRefinementAndEnergyRefinement} sub={T.ofAModelATemplate}>
             <div className="stack-sm">
-              <StructurePicker label="Struttura" value={loopSource} onChange={setLoopSource} />
+              <StructurePicker label={T.structure} value={loopSource} onChange={setLoopSource} />
               <div className="row">
                 <button type="button" className="btn btn-sm" disabled={!loopSource || !!modellerMissing} onClick={() => setLoopOpen(true)}>
-                  <Icon name="wand" size={13} /> Scegli il loop da raffinare
+                  <Icon name="wand" size={13} /> {T.chooseTheLoopToRefine}
                 </button>
-                <button type="button" className="btn btn-sm" disabled={!loopSource} onClick={() => setRefineOpen(true)} title="Minimizzazione con OpenMM e restrizioni sulla catena principale">
-                  <Icon name="flask" size={13} /> Rifinitura energetica (OpenMM)
+                <button type="button" className="btn btn-sm" disabled={!loopSource} onClick={() => setRefineOpen(true)} title={T.minimizationWithOpenMMAndRestraints}>
+                  <Icon name="flask" size={13} /> {T.energyRefinementOpenMM}
                 </button>
-                <button type="button" className="btn btn-sm" disabled={!loopSource || !!modellerMissing} onClick={() => setMutateOpen(true)} title="Mutazioni puntuali o multiple, varianti di UniProt e scansione di alanina con MODELLER">
-                  <Icon name="dna" size={13} /> Mutagenesi e scansione di alanina
+                <button type="button" className="btn btn-sm" disabled={!loopSource || !!modellerMissing} onClick={() => setMutateOpen(true)} title={T.singleOrMultiplePointMutations}>
+                  <Icon name="dna" size={13} /> {T.mutagenesisAndAlanineScan}
                 </button>
               </div>
             </div>
           </Card>
           {mutateOpen && loopSource && (
-            <MutateDialog source={loopSource} label={loopSource.id ?? loopSource.file ?? "struttura"} onClose={() => setMutateOpen(false)} />
+            <MutateDialog source={loopSource} label={loopSource.id ?? loopSource.file ?? T.structure2} onClose={() => setMutateOpen(false)} />
           )}
           {loopOpen && loopSource && (
-            <LoopDialog source={loopSource} label={loopSource.id ?? loopSource.file ?? "struttura"} onClose={() => setLoopOpen(false)} />
+            <LoopDialog source={loopSource} label={loopSource.id ?? loopSource.file ?? T.structure2} onClose={() => setLoopOpen(false)} />
           )}
           {refineOpen && loopSource && (
-            <RefineDialog source={loopSource} label={loopSource.id ?? loopSource.file ?? "struttura"} onClose={() => setRefineOpen(false)} />
+            <RefineDialog source={loopSource} label={loopSource.id ?? loopSource.file ?? T.structure2} onClose={() => setRefineOpen(false)} />
           )}
-          <Card icon="activity" title="Modellazioni recenti">
-            {!recent?.length ? <p className="small text-2">Nessuna.</p> : (
+          <Card icon="activity" title={T.recentModelingJobs}>
+            {!recent?.length ? <p className="small text-2">{T.none3}</p> : (
               <div className="shell-recent">
                 {recent.map((r) => (
                   <button key={r.id} type="button" className={r.id === jobId ? "on" : ""} aria-current={r.id === jobId || undefined} onClick={() => setParams({ job: r.id })}>
@@ -730,7 +730,7 @@ export default function Modeling() {
           </Card>
         </div>
         <div className="stack">
-          {jobId ? <JobPanel summary={summary} log={log} onCancel={cancel} /> : <Card><Empty icon="cube" title="Configura bersaglio e template, poi avvia la modellazione" /></Card>}
+          {jobId ? <JobPanel summary={summary} log={log} onCancel={cancel} /> : <Card><Empty icon="cube" title={T.setUpTargetAndTemplate} /></Card>}
           {job?.status === "completed" && job.result && (job.kind === "refine"
             ? <RefineResults key={job.id} jobId={job.id} result={job.result as unknown as RefineResult} />
             : job.kind === "mutate" ? <MutationResults key={job.id} jobId={job.id} result={job.result as unknown as MutateResult} />

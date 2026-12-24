@@ -66,6 +66,7 @@ import type {
   MutationHistoryItem,
 } from "./types";
 import { filenameFromDisposition, reportFallbackName } from "../lib/report";
+import { CLIENT as T } from "../text/app";
 
 export class ApiError extends Error {
   status: number;
@@ -101,7 +102,7 @@ async function request<T>(method: string, path: string, body?: unknown, isForm =
     resp = await fetch(path, init);
   } catch (err) {
     if (opts.signal?.aborted) throw err; // annullata da chi chiama: non è un server irraggiungibile
-    throw new ApiError("Server MakPhi non raggiungibile. È ancora in esecuzione?", 0, "network");
+    throw new ApiError(T.makPhiServerUnreachableIsIt, 0, "network");
   }
   const type = resp.headers.get("content-type") || "";
   const json = type.includes("application/json") && (!resp.ok || !opts.text);
@@ -109,7 +110,7 @@ async function request<T>(method: string, path: string, body?: unknown, isForm =
   if (!resp.ok) {
     const err = payload && typeof payload === "object" ? (payload as { error?: { message?: string; code?: string; details?: unknown } }).error : undefined;
     if (resp.status === 401 && err?.code === "auth_required") notifyAuthRequired();
-    throw new ApiError(err?.message || `Errore ${resp.status}`, resp.status, err?.code || "http_error", err?.details);
+    throw new ApiError(err?.message || T.error(resp.status), resp.status, err?.code || "http_error", err?.details);
   }
   return payload as T;
 }
@@ -120,14 +121,14 @@ async function requestFile(path: string, body: unknown, fallback: string): Promi
   try {
     resp = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body ?? {}) });
   } catch {
-    throw new ApiError("Server MakPhi non raggiungibile. È ancora in esecuzione?", 0, "network");
+    throw new ApiError(T.makPhiServerUnreachableIsIt, 0, "network");
   }
   if (!resp.ok) {
     const json = (resp.headers.get("content-type") || "").includes("application/json");
     const payload = json ? await resp.json().catch(() => null) : null;
     const err = payload && typeof payload === "object" ? (payload as { error?: { message?: string; code?: string; details?: unknown } }).error : undefined;
     if (resp.status === 401 && err?.code === "auth_required") notifyAuthRequired();
-    throw new ApiError(err?.message || `Errore ${resp.status}`, resp.status, err?.code || "http_error", err?.details);
+    throw new ApiError(err?.message || T.error(resp.status), resp.status, err?.code || "http_error", err?.details);
   }
   return { blob: await resp.blob(), filename: filenameFromDisposition(resp.headers.get("content-disposition"), fallback) };
 }
@@ -138,14 +139,14 @@ async function downloadFile(path: string, fallback: string): Promise<ReportFile>
   try {
     resp = await fetch(path);
   } catch {
-    throw new ApiError("Server MakPhi non raggiungibile. È ancora in esecuzione?", 0, "network");
+    throw new ApiError(T.makPhiServerUnreachableIsIt, 0, "network");
   }
   if (!resp.ok) {
     const json = (resp.headers.get("content-type") || "").includes("application/json");
     const payload = json ? await resp.json().catch(() => null) : null;
     const err = payload && typeof payload === "object" ? (payload as { error?: { message?: string; code?: string; details?: unknown } }).error : undefined;
     if (resp.status === 401 && err?.code === "auth_required") notifyAuthRequired();
-    throw new ApiError(err?.message || `Errore ${resp.status}`, resp.status, err?.code || "http_error", err?.details);
+    throw new ApiError(err?.message || T.error(resp.status), resp.status, err?.code || "http_error", err?.details);
   }
   return { blob: await resp.blob(), filename: filenameFromDisposition(resp.headers.get("content-disposition"), fallback) };
 }
@@ -161,7 +162,7 @@ const get = <T,>(path: string) => request<T>("GET", path);
 const post = <T,>(path: string, body?: unknown) => request<T>("POST", path, body ?? {});
 const put = <T,>(path: string, body: unknown) => request<T>("PUT", path, body);
 const patch = <T,>(path: string, body: unknown) => request<T>("PATCH", path, body);
-const del = <T,>(path: string) => request<T>("DELETE", path);
+const remove = <T,>(path: string) => request<T>("DELETE", path);
 const enc = encodeURIComponent;
 
 /** Filtri per etichetta e stella degli elenchi (F8b). */
@@ -206,13 +207,13 @@ export const api = {
   // licenze
   licenses: () => get<LicenseStatus>("/api/licenses"),
   setModellerKey: (key: string) => put<LicenseStatus>("/api/licenses/modeller", { key }),
-  removeModellerKey: () => del<LicenseStatus>("/api/licenses/modeller"),
+  removeModellerKey: () => remove<LicenseStatus>("/api/licenses/modeller"),
   uploadProsaLicense: (file: File) => {
     const form = new FormData();
     form.append("file", file);
     return request<LicenseStatus>("POST", "/api/licenses/prosa", form, true);
   },
-  removeProsaLicense: () => del<LicenseStatus>("/api/licenses/prosa"),
+  removeProsaLicense: () => remove<LicenseStatus>("/api/licenses/prosa"),
 
   // avviso per email alla fine delle pipeline
   notify: () => get<NotifyStatus>("/api/notify"),
@@ -250,17 +251,17 @@ export const api = {
   /** cosa porterebbe via l'eliminazione: sequenze, documenti, job (attivi, con stella, riprendibili) e byte */
   projectUsage: (id: string) => get<ProjectUsage>(`/api/projects/${enc(id)}/usage`),
   /** elimina il progetto con tutti i suoi job (sincrono); se era l'ultimo il server ne crea uno vuoto (`replacement`) */
-  deleteProject: (id: string) => del<ProjectDeleteResult>(`/api/projects/${enc(id)}`),
+  deleteProject: (id: string) => remove<ProjectDeleteResult>(`/api/projects/${enc(id)}`),
   sequences: (pid: string, q: LabelQuery = {}) => get<Sequence[]>(`/api/projects/${enc(pid)}/sequences${queryString(q)}`),
   addSequence: (pid: string, name: string, sequence: string, source = "manual", meta: Record<string, unknown> = {}) =>
     post<Sequence>(`/api/projects/${enc(pid)}/sequences`, { name, sequence, source, meta }),
   importFasta: (pid: string, fasta: string) => post<Sequence[]>(`/api/projects/${enc(pid)}/sequences/import`, { fasta }),
-  deleteSequence: (pid: string, sid: string) => del(`/api/projects/${enc(pid)}/sequences/${enc(sid)}`),
+  deleteSequence: (pid: string, sid: string) => remove(`/api/projects/${enc(pid)}/sequences/${enc(sid)}`),
   documents: (pid: string) => get<DocumentItem[]>(`/api/projects/${enc(pid)}/documents`),
   document: (pid: string, did: string) => get<DocumentItem>(`/api/projects/${enc(pid)}/documents/${enc(did)}`),
   saveDocument: (pid: string, doc: { name: string; kind: string; content: string; meta?: Record<string, unknown> }, did?: string) =>
     did ? put<DocumentItem>(`/api/projects/${enc(pid)}/documents/${enc(did)}`, doc) : post<DocumentItem>(`/api/projects/${enc(pid)}/documents`, doc),
-  deleteDocument: (pid: string, did: string) => del(`/api/projects/${enc(pid)}/documents/${enc(did)}`),
+  deleteDocument: (pid: string, did: string) => remove(`/api/projects/${enc(pid)}/documents/${enc(did)}`),
 
   // sequenze e banche dati
   analyzeSequence: (sequence: string) => post<SequenceAnalysis>("/api/sequences/analyze", { sequence }),
@@ -294,7 +295,7 @@ export const api = {
   template: (id: string) => get<TemplateAnalysis>(`/api/templates/${enc(id)}`),
   templateFileUrl: (id: string) => `/api/templates/${enc(id)}/file`,
   templateText: (id: string) => get<string>(`/api/templates/${enc(id)}/file`),
-  deleteTemplate: (id: string) => del(`/api/templates/${enc(id)}`),
+  deleteTemplate: (id: string) => remove(`/api/templates/${enc(id)}`),
   /** assemblaggi biologici del file (REMARK 350, pdbx_struct_assembly) e loro importazione come template <ID>_ASM<n> */
   templateAssemblies: (id: string) => get<AssemblyList>(`/api/templates/${enc(id)}/assemblies`),
   importAssembly: (id: string, assemblyId: string) =>
@@ -312,7 +313,7 @@ export const api = {
   cancelJob: (id: string) => post<JobSummary>(`/api/jobs/${enc(id)}/cancel`),
   resumeJob: (id: string, scope: ResumeScope = "incomplete") => post<JobSummary>(`/api/jobs/${enc(id)}/resume`, { scope }),
   /** `leftover` > 0: cartella rimossa solo in parte (il resto lo toglie «Pulisci file temporanei») */
-  deleteJob: (id: string) => del<JobDeleteResult>(`/api/jobs/${enc(id)}`),
+  deleteJob: (id: string) => remove<JobDeleteResult>(`/api/jobs/${enc(id)}`),
   /** anteprima della pulizia dei job (non elimina nulla) */
   cleanupPreview: (req: CleanupRequest) => post<CleanupPreview>("/api/jobs/cleanup/preview", req),
   /** una chiamata della pulizia, a tempo (`max_seconds`): si ripete finché `remaining` non è 0 (lib/cleanup.runCleanup) */
@@ -400,9 +401,9 @@ export const api = {
   tags: (entityType?: EntityType) => get<TagCount[]>(`/api/tags${queryString({ entity_type: entityType })}`),
   entityLabels: (type: EntityType, id: string) => get<EntityLabels>(`/api/tags/${type}/${enc(id)}`),
   addTag: (type: EntityType, id: string, tag: string) => post<EntityLabels>(`/api/tags/${type}/${enc(id)}`, { tag }),
-  removeTag: (type: EntityType, id: string, tag: string) => del<EntityLabels>(`/api/tags/${type}/${enc(id)}/${enc(tag)}`),
+  removeTag: (type: EntityType, id: string, tag: string) => remove<EntityLabels>(`/api/tags/${type}/${enc(id)}/${enc(tag)}`),
   setFavorite: (type: EntityType, id: string, on: boolean) =>
-    on ? put<EntityLabels>(`/api/favorites/${type}/${enc(id)}`, {}) : del<EntityLabels>(`/api/favorites/${type}/${enc(id)}`),
+    on ? put<EntityLabels>(`/api/favorites/${type}/${enc(id)}`, {}) : remove<EntityLabels>(`/api/favorites/${type}/${enc(id)}`),
   favorites: (entityType?: EntityType) => get<FavoriteEntry[]>(`/api/favorites${queryString({ entity_type: entityType })}`),
   /** ricerca globale: `q` vuoto con `tag` = elementi con l'etichetta, senza nulla = preferiti */
   globalSearch: (q: { q: string; tag?: string | null; type?: SearchGroupType[]; limit?: number }) =>
@@ -433,7 +434,7 @@ export const api = {
   packageUrl: (id: string) => `/api/jobs/${enc(id)}/package`,
   /** pacchetto ZIP di un job completato (manifest, input, output, script, LEGGIMI), da salvare */
   downloadPackage: (id: string): Promise<ReportFile> =>
-    downloadFile(api.packageUrl(id), `makphi_riproducibile_${id}.zip`),
+    downloadFile(api.packageUrl(id), T.makphiReproducibleZip(id)),
   /** carica e verifica un pacchetto: anteprima del manifest con `package_id` (conservato 24 ore) */
   inspectPackage: (file: File) => {
     const form = new FormData();
@@ -448,7 +449,7 @@ export const api = {
     if (o.projectId) form.append("project_id", o.projectId);
     return request<JobSummary>("POST", "/api/jobs/rerun", form, true);
   },
-  discardPackage: (packageId: string) => del<{ deleted: string }>(`/api/jobs/rerun/${enc(packageId)}`),
+  discardPackage: (packageId: string) => remove<{ deleted: string }>(`/api/jobs/rerun/${enc(packageId)}`),
   // mutagenesi in silico e scansione di alanina (F9.2): job; risultati in api.job
   mutate: (body: MutateRequest) => post<JobSummary>("/api/mutate", body),
   alascan: (body: AlaScanRequest) => post<JobSummary>("/api/alascan", body),

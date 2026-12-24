@@ -71,6 +71,8 @@ export const LAYOUT = {
   newProjectTitle: "New project",
   cancel: "Cancel",
   projectCreated: "Project created",
+  create: "Create",
+  projectName: "Project name",
   projectNamePlaceholder: "e.g. Yeast kinase",
 
   // Uscita da tutti i dispositivi
@@ -87,7 +89,7 @@ export const LAYOUT = {
 
   /** Riga di stato: job in parallelo e quanti ne sono attivi. */
   parallelJobs: (workers: number, active: number): string =>
-    `${workers} jobs in parallel · ${active ? `${active} active` : "none active"}`,
+    `${workers} ${workers === 1 ? "job" : "jobs"} in parallel · ${active ? `${active} active` : "none active"}`,
 
   /** Numero di job attivi, nel menu e nella barra in alto: singolare accordato. */
   activeJobs: (active: number): string => `${active} active job${active === 1 ? "" : "s"}`,

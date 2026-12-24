@@ -12,9 +12,10 @@ import { Alert, Card, Disclosure, Empty, Field, PageHead } from "../components/u
 import { compareJobView, compareParams, jobSources, linkedSources } from "../lib/compare";
 import { useProject, useToast } from "../lib/context";
 import { useAsync, useJob } from "../lib/hooks";
+import { COMPARE as T } from "../text/pages/compare";
 
 /** Scelta automatica e programma integrato (i programmi esterni prendono il nome dalle informazioni di sistema). */
-const TOOL_LABEL: Record<string, string> = { auto: "Automatico", builtin: "Kabsch + TM-score integrato" };
+const TOOL_LABEL: Record<string, string> = { auto: T.automatic, builtin: T.builtInKabschTmScore };
 
 /** La catena resta nel suo campo: il selettore della struttura non la mostra. */
 const withoutChain = (s: StructureSource | null): StructureSource | null => {
@@ -96,64 +97,63 @@ export default function Compare() {
   return (
     <div className="page">
       <PageHead
-        title="Confronto strutturale"
-        lead="Sovrapposizione di due strutture (modello, template, modello predetto) con TM-score, RMSD, GDT-TS/GDT-HA e lDDT, e la deviazione di ogni residuo. A è il riferimento: GDT e lDDT sono misurati sui suoi residui."
+        title={T.structuralComparison}
+        lead={T.superpositionOfTwoStructuresModel}
       />
       <div className="split">
         <div className="stack">
-          <Card title="Strutture" icon="layers" sub="A è il riferimento, B si sovrappone su A">
+          <Card title={T.structures} icon="layers" sub={T.aIsTheReferenceB}>
             <div className="stack">
               <div className="cmp-slot">
-                <StructurePicker label="A · riferimento (es. template o struttura sperimentale)" value={a} onChange={setA} />
-                <Field label="Catena di A" hint="Vuoto = prima catena"><input className="input" maxLength={2} value={chainA} onChange={(e) => setChainA(e.target.value.trim())} /></Field>
+                <StructurePicker label={T.aReferenceEGTemplate} value={a} onChange={setA} />
+                <Field label={T.chainOfA} hint={T.emptyFirstChain}><input className="input" maxLength={2} value={chainA} onChange={(e) => setChainA(e.target.value.trim())} /></Field>
               </div>
               <div className="row" style={{ justifyContent: "center" }}>
-                <button type="button" className="btn btn-sm btn-ghost" onClick={swap} disabled={!a && !b} title="Scambia A e B"><Icon name="compare" size={14} /> Scambia A e B</button>
+                <button type="button" className="btn btn-sm btn-ghost" onClick={swap} disabled={!a && !b} title={T.swapAAndB}><Icon name="compare" size={14} /> {T.swapAAndB}</button>
               </div>
               <div className="cmp-slot">
-                <StructurePicker label="B · da sovrapporre (es. modello)" value={b} onChange={setB} />
-                <Field label="Catena di B" hint="Vuoto = prima catena"><input className="input" maxLength={2} value={chainB} onChange={(e) => setChainB(e.target.value.trim())} /></Field>
+                <StructurePicker label={T.bToBeSuperposedE} value={b} onChange={setB} />
+                <Field label={T.chainOfB} hint={T.emptyFirstChain}><input className="input" maxLength={2} value={chainB} onChange={(e) => setChainB(e.target.value.trim())} /></Field>
               </div>
               {/* riepilogo da chiusa: programma e ricalcolo senza cache, se attivo (vale per ogni confronto successivo) */}
-              <Disclosure title="Metodo e opzioni" extra={[toolLabel, recompute && "ricalcolo senza cache"].filter(Boolean).join(" · ")}>
+              <Disclosure title={T.methodAndOptions} extra={[toolLabel, recompute && T.recomputationWithoutCache].filter(Boolean).join(" · ")}>
                 <div className="stack-sm">
-                  <Field label="Programma" hint="TM-align/US-align allineano per struttura; l'integrato allinea per sequenza e poi sovrappone.">
+                  <Field label={T.program} hint={T.tmAlignUsAlignAlign}>
                     <select className="input" value={tool} onChange={(e) => setTool(e.target.value)}>
                       <option value="auto">{TOOL_LABEL.auto}</option>
                       <option value="builtin">{TOOL_LABEL.builtin}</option>
                       {["usalign", "tmalign"].map((t) => (
-                        <option key={t} value={t} disabled={!toolAvailable(t)}>{info?.tools[t]?.label ?? t}{toolAvailable(t) ? "" : " (non installato)"}</option>
+                        <option key={t} value={t} disabled={!toolAvailable(t)}>{info?.tools[t]?.label ?? t}{toolAvailable(t) ? "" : T.notInstalled}</option>
                       ))}
                     </select>
                   </Field>
                   <RecomputeOption checked={recompute} onChange={setRecompute} />
                 </div>
               </Disclosure>
-              <button type="button" className="btn btn-primary" disabled={!a || !b} onClick={submit}><Icon name="play" size={14} /> Confronta</button>
+              <button type="button" className="btn btn-primary" disabled={!a || !b} onClick={submit}><Icon name="play" size={14} /> {T.compare}</button>
             </div>
           </Card>
-          <Card title="Come leggere le metriche" icon="info" collapsible storageKey="compare.guide">
+          <Card title={T.howToReadTheMetrics} icon="info" collapsible storageKey="compare.guide">
             <div className="stack-sm">
               <MetricGuide metrics={["tm", "rmsd", "gdt", "lddt"]} open="tm" />
-              <p className="tiny text-2">Ogni statistica del risultato ha i suoi «Dettagli»: valori grezzi e soglie. Metodi e limiti in programma/docs/ARCHITETTURA.md, sezione «Confronto strutturale».</p>
+              <p className="tiny text-2">{T.eachStatisticOfTheResult}</p>
             </div>
           </Card>
         </div>
         <div className="stack">
-          {view === "missing" && <Alert tone="err">Confronto non disponibile: {error}</Alert>}
+          {view === "missing" && <Alert tone="err">{T.comparisonNotAvailable} {error}</Alert>}
           {view === "job" ? (
             <JobPanel summary={summary} log={log} onCancel={cancel} />
           ) : view === "missing" ? (
             <Card>
-              <Empty icon="layers" title="Avvia di nuovo il confronto">
-                Il job del link non si può aprire (eliminato, link non valido o server non raggiungibile).{" "}
-                {a || b ? "Le strutture del link restano scelte: rilancia con «Confronta»." : "Scegli le due strutture e rilancia con «Confronta»."}
+              <Empty icon="layers" title={T.startTheComparisonAgain}>
+                {T.theJobOfTheLink(a || b ? T.theStructuresOfTheLink : T.chooseTheTwoStructuresAnd)}
               </Empty>
             </Card>
           ) : (
-            <Card><Empty icon="layers" title="Scegli le due strutture e avvia il confronto">Da Modellazione (tabella dei modelli) e da Qualità le strutture arrivano già scelte.</Empty></Card>
+            <Card><Empty icon="layers" title={T.chooseTheTwoStructuresAndStart}>{T.fromModelingTableOfThe}</Empty></Card>
           )}
-          {notStructural && <Alert tone="warn">Il job indicato non è un allineamento strutturale: <Link to={`/alignment?job=${job!.id}`}>aprilo in Allineamenti</Link>.</Alert>}
+          {notStructural && <Alert tone="warn">{T.theGivenJobIsNot} <Link to={`/alignment?job=${job!.id}`}>{T.openItInAlignments}</Link>.</Alert>}
           {r && r.mode === "structural" && (
             <>
               {r.cached && <div className="row"><CachedBadge result={r} /></div>}

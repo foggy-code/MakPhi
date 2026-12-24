@@ -1,0 +1,98 @@
+/** Testi rivolti all'utente di src/components/PirGrid.tsx. */
+export const PIR_GRID = {
+  clustalXChemicalClasses: "Clustal X chemical classes",
+  greenResidueEqualToThat: "green: residue equal to that of the target in the same column",
+  darkerBlueMoreConservedColumn:
+    "darker blue: more conserved column (≥ 50%, 70%, 90% of the entries with the same residue)",
+  orangeHydrophobicBlueHydrophilicKyte: "orange: hydrophobic · blue: hydrophilic (Kyte & Doolittle)",
+  noColors: "no colors",
+  noChange: "No change.",
+  aTrailingGapDoesNot: "A trailing gap does not change the alignment.",
+  noGapToRemoveIn: "No gap to remove in the selected column.",
+  noGapToRemoveBefore: "No gap to remove before the selection.",
+  youAreAtTheFirst: "You are at the first column.",
+  gapsDoNotJumpOver: "Gaps do not jump over the edge, a chain separator \"/\", or a ligand \".\".",
+  theBlockCannotMoveLeft: "The block cannot move left: there is a residue or the edge.",
+  theBlockCannotMoveRight: "The block cannot move right: there is a residue facing it.",
+  noColumnMadeOnlyOf: "No column made only of gaps.",
+  isNotOneOfThe: (up: string) => `"${up}" is not one of the 20 standard amino acids.`,
+  theTemplateResiduesAreLocked:
+    "The template residues are locked: they must match the structure file. Unlock them from the bar only if " +
+    "you really need to.",
+  theResiduesOfTheStructures: "The residues of the structures cannot be replaced: they must remain those of the files.",
+  thereIsNoResidueHere: "There is no residue here: only residues can be replaced (to add some use the PIR text).",
+  theResidueIsAlready: (residueText: string) => `The residue is already ${residueText}.`,
+  noChecksToLookAt: "No checks to look at.",
+  gridTools: "Grid tools",
+  undoCtrlZ: "Undo (Ctrl+Z)",
+  undo: "Undo",
+  redoCtrlY: "Redo (Ctrl+Y)",
+  redo: "Redo",
+  insertsAGapBeforeThe: "Inserts a gap before the selection in the selected rows (Space or -)",
+  removesTheGapInThe: "Removes the gap in the first column of the selection (Del)",
+  movesTheSelectedBlockTo:
+    "Moves the selected block to the left; a block made only of gaps jumps over the residues (Alt+←)",
+  moveTheBlockToThe: "Move the block to the left",
+  block: "← block",
+  movesTheSelectedBlockToThe:
+    "Moves the selected block to the right; a block made only of gaps jumps over the residues (Alt+→)",
+  moveTheBlockToTheRight: "Move the block to the right",
+  block2: "block →",
+  substitutionPaletteForTheResidue:
+    "Substitution palette for the residue under the cursor (Enter or double click; a letter replaces " +
+    "immediately)",
+  replace: "Replace…",
+  colors: "Colors",
+  colorsOfTheGrid: "Colors of the grid",
+  more: "More ▾",
+  removeGapOnlyColumns: "Remove gap-only columns",
+  secondLineOfTheEntry: "Second line of the entry…",
+  insertColumnChainSeparator: "Insert \"/\" column (chain separator)",
+  insertColumnLigandInThe: "Insert \".\" column (ligand) in the selected rows",
+  annotateTheSelection: "Annotate the selection…",
+  trimTheEndsWithoutA: "Trim the ends without a template",
+  theTemplateResiduesMustMatch:
+    "The template residues must match the structure file: unlock them only to correct a PIR that already " +
+    "does not match",
+  templateResiduesEditable: "Template residues editable",
+  checksToLookAtF8: "Checks to look at: F8 / Shift+F8 move the cursor to the next / previous",
+  backToThePageEsc: "Back to the page (Esc)",
+  fullScreenGrid: "Full-screen grid",
+  shrink: "Shrink",
+  expand: "Expand",
+  theEntriesHaveDifferentLengths:
+    "The entries have different lengths: the first edit evens them out with trailing gaps.",
+  alignmentGrid: "alignment grid",
+  editableAlignmentArrowsToMove:
+    "Editable alignment: arrows to move, Space inserts a gap, Del removes it, Alt+arrows moves the block, a " +
+    "letter replaces the residue",
+  conservation: "conservation",
+  target: "target",
+  numberOfTheFirstResidue: "Number of the first residue of the row",
+  column: "Column",
+  of: (width: number) => `of ${width} ·`,
+  chainSeparator: "chain separator",
+  ligandBlock: "ligand block",
+  chain: "chain",
+  annotation: "· annotation:",
+  selection: (selRows: number, selCols: number) => `· selection ${selRows} × ${selCols}`,
+  keysArrowsSpaceDelFor:
+    "Keys: arrows, Space / Del for gaps, Alt+arrows for blocks, a letter to replace, F8 for the checks · " +
+    "full list with \"?\"",
+  moveTheCursorOntoA: "move the cursor onto a residue",
+  residueOfAStructureLocked: "residue of a structure: locked",
+  replacementOfTheResidueUnder: "Replacement of the residue under the cursor",
+  replace2: "Replace",
+  clickAnAminoAcidOr:
+    "click an amino acid or press its letter · BLOSUM62 from the current residue: + conservative, − radical",
+  closeThePaletteEsc: "Close the palette (Esc)",
+  currentResidue: (amino: string) => `${amino}: current residue`,
+  unknownSecondaryStructure: "unknown secondary structure",
+  predictedGor: "predicted (GOR)",
+  conservative: "conservative",
+  neutral: "neutral",
+  radical: "radical",
+  current: "current",
+  column2: "column",
+  predictedState: (state: string) => `${state} (predicted)`,
+};
