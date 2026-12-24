@@ -83,7 +83,9 @@ lint() {
     echo "Serve Python sull'host per il controllo della lingua (programma/scripts/controlla_lingua.py)." >&2
     return 2
   fi
-  "$py" "$ROOT/scripts/controlla_lingua.py"
+  # Con un nome relativo e non "$ROOT/scripts/...": su Windows il Python dell'host non interpreta un percorso
+  # POSIX come /d/... e lo risolverebbe sotto la radice sbagliata. Lo script trova la radice da __file__.
+  ( cd "$ROOT/scripts" && "$py" controlla_lingua.py )
 }
 
 backend() {
