@@ -114,7 +114,8 @@ def _request_retry(method: str, url: str, service: str, *, attempts: int = 3, wa
 def validate_pdb_id(pdb_id: str) -> str:
     clean = (pdb_id or "").strip().upper()
     if not _PDB_ID.match(clean):
-        raise AppError(f"Codice PDB non valido: '{pdb_id}' (atteso un codice di 4 caratteri, es. 1UBQ).")
+        raise AppError(f"Codice PDB non valido: '{pdb_id}' (atteso un codice di 4 caratteri, es. 1UBQ).",
+                       code="invalid_pdb_id")
     return clean
 
 
@@ -126,7 +127,7 @@ def _uniprot_text(block: dict) -> str:
 def uniprot_entry(accession: str) -> dict:
     acc = (accession or "").strip()
     if not _ACCESSION.match(acc):
-        raise AppError(f"Accession UniProt non valido: '{accession}'.")
+        raise AppError(f"Accession UniProt non valido: '{accession}'.", code="invalid_accession")
     cached = _cache_get("uniprot", acc.upper(), 7 * 86400)
     if cached:
         return cached
@@ -278,7 +279,7 @@ def uniprot_search(query: str, size: int = 15) -> list[dict]:
 def interpro_domains(accession: str) -> list[dict]:
     acc = (accession or "").strip()
     if not _ACCESSION.match(acc):
-        raise AppError(f"Accession UniProt non valido: '{accession}'.")
+        raise AppError(f"Accession UniProt non valido: '{accession}'.", code="invalid_accession")
     cached = _cache_get("interpro", acc.upper(), 7 * 86400)
     if cached is not None:
         return cached
@@ -483,7 +484,7 @@ def rcsb_sequence_search(sequence: str, evalue: float = 10.0, max_hits: int = 50
 
     query = re.sub(r"[^A-Z]", "", sequence.upper())
     if len(query) < 10:
-        raise AppError("La sequenza è troppo corta per la ricerca (minimo 10 residui).")
+        raise AppError("La sequenza è troppo corta per la ricerca (minimo 10 residui).", code="sequence_too_short")
     payload = {
         "query": {"type": "terminal", "service": "sequence",
                   "parameters": {"evalue_cutoff": float(evalue), "identity_cutoff": 0,

@@ -360,7 +360,7 @@ def search(ctx: JobContext, sequence: str, *, engine: str = "rcsb", evalue: floa
     `uniprot`: solo per il motore alphafold, accessione UniProt della sequenza (facoltativa).
     """
     if engine not in ENGINES:
-        raise AppError(f"Motore di ricerca sconosciuto: {engine}")
+        raise AppError(f"Motore di ricerca sconosciuto: {engine}", code="unknown_search_engine")
     uniprot = remote.validate_uniprot_accession(uniprot) if engine == "alphafold" and uniprot.strip() else ""
     ctx.progress(0.05, ENGINES[engine])
     exe = db = fast = None
@@ -418,7 +418,7 @@ def search(ctx: JobContext, sequence: str, *, engine: str = "rcsb", evalue: floa
                 "--threads", str(threads), "--format-output", ",".join(MMSEQS_FIELDS)],
                 log_output=False, cpu=max(1, (os.cpu_count() or 2) - 1))
             if result.returncode != 0 or not out.exists():
-                raise AppError(f"MMseqs2 è terminato con errore: {result.output[-500:]}")
+                raise AppError(f"MMseqs2 è terminato con errore: {result.output[-500:]}", code="mmseqs_error")
             hits = parse_mmseqs_m8(out.read_text(encoding="utf-8", errors="replace"))[:max_hits]
         else:
             query = ctx.path("query.fasta")
@@ -480,12 +480,12 @@ def _local_blast(ctx: JobContext, exe: str, query: Path, db: Path, *, evalue: fl
                           "-max_target_seqs", str(max_hits), "-outfmt", "5", "-out", str(xml_path)],
                          env=default_env(), log_output=False)
         if result.returncode != 0:
-            raise AppError(f"blastp è terminato con errore: {result.output[-500:]}")
+            raise AppError(f"blastp è terminato con errore: {result.output[-500:]}", code="blastp_error")
         try:
             xml = xml_path.read_text(encoding="utf-8", errors="replace")
         except OSError as exc:
             raise AppError(f"blastp non ha scritto il file dei risultati ({exc.strerror or exc}): "
-                           f"{result.output[-500:]}") from exc
+                           f"{result.output[-500:]}", code="blastp_error") from exc
         start = xml.find("<?xml")
         return _hits_from_blast_xml(xml[start:] if start > 0 else xml, query_len, "local")
     finally:

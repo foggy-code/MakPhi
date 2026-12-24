@@ -221,7 +221,7 @@ def update_settings(body: SettingsUpdate, core: Core = Depends(get_core)) -> dic
         raise AppError("Impostazioni non valide: " + "; ".join(_setting_error(e) for e in exc.errors()[:5]) + ".",
                        code="invalid_settings")
     except ValueError as exc:
-        raise AppError(f"Impostazioni non valide: {exc}")
+        raise AppError(f"Impostazioni non valide: {exc}", code="invalid_settings")
     if "modeller_python" in changes:
         tools.detect_modeller(updated.modeller_python, force=True)
     if "max_workers" in changes:
@@ -237,7 +237,8 @@ def update_settings(body: SettingsUpdate, core: Core = Depends(get_core)) -> dic
 def shutdown(request: Request, core: Core = Depends(get_core)) -> dict:
     if not _shutdown_allowed(request):
         raise AppError("L'arresto da interfaccia non è consentito su questa installazione: "
-                       "usa l'avviatore o il comando 'docker compose down' sul server.", status=403)
+                       "usa l'avviatore o il comando 'docker compose down' sul server.", status=403,
+                       code="shutdown_not_allowed")
     active = core.jobs.count_active()
 
     def stop() -> None:

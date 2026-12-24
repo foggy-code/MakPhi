@@ -176,7 +176,7 @@ def analyze(path: Path, ctx: Optional[JobContext] = None, *, with_dope: bool = T
     header = structure.parse_cif_header(path) if is_cif else structure.parse_header(head)
     stats = structure.structure_stats(model)
     if stats["residues"] == 0:
-        raise AppError("La struttura non contiene residui amminoacidici con C-alfa.")
+        raise AppError("La struttura non contiene residui amminoacidici con C-alfa.", code="no_ca_atoms")
     read_seconds = time.perf_counter() - started
     warnings: list[str] = []
     tools_dir = dope_workdir or (ctx.workdir if ctx is not None else None)

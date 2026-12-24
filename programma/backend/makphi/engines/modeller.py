@@ -210,13 +210,13 @@ def prepare_template(source: Path, spec: TemplateSpec, dest_dir: Path) -> dict:
     model = structure.first_model(st)
     summaries = {c["chain"]: c for c in structure.chain_summaries(model)}
     if not summaries:
-        raise AppError(f"Il template {spec.id} non contiene catene proteiche.")
+        raise AppError(f"Il template {spec.id} non contiene catene proteiche.", code="template_without_protein")
     order = [c for c in summaries]  # ordine di comparsa nel file
     chains = [c for c in order if c in set(spec.chains)] if spec.chains else [order[0]]
     unknown = set(spec.chains) - set(order)
     if unknown:
         raise AppError(f"Catene {', '.join(sorted(unknown))} non presenti nel template {spec.id} "
-                       f"(disponibili: {', '.join(order)}).")
+                       f"(disponibili: {', '.join(order)}).", code="template_chain_missing")
     if spec.keep_order and spec.chains:
         # complesso: la copia ha le catene nell'ordine del bersaglio, così i '/' del PIR si corrispondono
         chains = list(dict.fromkeys(spec.chains))
@@ -471,7 +471,8 @@ def build_model_script(knowns: list[str], target_code: str, opts: ModelOptions,
     if chain_names:
         names = [str(c) for c in chain_names]
         if len(set(names)) != len(names) or not all(re.fullmatch(r"[A-Za-z0-9]", c) for c in names):
-            raise AppError(f"Nomi delle catene del modello non validi: {', '.join(names)}.")
+            raise AppError(f"Nomi delle catene del modello non validi: {', '.join(names)}.",
+                           code="invalid_model_chain_names")
         body += ["    def special_patches(self, aln):",
                  f"        self.rename_segments(segment_ids={names!r}, renumber_residues={[1] * len(names)!r})"]
     pairs = [(int(g[0]), int(k)) for g in symmetry or [] for k in g[1:]]
@@ -634,22 +635,23 @@ def parse_options(raw: dict) -> ModelOptions:
     opts = ModelOptions()
     opts.models = int(raw.get("models", 5))
     if not 1 <= opts.models <= 100:
-        raise AppError("Il numero di modelli deve essere compreso tra 1 e 100.")
+        raise AppError("Il numero di modelli deve essere compreso tra 1 e 100.", code="bad_request")
     opts.refinement = raw.get("refinement", "fast")
     if opts.refinement not in REFINEMENTS:
-        raise AppError(f"Livello di raffinamento non valido: {opts.refinement}")
+        raise AppError(f"Livello di raffinamento non valido: {opts.refinement}", code="unknown_refinement_level")
     opts.hetatm = bool(raw.get("hetatm", False))
     opts.seed = int(raw.get("seed", -8123))
     if not -50000 <= opts.seed <= -2:
-        raise AppError("Il seme casuale di MODELLER deve essere compreso tra -50000 e -2.")
+        raise AppError("Il seme casuale di MODELLER deve essere compreso tra -50000 e -2.", code="invalid_random_seed")
     opts.plddt_trim = bool(raw.get("plddt_trim", True))
     try:
         value = raw.get("plddt_min")
         opts.plddt_min = plddt.DEFAULT_THRESHOLD if value is None else float(value)
     except (TypeError, ValueError):
-        raise AppError("La soglia pLDDT deve essere un numero tra 0 e 100.")
+        raise AppError("La soglia pLDDT deve essere un numero tra 0 e 100.", code="invalid_plddt_threshold")
     if not 0 <= opts.plddt_min <= 100:
-        raise AppError("La soglia pLDDT deve essere compresa tra 0 e 100 (predefinita 70).")
+        raise AppError("La soglia pLDDT deve essere compresa tra 0 e 100 (predefinita 70).",
+                       code="invalid_plddt_threshold")
     opts.ligands = _parse_ligands(raw.get("ligands"))
     opts.symmetry = bool(raw.get("symmetry", False))
     opts.parallel = bool(raw.get("parallel", True))
@@ -657,38 +659,42 @@ def parse_options(raw: dict) -> ModelOptions:
         weight = raw.get("symmetry_weight")
         opts.symmetry_weight = 1.0 if weight is None else float(weight)
     except (TypeError, ValueError):
-        raise AppError("Il peso delle restrizioni di simmetria deve essere un numero.")
+        raise AppError("Il peso delle restrizioni di simmetria deve essere un numero.", code="bad_request")
     if not 0 < opts.symmetry_weight <= 10:
         raise AppError("Il peso delle restrizioni di simmetria deve essere compreso tra 0 (escluso) e 10 "
-                       "(predefinito 1, come nel manuale di MODELLER).")
+                       "(predefinito 1, come nel manuale di MODELLER).", code="bad_request")
     loop = raw.get("loop") or {}
     opts.loop_refinement = bool(loop.get("enabled", False))
     opts.loop_models = int(loop.get("models", 4))
     if opts.loop_refinement and not 1 <= opts.loop_models <= 50:
-        raise AppError("I modelli di loop devono essere tra 1 e 50.")
+        raise AppError("I modelli di loop devono essere tra 1 e 50.", code="invalid_loop_models")
     opts.loop_level = loop.get("level", "fast")
     for region in loop.get("regions", []) or []:
         start, end = str(region.get("start", "")).strip(), str(region.get("end", "")).strip()
         if not (_RESIDUE_ID.match(start) and _RESIDUE_ID.match(end)):
-            raise AppError(f"Regione di loop non valida: {start}-{end} (formato atteso 'numero:catena', es. 45:A).")
+            raise AppError(f"Regione di loop non valida: {start}-{end} (formato atteso 'numero:catena', es. 45:A).",
+                           code="invalid_loop_region")
         opts.loop_regions.append((start, end))
     for r in raw.get("restraints", []) or []:
         rtype = r.get("type")
         if rtype in ("helix", "strand"):
             start, end = str(r.get("start", "")).strip(), str(r.get("end", "")).strip()
             if not (_RESIDUE_ID.match(start) and _RESIDUE_ID.match(end)):
-                raise AppError(f"Vincolo {rtype} non valido: usa il formato 'numero:catena' (es. 10:A).")
+                raise AppError(f"Vincolo {rtype} non valido: usa il formato 'numero:catena' (es. 10:A).",
+                               code="invalid_restraint")
             opts.restraints.append(Restraint(type=rtype, start=start, end=end))
         elif rtype == "distance":
             a1, a2 = str(r.get("atom1", "")).strip(), str(r.get("atom2", "")).strip()
             if not (_ATOM_ID.match(a1) and _ATOM_ID.match(a2)):
-                raise AppError("Vincolo di distanza non valido: usa il formato 'ATOMO:numero:catena' (es. CA:10:A).")
+                raise AppError("Vincolo di distanza non valido: usa il formato 'ATOMO:numero:catena' (es. CA:10:A).",
+                               code="invalid_restraint")
             mean, stdev = float(r.get("mean", 0)), float(r.get("stdev", 0.1))
             if not (0 < mean < 100 and 0 < stdev < 10):
-                raise AppError("Distanza media (0–100 Å) o deviazione standard (0–10 Å) fuori intervallo.")
+                raise AppError("Distanza media (0–100 Å) o deviazione standard (0–10 Å) fuori intervallo.",
+                               code="invalid_restraint")
             opts.restraints.append(Restraint(type="distance", atom1=a1, atom2=a2, mean=mean, stdev=stdev))
         else:
-            raise AppError(f"Tipo di vincolo sconosciuto: {rtype}")
+            raise AppError(f"Tipo di vincolo sconosciuto: {rtype}", code="invalid_restraint")
     return opts
 
 
@@ -698,13 +704,15 @@ def _parse_ligands(raw) -> Optional[list[dict]]:
     if raw is None:
         return None
     if not isinstance(raw, list):
-        raise AppError("L'opzione ligands deve essere un elenco di gruppi {template, chain, resnum, resname}.")
+        raise AppError("L'opzione ligands deve essere un elenco di gruppi {template, chain, resnum, resname}.",
+                       code="invalid_ligand")
     if len(raw) > MAX_LIGANDS:
-        raise AppError(f"Troppi ligandi da trasferire ({len(raw)}, massimo {MAX_LIGANDS}).")
+        raise AppError(f"Troppi ligandi da trasferire ({len(raw)}, massimo {MAX_LIGANDS}).", code="too_many_ligands")
     out, seen = [], set()
     for item in raw:
         if not isinstance(item, dict):
-            raise AppError("Ogni ligando da trasferire è un oggetto {template, chain, resnum, resname}.")
+            raise AppError("Ogni ligando da trasferire è un oggetto {template, chain, resnum, resname}.",
+                           code="invalid_ligand")
         entry = {"template": str(item.get("template") or "").strip(), "chain": str(item.get("chain") or "").strip(),
                  "resnum": str(item.get("resnum") or "").strip(), "resname": str(item.get("resname") or "").strip()}
         if not (_LIGAND_CHAIN.match(entry["chain"]) and _LIGAND_RESNUM.match(entry["resnum"])

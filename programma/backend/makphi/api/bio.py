@@ -97,7 +97,7 @@ def parse_fasta(body: SequenceText) -> list[dict]:
 @router.post("/alignments/convert", response_class=PlainTextResponse)
 def convert_alignment(body: ConvertIn) -> str:
     if len(body.ids) != len(body.aligned) or not body.ids:
-        raise AppError("Identificativi e sequenze allineate non corrispondono.")
+        raise AppError("Identificativi e sequenze allineate non corrispondono.", code="alignment_count_mismatch")
     if body.format == "fasta":
         return sequences.format_fasta(body.ids, body.aligned)
     if body.format == "clustal":
@@ -106,7 +106,7 @@ def convert_alignment(body: ConvertIn) -> str:
         entries = [sequences.target_entry(sequences.sanitize_code(i, f"seq{n}"), s.replace(".", "-"))
                    for n, (i, s) in enumerate(zip(body.ids, body.aligned))]
         return sequences.format_pir(entries)
-    raise AppError(f"Formato non supportato: {body.format}")
+    raise AppError(f"Formato non supportato: {body.format}", code="unsupported_format")
 
 
 class PirIn(BaseModel):
@@ -160,5 +160,5 @@ class IdsIn(BaseModel):
 @router.post("/rcsb/metadata")
 def rcsb_metadata(body: IdsIn) -> dict:
     if len(body.ids) > 200:
-        raise AppError("Massimo 200 codici PDB per richiesta.")
+        raise AppError("Massimo 200 codici PDB per richiesta.", code="too_many_pdb_ids")
     return remote.rcsb_metadata(body.ids)

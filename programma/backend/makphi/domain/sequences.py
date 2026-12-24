@@ -144,7 +144,7 @@ def alignment_stats(a: str, b: str) -> dict:
     from Bio.Align import substitution_matrices
 
     if len(a) != len(b):
-        raise AppError("Le sequenze allineate hanno lunghezze diverse.")
+        raise AppError("Le sequenze allineate hanno lunghezze diverse.", code="alignment_length_mismatch")
     blosum = substitution_matrices.load("BLOSUM62")
     matches = similar = gaps = cols = 0
     for x, y in zip(a.upper(), b.upper()):

@@ -101,7 +101,7 @@ class DatabaseService:
         """Rende utilizzabile da HHblits 3 un database HH-suite 2 (uniclust30 2016-2017) ricreandone il cs219."""
         database = str(p.get("database") or "").strip()
         if not database:
-            raise AppError("Indica il database da convertire.")
+            raise AppError("Indica il database da convertire.", code="database_required")
         return qmean_local.convert(database, ctx)
 
     def handle_local_uniclust(self, ctx: JobContext, p: dict) -> dict:
@@ -109,7 +109,7 @@ class DatabaseService:
         database = str(p.get("database") or "").strip()
         action = str(p.get("action") or "copy")
         if not database or action not in ("copy", "remove"):
-            raise AppError("Indica il database e l'operazione (copy o remove).")
+            raise AppError("Indica il database e l'operazione (copy o remove).", code="database_required")
         return qmean_local.local_copy(database, action, ctx)
 
     def status(self) -> dict:
@@ -163,7 +163,8 @@ class DatabaseService:
                     tar.extract(member, new_dir, filter="data")
             archive.unlink(missing_ok=True)
             if not (any(new_dir.glob("pdbaa*.pin")) or any(new_dir.glob("pdbaa*.pal"))):
-                raise AppError("L'archivio scaricato non contiene un database pdbaa valido.")
+                raise AppError("L'archivio scaricato non contiene un database pdbaa valido.",
+                               code="database_archive_invalid")
         except BaseException:  # un'estrazione a metà non resta nella cartella dati
             remove_tree(new_dir)
             raise
@@ -186,14 +187,14 @@ class DatabaseService:
         res = ctx.run([blastdbcmd, "-db", str(db), "-entry", "all", "-out", str(fasta)], log_output=False,
                       cpu=False)
         if res.returncode != 0 or not fasta.exists():
-            raise AppError(f"blastdbcmd non riuscito: {res.output[-400:]}")
+            raise AppError(f"blastdbcmd non riuscito: {res.output[-400:]}", code="blastdbcmd_error")
         # il database (≈ 140 MB) si crea nello scratch e poi si copia nella cartella dati
         build = tmp / "pdbaa_mmseqs"
         build.mkdir(parents=True)
         ctx.progress(0.35, "Creazione del database MMseqs2")
         res = ctx.run([mmseqs, "createdb", str(fasta), str(build / "pdbaa")], log_output=False)
         if res.returncode != 0:
-            raise AppError(f"mmseqs createdb non riuscito: {res.output[-400:]}")
+            raise AppError(f"mmseqs createdb non riuscito: {res.output[-400:]}", code="mmseqs_error")
         fasta.unlink(missing_ok=True)
         _clear_leftovers(self.dir / "pdbaa_mmseqs")
         staged = _work_dir(self.dir / "pdbaa_mmseqs", "new", ctx.job_id)
@@ -232,7 +233,7 @@ class DatabaseService:
                           log_output=False, cpu=max(1, (os.cpu_count() or 2) - 1))
             shutil.rmtree(ctx.tmp_dir / "mmseqs_idx", ignore_errors=True)
             if res.returncode != 0:
-                raise AppError(f"mmseqs createindex non riuscito: {res.output[-400:]}")
+                raise AppError(f"mmseqs createindex non riuscito: {res.output[-400:]}", code="mmseqs_error")
         except BaseException:  # errore o annullamento: la copia a metà non resta nel volume locale
             remove_tree(staged)
             raise

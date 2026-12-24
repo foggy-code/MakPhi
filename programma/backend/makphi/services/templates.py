@@ -53,7 +53,7 @@ def _clean_id(raw: str) -> str:
 def normalize_id(raw: str) -> str:
     clean = _clean_id(raw)[:MAX_ID]
     if not clean:
-        raise AppError("Identificativo del template non valido.")
+        raise AppError("Identificativo del template non valido.", code="invalid_template_id")
     return clean
 
 
@@ -306,9 +306,10 @@ class TemplateLibrary:
         """
         suffix = Path(filename or "").suffix.lower()
         if suffix not in EXTENSIONS:
-            raise AppError("Formato non supportato: carica un file .pdb, .ent, .cif o .mmcif.")
+            raise AppError("Formato non supportato: carica un file .pdb, .ent, .cif o .mmcif.",
+                           code="unsupported_file")
         if not data.strip():
-            raise AppError("Il file caricato è vuoto.")
+            raise AppError("Il file caricato è vuoto.", code="empty_file")
         tid = normalize_id(template_id or Path(filename).stem)
         fmt = EXTENSIONS[suffix]
 

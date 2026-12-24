@@ -75,7 +75,7 @@ class SelfTestService:
         st = structure.load_structure(ASSET, "1UBQ")
         rows = quality._dssp_external(structure.first_model(st), st, ctx)  # processo da ctx.run, annullabile
         if not rows:
-            raise AppError("mkdssp non ha prodotto l'assegnazione.")
+            raise AppError("mkdssp non ha prodotto l'assegnazione.", code="dssp_error")
         helix = sum(1 for r in rows if r["ss3"] == "H")
         return f"{len(rows)} residui assegnati, {helix} in elica"
 

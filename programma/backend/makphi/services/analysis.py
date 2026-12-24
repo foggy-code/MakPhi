@@ -177,7 +177,7 @@ class AnalysisService:
         model = structure.first_model(st)
         stats = structure.structure_stats(model)
         if stats["residues"] == 0:
-            raise AppError("La struttura non contiene residui amminoacidici con C-alfa.")
+            raise AppError("La struttura non contiene residui amminoacidici con C-alfa.", code="no_ca_atoms")
         timings: dict[str, float] = {"lettura": time.perf_counter() - started}
         warnings: list[str] = []
         if len(st) > 1:

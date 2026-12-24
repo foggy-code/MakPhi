@@ -205,7 +205,7 @@ def _complex(body: ModelIn | Align2dIn) -> Optional[str]:
 def submit_align2d(body: Align2dIn, core: Core = Depends(get_core)) -> dict:
     label = _complex(body)
     if label is None and not (body.target and body.target.sequence):
-        raise AppError("Indica la sequenza bersaglio.")
+        raise AppError("Indica la sequenza bersaglio.", code="target_required")
     title = f"Allineamento MODELLER · {label or body.target.name} su {', '.join(t.id for t in body.templates)}"
     return core.jobs.submit("align2d", body.model_dump(), project_id=_project(core, body.project_id), title=title)
 
@@ -214,7 +214,7 @@ def submit_align2d(body: Align2dIn, core: Core = Depends(get_core)) -> dict:
 def submit_model(body: ModelIn, core: Core = Depends(get_core)) -> dict:
     label = _complex(body)
     if label is None and not body.alignment and not (body.target and body.target.sequence):
-        raise AppError("Indica una sequenza bersaglio oppure un allineamento PIR.")
+        raise AppError("Indica una sequenza bersaglio oppure un allineamento PIR.", code="target_required")
     from ..engines import modeller
 
     modeller.parse_options(body.options)  # errori di validazione immediati, prima di accodare il job

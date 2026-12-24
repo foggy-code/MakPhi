@@ -31,7 +31,8 @@ def _aligner(mode: str, matrix: str, gap_open: float, gap_extend: float, kind: s
     name = matrix or ("NUC.4.4" if kind == "nucleic" else "BLOSUM62")
     allowed = NUCLEIC_MATRICES if kind == "nucleic" else PROTEIN_MATRICES
     if name not in allowed:
-        raise AppError(f"Matrice {name} non valida per sequenze {kind}. Disponibili: {', '.join(allowed)}")
+        raise AppError(f"Matrice {name} non valida per sequenze {kind}. Disponibili: {', '.join(allowed)}",
+                       code="unknown_substitution_matrix")
     aligner.substitution_matrix = substitution_matrices.load(name)
     aligner.open_gap_score = -abs(float(gap_open))
     aligner.extend_gap_score = -abs(float(gap_extend))
@@ -50,7 +51,7 @@ def pairwise(a: SeqRecord, b: SeqRecord, *, mode: str = "global", matrix: str = 
     try:
         aln = aligner.align(seq_a, seq_b)[0]
     except ValueError as exc:
-        raise AppError(f"Allineamento non riuscito: {exc}")
+        raise AppError(f"Allineamento non riuscito: {exc}", code="alignment_failed")
     aligned = [str(aln[0]), str(aln[1])]
     if kind == "nucleic":
         aligned = [_restore(aligned[0], a.sequence), _restore(aligned[1], b.sequence)]
@@ -141,10 +142,10 @@ def multiple(records: list[SeqRecord], ctx: JobContext, tool: str = "auto", kind
              use_cache: bool = True) -> dict:
     """MSA con il programma scelto (o il migliore installato); `use_cache=False` ricalcola."""
     if len(records) < 2:
-        raise AppError("Servono almeno due sequenze.")
+        raise AppError("Servono almeno due sequenze.", code="too_few_sequences")
     names = [r.name for r in records]
     if len(set(names)) != len(names):
-        raise AppError("I nomi delle sequenze devono essere univoci.")
+        raise AppError("I nomi delle sequenze devono essere univoci.", code="duplicate_sequence_names")
     chosen = tool
     if tool == "auto":
         chosen = next((t for t in ("clustalo", "mafft", "muscle") if tools.find(t)), "builtin")
@@ -197,7 +198,7 @@ def _run_cli_msa(ctx: JobContext, tool: str, exe: str, records: list[SeqRecord],
         if result.returncode == 0:
             out_path.write_text(result.output, encoding="utf-8")
     if result.returncode != 0 or not out_path.exists():
-        raise AppError(f"{tool} non ha prodotto un allineamento (codice {result.returncode}).")
+        raise AppError(f"{tool} non ha prodotto un allineamento (codice {result.returncode}).", code="alignment_failed")
     aln = AlignIO.read(str(out_path), "fasta")
     by_id = {rec.id: str(rec.seq).upper() for rec in aln}
     return [by_id[f"s{i}"] for i in range(len(records))]
@@ -272,7 +273,7 @@ def _chain_ca(path: Path, chain: Optional[str], label: str):
     model = structure.first_model(st)
     trace = structure.ca_trace(model, chain or None)
     if not trace:
-        raise AppError(f"Nessun C-alfa trovato in {label}{' catena ' + chain if chain else ''}.")
+        raise AppError(f"Nessun C-alfa trovato in {label}{' catena ' + chain if chain else ''}.", code="no_ca_atoms")
     if not chain:
         first_chain = trace[0]["chain"]
         trace = [t for t in trace if t["chain"] == first_chain]
@@ -317,7 +318,8 @@ def _builtin_structural(path_a, chain_a, path_b, chain_b, ctx, names) -> dict:
     al_a, al_b = aln["aligned"]
     pairs = _alignment_pairs(al_a, al_b)
     if len(pairs) < 5:
-        raise AppError("Troppe poche posizioni allineate per una sovrapposizione affidabile.")
+        raise AppError("Troppe poche posizioni allineate per una sovrapposizione affidabile.",
+                       code="too_few_aligned_positions")
     target = np.array([ca_a[i]["coord"] for i, _ in pairs])
     mobile = np.array([ca_b[j]["coord"] for _, j in pairs])
     ctx.progress(0.5, "Ricerca della sovrapposizione ottimale (TM-score)")
@@ -394,7 +396,8 @@ def _run_tmalign(ctx, tool, exe, path_a, chain_a, path_b, chain_b, names) -> dic
     result = ctx.run([exe, str(written["mobile"]), str(written["target"]), "-o", str(prefix), "-m", str(matrix)],
                      env=default_env())
     if result.returncode != 0:
-        raise AppError(f"{tool} è terminato con errore (codice {result.returncode}).")
+        raise AppError(f"{tool} è terminato con errore (codice {result.returncode}).",
+                       code="structural_alignment_failed")
     out = result.output
     tms = [float(x) for x in re.findall(r"TM-score=\s*([0-9.]+)", out)]
     rmsd = re.search(r"RMSD=\s*([0-9.]+)", out)

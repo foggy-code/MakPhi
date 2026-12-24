@@ -47,7 +47,7 @@ def clean_copy(pdb_path: Path, dest: Path, hetero_note: str = HETERO_NOTE) -> tu
         warnings.append(f"La struttura ha {len(st)} modelli: analizzato il primo.")
     modified = [(c.id, r) for c in model for r in c if ligands.is_hetero(r) and ligands.is_modified_residue(r)]
     if not modified and structure.structure_stats(model)["residues"] == 0:  # prima di scrivere una copia vuota
-        raise AppError("La struttura non contiene residui amminoacidici con C-alfa.")
+        raise AppError("La struttura non contiene residui amminoacidici con C-alfa.", code="no_ca_atoms")
     keep = {(chain, r.id) for chain, r in modified}
     in_chain = {(chain, structure._resid(r)) for chain, r in modified}
     hetero = [g for g in structure.hetero_groups(model) if (g["chain"], g["resnum"]) not in in_chain]
@@ -62,7 +62,7 @@ def clean_copy(pdb_path: Path, dest: Path, hetero_note: str = HETERO_NOTE) -> tu
     clean = structure.first_model(structure.load_structure(dest, "clean"))
     stats = structure.structure_stats(clean)
     if stats["residues"] == 0:
-        raise AppError("La struttura non contiene residui amminoacidici con C-alfa.")
+        raise AppError("La struttura non contiene residui amminoacidici con C-alfa.", code="no_ca_atoms")
     return {**stats, "chains_detail": structure.chain_summaries(clean)}, warnings
 
 

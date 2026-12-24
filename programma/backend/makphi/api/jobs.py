@@ -206,7 +206,8 @@ def job_file(job_id: str, path: str, download: bool = False, core: Core = Depend
 def model_quality(job_id: str, model: str, core: Core = Depends(get_core)) -> dict:
     report = read_json(core.jobs.file_path(job_id, f"{model}.quality.json"))
     if report is None:
-        raise AppError("Rapporto di qualità non disponibile per questo modello.", status=404)
+        raise AppError("Rapporto di qualità non disponibile per questo modello.", status=404,
+                       code="quality_report_unavailable")
     return report
 
 

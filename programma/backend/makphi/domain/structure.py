@@ -284,7 +284,8 @@ def write_pdb(structure, dest: Path, chains: Optional[Iterable[str]] = None,
                            code="invalid_chain")
         too_long = [c for c in chain_set if len(c) > 1]
         if too_long:
-            raise AppError("Il formato PDB supporta solo identificativi di catena di un carattere.")
+            raise AppError("Il formato PDB supporta solo identificativi di catena di un carattere.",
+                           code="chain_id_too_long")
     io_ = PDBIO()
     io_.set_structure(structure)
     io_.save(str(dest), select=_Selector(chain_set, keep_hetero, keep_water, exclude))

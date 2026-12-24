@@ -42,7 +42,7 @@ class ProjectService:
     def create(self, name: str, description: str = "") -> dict:
         name = (name or "").strip()
         if not name:
-            raise AppError("Il nome del progetto è obbligatorio.")
+            raise AppError("Il nome del progetto è obbligatorio.", code="project_name_required")
         pid, now = _new_id(), now_iso()
         self.db.execute("INSERT INTO projects(id, name, description, created_at, updated_at) VALUES (?,?,?,?,?)",
                         (pid, name[:120], (description or "")[:2000], now, now))
@@ -52,7 +52,7 @@ class ProjectService:
         current = self.get(project_id)
         new_name = (name if name is not None else current["name"]).strip()
         if not new_name:
-            raise AppError("Il nome del progetto è obbligatorio.")
+            raise AppError("Il nome del progetto è obbligatorio.", code="project_name_required")
         self.db.execute("UPDATE projects SET name=?, description=?, updated_at=? WHERE id=?",
                         (new_name[:120], (description if description is not None else current["description"])[:2000],
                          now_iso(), project_id))
@@ -123,9 +123,9 @@ class ProjectService:
     def import_fasta(self, project_id: str, text: str, source: str = "fasta") -> list[dict]:
         records = sequences.parse_fasta(text)
         if not records:
-            raise AppError("Nessuna sequenza trovata nel testo FASTA.")
+            raise AppError("Nessuna sequenza trovata nel testo FASTA.", code="no_sequences_found")
         if len(records) > 500:
-            raise AppError("Massimo 500 sequenze per importazione.")
+            raise AppError("Massimo 500 sequenze per importazione.", code="too_many_sequences")
         return [self.add_sequence(project_id, r.name, r.sequence, source, {"description": r.description})
                 for r in records]
 
@@ -153,9 +153,9 @@ class ProjectService:
                       doc_id: Optional[str] = None) -> dict:
         self.get(project_id)
         if kind not in DOCUMENT_KINDS:
-            raise AppError(f"Tipo di documento non valido: {kind}")
+            raise AppError(f"Tipo di documento non valido: {kind}", code="unknown_document_kind")
         if len(content) > 5_000_000:
-            raise AppError("Documento troppo grande (max 5 MB).")
+            raise AppError("Documento troppo grande (max 5 MB).", code="document_too_large")
         name = (name or "").strip()[:120] or "Senza titolo"
         now = now_iso()
         if doc_id:

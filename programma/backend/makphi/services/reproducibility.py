@@ -871,19 +871,19 @@ class ReproducibilityService:
                 job_id = validate_identifier(str(source.get("job_id") or "").strip(), "job_id")
                 rel = str(source.get("file") or "").replace("\\", "/")
                 if repro.job_path_problem(rel):
-                    raise AppError(f"percorso {rel!r} non valido")
+                    raise AppError(f"percorso {rel!r} non valido", code="unsafe_path")
                 path = self.jobs.file_path(job_id, rel)
                 b.add_file(f"inputs/jobs/{job_id}/{rel}", path, "structure")
             elif kind == "upload":
                 name = str(source.get("file") or "")
                 if repro.job_path_problem(name) or "/" in name:
-                    raise AppError(f"nome {name!r} non valido")
+                    raise AppError(f"nome {name!r} non valido", code="unsafe_path")
                 path = safe_join(self.paths.uploads, name)
                 if not path.is_file():
                     raise NotFound("file caricato eliminato dalla pulizia automatica")
                 b.add_file(f"inputs/uploads/{name}", path, "structure")
             else:
-                raise AppError("sorgente sconosciuta")
+                raise AppError("sorgente sconosciuta", code="invalid_source")
         except AppError as exc:
             facts["missing"].append(f"struttura {source.get('id') or source.get('file') or '?'} ({exc.message})")
             return
@@ -1011,9 +1011,9 @@ class ReproducibilityService:
             if kind in ("model", "align2d") and params.get("complex"):
                 complex_templates(complexes.parse_target(params["complex"]), params.get("templates") or [])
             elif kind == "model" and not params.get("alignment") and not (params.get("target") or {}).get("sequence"):
-                raise AppError("Indica una sequenza bersaglio oppure un allineamento PIR.")
+                raise AppError("Indica una sequenza bersaglio oppure un allineamento PIR.", code="target_required")
             elif kind == "align2d" and not (params.get("target") or {}).get("sequence"):
-                raise AppError("Indica la sequenza bersaglio.")
+                raise AppError("Indica la sequenza bersaglio.", code="target_required")
             if kind == "model":
                 # stessa modalità del job originale (seriale nei pacchetti senza l'informazione: versioni precedenti)
                 options = dict(params.get("options") or {})

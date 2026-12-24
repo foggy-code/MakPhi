@@ -137,19 +137,22 @@ class PipelineService:
         parsed = modeller.parse_options(opts)  # validazione anticipata
         mode = params.get("template_mode", "auto")
         if mode not in TEMPLATE_MODES:
-            raise AppError(f"Modalità dei template sconosciuta: '{mode}' (ammesse: {', '.join(TEMPLATE_MODES)}).")
+            raise AppError(f"Modalità dei template sconosciuta: '{mode}' (ammesse: {', '.join(TEMPLATE_MODES)}).",
+                           code="unknown_template_mode")
         if mode == "fixed" and not params.get("templates"):
-            raise AppError("In modalità 'template fisso' seleziona almeno un template.")
+            raise AppError("In modalità 'template fisso' seleziona almeno un template.", code="bad_request")
         combination = params.get("fixed_combination") or "combined"
         if combination not in FIXED_COMBINATIONS:
-            raise AppError(f"Uso dei template sconosciuto: '{combination}' (ammessi: {', '.join(FIXED_COMBINATIONS)}).")
+            raise AppError(f"Uso dei template sconosciuto: '{combination}' (ammessi: {', '.join(FIXED_COMBINATIONS)}).",
+                           code="unknown_template_combination")
         if is_cross(params):
             seen: set[tuple] = set()
             for t in params.get("templates") or []:
                 key = (str(t.get("id") or "").upper(), tuple(sorted(str(c) for c in t.get("chains") or [])))
                 if key in seen:
                     raise AppError(f"Il template {t.get('id')} è selezionato più volte con le stesse catene: ogni "
-                                   "template dà un modello per sequenza, due uguali darebbero lo stesso modello.")
+                                   "template dà un modello per sequenza, due uguali darebbero lo stesso modello.",
+                                   code="duplicate_template")
                 seen.add(key)
         if mode == "multi":
             max_templates(params)  # errore subito, prima della coda
@@ -172,7 +175,8 @@ class PipelineService:
         """
         where = RESUME_WHERE.get(scope)
         if where is None:
-            raise AppError(f"Ambito di ripresa sconosciuto: '{scope}' (ammessi: {', '.join(RESUME_WHERE)}).")
+            raise AppError(f"Ambito di ripresa sconosciuto: '{scope}' (ammessi: {', '.join(RESUME_WHERE)}).",
+                           code="unknown_resume_scope")
         job = self.jobs.get(job_id, include_result=False)
         if job["kind"] != "pipeline":
             raise AppError(f"Ripresa non supportata per i job di tipo '{job['kind']}': "
@@ -270,9 +274,10 @@ class PipelineService:
         records = sequences.parse_fasta(raw) if raw.strip() else [
             SeqRecord(s.get("name", f"seq{i + 1}"), s.get("sequence", "")) for i, s in enumerate(params.get("records") or [])]
         if not records:
-            raise AppError("Nessuna sequenza fornita alla pipeline.")
+            raise AppError("Nessuna sequenza fornita alla pipeline.", code="bad_request")
         if len(records) > MAX_SEQUENCES:
-            raise AppError(f"Massimo {MAX_SEQUENCES:,} sequenze per pipeline (ne sono arrivate {len(records):,}).".replace(",", "."))
+            raise AppError(f"Massimo {MAX_SEQUENCES:,} sequenze per pipeline (ne sono arrivate {len(records):,}).".replace(",", "."),
+                           code="too_many_sequences")
         # nomi unici, anche quelli generati: "x", "x", "x_2" → "x", "x_2", "x_2_2" (nell'archivio ZIP i file di un
         # elemento prendono il suo nome)
         used: set[str] = set()
@@ -1037,7 +1042,7 @@ def max_templates(params: dict) -> int:
         number = -1
     if isinstance(value, bool) or not 2 <= number <= template_rank.MAX_TEMPLATES_LIMIT:
         raise AppError(f"Numero di template complementari non valido: {value!r} (da 2 a "
-                       f"{template_rank.MAX_TEMPLATES_LIMIT}).")
+                       f"{template_rank.MAX_TEMPLATES_LIMIT}).", code="invalid_template_count")
     return number
 
 

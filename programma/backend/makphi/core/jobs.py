@@ -646,7 +646,7 @@ class JobManager:
         originale si rilancia sempre, anche se la pulizia non riesce.
         """
         if kind not in self._handlers:
-            raise AppError(f"Tipo di job sconosciuto: {kind}")
+            raise AppError(f"Tipo di job sconosciuto: {kind}", code="unknown_job_kind")
         project_id = project_id or None  # '' (campo vuoto di un form) = nessun progetto
         job_id = uuid.uuid4().hex[:16]
         workdir = self.jobs_dir / job_id
@@ -701,7 +701,7 @@ class JobManager:
         with self._idle:
             job = self.get(job_id, include_result=False)
             if job["kind"] not in self._handlers:
-                raise AppError(f"Tipo di job sconosciuto: {job['kind']}")
+                raise AppError(f"Tipo di job sconosciuto: {job['kind']}", code="unknown_job_kind")
             blocked = requeue_error(job, statuses)
             if blocked is not None:
                 raise blocked
@@ -1167,7 +1167,7 @@ class JobManager:
             live = path
             registration = self._handlers.get(job["kind"])
             if registration is None:
-                raise AppError(f"Tipo di job sconosciuto: {job['kind']}")
+                raise AppError(f"Tipo di job sconosciuto: {job['kind']}", code="unknown_job_kind")
             ctx = JobContext(self, job_id, live, job["params"] or {}, event, priority=registration.priority,
                              stage="Avvio", release_resource=release_resource)
             ctx.log(f"Job {job['kind']} avviato")

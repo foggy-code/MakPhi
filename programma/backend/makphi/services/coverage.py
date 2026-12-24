@@ -142,7 +142,7 @@ class CoverageService:
         chosen = [c for c in chains if c] or list(available)[:1]
         missing = [c for c in chosen if c not in available]
         if missing:
-            raise AppError(f"Il template {tid} non ha la catena {', '.join(missing)}.")
+            raise AppError(f"Il template {tid} non ha la catena {', '.join(missing)}.", code="template_chain_missing")
         trim_note = None
         kept: dict[str, list[bool]] = {}
         if plddt_min is not None and self.library.is_predicted(tid):
@@ -175,9 +175,9 @@ class CoverageService:
               plddt_min: Optional[float] = None, max_length: int = disorder.MAX_LENGTH) -> dict:
         templates, ranges = templates or [], ranges or []
         if len(templates) > MAX_TEMPLATES:
-            raise AppError(f"Massimo {MAX_TEMPLATES} template per verifica.")
+            raise AppError(f"Massimo {MAX_TEMPLATES} template per verifica.", code="too_many_templates")
         if len(ranges) > MAX_RANGES:
-            raise AppError(f"Massimo {MAX_RANGES} intervalli per verifica.")
+            raise AppError(f"Massimo {MAX_RANGES} intervalli per verifica.", code="too_many_ranges")
         note = None
         sets: list[dict] = []  # usati insieme (modellazione): valutati anche in `combined`
         if alignment:
@@ -221,7 +221,8 @@ class CoverageService:
             try:
                 start, end = int(r.get("start")), int(r.get("end"))
             except (TypeError, ValueError):
-                raise AppError("Intervallo di copertura non valido: servono inizio e fine numerici.")
+                raise AppError("Intervallo di copertura non valido: servono inizio e fine numerici.",
+                               code="invalid_range")
             start, end = max(1, min(start, end)), min(n, max(start, end))
             out_templates.append({"label": str(r.get("label") or f"{start}-{end}")[:80],
                                   **assess(set(range(start, end + 1)))})

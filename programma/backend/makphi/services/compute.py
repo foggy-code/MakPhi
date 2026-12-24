@@ -116,15 +116,15 @@ def _record(raw: dict, max_length: int, default: str = "TARGET") -> SeqRecord:
 
 def _template_specs(raw: list[dict], keep_order: bool = False) -> list[TemplateSpec]:
     if not raw:
-        raise AppError("Seleziona almeno un template.")
+        raise AppError("Seleziona almeno un template.", code="bad_request")
     if len(raw) > 10:
-        raise AppError("Massimo 10 template per modello.")
+        raise AppError("Massimo 10 template per modello.", code="too_many_templates")
     specs = []
     for t in raw:
         tid = str(t.get("id", "")).strip()
         chains = [c.strip() for c in t.get("chains", []) if str(c).strip()]
         if not tid:
-            raise AppError("Template senza identificativo.")
+            raise AppError("Template senza identificativo.", code="template_id_required")
         specs.append(TemplateSpec(id=tid, chains=chains, hetatm=bool(t.get("hetatm", False)), keep_order=keep_order))
     return specs
 
@@ -324,9 +324,9 @@ class ComputeService:
                 raise AppError("Indica il file caricato da analizzare.", code="invalid_source")
             path = safe_join(self.uploads_dir, file)
             if not path.is_file():
-                raise AppError("File caricato non trovato.")
+                raise AppError("File caricato non trovato.", code="bad_request")
             return path, path.stem
-        raise AppError("Sorgente della struttura non valida.")
+        raise AppError("Sorgente della struttura non valida.", code="invalid_source")
 
     # ------------------------------------------------------------------------------ ricerca
     def handle_search(self, ctx: JobContext, p: dict) -> dict:
@@ -352,7 +352,8 @@ class ComputeService:
         if mode == "structural":
             structs = p.get("structures") or []
             if len(structs) != 2:
-                raise AppError("L'allineamento strutturale richiede esattamente due strutture.")
+                raise AppError("L'allineamento strutturale richiede esattamente due strutture.",
+                               code="two_structures_required")
             (path_a, label_a), (path_b, label_b) = (self.resolve_structure(s) for s in structs)
             res = align.structural(path_a, structs[0].get("chain"), path_b, structs[1].get("chain"), ctx,
                                    tool=p.get("tool", "auto"),
@@ -371,19 +372,20 @@ class ComputeService:
                 seq, _k = sequences.validate_sequence(raw.get("sequence", ""), kind, raw.get("name") or f"seq{i + 1}")
                 records.append(SeqRecord(sequences.sanitize_code(raw.get("name"), default=f"seq{i + 1}"), seq))
             if len(records) < 2:
-                raise AppError("Servono almeno due sequenze.")
+                raise AppError("Servono almeno due sequenze.", code="too_few_sequences")
             if mode == "pairwise":
                 if len(records) != 2:
-                    raise AppError("L'allineamento pairwise richiede esattamente due sequenze.")
+                    raise AppError("L'allineamento pairwise richiede esattamente due sequenze.",
+                                   code="two_sequences_required")
                 res = align.pairwise(records[0], records[1], mode=p.get("algorithm", "global"),
                                      matrix=p.get("matrix", ""), gap_open=float(p.get("gap_open", 10)),
                                      gap_extend=float(p.get("gap_extend", 0.5)), kind=kind)
             elif mode == "multiple":
                 if len(records) > 200:
-                    raise AppError("Massimo 200 sequenze per l'allineamento multiplo.")
+                    raise AppError("Massimo 200 sequenze per l'allineamento multiplo.", code="too_many_sequences")
                 res = align.multiple(records, ctx, tool=p.get("tool", "auto"), kind=kind, use_cache=use_cache)
             else:
-                raise AppError(f"Modalità di allineamento sconosciuta: {mode}")
+                raise AppError(f"Modalità di allineamento sconosciuta: {mode}", code="unknown_alignment_mode")
         if res.get("aligned"):
             ids, aligned = res["ids"], res["aligned"]
             atomic_write_text(ctx.path("alignment.fasta"), sequences.format_fasta(ids, aligned))
@@ -413,7 +415,7 @@ class ComputeService:
                     # annullabile anche durante i tentativi e l'attesa di un altro elemento che lo sta scaricando
                     self.library.fetch_alphafold(spec.id, check=ctx.check, log=ctx.log)
                 else:
-                    raise AppError(f"Template {spec.id} non presente nella libreria.")
+                    raise AppError(f"Template {spec.id} non presente nella libreria.", code="template_missing")
             predicted = self.library.is_predicted(spec.id)
             spec.plddt_min = plddt_min if predicted else None
             source = self.library.path(spec.id)
@@ -448,7 +450,7 @@ class ComputeService:
             prepared.append(info)
         codes = [t["code"] for t in prepared]
         if len(set(codes)) != len(codes):
-            raise AppError("Lo stesso template/catena è stato selezionato più volte.")
+            raise AppError("Lo stesso template/catena è stato selezionato più volte.", code="duplicate_template")
         return prepared
 
     @staticmethod
@@ -555,7 +557,7 @@ class ComputeService:
         tmpl_entries = [e for e in entries if e.is_template]
         if len(tmpl_entries) != len(templates):
             raise AppError(f"Il PIR contiene {len(tmpl_entries)} template ma ne sono stati selezionati "
-                           f"{len(templates)}.")
+                           f"{len(templates)}.", code="pir_template_mismatch")
         by_code = {t["code"].upper(): t for t in templates}
         used = set()
         trimmed = False
@@ -625,7 +627,7 @@ class ComputeService:
             warnings = list(sequences.validate_pir(pir)["warnings"])
         else:
             if target is None:
-                raise AppError("Indica la sequenza bersaglio oppure un allineamento PIR.")
+                raise AppError("Indica la sequenza bersaglio oppure un allineamento PIR.", code="target_required")
             pir, alignment_notes = self._run_alignment(ctx, target, templates, workdir, (0.05, 0.12))
             report = sequences.validate_pir(pir)
             warnings = [*report["warnings"], *alignment_notes]
@@ -978,7 +980,7 @@ class ComputeService:
         chain = str(p.get("chain", "A")).strip() or "A"
         start, end = f"{int(p['start'])}:{chain}", f"{int(p['end'])}:{chain}"
         if int(p["end"]) - int(p["start"]) < 1 or int(p["end"]) - int(p["start"]) > 30:
-            raise AppError("Il loop deve contenere da 2 a 31 residui.")
+            raise AppError("Il loop deve contenere da 2 a 31 residui.", code="invalid_loop_region")
         n_models = int(p.get("models", 4))
         code = sequences.sanitize_code(label, default="MODEL")
         shutil.copyfile(path, ctx.workdir / f"{code}.pdb")
@@ -987,7 +989,7 @@ class ComputeService:
         models = [m for m in modeller.read_models(ctx.workdir).get("loop_models", [])
                   if not m.get("failure") and (ctx.workdir / m["file"]).exists()]
         if not models:
-            raise AppError("Il raffinamento non ha prodotto modelli validi.")
+            raise AppError("Il raffinamento non ha prodotto modelli validi.", code="loop_refinement_failed")
         best = min(models, key=lambda m: m["dope"] if m.get("dope") is not None else float("inf"))
         for m in models:
             m["best"] = m is best
