@@ -50,7 +50,7 @@ def main() -> int:
     from pdbfixer import PDBFixer
 
     # ------------------------------------------------------------------ PDBFixer
-    say(0.02, "Atomi mancanti e idrogeni (PDBFixer)")
+    say(0.02, "Missing atoms and hydrogens (PDBFixer)")
     # Riproducibilità (F9.4): Modeller.addHydrogens di OpenMM mette gli idrogeni in posizioni casuali (modulo random)
     # prima di minimizzarli, e PDBFixer minimizza gli atomi aggiunti con un integratore con seme casuale. Senza seme due
     # esecuzioni dello stesso job davano energie iniziali diverse (misurato su 1UBQ: 850 e −201 kJ/mol) e catene laterali
@@ -73,12 +73,12 @@ def main() -> int:
     fixer.addMissingHydrogens(float(p["ph"]))
     topology, positions = fixer.topology, fixer.positions
     n_atoms = topology.getNumAtoms()
-    print(f"PDBFixer: {heavy_added} atomi pesanti e {terminal_added} atomi terminali aggiunti, "
-          f"{n_atoms - before_h} idrogeni a pH {p['ph']:g}; {n_atoms} atomi", flush=True)
+    print(f"PDBFixer: {heavy_added} heavy atoms and {terminal_added} terminal atoms added, {n_atoms - before_h} "
+          f"hydrogens at pH {p['ph']:g}; {n_atoms} atoms", flush=True)
     timings["pdbfixer"] = time.perf_counter() - t0
 
     # ------------------------------------------------------------------ sistema
-    say(0.08, "Campo di forza AMBER ff14SB con solvente implicito OBC2")
+    say(0.08, "AMBER ff14SB force field with OBC2 implicit solvent")
     t = time.perf_counter()
     cutoff = n_atoms > int(p["cutoff_atoms"])
     forcefield = app.ForceField("amber14-all.xml")
@@ -125,11 +125,11 @@ def main() -> int:
         platform = openmm.Platform.getPlatformByName("CPU")
         context = openmm.Context(system, integrator, platform, {"Threads": str(threads)})
     except Exception as exc:  # piattaforma CPU non disponibile: Reference, corretta ma lenta
-        print(f"Piattaforma CPU non disponibile ({exc}): uso Reference", flush=True)
+        print(f"CPU platform not available ({exc}): using Reference", flush=True)
         platform = openmm.Platform.getPlatformByName("Reference")
         context = openmm.Context(system, integrator, platform)
     context.setPositions(positions)
-    timings["sistema"] = time.perf_counter() - t
+    timings["system"] = time.perf_counter() - t
 
     kj = unit.kilojoule_per_mole
 
@@ -145,18 +145,18 @@ def main() -> int:
         return round(e.value_in_unit(kj), 3)
 
     energy = {"before": energies()}
-    print(f"Energia iniziale {energy['before']['total']:.1f} kJ/mol", flush=True)
+    print(f"Initial energy {energy['before']['total']:.1f} kJ/mol", flush=True)
 
     def minimize(stage: str, fraction: float) -> None:
         say(fraction, stage)
         openmm.LocalEnergyMinimizer.minimize(context, float(p["min_tolerance"]), int(p["min_iterations"]))
 
     t = time.perf_counter()
-    minimize("Minimizzazione con restrizioni sulla catena principale", 0.12)
+    minimize("Minimization with backbone restraints", 0.12)
     energy["after_minimization"] = energies()
-    timings["minimizzazione"] = time.perf_counter() - t
-    print(f"Energia dopo la minimizzazione {energy['after_minimization']['total']:.1f} kJ/mol "
-          f"(restrizioni {restraint_energy():.2f})", flush=True)
+    timings["minimization"] = time.perf_counter() - t
+    print(f"Energy after the minimization {energy['after_minimization']['total']:.1f} kJ/mol (restraints "
+          f"{restraint_energy():.2f})", flush=True)
 
     steps = int(p.get("md_steps") or 0)
     if steps > 0:
@@ -164,24 +164,24 @@ def main() -> int:
         context.setVelocitiesToTemperature(float(p["md_temperature"]) * unit.kelvin, int(p["md_seed"]))
         chunk = max(1, steps // 20)
         done = 0
-        say(0.4, f"Dinamica molecolare: {p['md_ps']:g} ps a {p['md_temperature']:g} K")
+        say(0.4, f"Molecular dynamics: {p['md_ps']:g} ps at {p['md_temperature']:g} K")
         while done < steps:
             n = min(chunk, steps - done)
             integrator.step(n)
             done += n
             say(0.4 + 0.45 * done / steps,
-                f"Dinamica molecolare: {done * float(p['md_timestep_fs']) / 1000:.1f} di {p['md_ps']:g} ps")
+                f"Molecular dynamics: {done * float(p['md_timestep_fs']) / 1000:.1f} of {p['md_ps']:g} ps")
         energy["after_md"] = energies()
-        timings["dinamica"] = time.perf_counter() - t
+        timings["dynamics"] = time.perf_counter() - t
         t = time.perf_counter()
-        minimize("Minimizzazione finale", 0.88)
-        timings["minimizzazione finale"] = time.perf_counter() - t
+        minimize("Final minimization", 0.88)
+        timings["final minimization"] = time.perf_counter() - t
     energy["final"] = energies()
     energy["restraint_final"] = restraint_energy()
-    print(f"Energia finale {energy['final']['total']:.1f} kJ/mol", flush=True)
+    print(f"Final energy {energy['final']['total']:.1f} kJ/mol", flush=True)
 
     # ------------------------------------------------------------------ uscita
-    say(0.95, "Scrittura del modello rifinito")
+    say(0.95, "Writing the refined model")
     final = context.getState(getPositions=True).getPositions()
     out_topology, out_positions = topology, final
     if not p.get("keep_hydrogens"):
@@ -200,7 +200,7 @@ def main() -> int:
     }
     with open(p["result"], "w", encoding="utf-8") as fh:
         json.dump(result, fh, indent=1)
-    say(1.0, "Rifinitura completata")
+    say(1.0, "Refinement completed")
     return 0
 
 

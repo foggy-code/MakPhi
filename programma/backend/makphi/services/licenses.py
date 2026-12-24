@@ -42,11 +42,11 @@ def parse_prosa_license(text: str) -> list[dict]:
         if not fields:
             continue
         if len(fields) < 4 or not _MAC_FIELD.match(fields[2]):
-            raise AppError("File LicenseDB non valido: ogni riga deve avere programma, scadenza, MAC e codice.",
+            raise AppError("Invalid LicenseDB file: each line must have program, expiration date, MAC and code.",
                            code="invalid_license")
         entries.append({"name": fields[0], "expires": fields[1], "mac": format_mac(fields[2])})
     if not entries:
-        raise AppError("Il file LicenseDB è vuoto.", code="invalid_license")
+        raise AppError("The LicenseDB file is empty.", code="invalid_license")
     return entries
 
 
@@ -100,7 +100,7 @@ class LicenseService:
     def set_modeller_key(self, key: str) -> dict:
         key = (key or "").strip().strip("'\"")
         if not _KEY.match(key):
-            raise AppError("Chiave MODELLER non valida: usa solo lettere e cifre (es. MODELXXXXX).",
+            raise AppError("Invalid MODELLER key: use only letters and digits (e.g. MODELXXXXX).",
                            code="invalid_license", status=422)
         with self._lock:
             probe = tools.detect_modeller(self.settings_provider().modeller_python, license_key=key)
@@ -109,7 +109,7 @@ class LicenseService:
                 # tools.detect_modeller; qui di nuovo, per sicurezza)
                 attempts = [{**a, "error": redact(a.get("error") or "", [key])} for a in probe.get("attempts", [])]
                 message = next((a["error"] for a in attempts if a["error"]), "")
-                raise AppError("MODELLER ha rifiutato la chiave: " + (message or "licenza non valida."),
+                raise AppError("MODELLER rejected the key: " + (message or "invalid license."),
                                code="invalid_license", status=422, details=attempts)
             _write_private(self._modeller_file, (key + "\n").encode("utf-8"))
             self.apply()
@@ -130,7 +130,7 @@ class LicenseService:
         try:
             text = data.decode("ascii")
         except UnicodeDecodeError:
-            raise AppError("Il file LicenseDB deve essere un file di testo.", code="invalid_license")
+            raise AppError("The LicenseDB file must be a text file.", code="invalid_license")
         parse_prosa_license(text)
         with self._lock:
             _write_private(self._prosa_file, data)

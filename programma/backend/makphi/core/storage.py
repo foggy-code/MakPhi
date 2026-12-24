@@ -17,16 +17,16 @@ from .errors import AppError
 _IDENTIFIER = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.\-]{0,63}$")
 
 
-def validate_identifier(value: str, name: str = "identificatore") -> str:
+def validate_identifier(value: str, name: str = "identifier") -> str:
     """Accetta solo identificatori semplici, senza separatori di percorso né '..'."""
     clean = (value or "").strip()
     if not clean or not _IDENTIFIER.match(clean) or ".." in clean:
-        raise AppError(f"{name} non valido: '{value}'", code="invalid_identifier")
+        raise AppError(f"Invalid {name}: '{value}'", code="invalid_identifier")
     return clean
 
 
 def _unsafe_path() -> AppError:
-    return AppError("Percorso non consentito.", code="unsafe_path")
+    return AppError("Path not allowed.", code="unsafe_path")
 
 
 def _inside(path: Path, root: Path) -> bool:

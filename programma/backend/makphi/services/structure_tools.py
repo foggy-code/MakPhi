@@ -76,7 +76,7 @@ class StructureToolsService:
         if kind == ELECTROSTATICS:
             ff = str(params.get("forcefield") or es.DEFAULT_FORCEFIELD).upper()
             if ff not in es.FORCEFIELDS:
-                raise AppError(f"Campo di forza non supportato: {ff} (ammessi: {', '.join(es.FORCEFIELDS)}).",
+                raise AppError(f"Unsupported force field: {ff} (allowed: {', '.join(es.FORCEFIELDS)}).",
                                code="invalid_forcefield")
 
     def _source(self, p: dict) -> tuple[dict, Path, str, str]:
@@ -87,12 +87,12 @@ class StructureToolsService:
     # ------------------------------------------------------------------------------ job
     def handle_pockets(self, ctx: JobContext, p: dict) -> dict:
         source, path, label, fingerprint = self._source(p)
-        ctx.progress(0.1, "Ricerca delle tasche (fpocket)")
+        ctx.progress(0.1, "Pocket detection (fpocket)")
         data = pockets.run(path, ctx, ctx.workdir)
         s = data["summary"]
         best = s["best"]
-        ctx.log(f"fpocket: {s['count']} tasche, {s['druggable']} con druggability ≥ {s['threshold']:g}"
-                + (f"; migliore tasca {best['id']} (druggability {best['druggability']}, volume {best['volume']} Å³)"
+        ctx.log(f"fpocket: {s['count']} pockets, {s['druggable']} with druggability ≥ {s['threshold']:g}"
+                + (f"; best pocket {best['id']} (druggability {best['druggability']}, volume {best['volume']} Å³)"
                    if best else ""))
         return {"source": source, "label": label, "source_sha256": fingerprint, **data}
 
@@ -103,8 +103,8 @@ class StructureToolsService:
         data = electrostatics.run(path, ctx, ctx.workdir, forcefield=ff, ph=ph,
                                   progress=lambda f, stage: ctx.progress(0.05 + 0.9 * f, stage))
         s = data["summary"]
-        ctx.log(f"Potenziale di superficie: {s['residues']} residui esposti, da {s['min']} a {s['max']} kT/e; "
-                f"carica netta {data['net_charge']:+.2f}")
+        ctx.log(f"Surface potential: {s['residues']} exposed residues, from {s['min']} to {s['max']} kT/e; net charge "
+                f"{data['net_charge']:+.2f}")
         return {"source": source, "label": label, "source_sha256": fingerprint, **data}
 
     # ------------------------------------------------------------------------------ ricerca

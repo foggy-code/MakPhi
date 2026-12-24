@@ -63,7 +63,7 @@ class BodyLimit:
     def refusal(self) -> JSONResponse:
         # Connection: close, perché il resto del corpo non si legge: il server chiude invece di aspettarlo
         size = f"{self.limit // MB} MB" if self.limit >= MB else f"{self.limit // 1024} kB"
-        message = f"Richiesta troppo grande: MakPhi accetta al massimo {size} per richiesta."
+        message = f"Request too large: MakPhi accepts at most {size} per request."
         return JSONResponse(status_code=413, headers={"connection": "close"},
                             content={"error": {"code": "too_large", "message": message}})
 

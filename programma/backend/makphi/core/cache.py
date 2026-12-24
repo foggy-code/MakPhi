@@ -141,7 +141,7 @@ def _entry_path(operation: str, key: str) -> Optional[Path]:
     if _root is None:
         return None
     if not _OPERATION.match(operation) or not re.fullmatch(r"[0-9a-f]{64}", key):
-        raise ValueError(f"operazione o chiave di cache non valida: {operation}/{key}")
+        raise ValueError(f"invalid cache operation or key: {operation}/{key}")
     return _root / operation / f"{key}.json"
 
 
@@ -333,7 +333,7 @@ def _restore_files(workdir: Path, files: dict[str, str]) -> None:
     for rel, text in files.items():
         parts = rel.split("/")
         if any(not p or p.startswith(".") for p in parts) or parts[-1] in RESERVED_FILES:
-            raise ValueError(f"percorso non valido nella cache: {rel}")
+            raise ValueError(f"invalid path in the cache: {rel}")
         atomic_write_bytes(safe_join(workdir, *parts), text.encode("utf-8"))
 
 
@@ -363,20 +363,20 @@ def run_cached(ctx: Any, operation: str, descriptor: dict, compute: Callable[[],
     if use_cache:
         entry = lookup(operation, key, ttl)
         if entry is not None and accept is not None and not accept(entry["result"]):
-            ctx.log("Risultato in cache incompleto (versione precedente): nuovo calcolo.")
+            ctx.log("Incomplete cached result (earlier version): recomputing.")
             entry = None
         if entry is not None:
             try:
                 _restore_files(workdir, entry["files"])
             except (OSError, ValueError, AppError) as exc:
-                ctx.log(f"Avviso: file della cache non ripristinati ({exc}): nuovo calcolo.")
+                ctx.log(f"Warning: cached files not restored ({exc}): recomputing.")
             else:
-                when = datetime.fromtimestamp(float(entry["created"])).strftime("%d/%m/%Y %H:%M")
-                ctx.log(f"Risultato dalla cache del {when}: nessun nuovo calcolo "
-                        "(per rifarlo: «Ricalcola ignorando la cache»).")
+                when = datetime.fromtimestamp(float(entry["created"])).strftime("%Y-%m-%d %H:%M")
+                ctx.log(f"Result from the cache of {when}: nothing recomputed (to redo it: \"Recompute ignoring the "
+                        "cache\").")
                 return {**entry["result"], "cached": True, "cached_at": iso(float(entry["created"]))}
     else:
-        ctx.log("Cache dei calcoli ignorata su richiesta: nuovo calcolo, il risultato sostituisce quello in cache.")
+        ctx.log("Computation cache ignored on request: recomputing, the result replaces the cached one.")
     before = _snapshot(workdir)
     result = compute()
     if getattr(ctx, "cancelled", False) or (keep is not None and not keep(result)):
@@ -384,13 +384,13 @@ def run_cached(ctx: Any, operation: str, descriptor: dict, compute: Callable[[],
     try:
         files = _written_files(workdir, before)
         if files is None:
-            ctx.log("Risultato non salvato nella cache dei calcoli: file prodotti troppo grandi o non testuali.")
+            ctx.log("Result not saved in the computation cache: the files produced are too large or not text.")
         else:
             store(operation, key, result, files)
             removed, freed = enforce(max_bytes(getattr(ctx, "settings", None)))
             if removed:
-                ctx.log(f"Cache dei calcoli oltre il tetto delle Impostazioni: eliminate {removed} voci usate meno di "
-                        f"recente ({freed / MB:.0f} MB).")
+                ctx.log(f"Computation cache over the limit set in Settings: {removed} least recently used entries "
+                        f"removed ({freed / MB:.0f} MB).")
     except (OSError, TypeError, ValueError) as exc:
-        ctx.log(f"Avviso: cache dei calcoli non aggiornata ({exc}).")
+        ctx.log(f"Warning: computation cache not updated ({exc}).")
     return result

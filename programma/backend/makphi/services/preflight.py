@@ -81,7 +81,7 @@ class PreflightService:
     # ------------------------------------------------------------------------------ ingresso
     def run(self, kind: str, params: dict, context: Optional[dict] = None) -> dict:
         if kind not in KINDS:
-            raise AppError(f"Tipo di calcolo sconosciuto per i controlli: {kind}.", code="preflight_kind")
+            raise AppError(f"Unknown computation type for the checks: {kind}.", code="preflight_kind")
         context = context or {}
         out: dict = {"checks": [], "estimate": None, "coverage": None}
         handler: Callable[[dict, dict, dict], None] = getattr(self, f"_{kind}")
@@ -98,10 +98,10 @@ class PreflightService:
             fn()
         except (AppError, OSError, ValueError, KeyError) as exc:
             message = exc.message if isinstance(exc, AppError) else str(exc)
-            out["checks"].append(rules.check("info", "check_skipped", f"Controllo non eseguito ({what}): {message}"))
+            out["checks"].append(rules.check("info", "check_skipped", f"Check not performed ({what}): {message}"))
 
     # ------------------------------------------------------------------------------ fatti comuni
-    def _modeller(self, out: dict, *, required: bool = True, purpose: str = "la modellazione") -> None:
+    def _modeller(self, out: dict, *, required: bool = True, purpose: str = "the modeling") -> None:
         status = self.core.licenses.status()["modeller"]
         out["checks"] += rules.modeller_checks(status, required=required, purpose=purpose)
 
@@ -110,18 +110,18 @@ class PreflightService:
             return
         usable: dict[str, Optional[str]] = {"procheck": None, "prosa": None}
         if procheck and tools.find("procheck") is None:
-            usable["procheck"] = "non è installato in questa immagine."
+            usable["procheck"] = "is not installed in this image."
         if prosa:
             st = self.core.licenses.prosa_status()
             if not st["installed"]:
-                usable["prosa"] = "non è installato in questa immagine."
+                usable["prosa"] = "is not installed in this image."
             elif st.get("error"):
-                usable["prosa"] = f"file di licenza non valido ({st['error']})."
+                usable["prosa"] = f"invalid license file ({st['error']})."
             elif not st["license"]:
-                usable["prosa"] = "manca la licenza (file LicenseDB)."
+                usable["prosa"] = "the license is missing (LicenseDB file)."
             elif not st["mac_ok"]:
-                usable["prosa"] = (f"la licenza vale per la scheda di rete {st['mac_required']}, il container ha "
-                                   f"{st['mac_current'] or 'un MAC sconosciuto'} (avvia MakPhi dall'avviatore).")
+                usable["prosa"] = (f"the license is for the network card {st['mac_required']}, the container has "
+                                   f"{st['mac_current'] or 'an unknown MAC'} (start MakPhi with the launcher).")
         out["checks"] += rules.optional_tool_checks({"procheck": procheck, "prosa": prosa}, usable)
 
     def _queue(self, out: dict) -> None:
@@ -155,7 +155,7 @@ class PreflightService:
                 analysis = self.library.analyze(spec.id)
             except (AppError, OSError, ValueError) as exc:  # file illeggibile: la preparazione fallirebbe allo stesso modo
                 out["checks"].append(rules.check("error", "template_unreadable",
-                                                 f"Il template {normalize_id(spec.id)} non si legge: "
+                                                 f"The template {normalize_id(spec.id)} cannot be read: "
                                                  f"{getattr(exc, 'message', exc)}", template=normalize_id(spec.id)))
                 continue
             available = [c["chain"] for c in analysis.get("chains") or []]
@@ -163,8 +163,8 @@ class PreflightService:
             if missing:
                 out["checks"].append(rules.check(
                     "error", "template_chain_missing",
-                    f"Il template {normalize_id(spec.id)} non ha la catena {', '.join(missing)} (disponibili: "
-                    f"{', '.join(available) or 'nessuna'}).", template=normalize_id(spec.id)))
+                    f"The template {normalize_id(spec.id)} does not have the chain {', '.join(missing)} (available: "
+                    f"{', '.join(available) or 'none'}).", template=normalize_id(spec.id)))
                 continue
             valid.append(spec)
         return specs, valid
@@ -236,7 +236,7 @@ class PreflightService:
                 checks.append(rules.invalid(exc.code, exc.message))
         else:
             # come la rotta di avvio (api/compute.submit_model)
-            checks.append(rules.invalid("bad_request", "Indica una sequenza bersaglio oppure un allineamento PIR."))
+            checks.append(rules.invalid("bad_request", "Specify a target sequence or a PIR alignment."))
         chosen, specs = self._templates(out, p.get("templates") or [])
         if opts is not None and chosen:
             try:
@@ -245,13 +245,13 @@ class PreflightService:
                 checks.append(rules.invalid(exc.code, exc.message))
         self._modeller(out)
         if opts is not None and specs:
-            self._guard(out, "ritaglio pLDDT", lambda: self._trims(out, specs, opts))
+            self._guard(out, "pLDDT trimming", lambda: self._trims(out, specs, opts))
         if residues and specs and target_seq:
-            self._guard(out, "copertura e identità", lambda: self._coverage(
+            self._guard(out, "coverage and identity", lambda: self._coverage(
                 out, target_seq=target_seq, alignment=alignment, specs=specs, context=context,
                 plddt_min=opts.plddt_min if opts is not None and opts.plddt_trim else None))
         if context.get("search_job") and specs:
-            self._guard(out, "punteggio dei template", lambda: self._rank(out, str(context["search_job"]), specs,
+            self._guard(out, "template score", lambda: self._rank(out, str(context["search_job"]), specs,
                                                                            target_seq))
         quality_mode = p.get("quality") or "best"
         if quality_mode != "none" and p.get("extended_quality"):
@@ -261,12 +261,12 @@ class PreflightService:
             lanes = rules.modeling_lanes(opts.models, workers, opts.parallel)
             est = rules.modeling_seconds(residues, opts.models, opts.refinement, quality_mode,
                                          bool(p.get("extended_quality")), workers, lanes)
-            detail = (f"{residues} residui, {opts.models} {'modello' if opts.models == 1 else 'modelli'}"
-                      + (f" costruiti da {lanes} processi in parallelo" if lanes > 1 else "")
-                      + f", raffinamento {rules.REFINEMENT_LABEL.get(opts.refinement, opts.refinement)}, qualità "
-                      + {"best": "sul migliore", "all": "su tutti i modelli", "none": "non calcolata"}[quality_mode])
+            detail = (f"{residues} residues, {opts.models} {'model' if opts.models == 1 else 'models'}"
+                      + (f" built by {lanes} processes in parallel" if lanes > 1 else "")
+                      + f", refinement {rules.REFINEMENT_LABEL.get(opts.refinement, opts.refinement)}, quality "
+                      + {"best": "on the best one", "all": "on all models", "none": "not computed"}[quality_mode])
             out["estimate"] = rules.estimate(est, detail=detail)
-            checks += rules.runtime_checks(out["estimate"], what="La modellazione",
+            checks += rules.runtime_checks(out["estimate"], what="The modeling",
                                            process_seconds=rules.building_seconds(residues, opts.models,
                                                                                   opts.refinement, lanes),
                                            timeout_seconds=self.settings.job_timeout_minutes * 60)
@@ -282,18 +282,18 @@ class PreflightService:
         """PIR dell'utente: stessa validazione della modellazione (`validate_pir`, numero dei template)."""
         rep = sequences.validate_pir(text)
         if not rep["valid"]:
-            out["checks"].append(rules.invalid("invalid_pir", "Allineamento PIR non valido: " + " ".join(rep["errors"])))
+            out["checks"].append(rules.invalid("invalid_pir", "Invalid PIR alignment: " + " ".join(rep["errors"])))
             return 0, ""
         entries = sequences.parse_pir(text)
         found = sum(1 for e in entries if e.is_template)
         if n_templates and found != n_templates:
-            out["checks"].append(rules.invalid("invalid_pir", f"Il PIR contiene {found} template ma ne sono stati "
-                                                              f"selezionati {n_templates}."))
+            out["checks"].append(rules.invalid("invalid_pir", f"The PIR contains {found} templates but {n_templates} "
+                                                              "were selected."))
         target = next((e for e in entries if e.kind == "sequence"), None)
         letters = "".join(c for c in (target.sequence if target else "") if c.isalpha())
         if len(letters) > self.settings.max_sequence_length:
-            out["checks"].append(rules.invalid("sequence_too_long", f"Sequenza troppo lunga ({len(letters)} residui, "
-                                                                    f"massimo {self.settings.max_sequence_length})."))
+            out["checks"].append(rules.invalid("sequence_too_long", f"Sequence too long ({len(letters)} residues, "
+                                                                    f"maximum {self.settings.max_sequence_length})."))
         return len(letters), target.sequence if target else ""
 
     def _coverage(self, out: dict, *, target_seq: str, alignment: Optional[str], specs: list, context: dict,
@@ -304,7 +304,7 @@ class PreflightService:
             try:
                 accession = remote.validate_uniprot_accession(accession)
             except AppError as exc:
-                out["checks"].append(rules.check("info", "invalid_accession", f"Domini non valutati: {exc.message}"))
+                out["checks"].append(rules.check("info", "invalid_accession", f"Domains not evaluated: {exc.message}"))
                 accession = None
         service = CoverageService(self.library)
         result = service.check(sequence="" if alignment else target_seq, accession=accession,
@@ -351,7 +351,7 @@ class PreflightService:
         except AppError as exc:
             out["checks"].append(rules.invalid(exc.code, exc.message))
         self._templates(out, p.get("templates") or [])  # align2d li scarica come la modellazione
-        self._modeller(out, purpose="l'allineamento con MODELLER")
+        self._modeller(out, purpose="the alignment with MODELLER")
         self._queue(out)
 
     def _loop(self, p: dict, context: dict, out: dict) -> None:
@@ -361,8 +361,8 @@ class PreflightService:
             out["checks"].append(rules.invalid(exc.code, exc.message))
         length = int(p.get("end", 0)) - int(p.get("start", 0))
         if length < 1 or length > 30:  # come ComputeService.handle_loop
-            out["checks"].append(rules.invalid("invalid_loop", "Il loop deve contenere da 2 a 31 residui."))
-        self._modeller(out, purpose="il raffinamento del loop")
+            out["checks"].append(rules.invalid("invalid_loop", "The loop must contain 2 to 31 residues."))
+        self._modeller(out, purpose="the loop refinement")
         self._queue(out)
 
     # ------------------------------------------------------------------------------ pipeline
@@ -372,10 +372,10 @@ class PreflightService:
             records = self.core.pipeline.validate(p)
         except (AppError, TypeError, ValueError) as exc:
             checks.append(rules.invalid(getattr(exc, "code", "invalid_options"), getattr(exc, "message", str(exc))))
-            self._modeller(out, purpose="la pipeline")
+            self._modeller(out, purpose="the pipeline")
             return
         opts = modeller.parse_options(p.get("options") or {})
-        self._modeller(out, purpose="la pipeline")
+        self._modeller(out, purpose="the pipeline")
         mode = p.get("template_mode") or "auto"
         engine = p.get("engine") or "rcsb"
         items = len(records)
@@ -384,15 +384,16 @@ class PreflightService:
         if too_long:
             checks.append(rules.check(
                 "warning", "pipeline_too_long",
-                f"{len(too_long)} {'sequenza supera' if len(too_long) == 1 else 'sequenze superano'} i {limit} "
-                f"residui e {'fallirà' if len(too_long) == 1 else 'falliranno'}: {', '.join(too_long[:5])}"
-                + ("…" if len(too_long) > 5 else "") + ".", "Dividile in domini o toglile dal multi-FASTA."))
+                f"{len(too_long)} {'sequence exceeds' if len(too_long) == 1 else 'sequences exceed'} {limit} residues "
+                f"and will fail: {', '.join(too_long[:5])}"
+                + ("…" if len(too_long) > 5 else "") + ".", "Split them into domains or remove them from the "
+                                                            "multi-FASTA."))
         search_time = None
         parallel = effective_parallel(p, self.settings.effective_workers())
         if mode == "fixed":
             _all, specs = self._templates(out, p.get("templates") or [])
             if specs:
-                self._guard(out, "ritaglio pLDDT", lambda: self._trims(out, specs, opts))
+                self._guard(out, "pLDDT trimming", lambda: self._trims(out, specs, opts))
         elif engine == "alphafold":
             # accessione dall'intestazione FASTA di UniProt (sp|ACC|NOME), come l'esecuzione della pipeline
             without = sum(1 for r in records if not search.uniprot_from_name(r.name))
@@ -417,14 +418,15 @@ class PreflightService:
         if pairs:
             checks.append(rules.check(
                 "info", "pipeline_pairs",
-                f"{items} {'sequenza' if items == 1 else 'sequenze'} × {pairs} template = {items * pairs} "
-                f"{'modello' if items * pairs == 1 else 'modelli'} da costruire, uno per coppia"
-                + (", ognuno con la sua analisi di qualità" if quality else "")
-                + "; il migliore di ogni sequenza è quello con lo zDOPE più basso."))
+                f"{items} {'sequence' if items == 1 else 'sequences'} × {pairs} "
+                f"{'template' if pairs == 1 else 'templates'} = {items * pairs} "
+                f"{'model' if items * pairs == 1 else 'models'} to build, one per pair"
+                + (", each with its own quality analysis" if quality else "")
+                + "; the best of each sequence is the one with the lowest zDOPE."))
         out["estimate"] = rules.pipeline_estimate(items, residues=mean, models=opts.models,
                                                   refinement=opts.refinement, quality=quality, extended=extended,
                                                   search=search_time, parallel=parallel, templates=pairs)
-        checks += rules.runtime_checks(out["estimate"], what="La pipeline",
+        checks += rules.runtime_checks(out["estimate"], what="The pipeline",
                                        process_seconds=rules.building_seconds(max(len(r.sequence) for r in records),
                                                                               opts.models, opts.refinement),
                                        timeout_seconds=self.settings.job_timeout_minutes * 60)
@@ -434,7 +436,7 @@ class PreflightService:
         largest = sorted((s for _r, s in per_item), reverse=True)[:parallel]
         self._disk(out, sum(r for r, _s in per_item), sum(largest))
         checks += rules.identical_models_checks(opts.models, opts.refinement)
-        self._guard(out, "disordine delle sequenze", lambda: self._pipeline_disorder(out, records))
+        self._guard(out, "disorder of the sequences", lambda: self._pipeline_disorder(out, records))
         if p.get("qmean"):
             # M × N: il migliore di ogni sequenza, come senza coppie, oppure tutte le coppie
             self._auto_qmean(out, items, items * pairs if pairs and p.get("qmean_scope") == "all" else None)
@@ -444,15 +446,15 @@ class PreflightService:
         """QMEAN automatico (services/autoqmean.py): un job `qmean` per modello migliore (o per ogni coppia, `every`
         modelli), accodato a calcolo finito. `sequences`: sequenze della pipeline, None per la modellazione."""
         if every:
-            what = (f"A pipeline completata QMEAN partirà da solo su tutti i modelli (fino a {every} "
-                    f"{'calcolo' if every == 1 else 'calcoli'}, prima i migliori di ogni sequenza)")
+            what = (f"When the pipeline is completed, QMEAN will start on its own on all models (up to {every} "
+                    f"{'computation' if every == 1 else 'computations'}, the best of each sequence first)")
         elif sequences is None:
-            what = "A modellazione completata QMEAN partirà da solo sul modello migliore"
+            what = "When the modeling is completed, QMEAN will start on its own on the best model"
         else:
-            what = (f"A pipeline completata QMEAN partirà da solo sul modello migliore di ogni sequenza (fino a "
-                    f"{sequences} {'calcolo' if sequences == 1 else 'calcoli'})")
+            what = ("When the pipeline is completed, QMEAN will start on its own on the best model of each sequence "
+                    f"(up to {sequences} {'computation' if sequences == 1 else 'computations'})")
         out["checks"].append(rules.check(
-            "info", "qmean_auto", what + ": i calcoli locali vanno uno alla volta, dopo il calcolo principale."))
+            "info", "qmean_auto", what + ": local computations run one at a time, after the main computation."))
         self._guard(out, "QMEAN", lambda: self._qmean_route(out, {}))
 
     @staticmethod
@@ -536,22 +538,22 @@ class PreflightService:
         try:
             facts = self.core.repro.preflight_facts(str(p.get("package_id") or ""))
         except AppError as exc:
-            out["checks"].append(rules.invalid(exc.code, exc.message, "Carica di nuovo il pacchetto."))
+            out["checks"].append(rules.invalid(exc.code, exc.message, "Upload the package again."))
             return
         out["checks"] += [rules.check(c["level"], c["code"], c["message"]) for c in facts["checks"]]
         needs = facts["needs"]
         if needs["modeller"]:
-            self._modeller(out, required=needs["modeller_required"], purpose=f"la riesecuzione ({facts['label']})")
+            self._modeller(out, required=needs["modeller_required"], purpose=f"the rerun ({facts['label']})")
         self._optional_tools(out, procheck=needs["procheck"], prosa=needs["prosa"])
-        missing = tools.missing_message(needs["tools"], f"La riesecuzione ({facts['label']})")
+        missing = tools.missing_message(needs["tools"], f"The rerun ({facts['label']})")
         if missing:
             out["checks"].append(rules.check("error", "rerun_tool_unavailable", missing))
         if facts["duration"] is not None:  # date al secondo: un calcolo breve può durare "0 s"
             seconds = float(facts["duration"])
-            out["estimate"] = rules.estimate(max(1.0, seconds), detail="come il calcolo originale",
+            out["estimate"] = rules.estimate(max(1.0, seconds), detail="like the original computation",
                                              basis=repro.RERUN_BASIS)
             out["checks"] += rules.runtime_checks(
-                out["estimate"], what="La riesecuzione",
+                out["estimate"], what="The rerun",
                 process_seconds=seconds if facts["kind"] in ("model", "loop") else None,
                 timeout_seconds=self.settings.job_timeout_minutes * 60)
         self._disk(out, facts["data_bytes"], facts["scratch_bytes"])
@@ -575,16 +577,16 @@ class PreflightService:
         if not muts:
             return None
         holder: dict = {}
-        self._guard(out, "contesto dei residui", lambda: holder.update(
+        self._guard(out, "context of the residues", lambda: holder.update(
             residues=self._mutation_context(out, p, [(m.chain, m.resnum) for m in muts])))
         return holder.get("residues")
 
     def _mutation_common(self, out: dict, p: dict, process: Optional[float]) -> None:
         energy = bool(p.get("energy"))
-        self._modeller(out, purpose="la mutagenesi")
+        self._modeller(out, purpose="the mutagenesis")
         out["checks"] += rules.mutation_energy_checks(energy, refine_engine.missing() if energy else None)
         if out["estimate"] is not None:
-            out["checks"] += rules.runtime_checks(out["estimate"], what="Il calcolo", process_seconds=process,
+            out["checks"] += rules.runtime_checks(out["estimate"], what="The computation", process_seconds=process,
                                                   timeout_seconds=self.settings.job_timeout_minutes * 60)
         self._queue(out)
 
@@ -657,8 +659,8 @@ class PreflightService:
         if req:
             out["estimate"] = rules.predict_estimate(predictor, cached=bool(cached or in_library),
                                                      compare=bool(p.get("source")), length=length)
-            checks += rules.runtime_checks(out["estimate"], what="Il confronto con la predizione"
-                                           if p.get("source") else "La predizione")
+            checks += rules.runtime_checks(out["estimate"], what="The comparison with the prediction"
+                                           if p.get("source") else "The prediction")
             need = rules.predict_bytes(length)
             self._disk(out, need, need)
         self._queue(out)

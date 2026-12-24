@@ -133,47 +133,49 @@ def _url_like(value: str) -> bool:
 
 
 class UserSettings(BaseModel):
-    """Impostazioni modificabili dall'interfaccia (salvate in data/settings.json)."""
+    """Settings that can be changed from the interface (saved in data/settings.json)."""
 
-    contact_email: str = Field("", description="Email inviata a NCBI e SWISS-MODEL come contatto")
-    modeller_python: str = Field("", description="Interprete Python con MODELLER; vuoto = rilevamento automatico")
-    max_workers: int = Field(0, ge=0, le=256, description="Job di calcolo in parallelo; 0 = core-1")
+    contact_email: str = Field("", description="Email sent to NCBI and SWISS-MODEL as a contact")
+    modeller_python: str = Field("", description="Python interpreter with MODELLER; empty = automatic detection")
+    max_workers: int = Field(0, ge=0, le=256, description="Computation jobs in parallel; 0 = cores-1")
     job_timeout_minutes: int = Field(120, ge=1, le=24 * 60)
     max_sequence_length: int = Field(
         SEQUENCE_MAX_DEFAULT, ge=SEQUENCE_MAX_MIN, le=SEQUENCE_MAX_LIMIT,
-        description="Residui al massimo della sequenza bersaglio (modellazione, ricerca, allineamento, disordine)")
-    qmean_remote: bool = Field(False, description="Consente l'invio dei modelli a SWISS-MODEL per QMEAN")
+        description="Maximum number of residues in the target sequence (modeling, search, alignment, disorder)")
+    qmean_remote: bool = Field(False, description="Allows sending models to SWISS-MODEL for QMEAN")
     qmean_mode: Literal["local", "remote"] = Field(
-        "local", description="Dove calcolare QMEAN: locale (UniClust30 sul disco esterno) o SWISS-MODEL")
+        "local", description="Where to compute QMEAN: local (UniClust30 on the external disk) or SWISS-MODEL")
     qmean_fallback_remote: bool = Field(
-        False, description="Se QMEAN locale non è disponibile o fallisce, ripiega su SWISS-MODEL "
-                           "(richiede il consenso all'invio e l'email)")
+        False, description="If local QMEAN is unavailable or fails, fall back to SWISS-MODEL (requires the consent to "
+                           "send data and the email)")
     qmean_uniclust: str = Field("", max_length=300,
-                                description="Versione di UniClust30/UniRef30 da usare; vuoto = la più recente pronta")
+                                description="UniClust30/UniRef30 version to use; empty = the most recent one that is "
+                                            "ready")
     qmean_timeout_minutes: int = Field(60, ge=5, le=24 * 60)
     default_search_engine: Literal["rcsb", "ncbi", "local", "mmseqs"] = "rcsb"
-    keep_intermediates: bool = Field(False, description="Conserva i file intermedi di MODELLER nei risultati")
+    keep_intermediates: bool = Field(False, description="Keeps MODELLER intermediate files in the results")
     procheck_plots: Literal["all", "ramachandran", "none"] = Field(
-        "all", description="Grafici PostScript di PROCHECK conservati: tutti (~3,7 MB per modello di 420 residui), "
-                           "solo il Ramachandran complessivo, nessuno; le metriche vengono comunque dal riepilogo")
-    uploads_retention_days: int = Field(30, ge=0, le=3650, description="Giorni di conservazione degli upload; 0 = sempre")
-    compute_cache: bool = Field(True, description="Riusa i risultati già calcolati di ricerche di template e "
-                                                  "allineamenti multipli e strutturali (cache dei calcoli)")
+        "all", description="PROCHECK PostScript plots to keep: all (~3.7 MB per 420-residue model), only the overall "
+                           "Ramachandran plot, none; metrics always come from the summary")
+    uploads_retention_days: int = Field(30, ge=0, le=3650, description="Days uploads are kept; 0 = forever")
+    compute_cache: bool = Field(True, description="Reuses results already computed for template searches and multiple "
+                                                  "and structural alignments (computation cache)")
     compute_cache_max_mb: int = Field(
         COMPUTE_CACHE_MAX_MB, ge=COMPUTE_CACHE_MIN_MB, le=COMPUTE_CACHE_LIMIT_MB,
-        description="Spazio massimo della cache dei calcoli (MB): oltre, si eliminano le voci usate meno di recente")
+        description="Maximum size of the computation cache (MB): beyond it, the least recently used entries are "
+                    "removed")
     # ESMFold (F9.3): la sequenza lascia il computer, quindi solo con il consenso esplicito (spento per default)
-    esmfold_remote: bool = Field(False, description="Consente l'invio delle sequenze al servizio ESMFold per la "
-                                                    "predizione di struttura usata come controllo di plausibilità")
-    esmfold_url: str = Field("", max_length=300, description="Indirizzo del servizio ESMFold (POST della sequenza, "
-                                                             "risposta PDB); vuoto = API pubblica di ESM Atlas")
+    esmfold_remote: bool = Field(False, description="Allows sending sequences to the ESMFold service for the structure "
+                                                    "prediction used as a plausibility check")
+    esmfold_url: str = Field("", max_length=300, description="Address of the ESMFold service (POST of the sequence, "
+                                                             "PDB response); empty = public ESM Atlas API")
 
     @field_validator("esmfold_url")
     @classmethod
     def _esmfold_url(cls, value: str) -> str:
         value = value.strip()
         if value and not _url_like(value):
-            raise ValueError("indirizzo del servizio ESMFold non valido (atteso un URL http o https)")
+            raise ValueError("invalid ESMFold service address (an http or https URL is expected)")
         return value
 
     @field_validator("contact_email")
@@ -181,7 +183,7 @@ class UserSettings(BaseModel):
     def _email(cls, value: str) -> str:
         value = value.strip()
         if value and ("@" not in value or " " in value or len(value) > 200):
-            raise ValueError("indirizzo email non valido")
+            raise ValueError("invalid email address")
         return value
 
     @field_validator("modeller_python", "qmean_uniclust")

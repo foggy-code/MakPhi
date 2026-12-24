@@ -40,7 +40,7 @@ class Outcome:
 
 class Steps:
     def __init__(self, *, check: Optional[Callable[[], None]] = None, parallel: bool = True, workers: int = 4,
-                 name: str = "passi") -> None:
+                 name: str = "steps") -> None:
         self._check = check
         self.parallel = bool(parallel) and workers > 1
         self._workers = max(1, int(workers))
@@ -67,7 +67,7 @@ class Steps:
     def start(self, key: str, fn: Callable[[], Any]) -> None:
         """Avvia il passo `key` (in modalità seriale lo prenota per quando se ne chiederà l'esito)."""
         if self.started(key):
-            raise ValueError(f"Passo già avviato: {key}")
+            raise ValueError(f"Step already started: {key}")
         if not self.parallel:
             self._deferred[key] = fn
             return

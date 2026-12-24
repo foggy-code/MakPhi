@@ -21,12 +21,12 @@ from ..domain.labels import MAX_TAGS_PER_ENTITY, normalize_tag
 from .templates import TemplateLibrary, normalize_id
 
 TABLES = {"project": "projects", "job": "jobs", "sequence": "sequences"}
-ENTITY_LABEL = {"project": "Progetto", "job": "Job", "sequence": "Sequenza", "template": "Template"}
+ENTITY_LABEL = {"project": "Project", "job": "Job", "sequence": "Sequence", "template": "Template"}
 
 
 def entity_type(value: str) -> str:
     if value not in LABEL_ENTITIES:
-        raise AppError(f"Tipo di elemento non valido: '{value}' (ammessi: {', '.join(LABEL_ENTITIES)}).",
+        raise AppError(f"Invalid item type: '{value}' (allowed: {', '.join(LABEL_ENTITIES)}).",
                        code="invalid_entity")
     return value
 
@@ -55,7 +55,7 @@ class LabelService:
         return conn.execute(f"SELECT 1 FROM {TABLES[etype]} WHERE id=?", (eid,)).fetchone() is not None
 
     def _missing(self, etype: str, eid: str) -> NotFound:
-        return NotFound(f"{ENTITY_LABEL[etype]} {eid} non trovato.")
+        return NotFound(f"{ENTITY_LABEL[etype]} {eid} not found.")
 
     # ----------------------------------------------------------------------------- lettura
     def get(self, etype: str, eid: str) -> dict:
@@ -143,7 +143,7 @@ class LabelService:
             current = {r[0] for r in conn.execute(
                 "SELECT tag FROM tags WHERE entity_type=? AND entity_id=?", (etype, eid))}
             if tag not in current and len(current) >= MAX_TAGS_PER_ENTITY:
-                raise AppError(f"Al massimo {MAX_TAGS_PER_ENTITY} etichette per elemento.", code="too_many_tags")
+                raise AppError(f"At most {MAX_TAGS_PER_ENTITY} tags per item.", code="too_many_tags")
             conn.execute("INSERT OR IGNORE INTO tags(entity_type, entity_id, tag, created_at) VALUES (?,?,?,?)",
                          (etype, eid, tag, now_iso()))
         if etype == "template" and not self.library.exists(eid):

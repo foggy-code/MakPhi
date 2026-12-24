@@ -39,14 +39,14 @@ from typing import Callable, Iterable, Optional
 
 from ..core.db import LABEL_ENTITIES, Database
 from ..core.storage import read_json, safe_join
-from ..domain import structure, textsearch
+from ..domain import legacy, structure, textsearch
 from ..domain.labels import normalize_tag
 from .labels import LabelService
 from .templates import TemplateLibrary
 
 GROUPS = ("project", "sequence", "document", "job", "template", "tag")
-GROUP_LABEL = {"project": "Progetti", "sequence": "Sequenze", "document": "Documenti", "job": "Job",
-               "template": "Template", "tag": "Etichette"}
+GROUP_LABEL = {"project": "Projects", "sequence": "Sequences", "document": "Documents", "job": "Jobs",
+               "template": "Templates", "tag": "Tags"}
 DEFAULT_LIMIT = 5
 MAX_LIMIT = 50
 FTS_CANDIDATES = 200
@@ -57,14 +57,15 @@ FAVORITE_BONUS = 1.0  # a parità di corrispondenza vince l'elemento con la stel
 # registrato nel JobManager deve averne una (test_global_search lo verifica). Entrano nell'indice FTS5 temporaneo,
 # ricostruito a ogni avvio con queste etichette, e nel ripiego LIKE: una nuova etichetta vale anche per i job vecchi.
 JOB_KIND_LABELS = {
-    "search": "Ricerca template", "align": "Allineamento", "align2d": "Allineamento MODELLER", "model": "Modellazione",
-    "loop": "Raffinamento loop", "quality": "Analisi qualità", "qmean": "QMEAN", "pipeline": "Pipeline batch",
-    "selftest": "Verifica installazione", "db_update_pdbaa": "Aggiornamento pdbaa", "db_build_mmseqs": "Database MMseqs2",
-    "db_index_mmseqs": "Indice MMseqs2", "db_convert_uniclust": "Conversione UniClust30",
-    "db_local_uniclust": "Copia locale UniClust30", "analysis": "Analisi strutturale",
-    "pockets": "Tasche (fpocket)", "electrostatics": "Elettrostatica (APBS)", "refine": "Rifinitura energetica",
-    "rerun": "Riesecuzione da pacchetto", "mutate": "Mutagenesi", "alascan": "Scansione di alanina",
-    "predict": "Confronto con una predizione", "pipeline_export": "ZIP della pipeline",
+    "search": "Template search", "align": "Alignment", "align2d": "MODELLER alignment", "model": "Modeling",
+    "loop": "Loop refinement", "quality": "Quality analysis", "qmean": "QMEAN", "pipeline": "Batch pipeline",
+    "selftest": "Installation check", "db_update_pdbaa": "pdbaa update",
+    "db_build_mmseqs": "MMseqs2 database",
+    "db_index_mmseqs": "MMseqs2 index", "db_convert_uniclust": "UniClust30 conversion",
+    "db_local_uniclust": "Local copy of UniClust30", "analysis": "Structural analysis",
+    "pockets": "Pockets (fpocket)", "electrostatics": "Electrostatics (APBS)", "refine": "Energy refinement",
+    "rerun": "Rerun from package", "mutate": "Mutagenesis", "alascan": "Alanine scan",
+    "predict": "Comparison with a prediction", "pipeline_export": "Pipeline ZIP",
 }
 
 
@@ -101,8 +102,8 @@ _SOURCES: dict[str, tuple[str, Callable[[str], str], Callable[[str], str], str, 
             "t.id, t.project_id, t.kind, t.title, t.status, t.updated_at, p.name AS project_name"),
 }
 # parole per il riepilogo di un'etichetta ("3 elementi: 2 job, 1 template")
-_TYPE_WORDS = {"project": ("progetto", "progetti"), "sequence": ("sequenza", "sequenze"), "job": ("job", "job"),
-               "template": ("template", "template")}
+_TYPE_WORDS = {"project": ("project", "projects"), "sequence": ("sequence", "sequences"), "job": ("job", "jobs"),
+               "template": ("template", "templates")}
 
 
 def fts5_available(db: Database) -> bool:
@@ -177,7 +178,8 @@ class TemplateIndex:
         for tid in self.library.ids():
             try:
                 path = self.library.path(tid)
-                meta = read_json(safe_join(self.library.root, f"{tid}.meta.json"), default={}) or {}
+                stored = read_json(safe_join(self.library.root, f"{tid}.meta.json"), default={}) or {}
+                meta = legacy.template_meta(stored)
             except Exception:  # file sparito nel frattempo o id non valido
                 continue
             alphafold = meta.get("alphafold") or {}
@@ -371,7 +373,7 @@ class GlobalSearch:
                 continue
             parts = ", ".join(f"{n} {_TYPE_WORDS[k][0] if n == 1 else _TYPE_WORDS[k][1]}"
                               for k, n in sorted(t["types"].items()))
-            total = f"{t['count']} {'elemento' if t['count'] == 1 else 'elementi'}"
+            total = f"{t['count']} {'item' if t['count'] == 1 else 'items'}"
             items.append({"type": "tag", "id": t["tag"], "title": t["tag"], "subtitle": f"{total}: {parts}",
                           "count": t["count"], "score": round(points, 2), "project_id": None, "project_name": None})
         items.sort(key=lambda i: (-i["score"], -i["count"], i["title"]))

@@ -27,11 +27,11 @@ from ..domain.sequences import SeqRecord
 from . import align, remote, tools
 
 ENGINES = {
-    "rcsb": "RCSB PDB (ricerca rapida, di solito pochi secondi)",
-    "ncbi": "NCBI BLAST remoto (1–5 min)",
-    "local": "BLAST+ locale (database pdbaa)",
-    "mmseqs": "MMseqs2 locale (indice di pdbaa, senza internet)",
-    "alphafold": "AlphaFold DB (modelli predetti; senza accessione UniProt passa da NCBI BLAST, 1–5 min)",
+    "rcsb": "RCSB PDB (fast search, usually a few seconds)",
+    "ncbi": "Remote NCBI BLAST (1–5 min)",
+    "local": "Local BLAST+ (pdbaa database)",
+    "mmseqs": "Local MMseqs2 (pdbaa index, without internet)",
+    "alphafold": "AlphaFold DB (predicted models; without a UniProt accession it goes through NCBI BLAST, 1–5 min)",
 }
 MMSEQS_FIELDS = ["query", "target", "pident", "alnlen", "evalue", "bits", "qstart", "qend", "tstart", "tend",
                  "qlen", "tlen", "qaln", "taln", "theader"]
@@ -42,7 +42,7 @@ CACHE_TTL = {"rcsb": cache.REMOTE_TTL, "ncbi": cache.REMOTE_TTL, "alphafold": ca
 # Motore alphafold senza accessione: modelli delle prime N proteine Swiss-Prot trovate da BLAST (una richiesta a
 # EBI ciascuna)
 ALPHAFOLD_ACCESSIONS = 10
-PREDICTED_METHOD = "Modello predetto (AlphaFold DB)"
+PREDICTED_METHOD = "Predicted model (AlphaFold DB)"
 # Versione del formato dei risultati nella chiave della cache (motori con i metadati di RCSB): la 2 aggiunge agli hit
 # R-free, data di rilascio, ligandi e stato oligomerico per la scelta ragionata dei template. Le voci scritte prima
 # hanno un'altra chiave e non si leggono più; `_current_format` le scarta comunque anche alla lettura. Il motore
@@ -288,19 +288,19 @@ def _alphafold_search(ctx: JobContext, sequence: str, *, uniprot: str, evalue: f
     notes: list[str] = outcome.setdefault("notes", [])
     if uniprot:
         candidates = [{"accession": uniprot, "evalue": None, "bitscore": None, "title": ""}]
-        ctx.log(f"Modelli di AlphaFold DB per l'accessione UniProt {uniprot}")
+        ctx.log(f"AlphaFold DB models for the UniProt accession {uniprot}")
     else:
-        ctx.progress(0.1, "NCBI BLAST su Swiss-Prot: proteine UniProt più simili")
-        ctx.log("Nessuna accessione UniProt indicata: ricerca delle proteine più simili con NCBI BLAST su Swiss-Prot")
+        ctx.progress(0.1, "NCBI BLAST on Swiss-Prot: most similar UniProt proteins")
+        ctx.log("No UniProt accession given: searching for the most similar proteins with NCBI BLAST on Swiss-Prot")
         wanted = max(1, min(max_hits, ALPHAFOLD_ACCESSIONS))
         xml = remote.ncbi_blast(sequence, database="swissprot", evalue=evalue, max_hits=wanted,
                                 email=ctx.settings.contact_email, check=ctx.check, log=ctx.log)
         candidates = uniprot_hits_from_blast_xml(xml)[:wanted]
         if not candidates:
-            ctx.log("Nessuna proteina di Swiss-Prot sotto la soglia di E-value.")
-            notes.append("NCBI BLAST non ha trovato proteine di Swiss-Prot sotto la soglia di E-value.")
+            ctx.log("No Swiss-Prot protein below the E-value threshold.")
+            notes.append("NCBI BLAST found no Swiss-Prot proteins below the E-value threshold.")
             return []
-        ctx.log("Proteine Swiss-Prot più simili: " + ", ".join(c["accession"] for c in candidates))
+        ctx.log("Most similar Swiss-Prot proteins: " + ", ".join(c["accession"] for c in candidates))
     hits = []
     missing: list[str] = []
     unavailable: list[str] = []
@@ -313,14 +313,14 @@ def _alphafold_search(ctx: JobContext, sequence: str, *, uniprot: str, evalue: f
         except NotFound:
             if uniprot:
                 raise  # "AlphaFold DB non ha un modello per l'accessione UniProt …"
-            ctx.log(f"{cand['accession']}: nessun modello in AlphaFold DB")
+            ctx.log(f"{cand['accession']}: no model in AlphaFold DB")
             missing.append(cand["accession"])
             continue
         except RemoteServiceError as exc:
             if uniprot:
-                raise RemoteServiceError(f"AlphaFold DB non disponibile per l'accessione {uniprot}: {exc.message} "
-                                         "Riprova più tardi.", details=exc.details) from exc
-            ctx.log(f"{cand['accession']}: AlphaFold DB non disponibile ({exc.message})")
+                raise RemoteServiceError(f"AlphaFold DB not available for the accession {uniprot}: {exc.message} Try "
+                                         "again later.", details=exc.details) from exc
+            ctx.log(f"{cand['accession']}: AlphaFold DB not available ({exc.message})")
             outcome["complete"] = False
             unavailable.append(cand["accession"])
             last_error = exc
@@ -330,14 +330,14 @@ def _alphafold_search(ctx: JobContext, sequence: str, *, uniprot: str, evalue: f
             if hit is not None:
                 hits.append(hit)
     if last_error is not None and len(unavailable) == len(candidates):
-        raise RemoteServiceError(f"AlphaFold DB non disponibile: nessuna risposta per le proteine Swiss-Prot più "
-                                 f"simili ({', '.join(unavailable)}). {last_error.message} Riprova più tardi.",
+        raise RemoteServiceError("AlphaFold DB not available: no response for the most similar Swiss-Prot proteins "
+                                 f"({', '.join(unavailable)}). {last_error.message} Try again later.",
                                  details=last_error.details)
     if missing:
-        notes.append(f"Senza modello in AlphaFold DB: {', '.join(missing)}.")
+        notes.append(f"Without a model in AlphaFold DB: {', '.join(missing)}.")
     if unavailable:
-        notes.append(f"AlphaFold DB non disponibile per {', '.join(unavailable)}: risultato parziale, non salvato "
-                     "nella cache dei calcoli (riprova più tardi).")
+        notes.append(f"AlphaFold DB not available for {', '.join(unavailable)}: partial result, not saved in the "
+                     "computation cache (try again later).")
     hits.sort(key=lambda h: (h["evalue"], -h["bitscore"]))
     return hits[:max_hits]
 
@@ -360,25 +360,25 @@ def search(ctx: JobContext, sequence: str, *, engine: str = "rcsb", evalue: floa
     `uniprot`: solo per il motore alphafold, accessione UniProt della sequenza (facoltativa).
     """
     if engine not in ENGINES:
-        raise AppError(f"Motore di ricerca sconosciuto: {engine}", code="unknown_search_engine")
+        raise AppError(f"Unknown search engine: {engine}", code="unknown_search_engine")
     uniprot = remote.validate_uniprot_accession(uniprot) if engine == "alphafold" and uniprot.strip() else ""
     ctx.progress(0.05, ENGINES[engine])
     exe = db = fast = None
     if engine == "mmseqs":
         exe = tools.find("mmseqs")
         if not exe:
-            raise ToolUnavailable("MMseqs2 non è installato.")
+            raise ToolUnavailable("MMseqs2 is not installed.")
         db = mmseqs_database(databases_dir) if databases_dir else None
         if db is None:
-            raise ToolUnavailable("Database MMseqs2 non preparato: Impostazioni → Database → Prepara MMseqs2.")
+            raise ToolUnavailable("MMseqs2 database not prepared: Settings → Databases → Prepare MMseqs2.")
         fast = mmseqs_local_index(databases_dir)
     elif engine == "local":
         exe = tools.find("blastp")
         if not exe:
-            raise ToolUnavailable("BLAST+ (blastp) non è installato.")
+            raise ToolUnavailable("BLAST+ (blastp) is not installed.")
         db = local_database(databases_dir) if databases_dir else None
         if db is None:
-            raise ToolUnavailable("Database locale 'pdbaa' non trovato in data/databases/pdbaa.")
+            raise ToolUnavailable("Local database 'pdbaa' not found in data/databases/pdbaa.")
     taxid = taxid if engine == "ncbi" else ""  # il filtro tassonomico esiste solo per NCBI
     descriptor = {
         "engine": engine, "sequence": re.sub(r"\s+", "", sequence).upper(), "evalue": float(evalue),
@@ -406,8 +406,8 @@ def search(ctx: JobContext, sequence: str, *, engine: str = "rcsb", evalue: floa
             hits = _hits_from_blast_xml(xml, len(sequence), "ncbi")
         elif engine == "mmseqs":
             if fast is None:
-                ctx.log("Indice veloce MMseqs2 assente su questo computer: ricerca senza indice "
-                        "(crealo da Impostazioni → Database).")
+                ctx.log("Fast MMseqs2 index missing on this computer: searching without an index (create it from "
+                        "Settings → Databases).")
             query = ctx.path("query.fasta")
             query.write_text(f">query\n{sequence}\n", encoding="utf-8")
             out = ctx.path("mmseqs_hits.m8")
@@ -418,14 +418,14 @@ def search(ctx: JobContext, sequence: str, *, engine: str = "rcsb", evalue: floa
                 "--threads", str(threads), "--format-output", ",".join(MMSEQS_FIELDS)],
                 log_output=False, cpu=max(1, (os.cpu_count() or 2) - 1))
             if result.returncode != 0 or not out.exists():
-                raise AppError(f"MMseqs2 è terminato con errore: {result.output[-500:]}", code="mmseqs_error")
+                raise AppError(f"MMseqs2 ended with an error: {result.output[-500:]}", code="mmseqs_error")
             hits = parse_mmseqs_m8(out.read_text(encoding="utf-8", errors="replace"))[:max_hits]
         else:
             query = ctx.path("query.fasta")
             query.write_text(f">query\n{sequence}\n", encoding="utf-8")
             hits = _local_blast(ctx, exe, query, db, evalue=evalue, max_hits=max_hits, query_len=len(sequence))
         if engine not in ("rcsb", "alphafold") and hits:
-            ctx.progress(0.9, "Metadati delle strutture (RCSB)")
+            ctx.progress(0.9, "Structure metadata (RCSB)")
             try:
                 meta = remote.rcsb_metadata([h["pdb_id"] for h in hits[:100]])
                 for h in hits:
@@ -437,22 +437,23 @@ def search(ctx: JobContext, sequence: str, *, engine: str = "rcsb", evalue: floa
                     if info.get("stale"):
                         h["metadata_stale"] = True
             except AppError as exc:
-                ctx.log(f"Metadati RCSB non disponibili: {exc.message}")
+                ctx.log(f"RCSB metadata not available: {exc.message}")
                 outcome["complete"] = False  # senza metodo e risoluzione: risultato parziale, non va in cache
         if engine != "alphafold":
             # metadati di una versione precedente (RCSB non raggiungibile): risultato parziale, non va in cache
             stale = [h.pop("metadata_stale") for h in hits if "metadata_stale" in h]
             if stale:
-                ctx.log("Metadati RCSB dalla cache di una versione precedente (senza R-free né stato oligomerico): "
-                        "risultato non salvato nella cache dei calcoli.")
+                ctx.log("RCSB metadata from the cache of an earlier version (without R-free or oligomeric state): "
+                        "result not saved in the computation cache.")
                 outcome["complete"] = False
         out = {"engine": engine, "engine_label": ENGINES[engine], "query_length": len(sequence), "hits": hits}
         if engine != "alphafold":
             out["search_version"] = SEARCH_VERSION
         if engine == "alphafold":
             out["uniprot"] = uniprot
-            out["engine_label"] = (f"AlphaFold DB, modelli predetti dell'accessione UniProt {uniprot}" if uniprot
-                                   else "AlphaFold DB, modelli predetti delle proteine Swiss-Prot più simili (NCBI BLAST)")
+            out["engine_label"] = (f"AlphaFold DB, predicted models of the UniProt accession {uniprot}" if uniprot
+                                   else "AlphaFold DB, predicted models of the most similar Swiss-Prot proteins (NCBI "
+                                        "BLAST)")
             out["notes"] = list(outcome.get("notes") or [])
         return out
 
@@ -480,11 +481,11 @@ def _local_blast(ctx: JobContext, exe: str, query: Path, db: Path, *, evalue: fl
                           "-max_target_seqs", str(max_hits), "-outfmt", "5", "-out", str(xml_path)],
                          env=default_env(), log_output=False)
         if result.returncode != 0:
-            raise AppError(f"blastp è terminato con errore: {result.output[-500:]}", code="blastp_error")
+            raise AppError(f"blastp ended with an error: {result.output[-500:]}", code="blastp_error")
         try:
             xml = xml_path.read_text(encoding="utf-8", errors="replace")
         except OSError as exc:
-            raise AppError(f"blastp non ha scritto il file dei risultati ({exc.strerror or exc}): "
+            raise AppError(f"blastp did not write the results file ({exc.strerror or exc}): "
                            f"{result.output[-500:]}", code="blastp_error") from exc
         start = xml.find("<?xml")
         return _hits_from_blast_xml(xml[start:] if start > 0 else xml, query_len, "local")

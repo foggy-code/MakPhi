@@ -88,8 +88,8 @@ def build_core(paths: Paths, *, server: bool = False) -> Core:
     db = Database(paths.db)
     if db.migrated:
         steps = ", ".join(f"{version} ({what})" for version, what in db.migrated)
-        print(f"[MakPhi] database aggiornato: migrazioni allo schema {steps}"
-              + (f"; copia di sicurezza in {db.backup}" if db.backup else ""))
+        print(f"[MakPhi] database updated: migrations to schema {steps}"
+              + (f"; backup copy in {db.backup}" if db.backup else ""))
     # job di calcolo in parallelo e budget di CPU seguono le Impostazioni anche dopo un cambio (workers=None)
     jobs = JobManager(db, paths.jobs, None, settings.get, scratch_dir=paths.scratch)
     # processi di appoggio per i calcoli Python dell'analisi di qualità, con molti job in parallelo (core/offload.py)
@@ -120,7 +120,7 @@ def build_core(paths: Paths, *, server: bool = False) -> Core:
     try:
         housekeeping.run()
     except Exception as exc:  # come il passo giornaliero: la pulizia non deve mai impedire l'avvio
-        print(f"[MakPhi] pulizia iniziale non riuscita: {exc}")
+        print(f"[MakPhi] initial cleanup failed: {exc}")
     housekeeping.start()
     core = Core(paths, settings, db, jobs, library, projects, compute, pipeline, housekeeping, licenses, databases)
     core.live = LiveService(jobs)
@@ -135,6 +135,6 @@ def build_core(paths: Paths, *, server: bool = False) -> Core:
     core.exports = exports
     autoqmean.on_done = core.notify.after_qmean  # con QMEAN automatico l'avviso aspetta la fine dei QMEAN
     if recovered:
-        print(f"[MakPhi] {recovered} job interrotti dal precedente arresto sono stati marcati come falliti "
-              "(le pipeline si possono riprendere).")
+        print(f"[MakPhi] {recovered} jobs interrupted by the previous shutdown were marked as failed (pipelines can be "
+              "resumed).")
     return core

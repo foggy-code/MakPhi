@@ -160,11 +160,11 @@ class RequestGuard:
             if not host_allowed(host, allowed):
                 name = split_host(host or "")[0][:100]
                 return _error(400, "host_not_allowed",
-                              f"Indirizzo non consentito: senza accesso protetto MakPhi risponde solo a localhost e "
-                              f"127.0.0.1, non a «{name}» (protezione dal DNS rebinding). Per aprirlo con questo nome "
-                              f"aggiungilo a MAKPHI_ALLOWED_HOSTS.")
+                              "Address not allowed: without protected access MakPhi only answers to localhost and "
+                              f"127.0.0.1, not to \"{name}\" (protection against DNS rebinding). To open it with this "
+                              "name, add it to MAKPHI_ALLOWED_HOSTS.")
         if not origin_allowed(request.method, origin=headers.get("origin"), fetch_site=headers.get("sec-fetch-site"),
                               host=host, forwarded_host=headers.get("x-forwarded-host"),
                               dev_origins=self.dev_origins):
-            return _error(403, "cross_origin", "Richiesta rifiutata: proviene da un'altra pagina o da un altro sito.")
+            return _error(403, "cross_origin", "Request rejected: it comes from another page or another site.")
         return None

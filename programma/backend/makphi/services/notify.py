@@ -60,16 +60,16 @@ RETRY_DELAYS = (10.0, 60.0)
 # Attesa massima della chiusura dell'esecuzione (file salvati, log chiuso) prima di scrivere l'esito nel log
 IDLE_WAIT = 120.0
 EMAIL_RE = re.compile(r"^[^@\s<>,;\"']{1,64}@[A-Za-z0-9.-]{1,253}\.[A-Za-z]{2,63}$")
-STATUS_WORD = {"completed": "completata", "failed": "fallita", "cancelled": "annullata"}
-ITEM_WORD = {"completed": "completati", "failed": "falliti", "filtered": "filtrati", "cancelled": "annullati",
-             "pending": "non elaborati", "running": "in corso", "searching": "in corso", "modeling": "in corso"}
-KIND_WORD = {"pipeline": "La pipeline"}
+STATUS_WORD = {"completed": "completed", "failed": "failed", "cancelled": "cancelled"}
+ITEM_WORD = {"completed": "completed", "failed": "failed", "filtered": "filtered out", "cancelled": "cancelled",
+             "pending": "not processed", "running": "running", "searching": "running", "modeling": "running"}
+KIND_WORD = {"pipeline": "The pipeline"}
 
 
-def valid_email(value: str, label: str = "Indirizzo email") -> str:
+def valid_email(value: str, label: str = "Email address") -> str:
     value = (value or "").strip()
     if not EMAIL_RE.match(value):
-        raise AppError(f"{label} non valido: «{value[:80]}».", code="invalid_email")
+        raise AppError(f"Invalid {label}: \"{value[:80]}\".", code="invalid_email")
     return value
 
 
@@ -78,15 +78,15 @@ class SmtpConfig(BaseModel):
     port: int = Field(587, ge=1, le=65535)
     security: Literal["starttls", "ssl", "none"] = "starttls"
     user: str = Field("", max_length=254)
-    sender: str = Field("", max_length=254, description="Mittente dei messaggi")
-    public_url: str = Field("", max_length=300, description="Indirizzo di MakPhi per il link nel messaggio")
+    sender: str = Field("", max_length=254, description="Message sender")
+    public_url: str = Field("", max_length=300, description="MakPhi address for the link in the message")
 
     @field_validator("host")
     @classmethod
     def _host(cls, value: str) -> str:
         value = value.strip()
         if value and not re.match(r"^[A-Za-z0-9.-]+$|^\[[0-9A-Fa-f:.]+\]$", value):
-            raise ValueError("nome del server non valido")
+            raise ValueError("invalid server name")
         return value
 
     @field_validator("user")
@@ -94,7 +94,7 @@ class SmtpConfig(BaseModel):
     def _user(cls, value: str) -> str:
         value = value.strip()
         if any(c in value for c in "\r\n"):
-            raise ValueError("utente non valido")
+            raise ValueError("invalid user")
         return value
 
     @field_validator("sender")
@@ -102,7 +102,7 @@ class SmtpConfig(BaseModel):
     def _sender(cls, value: str) -> str:
         value = value.strip()
         if value and not EMAIL_RE.match(value):
-            raise ValueError("indirizzo del mittente non valido")
+            raise ValueError("invalid sender address")
         return value
 
     @field_validator("public_url")
@@ -112,12 +112,12 @@ class SmtpConfig(BaseModel):
         if value:
             parts = urlsplit(value)
             if parts.scheme not in ("http", "https") or not parts.netloc or any(c in value for c in "\r\n "):
-                raise ValueError("indirizzo non valido (http:// o https://)")
+                raise ValueError("invalid address (http:// or https://)")
         return value
 
 
-LABELS = {"host": "Server SMTP", "port": "Porta", "security": "Sicurezza", "user": "Utente", "sender": "Mittente",
-          "public_url": "Indirizzo di MakPhi"}
+LABELS = {"host": "SMTP server", "port": "Port", "security": "Security", "user": "User", "sender": "Sender",
+          "public_url": "MakPhi address"}
 
 
 def _config_error(exc: ValidationError) -> AppError:
@@ -126,13 +126,13 @@ def _config_error(exc: ValidationError) -> AppError:
         field = str(err.get("loc", ["?"])[0])
         msg = str(err.get("msg", "")).removeprefix("Value error, ")
         if err.get("type") == "literal_error":
-            msg = "valore non ammesso"
+            msg = "value not allowed"
         elif err.get("type") in ("greater_than_equal", "less_than_equal", "int_parsing"):
-            msg = "deve essere un numero fra 1 e 65535"
+            msg = "must be a number between 1 and 65535"
         elif err.get("type") == "string_too_long":
-            msg = "troppo lungo"
+            msg = "too long"
         parts.append(f"{LABELS.get(field, field)}: {msg}")
-    return AppError("Configurazione della posta non valida: " + "; ".join(parts) + ".", code="invalid_notify")
+    return AppError("Invalid mail configuration: " + "; ".join(parts) + ".", code="invalid_notify")
 
 
 # Variabili della configurazione (ambiente o file licenses/posta.env)
@@ -224,10 +224,10 @@ class NotifyService:
 
     def check_recipient(self, address: str) -> str:
         """Destinatario dell'avviso alla sottomissione: indirizzo valido e server di posta configurato."""
-        address = valid_email(address, "Indirizzo per l'avviso")
+        address = valid_email(address, "Address for the notice")
         if not self.ready(self.config()[0]):
-            raise AppError(f"Per l'avviso via email serve un server di posta: lo configura chi gestisce MakPhi, nel "
-                           f"file licenses/{CONFIG_FILE} della cartella dati (o in server.env sul server).",
+            raise AppError("The email notice needs a mail server: whoever manages MakPhi configures it, in the file "
+                           f"licenses/{CONFIG_FILE} of the data folder (or in server.env on the server).",
                            code="notify_not_configured")
         return address
 
@@ -236,10 +236,10 @@ class NotifyService:
         """Invia un messaggio di testo; AppError con il motivo se non riesce (dopo i nuovi tentativi)."""
         cfg, password = self.config()
         if not self.ready(cfg):
-            raise AppError("Server di posta non configurato.", code="notify_not_configured")
+            raise AppError("Mail server not configured.", code="notify_not_configured")
         msg = EmailMessage()
         msg["From"] = cfg.sender
-        msg["To"] = valid_email(to, "Destinatario")
+        msg["To"] = valid_email(to, "Recipient")
         msg["Subject"] = " ".join(subject.split())[:150]
         msg["Date"] = formatdate(localtime=True)
         msg["Message-ID"] = make_msgid(domain=cfg.sender.split("@")[-1])
@@ -254,14 +254,14 @@ class NotifyService:
                     smtp.send_message(msg)
                 return
             except smtplib.SMTPAuthenticationError:
-                raise AppError("Il server di posta ha rifiutato utente o password.", code="notify_auth") from None
+                raise AppError("The mail server rejected the user or the password.", code="notify_auth") from None
             except smtplib.SMTPRecipientsRefused:
-                raise AppError(f"Il server di posta ha rifiutato il destinatario {to}.", code="notify_recipient") \
+                raise AppError(f"The mail server rejected the recipient {to}.", code="notify_recipient") \
                     from None
             except (smtplib.SMTPException, OSError) as exc:
                 temporary = not isinstance(exc, smtplib.SMTPResponseException) or 400 <= exc.smtp_code < 500
                 if not temporary or not delays:
-                    raise AppError(f"Invio dell'email non riuscito: {_reason(exc)}", code="notify_failed") from None
+                    raise AppError(f"Sending the email failed: {_reason(exc)}", code="notify_failed") from None
                 time.sleep(delays.pop(0))
 
     def _reserve_test(self) -> None:
@@ -274,15 +274,15 @@ class NotifyService:
             wait, reason = 0.0, ""
             if sent and now - sent[-1] < self.test_min_interval:
                 wait = self.test_min_interval - (now - sent[-1])
-                reason = "È appena stata inviata un'email di prova"
+                reason = "A test email has just been sent"
             if len(sent) >= self.test_per_hour:
                 hourly = 3600 - (now - sent[-self.test_per_hour])
                 if hourly > wait:
                     wait = hourly
-                    reason = f"Limite di {self.test_per_hour} email di prova all'ora raggiunto"
+                    reason = f"Limit of {self.test_per_hour} test emails per hour reached"
             if wait > 0:
                 self._test_sent = sent
-                raise AppError(f"{reason}: riprova tra {wait_text(wait)}.", code="rate_limited", status=429)
+                raise AppError(f"{reason}: try again in {wait_text(wait)}.", code="rate_limited", status=429)
             sent.append(now)
             self._test_sent = sent
 
@@ -296,22 +296,23 @@ class NotifyService:
             recent = [(t, who) for t, who in self._notices if now - t < 3600]
             self._notices = recent
             if sum(1 for _t, who in recent if who == key) >= self.notice_per_recipient:
-                return f"limite di {self.notice_per_recipient} avvisi all'ora allo stesso indirizzo raggiunto"
+                return f"limit of {self.notice_per_recipient} notices per hour to the same address reached"
             if len(recent) >= self.notice_per_hour:
-                return f"limite di {self.notice_per_hour} avvisi all'ora per tutto il server raggiunto"
+                return f"limit of {self.notice_per_hour} notices per hour for the whole server reached"
             recent.append((now, key))
             return None
 
     def send_test(self, to: str) -> dict:
-        to = valid_email(to, "Destinatario")
+        to = valid_email(to, "Recipient")
         cfg, _ = self.config()
         if not self.ready(cfg):
-            raise AppError("Server di posta non configurato.", code="notify_not_configured")
+            raise AppError("Mail server not configured.", code="notify_not_configured")
         self._reserve_test()  # solo i tentativi d'invio veri contano nel limite
-        lines = ["Questo è un messaggio di prova di MakPhi: il server di posta funziona.",
-                 "", "Alla fine delle pipeline con l'avviso attivo arriverà un messaggio come questo, con l'esito e il "
-                 "numero di elementi elaborati (mai i risultati).", "", f"Server: {cfg.host}:{cfg.port}"]
-        self.send(to, "MakPhi: email di prova", "\n".join(lines) + "\n" + FOOTER)
+        lines = ["This is a test message from MakPhi: the mail server works.",
+                 "", "When a pipeline with the notice enabled ends, you will receive a message like "
+                     "this one, with the outcome and the number of processed items (never the "
+                     "results).", "", f"Server: {cfg.host}:{cfg.port}"]
+        self.send(to, "MakPhi: test email", "\n".join(lines) + "\n" + FOOTER)
         return {"sent": True, "to": to}
 
     # ------------------------------------------------------------------ fine dei job
@@ -345,7 +346,7 @@ class NotifyService:
     def _start(self, job_id: str, status: str, to: str, qmean: Optional[dict]) -> None:
         refused = self._reserve_notice(to)
         if refused is not None:  # niente invio: solo il motivo nel log del job, appena si chiude
-            threading.Thread(target=self._log, args=(job_id, f"Email di avviso a {to} non inviata: {refused}."),
+            threading.Thread(target=self._log, args=(job_id, f"Notice email to {to} not sent: {refused}."),
                              name=f"notify-{job_id[:6]}", daemon=True).start()
             return
         threading.Thread(target=self._notify, args=(job_id, status, to, qmean), name=f"notify-{job_id[:6]}",
@@ -355,11 +356,11 @@ class NotifyService:
         try:
             subject, body = self.message(job_id, status, qmean)
             self.send(to, subject, body)
-            note = f"Email di avviso inviata a {to}"
+            note = f"Notice email sent to {to}"
         except AppError as exc:
-            note = f"Email di avviso a {to} non inviata: {exc.message}"
+            note = f"Notice email to {to} not sent: {exc.message}"
         except Exception as exc:  # l'avviso non deve mai disturbare il resto
-            note = f"Email di avviso a {to} non inviata: {type(exc).__name__}: {exc}"
+            note = f"Notice email to {to} not sent: {type(exc).__name__}: {exc}"
         self._log(job_id, note)
 
     def _log(self, job_id: str, note: str) -> None:
@@ -377,12 +378,12 @@ class NotifyService:
         """Oggetto e testo dell'avviso: titolo, esito, tempi, elementi per stato e, dopo i QMEAN automatici, quanti
         per esito; nessun risultato."""
         job = self.jobs.get(job_id, include_result=False)
-        what = KIND_WORD.get(job["kind"], "Il job")
+        what = KIND_WORD.get(job["kind"], "The job")
         word = STATUS_WORD[status]
         if job["kind"] != "pipeline":
-            word = {"completata": "completato", "fallita": "fallito", "annullata": "annullato"}[word]
+            word = {"completed": "completed", "failed": "failed", "cancelled": "cancelled"}[word]
         title = job.get("title") or job_id
-        lines = [f"{what} «{title}» è {word}.", ""]
+        lines = [f'{what} "{title}" {word}.', ""]
         counts = {}
         if job["kind"] == "pipeline":
             rows = self.jobs.db.query("SELECT status, COUNT(*) AS n FROM pipeline_items WHERE job_id=? GROUP BY status",
@@ -393,26 +394,26 @@ class NotifyService:
         if counts:
             total = sum(counts.values())
             detail = ", ".join(f"{k} {v}" for k, v in sorted(counts.items(), key=lambda kv: -kv[1]))
-            lines.append(f"Elementi: {total} ({detail})")
+            lines.append(f"Items: {total} ({detail})")
         started, finished = job.get("started_at"), job.get("finished_at")
         if started:
-            lines.append(f"Avviato: {_when(started)}")
+            lines.append(f"Started: {_when(started)}")
         if finished:
-            lines.append(f"Terminato: {_when(finished)}" + (f" (durata {_duration(started, finished)})"
+            lines.append(f"Finished: {_when(finished)}" + (f" (duration {_duration(started, finished)})"
                                                            if started else ""))
         if status != "completed" and job.get("error"):
-            lines.append(f"Motivo: {' '.join(str(job['error']).split())[:300]}")
+            lines.append(f"Reason: {' '.join(str(job['error']).split())[:300]}")
         if qmean is not None:
             lines.append(qmean_line(qmean))
         cfg, _ = self.config()
         lines.append("")
         if cfg.public_url:
-            lines.append(f"Apri in MakPhi: {cfg.public_url}/pipeline?job={job_id}")
-        lines.append(f"Identificativo del job: {job_id}")
-        return f"MakPhi: {what.split(' ', 1)[1]} «{title}» {word}", "\n".join(lines) + "\n" + FOOTER
+            lines.append(f"Open in MakPhi: {cfg.public_url}/pipeline?job={job_id}")
+        lines.append(f"Job identifier: {job_id}")
+        return f"MakPhi: {what.split(' ', 1)[1]} \"{title}\" {word}", "\n".join(lines) + "\n" + FOOTER
 
 
-QMEAN_WORD = {"completed": "completati", "failed": "falliti", "cancelled": "annullati"}
+QMEAN_WORD = {"completed": "completed", "failed": "failed", "cancelled": "cancelled"}
 
 
 def qmean_line(qmean: dict) -> str:
@@ -422,12 +423,12 @@ def qmean_line(qmean: dict) -> str:
     if not total:
         # "QMEAN automatico non accodato: <motivo>." → "<motivo>"
         note = " ".join(str(qmean.get("note") or "").split()).split(": ", 1)[-1].rstrip(".")
-        return f"QMEAN automatico: nessun calcolo{f' ({note})' if note else ''}."
+        return f"Automatic QMEAN: no computation{f' ({note})' if note else ''}."
     detail = ", ".join(f"{QMEAN_WORD.get(k, k)} {v}" for k, v in sorted(counts.items(), key=lambda kv: -kv[1]))
-    return f"QMEAN automatico: {total} {'calcolo' if total == 1 else 'calcoli'} ({detail}), tutti terminati."
+    return f"Automatic QMEAN: {total} {'computation' if total == 1 else 'computations'} ({detail}), all finished."
 
 
-FOOTER = "\n--\nMessaggio automatico di MakPhi. I risultati restano su MakPhi e non sono allegati a questa email.\n"
+FOOTER = "\n--\nAutomatic message from MakPhi. The results stay in MakPhi and are not attached to this email.\n"
 
 
 def _connect(cfg: SmtpConfig):
@@ -448,12 +449,12 @@ def _reason(exc: Exception) -> str:
         text = exc.smtp_error.decode("utf-8", "replace") if isinstance(exc.smtp_error, bytes) else str(exc.smtp_error)
         return f"{exc.smtp_code} {' '.join(text.split())[:200]}"
     if isinstance(exc, (TimeoutError, ConnectionError, OSError)) and not isinstance(exc, smtplib.SMTPException):
-        return f"server non raggiungibile ({type(exc).__name__}: {exc})"[:300]
+        return f"server unreachable ({type(exc).__name__}: {exc})"[:300]
     return f"{type(exc).__name__}: {exc}"[:300]
 
 
 def wait_text(seconds: float) -> str:
-    """Attesa in italiano, arrotondata per eccesso: "25 s", "12 min"."""
+    """Attesa leggibile, arrotondata per eccesso: "25 s", "12 min"."""
     seconds = max(1, math.ceil(seconds))
     if seconds < 90:
         return f"{seconds} s"
@@ -465,7 +466,7 @@ def _when(iso: str) -> str:
         moment = datetime.fromisoformat(iso)
     except ValueError:
         return iso
-    return moment.strftime("%d/%m/%Y %H:%M") + (" UTC" if moment.utcoffset() is not None and
+    return moment.strftime("%Y-%m-%d %H:%M") + (" UTC" if moment.utcoffset() is not None and
                                                  not moment.utcoffset().total_seconds() else "")
 
 
@@ -478,7 +479,7 @@ def _duration(start: str, end: str) -> str:
     hours, rest = divmod(rest, 3600)
     minutes = rest // 60
     if days:
-        return f"{days} g {hours} h {minutes} min"
+        return f"{days} d {hours} h {minutes} min"
     if hours:
         return f"{hours} h {minutes} min"
     return f"{minutes} min" if minutes else f"{seconds} s"

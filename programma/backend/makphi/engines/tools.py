@@ -20,26 +20,27 @@ from pathlib import Path
 from typing import Optional
 
 TOOLS: dict[str, dict] = {
-    "dssp": {"names": ["mkdssp", "dssp"], "label": "DSSP", "use": "struttura secondaria e SASA di riferimento"},
-    "blastp": {"names": ["blastp"], "label": "BLAST+ (blastp)", "use": "ricerca template locale"},
-    "clustalo": {"names": ["clustalo"], "label": "Clustal Omega", "use": "allineamento multiplo"},
-    "mafft": {"names": ["mafft", "mafft.bat"], "label": "MAFFT", "use": "allineamento multiplo"},
-    "muscle": {"names": ["muscle"], "label": "MUSCLE", "use": "allineamento multiplo"},
-    "tmalign": {"names": ["TMalign", "tmalign"], "label": "TM-align", "use": "allineamento strutturale"},
-    "usalign": {"names": ["USalign", "usalign"], "label": "US-align", "use": "allineamento strutturale"},
-    "mmseqs": {"names": ["mmseqs"], "label": "MMseqs2", "use": "ricerca template locale veloce"},
-    "blastdbcmd": {"names": ["blastdbcmd"], "label": "BLAST+ (blastdbcmd)", "use": "estrazione sequenze dal database pdbaa"},
-    "procheck": {"names": ["procheck.scr"], "label": "PROCHECK", "use": "stereochimica (Ramachandran, G-factor)"},
-    "prosa": {"names": ["prosa2003"], "label": "ProSA II 2003", "use": "z-score energetico del ripiegamento"},
-    "fpocket": {"names": ["fpocket"], "label": "fpocket", "use": "tasche e cavità (druggability)"},
+    "dssp": {"names": ["mkdssp", "dssp"], "label": "DSSP", "use": "reference secondary structure and SASA"},
+    "blastp": {"names": ["blastp"], "label": "BLAST+ (blastp)", "use": "local template search"},
+    "clustalo": {"names": ["clustalo"], "label": "Clustal Omega", "use": "multiple alignment"},
+    "mafft": {"names": ["mafft", "mafft.bat"], "label": "MAFFT", "use": "multiple alignment"},
+    "muscle": {"names": ["muscle"], "label": "MUSCLE", "use": "multiple alignment"},
+    "tmalign": {"names": ["TMalign", "tmalign"], "label": "TM-align", "use": "structural alignment"},
+    "usalign": {"names": ["USalign", "usalign"], "label": "US-align", "use": "structural alignment"},
+    "mmseqs": {"names": ["mmseqs"], "label": "MMseqs2", "use": "fast local template search"},
+    "blastdbcmd": {"names": ["blastdbcmd"], "label": "BLAST+ (blastdbcmd)", "use": "sequence extraction from the pdbaa "
+                                                                                   "database"},
+    "procheck": {"names": ["procheck.scr"], "label": "PROCHECK", "use": "stereochemistry (Ramachandran, G-factor)"},
+    "prosa": {"names": ["prosa2003"], "label": "ProSA II 2003", "use": "energy z-score of the fold"},
+    "fpocket": {"names": ["fpocket"], "label": "fpocket", "use": "pockets and cavities (druggability)"},
     "pdb2pqr": {"names": ["pdb2pqr", "pdb2pqr30"], "label": "PDB2PQR (con PROPKA)",
-                "use": "cariche e raggi a pH 7 per l'elettrostatica"},
-    "apbs": {"names": ["apbs"], "label": "APBS", "use": "potenziale elettrostatico (Poisson-Boltzmann)"},
+                "use": "charges and radii at pH 7 for the electrostatics"},
+    "apbs": {"names": ["apbs"], "label": "APBS", "use": "electrostatic potential (Poisson-Boltzmann)"},
 }
 # Librerie Python di calcolo (nessun eseguibile): presenti se l'interprete del server le trova
 MODULES: dict[str, dict] = {
-    "openmm": {"module": "openmm", "label": "OpenMM", "use": "rifinitura energetica (minimizzazione, dinamica)"},
-    "pdbfixer": {"module": "pdbfixer", "label": "PDBFixer", "use": "atomi mancanti e idrogeni per la rifinitura"},
+    "openmm": {"module": "openmm", "label": "OpenMM", "use": "energy refinement (minimization, dynamics)"},
+    "pdbfixer": {"module": "pdbfixer", "label": "PDBFixer", "use": "missing atoms and hydrogens for the refinement"},
 }
 
 _extra_dirs: list[Path] = []
@@ -100,9 +101,9 @@ def missing_message(keys: list[str], purpose: str) -> Optional[str]:
                if (find(k) if k in TOOLS else find_module(k)) is None]
     if not missing:
         return None
-    return (f"{purpose} non disponibile: {'manca' if len(missing) == 1 else 'mancano'} {', '.join(missing)} in "
-            "questa installazione. fpocket, APBS, PDB2PQR, OpenMM e PDBFixer sono nell'immagine Docker aggiornata di "
-            "MakPhi: ricostruiscila (avviatore o docker compose build).")
+    return (f"{purpose} not available: {', '.join(missing)} {'is' if len(missing) == 1 else 'are'} missing in this "
+            "installation. fpocket, APBS, PDB2PQR, OpenMM and PDBFixer are in the updated MakPhi Docker image: rebuild "
+            "it (launcher or docker compose build).")
 
 
 def status() -> dict:
@@ -179,7 +180,7 @@ def detect_modeller(configured: str = "", force: bool = False, license_key: Opti
     creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0) if sys.platform == "win32" else 0
     for python in modeller_candidates(configured):
         if not Path(python).exists() and not shutil.which(python):
-            attempts.append({"python": python, "error": "interprete non trovato"})
+            attempts.append({"python": python, "error": "interpreter not found"})
             continue
         try:
             proc = subprocess.run([python, "-c", _PROBE], capture_output=True, text=True, timeout=90,

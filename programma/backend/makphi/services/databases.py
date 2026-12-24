@@ -34,7 +34,7 @@ PDBAA_URL = "https://ftp.ncbi.nlm.nih.gov/blast/db/pdbaa.tar.gz"
 # costruirne un altro. Le risorse valgono dentro un pool (il dispatcher tiene le sue): i tre job stanno tutti in "io",
 # e i processi di calcolo che lanciano passano comunque dal budget di CPU condiviso (JobContext.run).
 PDBAA_FILES = "pdbaa_files"
-RESOURCE_STAGE[PDBAA_FILES] = "In coda: un altro job sta aggiornando pdbaa o il database MMseqs2"
+RESOURCE_STAGE[PDBAA_FILES] = "Queued: another job is updating pdbaa or the MMseqs2 database"
 
 
 def _info(path: Path) -> dict:
@@ -101,7 +101,7 @@ class DatabaseService:
         """Rende utilizzabile da HHblits 3 un database HH-suite 2 (uniclust30 2016-2017) ricreandone il cs219."""
         database = str(p.get("database") or "").strip()
         if not database:
-            raise AppError("Indica il database da convertire.", code="database_required")
+            raise AppError("Specify the database to convert.", code="database_required")
         return qmean_local.convert(database, ctx)
 
     def handle_local_uniclust(self, ctx: JobContext, p: dict) -> dict:
@@ -109,7 +109,7 @@ class DatabaseService:
         database = str(p.get("database") or "").strip()
         action = str(p.get("action") or "copy")
         if not database or action not in ("copy", "remove"):
-            raise AppError("Indica il database e l'operazione (copy o remove).", code="database_required")
+            raise AppError("Specify the database and the operation (copy or remove).", code="database_required")
         return qmean_local.local_copy(database, action, ctx)
 
     def status(self) -> dict:
@@ -129,13 +129,13 @@ class DatabaseService:
     def handle_update_pdbaa(self, ctx: JobContext, p: dict) -> dict:
         tmp = ctx.tmp_dir
         archive = tmp / "pdbaa.tar.gz"
-        ctx.progress(0.02, "Download di pdbaa da NCBI")
+        ctx.progress(0.02, "Downloading pdbaa from NCBI")
         md5 = hashlib.md5()
         headers = {"User-Agent": remote.USER_AGENT}
         with httpx.stream("GET", PDBAA_URL, headers=headers, timeout=httpx.Timeout(60.0, connect=20.0),
                           follow_redirects=True) as resp:
             if resp.status_code != 200:
-                raise AppError(f"NCBI ha risposto {resp.status_code} al download di pdbaa.", code="remote_error")
+                raise AppError(f"NCBI answered {resp.status_code} to the pdbaa download.", code="remote_error")
             total = int(resp.headers.get("content-length") or 0)
             done = 0
             last = 0.0
@@ -146,12 +146,12 @@ class DatabaseService:
                     md5.update(chunk)
                     done += len(chunk)
                     if total and time.monotonic() - last > 1:
-                        ctx.progress(0.02 + 0.7 * done / total, f"Download di pdbaa: {done >> 20} di {total >> 20} MB")
+                        ctx.progress(0.02 + 0.7 * done / total, f"Downloading pdbaa: {done >> 20} of {total >> 20} MB")
                         last = time.monotonic()
         expected = httpx.get(PDBAA_URL + ".md5", headers=headers, timeout=30, follow_redirects=True).text.split()
         if expected and expected[0] != md5.hexdigest():
-            raise AppError("Il file scaricato è corrotto (MD5 diverso): riprova.", code="checksum")
-        ctx.progress(0.75, "Estrazione del database")
+            raise AppError("The downloaded file is corrupted (different MD5): try again.", code="checksum")
+        ctx.progress(0.75, "Extracting the database")
         _clear_leftovers(self.dir / "pdbaa")
         new_dir = _work_dir(self.dir / "pdbaa", "new", ctx.job_id)
         new_dir.mkdir(parents=True)
@@ -163,38 +163,38 @@ class DatabaseService:
                     tar.extract(member, new_dir, filter="data")
             archive.unlink(missing_ok=True)
             if not (any(new_dir.glob("pdbaa*.pin")) or any(new_dir.glob("pdbaa*.pal"))):
-                raise AppError("L'archivio scaricato non contiene un database pdbaa valido.",
+                raise AppError("The downloaded archive does not contain a valid pdbaa database.",
                                code="database_archive_invalid")
         except BaseException:  # un'estrazione a metà non resta nella cartella dati
             remove_tree(new_dir)
             raise
         _swap_in(new_dir, self.dir / "pdbaa", ctx.job_id)
-        ctx.log(f"pdbaa aggiornato ({dir_size(self.dir / 'pdbaa') >> 20} MB)")
+        ctx.log(f"pdbaa updated ({dir_size(self.dir / 'pdbaa') >> 20} MB)")
         return {"database": "pdbaa", **_info(self.dir / "pdbaa")}
 
     # ------------------------------------------------------------------ indice MMseqs2
     def handle_build_mmseqs(self, ctx: JobContext, p: dict) -> dict:
         mmseqs, blastdbcmd = tools.find("mmseqs"), tools.find("blastdbcmd")
         if not mmseqs or not blastdbcmd:
-            raise ToolUnavailable("Servono MMseqs2 e blastdbcmd (BLAST+).")
+            raise ToolUnavailable("MMseqs2 and blastdbcmd (BLAST+) are required.")
         db = search.local_database(self.dir)
         if db is None:
-            raise ToolUnavailable("Database pdbaa assente: scaricalo prima (Impostazioni → Database).")
+            raise ToolUnavailable("pdbaa database missing: download it first (Settings → Databases).")
         tmp = ctx.tmp_dir
         fasta = tmp / "pdbaa.fasta"
-        ctx.progress(0.05, "Estrazione delle sequenze da pdbaa")
+        ctx.progress(0.05, "Extracting the sequences from pdbaa")
         # lettura e scrittura di file: processo di I/O, fuori dal budget di CPU
         res = ctx.run([blastdbcmd, "-db", str(db), "-entry", "all", "-out", str(fasta)], log_output=False,
                       cpu=False)
         if res.returncode != 0 or not fasta.exists():
-            raise AppError(f"blastdbcmd non riuscito: {res.output[-400:]}", code="blastdbcmd_error")
+            raise AppError(f"blastdbcmd failed: {res.output[-400:]}", code="blastdbcmd_error")
         # il database (≈ 140 MB) si crea nello scratch e poi si copia nella cartella dati
         build = tmp / "pdbaa_mmseqs"
         build.mkdir(parents=True)
-        ctx.progress(0.35, "Creazione del database MMseqs2")
+        ctx.progress(0.35, "Creating the MMseqs2 database")
         res = ctx.run([mmseqs, "createdb", str(fasta), str(build / "pdbaa")], log_output=False)
         if res.returncode != 0:
-            raise AppError(f"mmseqs createdb non riuscito: {res.output[-400:]}", code="mmseqs_error")
+            raise AppError(f"mmseqs createdb failed: {res.output[-400:]}", code="mmseqs_error")
         fasta.unlink(missing_ok=True)
         _clear_leftovers(self.dir / "pdbaa_mmseqs")
         staged = _work_dir(self.dir / "pdbaa_mmseqs", "new", ctx.job_id)
@@ -219,24 +219,24 @@ class DatabaseService:
         mmseqs = tools.find("mmseqs")
         db = search.mmseqs_database(self.dir)
         if not mmseqs or db is None:
-            raise ToolUnavailable("Serve prima il database MMseqs2 (Prepara MMseqs2).")
-        ctx.progress(progress[0], "Copia del database MMseqs2 su questo computer")
+            raise ToolUnavailable("The MMseqs2 database is needed first (Prepare MMseqs2).")
+        ctx.progress(progress[0], "Copying the MMseqs2 database to this computer")
         folder = self.local_cache / "mmseqs"
         _clear_leftovers(folder)
         staged = _work_dir(folder, "new", ctx.job_id)
         try:
             shutil.copytree(db.parent, staged)
-            ctx.progress((progress[0] + progress[1]) / 2, "Indice k-mer MMseqs2 (ricerche più veloci)")
+            ctx.progress((progress[0] + progress[1]) / 2, "MMseqs2 k-mer index (faster searches)")
             # un thread per slot libero del budget di CPU condiviso (da 1 ai processori − 1)
             res = ctx.run(lambda threads: [mmseqs, "createindex", str(staged / "pdbaa"),
                                            str(ctx.tmp_dir / "mmseqs_idx"), "--threads", str(threads)],
                           log_output=False, cpu=max(1, (os.cpu_count() or 2) - 1))
             shutil.rmtree(ctx.tmp_dir / "mmseqs_idx", ignore_errors=True)
             if res.returncode != 0:
-                raise AppError(f"mmseqs createindex non riuscito: {res.output[-400:]}", code="mmseqs_error")
+                raise AppError(f"mmseqs createindex failed: {res.output[-400:]}", code="mmseqs_error")
         except BaseException:  # errore o annullamento: la copia a metà non resta nel volume locale
             remove_tree(staged)
             raise
         (staged / "stamp.json").write_text(json.dumps(search.mmseqs_stamp(db)), encoding="utf-8")
         _swap_in(staged, folder, ctx.job_id)
-        return {"size": dir_size(folder), "path": "volume locale"}
+        return {"size": dir_size(folder), "path": "local volume"}

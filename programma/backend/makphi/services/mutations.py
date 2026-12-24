@@ -86,40 +86,40 @@ class MutationService:
         non residui di un'altra struttura scartati o rinumerati in silenzio)."""
         mode = sel.get("mode") or "residues"
         if mode not in SCAN_MODES:
-            raise AppError(f"Scelta dei residui non valida: {mode}.", code="invalid_scan")
+            raise AppError(f"Invalid choice of residues: {mode}.", code="invalid_scan")
         chain = (sel.get("chain") or "").strip() or None
         if mode == "residues":
             residues = mutations.parse_residues(sel.get("residues") or "", model)
-            return residues, {"mode": mode, "detail": f"{len(residues)} residui indicati"}
+            return residues, {"mode": mode, "detail": f"{len(residues)} specified residues"}
         if mode == "interface":
             result = interfaces.analyze(model)
             if len(result.get("chains") or []) < 2:
-                raise AppError("La struttura ha una sola catena proteica: nessuna interfaccia da scandire.",
+                raise AppError("The structure has a single protein chain: there is no interface to scan.",
                                code="invalid_scan")
             rows = [r for r in result["residues"] if r["delta"] > interfaces.INTERFACE_MIN_DELTA
                     and (chain is None or r["chain"] == chain or (chain == mutations.BLANK and not r["chain"].strip()))]
             if not rows:
-                raise AppError("Nessun residuo d'interfaccia" + (f" nella catena {chain}." if chain else "."),
+                raise AppError("No interface residue" + (f" in chain {chain}." if chain else "."),
                                code="invalid_scan")
             return [(r["chain"], r["resnum"]) for r in rows], {
                 "mode": mode, "chain": chain,
-                "detail": f"residui d'interfaccia (ΔSASA > 1 Å²){' della catena ' + chain if chain else ''}"}
+                "detail": f"interface residues (ΔSASA > 1 Å²){' of chain ' + chain if chain else ''}"}
         job_id = str(sel.get("pocket_job") or "").strip()
         if not job_id or sel.get("pocket") in (None, ""):
-            raise AppError("Indica il calcolo delle tasche e la tasca da scandire.", code="invalid_scan")
+            raise AppError("Specify the pocket computation and the pocket to scan.", code="invalid_scan")
         job = self._pockets_job(job_id)
         if job.get("kind") != "pockets" or job.get("status") != "completed" or not isinstance(job.get("result"), dict):
-            raise Conflict("Il calcolo delle tasche indicato non è completato.")
+            raise Conflict("The specified pocket computation is not completed.")
         if source_key((job.get("params") or {}).get("source")) != source_key(source):
-            raise AppError("Le tasche indicate sono di un'altra struttura.", code="invalid_scan")
+            raise AppError("The specified pockets belong to another structure.", code="invalid_scan")
         computed_on = job["result"].get("source_sha256")
         if fingerprint and computed_on and computed_on != fingerprint:
-            raise AppError("Le tasche sono state calcolate su una versione precedente del file: ricalcolale dalla scheda "
-                           "Tasche.", code="invalid_scan")
+            raise AppError("The pockets were computed on an earlier version of the file: recompute them from the "
+                           "Pockets tab.", code="invalid_scan")
         pocket = next((p for p in job["result"].get("pockets") or [] if int(p.get("id", -1)) == int(sel["pocket"])),
                       None)
         if pocket is None:
-            raise AppError(f"La tasca {sel['pocket']} non c'è nel calcolo {job_id}.", code="invalid_scan")
+            raise AppError(f"Pocket {sel['pocket']} is not in the computation {job_id}.", code="invalid_scan")
         residues = []
         for r in pocket.get("residues") or []:
             res = mutations.find_residue(model[r["chain"]], r["resnum"]) if r["chain"] in model else None
@@ -127,7 +127,7 @@ class MutationService:
                 residues.append((r["chain"], r["resnum"]))
         return residues, {"mode": mode, "pocket_job": job_id, "pocket": int(sel["pocket"]),
                           "source_sha256": computed_on,
-                          "detail": f"residui della tasca {int(sel['pocket'])} di fpocket"}
+                          "detail": f"residues of fpocket pocket {int(sel['pocket'])}"}
 
     def _pockets_job(self, job_id: str) -> dict:
         """Job `pockets` della scansione per tasca (la riesecuzione da pacchetto lo legge dal pacchetto)."""
@@ -140,22 +140,23 @@ class MutationService:
         modificati, interruzioni, catene rinominate."""
         out = []
         if models_in_file > 1:
-            out.append(f"La struttura ha {models_in_file} modelli: usato il primo.")
+            out.append(f"The structure has {models_in_file} models: the first one was used.")
         if info["excluded"]:
-            names = ", ".join(info["excluded"][:10]) + (f" e altri {len(info['excluded']) - 10}"
+            names = ", ".join(info["excluded"][:10]) + (f" and {len(info['excluded']) - 10} more"
                                                         if len(info["excluded"]) > 10 else "")
-            out.append(f"Gruppi eteroatomici esclusi dal calcolo: {names}. I mutanti contengono solo la proteina.")
+            out.append(f"Heteroatom groups excluded from the computation: {names}. The mutants contain only the "
+                       "protein.")
             near = mutations.neighbourhood_hetero(model, sites, mutations.LOCAL_RADIUS)
             if near:
-                out.append(f"Entro {mutations.LOCAL_RADIUS:g} Å dai residui mutati c'è {', '.join(near)}: il protocollo "
-                           "non ne tiene conto (né del suo contributo alla stabilità).")
+                out.append(f"Within {mutations.LOCAL_RADIUS:g} Å of the mutated residues there is {', '.join(near)}: "
+                           "the protocol does not take it into account (nor its contribution to stability).")
         if info["modified"]:
-            out.append("Residui modificati trattati come il residuo standard: " + ", ".join(info["modified"][:10])
+            out.append("Modified residues treated as the standard residue: " + ", ".join(info["modified"][:10])
                        + ".")
         if info["breaks"]:
             where = ", ".join(f"{mutations.chain_name(b['chain'])}{b['after']}/{b['before']}" for b in info["breaks"][:8])
-            out.append(f"Catena interrotta ({where}): ogni tratto è una catena separata per MODELLER, nessun residuo "
-                       "mancante viene ricostruito.")
+            out.append(f"Interrupted chain ({where}): each segment is a separate chain for MODELLER, no missing "
+                       "residue is rebuilt.")
         return out
 
     @staticmethod
@@ -232,11 +233,11 @@ class MutationService:
 
     @staticmethod
     def _protocol(seed: int, energy: bool) -> dict:
-        return {"method": "mutate_model.py della Sali lab (Feyfant, Sali & Fiser 2007), esteso alle catene laterali "
-                          "vicine", "radius": mutations.RADIUS, "local_radius": mutations.LOCAL_RADIUS,
+        return {"method": "mutate_model.py from the Sali lab (Feyfant, Sali & Fiser 2007), extended to the neighboring "
+                          "side chains", "radius": mutations.RADIUS, "local_radius": mutations.LOCAL_RADIUS,
                 "models": mutations.MODELS, "seeds": mutations.seeds(seed), "randomize": mutations.RANDOMIZE,
-                "selection": "modello con il DOPE più basso per variante",
-                "wild_type": "selvatico riottimizzato con lo stesso protocollo", "energy": energy,
+                "selection": "model with the lowest DOPE for each variant",
+                "wild_type": "wild type reoptimized with the same protocol", "energy": energy,
                 "core_rsa": mutations.CORE_RSA, "thresholds": {
                     "dope_strong": mutations.DOPE_STRONG, "dope_moderate": mutations.DOPE_MODERATE,
                     "energy_strong": mutations.ENERGY_STRONG, "energy_moderate": mutations.ENERGY_MODERATE,
@@ -251,40 +252,40 @@ class MutationService:
         muts = mutations.resolve(mutations.parse(p.get("mutations") or ""), model)
         seed = int(p.get("seed") or mutations.SEED)
         want_energy = bool(p.get("energy"))
-        ctx.progress(0.02, "Preparazione della struttura")
+        ctx.progress(0.02, "Preparing the structure")
         text, info = mutations.modeller_input(model)
         sites = [(m.chain, m.resnum) for m in muts]
         warnings = self._context_warnings(model, info, sites, n_models)
-        code = sequences.sanitize_code(label, default="struttura")
+        code = sequences.sanitize_code(label, default="structure")
         tag = mutations.file_tag(muts, multichain=len(info["groups"]) > 1)
         names = (f"{code}_wt.pdb", f"{code}_{tag}.pdb")
         if names[0] == names[1]:
-            names = (f"{code}_selvatico.pdb", names[1])
-        ctx.log(f"Mutazioni: {mutations.notation(muts)}; {mutations.MODELS} modelli per variante, semi "
+            names = (f"{code}_wild_type.pdb", names[1])
+        ctx.log(f"Mutations: {mutations.notation(muts)}; {mutations.MODELS} models per variant, seeds "
                 f"{', '.join(str(s) for s in mutations.seeds(seed))}")
-        ctx.progress(0.05, "Mutante e selvatico con MODELLER")
+        ctx.progress(0.05, "Mutant and wild type with MODELLER")
         built = self._build(ctx, ctx.workdir, model, muts, info, text, seed, names, (0.05, 0.55))
         if built["renamed"]:
-            warnings.append("Catene con un nome di più caratteri rinominate nei modelli (formato PDB): "
+            warnings.append("Chains with a multi-character name renamed in the models (PDB format): "
                             + ", ".join(built["renamed"]) + ".")
-        ctx.progress(0.58, "Indicatori strutturali")
+        ctx.progress(0.58, "Structural indicators")
         site_rows = self._site_indicators(built, muts, self._interface_rows(model), info)
         energy = None
         if want_energy:
-            ctx.progress(0.62, "Energia con OpenMM")
+            ctx.progress(0.62, "Energy with OpenMM")
             energy = engine.energy(ctx, ctx.workdir, ctx.workdir / names[0], ctx.workdir / names[1],
                                    self._model_sites(info, muts),
                                    names=(Path(names[0]).stem, Path(names[1]).stem),
                                    progress=lambda f, stage: ctx.progress(0.62 + 0.23 * f, stage))
             if not energy.get("available"):
-                warnings.append(f"{energy.get('message')} L'energia non è stata calcolata: la stima usa DOPE e "
-                                "indicatori strutturali.")
+                warnings.append(f"{energy.get('message')} The energy was not computed: the estimate uses DOPE and "
+                                "structural indicators.")
             elif energy.get("error"):
-                warnings.append(f"Energia con OpenMM non riuscita: {energy['error']}")
+                warnings.append(f"Energy with OpenMM failed: {energy['error']}")
         assessment = mutations.classify(site_rows, built["dope"], energy if energy and energy.get("ddE") is not None
                                         else None)
-        ctx.progress(0.86, "Analisi di qualità del selvatico ottimizzato e del mutante")
-        with Steps(check=ctx.check, parallel=True, workers=2, name="mutagenesi") as steps:
+        ctx.progress(0.86, "Quality analysis of the optimized wild type and of the mutant")
+        with Steps(check=ctx.check, parallel=True, workers=2, name="mutagenesis") as steps:
             for key, name in (("wild_type", names[0]), ("mutant", names[1])):
                 folder = ctx.workdir / f"qa_{key}"
                 steps.start(key, partial(_quality, ctx.workdir / name, ctx.sub(key, folder), folder))
@@ -303,9 +304,9 @@ class MutationService:
         quality.inject_remarks(ctx.workdir / names[0], [
             f"WILD TYPE OF {label} REOPTIMIZED AT {' '.join(m.site for m in muts)} (SAME PROTOCOL AS THE MUTANT)"])
         dope = built["dope"]
-        ctx.log(f"ΔDOPE {dope['delta']} ({dope['delta_eq']} residui equivalenti), locale {dope['delta_local']}; "
-                f"classe: {assessment['label']}")
-        ctx.log(f"Mutagenesi completata in {time.perf_counter() - started:.1f} s")
+        ctx.log(f"ΔDOPE {dope['delta']} ({dope['delta_eq']} residue equivalents), local {dope['delta_local']}; class: "
+                f"{assessment['label']}")
+        ctx.log(f"Mutagenesis completed in {time.perf_counter() - started:.1f} s")
         return {
             "version": mutations.VERSION, "source": source, "label": label, "source_sha256": fingerprint,
             "mutations": [{**m.to_dict(), "model_chain": mutations.model_site(info, m.chain, m.resnum)[0]}
@@ -333,7 +334,7 @@ class MutationService:
         want_energy = bool(p.get("energy"))
         muts, skipped = mutations.scan_plan(model, residues, energy=want_energy)
         seed = int(p.get("seed") or mutations.SEED)
-        ctx.progress(0.02, "Preparazione della struttura")
+        ctx.progress(0.02, "Preparing the structure")
         text, info = mutations.modeller_input(model)
         atomic_write_text(ctx.workdir / engine.INPUT, text)
         warnings = self._context_warnings(model, info, [(m.chain, m.resnum) for m in muts], n_models)
@@ -342,12 +343,12 @@ class MutationService:
         total = len(muts)
         lock = threading.Lock()
         done = [0]
-        ctx.log(f"Scansione di alanina: {total} residui ({selection['detail']}); {len(skipped)} esclusi")
-        ctx.progress(0.04, f"0 di {total} residui")
+        ctx.log(f"Alanine scan: {total} residues ({selection['detail']}); {len(skipped)} excluded")
+        ctx.progress(0.04, f"0 of {total} residues")
 
         def one(m: mutations.Mutation) -> dict:
             tag = mutations.file_tag([m], multichain)
-            folder = ctx.workdir / "siti" / tag
+            folder = ctx.workdir / "sites" / tag
             sub = ctx.sub(tag, folder)
             names = (f"{tag}_wt.pdb", f"{tag}_ala.pdb")
             built = self._build(sub, folder, model, [m], info, text, seed, names, (0.0, 1.0), keep_input=False)
@@ -360,12 +361,12 @@ class MutationService:
                                             energy if energy and energy.get("ddE") is not None else None)
             with lock:
                 done[0] += 1
-                ctx.progress(0.04 + 0.92 * done[0] / total, f"{done[0]} di {total} residui")
+                ctx.progress(0.04 + 0.92 * done[0] / total, f"{done[0]} of {total} residues")
             sub.log(f"{m.label}: {assessment['label']} (ΔDOPE {built['dope']['delta']})")
             return {"mutation": {**m.to_dict(), "model_chain": mutations.model_site(info, m.chain, m.resnum)[0]},
                     "label": m.label, "site": site_rows[0], "dope": built["dope"], "energy": energy,
                     "assessment": assessment, "renamed": built["renamed"],
-                    "files": {"wild_type": f"siti/{tag}/{names[0]}", "mutant": f"siti/{tag}/{names[1]}"}}
+                    "files": {"wild_type": f"sites/{tag}/{names[0]}", "mutant": f"sites/{tag}/{names[1]}"}}
 
         lanes = max(1, min(total, int(ctx.settings.effective_workers())))
         with Steps(check=ctx.check, parallel=lanes > 1, workers=lanes, name="alascan") as steps:
@@ -381,28 +382,28 @@ class MutationService:
                 else:
                     raise out.error
         if not rows:
-            raise AppError("Nessun residuo della scansione è riuscito: " + "; ".join(
+            raise AppError("No residue of the scan succeeded: " + "; ".join(
                 f"{f['label']}: {f['error']}" for f in failed[:3]), code="alascan_failed")
         for f in failed:
-            warnings.append(f"{f['label']} non calcolato: {f['error']}")
+            warnings.append(f"{f['label']} not computed: {f['error']}")
         renamed = sorted({x for r in rows for x in r.pop("renamed", None) or []})
         if renamed:
-            warnings.append("Catene con un nome di più caratteri rinominate nei modelli (formato PDB): "
+            warnings.append("Chains with a multi-character name renamed in the models (PDB format): "
                             + ", ".join(renamed) + ".")
         if want_energy:
             missing = next((r["energy"].get("message") for r in rows
                             if r.get("energy") and not r["energy"].get("available")), None)
             if missing:
-                warnings.append(f"{missing} L'energia non è stata calcolata.")
+                warnings.append(f"{missing} The energy was not computed.")
         rows = mutations.scan_order(rows)
         counts = {code: sum(1 for r in rows if r["assessment"]["code"] == code) for code in mutations.CLASSES}
         hotspots = [{"label": r["label"], "level": r["assessment"]["binding"]["hotspot"],
                      "text": r["assessment"]["binding"]["text"]}
                     for r in rows if (r["assessment"].get("binding") or {}).get("hotspot")]
         atomic_write_text(ctx.workdir / "alascan.csv", scan_csv(rows))
-        ctx.log(f"Scansione completata in {time.perf_counter() - started:.1f} s: {counts['destabilizing']} "
-                f"probabilmente destabilizzanti, {counts['uncertain']} incerte, {counts['neutral']} neutre; "
-                f"{len(hotspots)} hot spot")
+        ctx.log(f"Scan completed in {time.perf_counter() - started:.1f} s: {counts['destabilizing']} probably "
+                f"destabilizing, {counts['uncertain']} uncertain, {counts['neutral']} neutral; {len(hotspots)} hot "
+                "spots")
         return {
             "version": mutations.VERSION, "source": source, "label": label, "source_sha256": fingerprint,
             "selection": selection, "protocol": self._protocol(seed, want_energy), "rows": rows, "skipped": skipped,
@@ -446,9 +447,9 @@ class MutationService:
                 "uniprot_length": len(entry["sequence"]), **mapped}
 
 
-SCAN_COLUMNS = ("mutazione", "classe", "punteggio", "delta_dope", "delta_dope_residui_equivalenti", "delta_dope_locale",
-                "delta_dope_fra_catene", "ddE_kJ_mol", "rsa_selvatico", "struttura_secondaria", "interfaccia",
-                "hot_spot", "motivi")
+SCAN_COLUMNS = ("mutation", "class", "score", "delta_dope", "delta_dope_residue_equivalents", "delta_dope_local",
+                "delta_dope_interchain", "ddE_kJ_mol", "rsa_wild_type", "secondary_structure", "interface",
+                "hot_spot", "reasons")
 
 
 def scan_csv(rows: list[dict]) -> str:
@@ -460,6 +461,6 @@ def scan_csv(rows: list[dict]) -> str:
         a, d, e, s = r["assessment"], r["dope"], r.get("energy") or {}, r["site"]
         writer.writerow([r["label"], a["label"], a["score"], d.get("delta"), d.get("delta_eq"), d.get("delta_local"),
                          d.get("interchain_delta"), e.get("ddE"), s.get("rsa_wt"), s.get("ss"),
-                         "sì" if s.get("interface") else "no", (a.get("binding") or {}).get("hotspot") or "",
+                         "yes" if s.get("interface") else "no", (a.get("binding") or {}).get("hotspot") or "",
                          " | ".join(a["reasons"])])
     return buffer.getvalue()

@@ -12,8 +12,8 @@ from ..domain import sequences
 
 DOCUMENT_KINDS = {"pir", "fasta", "clustal", "text"}
 # progetto vuoto creato quando si elimina l'ultimo (MakPhi ne richiede sempre almeno uno)
-REPLACEMENT_NAME = "Nuovo progetto"
-REPLACEMENT_DESCRIPTION = "Creato automaticamente: MakPhi richiede almeno un progetto."
+REPLACEMENT_NAME = "New project"
+REPLACEMENT_DESCRIPTION = "Created automatically: MakPhi needs at least one project."
 
 
 def _new_id() -> str:
@@ -36,13 +36,13 @@ class ProjectService:
         validate_identifier(project_id, "project_id")
         row = self.db.query_one("SELECT * FROM projects WHERE id=?", (project_id,))
         if not row:
-            raise NotFound("Progetto non trovato.")
+            raise NotFound("Project not found.")
         return row
 
     def create(self, name: str, description: str = "") -> dict:
         name = (name or "").strip()
         if not name:
-            raise AppError("Il nome del progetto è obbligatorio.", code="project_name_required")
+            raise AppError("The project name is required.", code="project_name_required")
         pid, now = _new_id(), now_iso()
         self.db.execute("INSERT INTO projects(id, name, description, created_at, updated_at) VALUES (?,?,?,?,?)",
                         (pid, name[:120], (description or "")[:2000], now, now))
@@ -52,7 +52,7 @@ class ProjectService:
         current = self.get(project_id)
         new_name = (name if name is not None else current["name"]).strip()
         if not new_name:
-            raise AppError("Il nome del progetto è obbligatorio.", code="project_name_required")
+            raise AppError("The project name is required.", code="project_name_required")
         self.db.execute("UPDATE projects SET name=?, description=?, updated_at=? WHERE id=?",
                         (new_name[:120], (description if description is not None else current["description"])[:2000],
                          now_iso(), project_id))
@@ -79,7 +79,7 @@ class ProjectService:
                 (project_id, project_id))
             if cur.rowcount != 1:
                 if conn.execute("SELECT 1 FROM projects WHERE id=?", (project_id,)).fetchone() is None:
-                    raise NotFound("Progetto non trovato.")
+                    raise NotFound("Project not found.")
                 return False, None
             new_id = None
             if conn.execute("SELECT COUNT(*) FROM projects").fetchone()[0] == 0:
@@ -90,7 +90,7 @@ class ProjectService:
 
     def ensure_default(self) -> dict:
         rows = self.list()
-        return rows[0] if rows else self.create("Progetto di esempio", "Creato automaticamente al primo avvio.")
+        return rows[0] if rows else self.create("Example project", "Created automatically at first startup.")
 
     # ----------------------------------------------------------------------------- sequenze
     def list_sequences(self, project_id: str) -> list[dict]:
@@ -104,14 +104,14 @@ class ProjectService:
         validate_identifier(seq_id, "sequence_id")
         row = self.db.query_one("SELECT * FROM sequences WHERE id=? AND project_id=?", (seq_id, project_id))
         if not row:
-            raise NotFound("Sequenza non trovata.")
+            raise NotFound("Sequence not found.")
         row["length"] = len(row["sequence"])
         return row
 
     def add_sequence(self, project_id: str, name: str, sequence: str, source: str = "manual",
                      meta: Optional[dict] = None) -> dict:
         self.get(project_id)
-        clean, kind = sequences.validate_sequence(sequence, "protein", name or "sequenza")
+        clean, kind = sequences.validate_sequence(sequence, "protein", name or "sequence")
         code = sequences.sanitize_code(name, default="") or f"seq{self._count(project_id) + 1}"
         sid = _new_id()
         self.db.execute(
@@ -123,9 +123,9 @@ class ProjectService:
     def import_fasta(self, project_id: str, text: str, source: str = "fasta") -> list[dict]:
         records = sequences.parse_fasta(text)
         if not records:
-            raise AppError("Nessuna sequenza trovata nel testo FASTA.", code="no_sequences_found")
+            raise AppError("No sequence found in the FASTA text.", code="no_sequences_found")
         if len(records) > 500:
-            raise AppError("Massimo 500 sequenze per importazione.", code="too_many_sequences")
+            raise AppError("At most 500 sequences per import.", code="too_many_sequences")
         return [self.add_sequence(project_id, r.name, r.sequence, source, {"description": r.description})
                 for r in records]
 
@@ -146,17 +146,17 @@ class ProjectService:
         validate_identifier(doc_id, "document_id")
         row = self.db.query_one("SELECT * FROM documents WHERE id=? AND project_id=?", (doc_id, project_id))
         if not row:
-            raise NotFound("Documento non trovato.")
+            raise NotFound("Document not found.")
         return row
 
     def save_document(self, project_id: str, name: str, kind: str, content: str, meta: Optional[dict] = None,
                       doc_id: Optional[str] = None) -> dict:
         self.get(project_id)
         if kind not in DOCUMENT_KINDS:
-            raise AppError(f"Tipo di documento non valido: {kind}", code="unknown_document_kind")
+            raise AppError(f"Invalid document type: {kind}", code="unknown_document_kind")
         if len(content) > 5_000_000:
-            raise AppError("Documento troppo grande (max 5 MB).", code="document_too_large")
-        name = (name or "").strip()[:120] or "Senza titolo"
+            raise AppError("Document too large (max 5 MB).", code="document_too_large")
+        name = (name or "").strip()[:120] or "Untitled"
         now = now_iso()
         if doc_id:
             current = self.get_document(project_id, doc_id)

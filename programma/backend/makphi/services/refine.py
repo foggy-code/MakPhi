@@ -4,7 +4,7 @@
    OBC2, minimizzazione con restrizioni sulla catena principale, dinamica facoltativa; il modello rifinito è
    `<nome>_refined.pdb` nella cartella del job, con le righe `REMARK 999 MAKPHI` del protocollo e delle energie.
 2. **Qualità prima e dopo** (`engines/quality.analyze`, in parallelo, con DOPE se c'è MODELLER; senza PROCHECK e
-   ProSA): "prima" è la copia pulita data a OpenMM (stessi residui, senza ligandi né idrogeni), così il confronto
+   ProSA): "before" è la copia pulita data a OpenMM (stessi residui, senza ligandi né idrogeni), così il confronto
    riguarda gli stessi atomi; il rapporto del rifinito è salvato accanto al modello (`<nome>_refined.pdb.quality.json`)
    e si apre nella pagina Qualità come quello di un modello di MODELLER.
 3. **Confronto**: righe di `refinement.compare` (voto, Ramachandran, clashscore, DOPE, zDOPE), energia del campo di
@@ -50,7 +50,7 @@ class RefineService:
         try:
             refinement.validate_md(params.get("md_ps") or 0.0)
         except ValueError as exc:
-            raise AppError(f"Durata della dinamica non valida: {exc}.", code="invalid_refine")
+            raise AppError(f"Invalid dynamics duration: {exc}.", code="invalid_refine")
 
     def handle(self, ctx: JobContext, p: dict) -> dict:
         source = p.get("source") or {}
@@ -60,25 +60,25 @@ class RefineService:
         keep_h = bool(p.get("hydrogens", False))
         started = time.perf_counter()
         output = f"{sequences.sanitize_code(label, default='model')}_refined.pdb"
-        ctx.progress(0.02, "Preparazione della struttura")
+        ctx.progress(0.02, "Preparing the structure")
         data = refine.run(path, ctx, ctx.workdir, output=output, md_ps=md_ps, keep_hydrogens=keep_h,
                           progress=lambda f, stage: ctx.progress(0.03 + 0.67 * f, stage))
         for w in data["warnings"]:
-            ctx.log(f"Avviso: {w}")
+            ctx.log(f"Warning: {w}")
         refined = ctx.workdir / output
         before_path = ctx.workdir / refine.INPUT
 
-        ctx.progress(0.72, "Analisi di qualità prima e dopo la rifinitura")
-        with Steps(check=ctx.check, parallel=True, workers=2, name="rifinitura") as steps:
-            steps.start("prima", partial(_quality, before_path, ctx.sub("prima", ctx.workdir / "qa_prima"),
-                                         ctx.workdir / "qa_prima"))
-            steps.start("dopo", partial(_quality, refined, ctx.sub("dopo", ctx.workdir / "qa_dopo"),
-                                        ctx.workdir / "qa_dopo"))
-            before = steps.result("prima")
-            after = steps.result("dopo")
-        ctx.progress(0.96, "Confronto prima/dopo")
-        rmsd = refinement.backbone_rmsd(structure.first_model(structure.load_structure(before_path, "prima")),
-                                        structure.first_model(structure.load_structure(refined, "dopo")))
+        ctx.progress(0.72, "Quality analysis before and after the refinement")
+        with Steps(check=ctx.check, parallel=True, workers=2, name="refinement") as steps:
+            steps.start("before", partial(_quality, before_path, ctx.sub("before", ctx.workdir / "qa_before"),
+                                         ctx.workdir / "qa_before"))
+            steps.start("after", partial(_quality, refined, ctx.sub("after", ctx.workdir / "qa_after"),
+                                        ctx.workdir / "qa_after"))
+            before = steps.result("before")
+            after = steps.result("after")
+        ctx.progress(0.96, "Before/after comparison")
+        rmsd = refinement.backbone_rmsd(structure.first_model(structure.load_structure(before_path, "before")),
+                                        structure.first_model(structure.load_structure(refined, "after")))
         energy = refinement.energy_change(data["energy"])
         metrics_before = quality.summary_metrics(before)
         metrics_after = quality.summary_metrics(after)
@@ -93,10 +93,10 @@ class RefineService:
             f"GRADE {metrics_after['grade']} ({metrics_after['grade_score']}) RAMA_FAVORED "
             f"{metrics_after['rama_favored']} CLASHSCORE {metrics_after['clashscore']}",
         ])
-        ctx.log(f"Rifinitura: energia {energy['before']} → {energy['after']} kJ/mol, RMSD della catena principale "
-                f"{rmsd['rmsd']} Å; clashscore {metrics_before['clashscore']} → {metrics_after['clashscore']}, "
-                f"Ramachandran favorite {metrics_before['rama_favored']} → {metrics_after['rama_favored']}%")
-        ctx.log(f"Rifinitura completata in {time.perf_counter() - started:.1f} s")
+        ctx.log(f"Refinement: energy {energy['before']} → {energy['after']} kJ/mol, backbone RMSD {rmsd['rmsd']} Å; "
+                f"clashscore {metrics_before['clashscore']} → {metrics_after['clashscore']}, Ramachandran favored "
+                f"{metrics_before['rama_favored']} → {metrics_after['rama_favored']}%")
+        ctx.log(f"Refinement completed in {time.perf_counter() - started:.1f} s")
         return {
             "source": source, "label": label, "source_sha256": fingerprint, "refined_file": output,
             "input_file": refine.INPUT, "protocol": refinement.protocol(md_ps, keep_h),
@@ -111,9 +111,9 @@ class RefineService:
 
 
 def _analysis_warnings(before: dict, after: dict) -> list[str]:
-    """Avvisi delle due analisi di qualità: una volta sola quelli comuni (es. DOPE senza MODELLER), con "prima:" o
-    "dopo:" quelli di una sola."""
+    """Avvisi delle due analisi di qualità: una volta sola quelli comuni (es. DOPE senza MODELLER), con "Before:" o
+    "After:" quelli di una sola."""
     a = list(dict.fromkeys(before.get("warnings") or []))
     b = list(dict.fromkeys(after.get("warnings") or []))
     common = [w for w in a if w in b]
-    return [*common, *(f"Prima: {w}" for w in a if w not in common), *(f"Dopo: {w}" for w in b if w not in common)]
+    return [*common, *(f"Before: {w}" for w in a if w not in common), *(f"After: {w}" for w in b if w not in common)]

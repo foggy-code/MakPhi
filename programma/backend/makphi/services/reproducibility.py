@@ -30,7 +30,7 @@ pacchetto, nessun download), cache dei calcoli ignorata (`use_cache` False), nel
 stessi percorsi del job originale. Poi ogni file si confronta con quello del pacchetto (domain/reproducibility.
 compare_file) e le metriche principali si mettono a confronto: esito `identico`, `equivalente`, `compatibile` (entro le
 tolleranze scientifiche del tipo di calcolo, `repro.scientific_check`: il rumore di OpenMM su più thread) o `diverso`,
-rapporto leggibile `RAPPORTO_RIESECUZIONE.txt` e `confronto.json` nel job. Versioni diverse di MakPhi o degli strumenti
+rapporto leggibile `RERUN_REPORT.txt` e `comparison.json` nel job. Versioni diverse di MakPhi o degli strumenti
 sono avvisi, non errori. Mutagenesi e scansione si rieseguono con `PackagedMutations` (tasche della scansione dal
 pacchetto); il confronto con una predizione ha il pacchetto, ma la riesecuzione è rifiutata (servizio remoto).
 """
@@ -58,7 +58,7 @@ from ..core.db import now_iso
 from ..core.errors import AppError, Conflict, NotFound
 from ..core.jobs import JobContext, JobManager, default_env, is_intermediate
 from ..core.storage import atomic_write_json, atomic_write_text, remove_tree, safe_join, validate_identifier
-from ..domain import complexes, refinement, sequences
+from ..domain import complexes, legacy, refinement, sequences
 from ..domain import reproducibility as repro
 from ..engines import modeller, quality, search, versions
 from .analysis import AnalysisService
@@ -73,9 +73,9 @@ if TYPE_CHECKING:
 
 KIND = "rerun"
 PACKAGE_NAME = "package.zip"  # pacchetto originale, nella cartella del job di riesecuzione
-RERUN_DIR = "riesecuzione"  # file del calcolo rieseguito, con gli stessi percorsi della cartella del job originale
-REPORT_JSON = "confronto.json"
-REPORT_TEXT = "RAPPORTO_RIESECUZIONE.txt"
+RERUN_DIR = "rerun"  # file del calcolo rieseguito, con gli stessi percorsi della cartella del job originale
+REPORT_JSON = "comparison.json"
+REPORT_TEXT = "RERUN_REPORT.txt"
 POCKETS_JSON = "pockets.json"  # tasche di un job `pockets` nel pacchetto di una scansione per tasca
 STAGE_PREFIX = "rerun_"  # pacchetti caricati in attesa dell'avvio, nello scratch (eliminati dopo 24 ore)
 # chiave facoltativa per firmare i manifest (HMAC, domain/reproducibility.sign), nella cartella delle licenze: un
@@ -90,37 +90,37 @@ CHUNK = 1024 ** 2
 # Impostazioni che influiscono sul risultato o sui file prodotti (nel manifest); le altre (email, interprete di
 # MODELLER, processori, conservazione degli upload…) no, e alcune sono dati personali o percorsi locali.
 RELEVANT_SETTINGS = {
-    "compute_cache": "cache dei calcoli: ricerche e allineamenti possono venire da un calcolo precedente",
-    "keep_intermediates": "file intermedi di MODELLER conservati fra i risultati",
-    "procheck_plots": "grafici PostScript di PROCHECK conservati fra i risultati (tutti, solo Ramachandran, nessuno)",
-    "job_timeout_minutes": "timeout dei processi: un calcolo più lungo fallisce",
+    "compute_cache": "computation cache: searches and alignments may come from an earlier computation",
+    "keep_intermediates": "intermediate MODELLER files kept among the results",
+    "procheck_plots": "PROCHECK PostScript plots kept among the results (all, Ramachandran only, none)",
+    "job_timeout_minutes": "process timeout: a longer computation fails",
 }
 QMEAN_SETTINGS = ("qmean_mode", "qmean_fallback_remote", "qmean_remote", "qmean_uniclust")
-SEARCH_SERVICE = {"rcsb": "RCSB PDB (ricerca per sequenza)", "ncbi": "NCBI BLAST (remoto)",
-                  "alphafold": "AlphaFold DB (EBI) e NCBI BLAST su Swiss-Prot"}
+SEARCH_SERVICE = {"rcsb": "RCSB PDB (sequence search)", "ncbi": "NCBI BLAST (remote)",
+                  "alphafold": "AlphaFold DB (EBI) and NCBI BLAST on Swiss-Prot"}
 # Metriche principali mostrate nel confronto, per tipo di job
-MODEL_METRICS = (("dope", "DOPE"), ("zdope", "zDOPE"), ("ga341", "GA341"), ("molpdf", "molpdf (funzione obiettivo)"))
-QUALITY_METRICS = (("grade", "Voto"), ("grade_score", "Punteggio MakPhi"), ("rama_favored", "Ramachandran favorite (%)"),
-                   ("rama_outliers", "Ramachandran outlier (%)"), ("clashscore", "Clashscore"),
-                   ("helix_pct", "Elica (%)"), ("strand_pct", "Foglietto (%)"), ("dope", "DOPE"), ("zdope", "zDOPE"),
+MODEL_METRICS = (("dope", "DOPE"), ("zdope", "zDOPE"), ("ga341", "GA341"), ("molpdf", "molpdf (objective function)"))
+QUALITY_METRICS = (("grade", "Grade"), ("grade_score", "MakPhi score"), ("rama_favored", "Ramachandran favored (%)"),
+                   ("rama_outliers", "Ramachandran outliers (%)"), ("clashscore", "Clashscore"),
+                   ("helix_pct", "Helix (%)"), ("strand_pct", "Strand (%)"), ("dope", "DOPE"), ("zdope", "zDOPE"),
                    ("prosa_z", "ProSA z-score"), ("procheck_core", "PROCHECK core (%)"),
                    ("procheck_g_overall", "PROCHECK G-factor"))
-STRUCTURAL_METRICS = (("tm_score", "TM-score"), ("rmsd", "RMSD (Å)"), ("aligned_length", "Residui allineati"),
-                      ("seq_identity", "Identità di sequenza"), ("gdt_ts", "GDT-TS"), ("gdt_ha", "GDT-HA"),
+STRUCTURAL_METRICS = (("tm_score", "TM-score"), ("rmsd", "RMSD (Å)"), ("aligned_length", "Aligned residues"),
+                      ("seq_identity", "Sequence identity"), ("gdt_ts", "GDT-TS"), ("gdt_ha", "GDT-HA"),
                       ("lddt", "lDDT"))
-INTERACTION_METRICS = (("hbonds", "Legami idrogeno"), ("salt_bridges", "Ponti salini"), ("disulfides", "Ponti disolfuro"),
-                       ("pi_stacking", "π-stacking"), ("cation_pi", "Catione-π"))
+INTERACTION_METRICS = (("hbonds", "Hydrogen bonds"), ("salt_bridges", "Salt bridges"), ("disulfides", "Disulfide bonds"),
+                       ("pi_stacking", "π-stacking"), ("cation_pi", "Cation-π"))
 # mutagenesi: classe (risultato), ΔDOPE (MODELLER, deterministico), RMSD selvatico–mutante, energia (OpenMM)
-SCAN_METRICS = (("class", "classe stimata"), ("delta_dope", "ΔDOPE"), ("delta_eq", "ΔDOPE (residui equivalenti)"),
+SCAN_METRICS = (("class", "estimated class"), ("delta_dope", "ΔDOPE"), ("delta_eq", "ΔDOPE (residue equivalents)"),
                 ("ddE", "ΔΔE (kJ/mol)"))
-MUTATION_METRICS = (("class", "Classe stimata"), ("score", "Punteggio della classe"), ("delta_dope", "ΔDOPE"),
-                    ("delta_eq", "ΔDOPE (residui equivalenti)"), ("delta_local", "ΔDOPE locale"),
-                    ("interchain_delta", "ΔDOPE fra le catene"), ("rmsd_all", "RMSD selvatico–mutante (Å)"),
-                    ("rmsd_outside", "RMSD fuori dai residui ottimizzati (Å)"), ("ddE", "ΔΔE (kJ/mol)"),
-                    ("e_wild_type", "Energia del selvatico minimizzato (kJ/mol)"),
-                    ("e_mutant", "Energia del mutante minimizzato (kJ/mol)"),
-                    ("e_reference_wild_type", "Energia del riferimento del selvatico (kJ/mol)"),
-                    ("e_reference_mutant", "Energia del riferimento del mutante (kJ/mol)"))
+MUTATION_METRICS = (("class", "Estimated class"), ("score", "Class score"), ("delta_dope", "ΔDOPE"),
+                    ("delta_eq", "ΔDOPE (residue equivalents)"), ("delta_local", "Local ΔDOPE"),
+                    ("interchain_delta", "ΔDOPE between the chains"), ("rmsd_all", "Wild type–mutant RMSD (Å)"),
+                    ("rmsd_outside", "RMSD outside the optimized residues (Å)"), ("ddE", "ΔΔE (kJ/mol)"),
+                    ("e_wild_type", "Energy of the minimized wild type (kJ/mol)"),
+                    ("e_mutant", "Energy of the minimized mutant (kJ/mol)"),
+                    ("e_reference_wild_type", "Energy of the wild-type reference (kJ/mol)"),
+                    ("e_reference_mutant", "Energy of the mutant reference (kJ/mol)"))
 
 
 def _mutation_values(result: dict) -> dict:
@@ -201,7 +201,7 @@ class Package:
     def result(self) -> dict:
         """Risultato del job originale (outputs/result.json), {} se manca o non si legge."""
         try:
-            data = json.loads((self.read("outputs/result.json") or b"{}").decode("utf-8"))
+            data = json.loads(legacy.modern_text((self.read("outputs/result.json") or b"{}").decode("utf-8")))
         except (UnicodeDecodeError, ValueError):
             return {}
         return data if isinstance(data, dict) else {}
@@ -217,8 +217,8 @@ def _stream(zf: zipfile.ZipFile, info: zipfile.ZipInfo) -> Iterator[bytes]:
                 break
             read += len(chunk)
             if read > info.file_size:
-                raise AppError(f"Il file {info.filename} del pacchetto è più grande di quanto dichiarato: pacchetto "
-                               "rifiutato.", code="package_bomb")
+                raise AppError(f"The file {info.filename} in the package is larger than declared: package "
+                               "rejected.", code="package_bomb")
             yield chunk
 
 
@@ -227,10 +227,10 @@ def open_package(path: Path, *, verify: bool = True) -> Package:
     try:
         size = path.stat().st_size
     except OSError:
-        raise NotFound("Pacchetto non trovato (forse eliminato dalla pulizia automatica dopo 24 ore): caricalo di "
-                       "nuovo.", code="package_not_found")
+        raise NotFound("Package not found (maybe deleted by the automatic cleanup after 24 hours): upload it "
+                       "again.", code="package_not_found")
     if size > repro.MAX_PACKAGE_BYTES:
-        raise AppError(f"Il pacchetto supera {repro.MAX_PACKAGE_BYTES // 1024 ** 2} MB.", code="package_too_large",
+        raise AppError(f"The package exceeds {repro.MAX_PACKAGE_BYTES // 1024 ** 2} MB.", code="package_too_large",
                        status=413)
     try:
         with zipfile.ZipFile(path) as zf:
@@ -238,17 +238,17 @@ def open_package(path: Path, *, verify: bool = True) -> Package:
             try:
                 manifest = json.loads(b"".join(_stream(zf, members[repro.MANIFEST])).decode("utf-8"))
             except (UnicodeDecodeError, ValueError):
-                raise AppError("manifest.json del pacchetto non è un JSON valido.", code="package_manifest_invalid")
+                raise AppError("The manifest.json of the package is not valid JSON.", code="package_manifest_invalid")
             repro.validate_manifest(manifest)
             declared = repro.declared_files(manifest)
             present = set(members) - {repro.MANIFEST}
             undeclared = sorted(present - set(declared))
             missing = sorted(set(declared) - present)
             if undeclared:
-                raise AppError(f"Il pacchetto contiene file non elencati nel manifest: {', '.join(undeclared[:5])}"
+                raise AppError(f"The package contains files not listed in the manifest: {', '.join(undeclared[:5])}"
                                + ("…" if len(undeclared) > 5 else "") + ".", code="package_undeclared")
             if missing:
-                raise AppError(f"Mancano nel pacchetto file elencati nel manifest: {', '.join(missing[:5])}"
+                raise AppError(f"Files listed in the manifest are missing from the package: {', '.join(missing[:5])}"
                                + ("…" if len(missing) > 5 else "") + ".", code="package_missing_file")
             if verify:
                 bad = []
@@ -260,11 +260,11 @@ def open_package(path: Path, *, verify: bool = True) -> Package:
                     if digest.hexdigest() != entry["sha256"] or count != entry["size"]:
                         bad.append(name)
                 if bad:
-                    raise AppError(f"Checksum SHA-256 non corrispondente per {', '.join(bad[:5])}"
-                                   + ("…" if len(bad) > 5 else "") + ": il pacchetto è danneggiato o è stato modificato "
-                                   "dopo l'esportazione.", code="package_checksum")
+                    raise AppError(f"SHA-256 checksum mismatch for {', '.join(bad[:5])}"
+                                   + ("…" if len(bad) > 5 else "") + ": the package is damaged or was modified after "
+                                                                     "the export.", code="package_checksum")
     except (zipfile.BadZipFile, zlib.error, EOFError, NotImplementedError, RuntimeError):
-        raise AppError("Il file non è un archivio ZIP valido o è danneggiato.", code="package_invalid")
+        raise AppError("The file is not a valid ZIP archive or is damaged.", code="package_invalid")
     return Package(path, manifest, members)
 
 
@@ -284,8 +284,8 @@ def extract(pkg: Package, dest: Path, roles: frozenset[str]) -> list[str]:
                     digest.update(chunk)
                     fh.write(chunk)
             if digest.hexdigest() != entry["sha256"]:
-                raise AppError(f"Checksum SHA-256 non corrispondente per {name}: il pacchetto è cambiato durante la "
-                               "riesecuzione.", code="package_checksum")
+                raise AppError(f"SHA-256 checksum mismatch for {name}: the package changed during the "
+                               "rerun.", code="package_checksum")
             out.append(name)
     return out
 
@@ -307,10 +307,11 @@ class PackagedCompute(ComputeService):
             job_id = validate_identifier(str(source.get("job_id") or "").strip(), "job_id")
             rel = str(source.get("file") or "").replace("\\", "/")
             if not rel.strip() or repro.job_path_problem(rel):
-                raise AppError("Indica il job e il file della struttura da analizzare.", code="invalid_source")
+                raise AppError("Specify the job and the file of the structure to analyze.", code="invalid_source")
             path = safe_join(self.job_files, job_id, *rel.split("/"))
             if not path.is_file():
-                raise AppError(f"Il pacchetto non contiene il file {rel} del job {job_id}.", code="package_missing_input")
+                raise AppError(f"The package does not contain the file {rel} of job "
+                               f"{job_id}.", code="package_missing_input")
             return path, path.stem
         return super().resolve_structure(source)
 
@@ -318,8 +319,8 @@ class PackagedCompute(ComputeService):
                            plddt_min: Optional[float] = None, cache=None) -> list[dict]:
         missing = [s.id for s in specs if not self.library.exists(s.id)]
         if missing:
-            raise AppError(f"Il pacchetto non contiene il template {', '.join(missing)}: la riesecuzione non scarica "
-                           "nulla da internet.", code="package_missing_input")
+            raise AppError(f"The package does not contain the template {', '.join(missing)}: the rerun does not "
+                           "download anything from the internet.", code="package_missing_input")
         return super()._prepare_templates(ctx, specs, workdir, auto_fetch=False, plddt_min=plddt_min, cache=cache)
 
 
@@ -336,12 +337,12 @@ class PackagedAnalysis(AnalysisService):
         try:
             data = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
-            raise AppError(f"Il pacchetto non contiene l'allineamento del job {job_id}.", code="package_missing_input")
+            raise AppError(f"The package does not contain the alignment of job {job_id}.", code="package_missing_input")
         ids, aligned = list(data.get("ids") or []), list(data.get("aligned") or [])
         if len(aligned) < 2 or len(ids) != len(aligned):
-            raise AppError(f"Allineamento del job {job_id} non valido nel pacchetto.", code="conservation_invalid")
+            raise AppError(f"Invalid alignment of job {job_id} in the package.", code="conservation_invalid")
         return [str(i) for i in ids], [str(s) for s in aligned], \
-            f"job di allineamento {job_id}: {data.get('method') or data.get('mode') or 'allineamento'}"
+            f"alignment job {job_id}: {data.get('method') or data.get('mode') or 'alignment'}"
 
 
 class PackagedMutations(MutationService):
@@ -357,9 +358,9 @@ class PackagedMutations(MutationService):
         try:
             data = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
-            raise AppError(f"Il pacchetto non contiene le tasche del job {job_id}.", code="package_missing_input")
+            raise AppError(f"The package does not contain the pockets of job {job_id}.", code="package_missing_input")
         if not isinstance(data, dict):
-            raise AppError(f"Tasche del job {job_id} non valide nel pacchetto.", code="package_missing_input")
+            raise AppError(f"Invalid pockets of job {job_id} in the package.", code="package_missing_input")
         return data
 
 
@@ -386,7 +387,7 @@ class _Builder:
             return False
         problem = repro.member_problem(path)
         if problem:
-            self.notes.append(f"File non incluso: {path} ({problem}).")
+            self.notes.append(f"File not included: {path} ({problem}).")
             return False
         return True
 
@@ -404,7 +405,7 @@ class _Builder:
             return False
         data, redacted = self.redactor.data(data)
         if self.redactor.leaks(data):  # file non testuale con un segreto: fuori dal pacchetto
-            self.notes.append(f"File non incluso: {path} (conteneva dati riservati).")
+            self.notes.append(f"File not included: {path} (it contained confidential data).")
             return False
         info = self._info(path, len(data))
         # file grande e molto comprimibile: senza compressione, perché all'importazione non sembri una bomba di
@@ -415,17 +416,17 @@ class _Builder:
         self.zf.writestr(info, data)
         self._entry(path, role, hashlib.sha256(data).hexdigest(), len(data), job_path, redacted)
         if redacted:
-            self.notes.append(f"{path}: dati riservati o percorsi locali sostituiti da segnaposti.")
+            self.notes.append(f"{path}: confidential data or local paths replaced by placeholders.")
         return True
 
     def add_file(self, path: str, source: Path, role: str, job_path: Optional[str] = None) -> bool:
         try:
             size = source.stat().st_size
         except OSError:
-            self.notes.append(f"File non incluso: {path} (non più leggibile).")
+            self.notes.append(f"File not included: {path} (no longer readable).")
             return False
         if size > repro.MAX_ENTRY_BYTES:
-            self.notes.append(f"File non incluso: {path} (oltre {repro.MAX_ENTRY_BYTES // 1024 ** 2} MB).")
+            self.notes.append(f"File not included: {path} (over {repro.MAX_ENTRY_BYTES // 1024 ** 2} MB).")
             return False
         if size <= REDACT_MAX_BYTES:
             return self.add_bytes(path, source.read_bytes(), role, job_path)
@@ -441,7 +442,7 @@ class _Builder:
                 if not chunk:
                     break
                 if self.redactor.leaks(tail + chunk):
-                    raise AppError(f"Il file {path} contiene dati riservati: pacchetto non creato.",
+                    raise AppError(f"The file {path} contains confidential data: package not created.",
                                    code="package_secret")
                 tail = chunk[-256:]
                 digest.update(chunk)
@@ -482,8 +483,8 @@ class ReproducibilityService:
         key = self.signing_key()
         secrets = [*self.licenses.secrets(), default_env().get("MAKPHI_MODELLER_KEY", ""), settings.contact_email,
                    access, stored, key.decode("utf-8") if key else "", *extra_secrets]
-        places = [(self.paths.data, "<cartella dati>"), (self.paths.scratch, "<scratch>"),
-                  (self.paths.local_cache, "<cache locale>"), (ROOT_DIR, "<installazione>"), (Path.home(), "~")]
+        places = [(self.paths.data, "<data folder>"), (self.paths.scratch, "<scratch>"),
+                  (self.paths.local_cache, "<local cache>"), (ROOT_DIR, "<installation>"), (Path.home(), "~")]
         return repro.Redactor(secrets, [(str(p), label) for p, label in places])
 
     def signing_key(self) -> Optional[bytes]:
@@ -500,17 +501,17 @@ class ReproducibilityService:
         job = self.jobs.get(job_id)
         kind = job["kind"]
         if kind == KIND:
-            raise AppError("Una riesecuzione non ha un pacchetto proprio: esporta il job originale. Rapporto e file della "
-                           "riesecuzione sono nell'archivio ZIP del job.", code="package_unsupported")
+            raise AppError("A rerun does not have a package of its own: export the original job. The report and the "
+                           "files of the rerun are in the ZIP archive of the job.", code="package_unsupported")
         if kind not in repro.EXPORTABLE:
-            raise AppError(f"Il pacchetto di riproducibilità non è disponibile per i job di tipo {kind}: è previsto per "
-                           "modellazione, loop, allineamenti, qualità, analisi strutturale, rifinitura, tasche, "
-                           "elettrostatica, mutagenesi, scansione di alanina, ricerca di template, QMEAN e confronto "
-                           "con una predizione. Per una pipeline usa l'archivio ZIP dei risultati.",
+            raise AppError(f"The reproducibility package is not available for jobs of type {kind}: it is provided for "
+                           "modeling, loops, alignments, quality, structural analysis, refinement, pockets, "
+                           "electrostatics, mutagenesis, alanine scan, template search, QMEAN and comparison with a "
+                           "prediction. For a pipeline use the ZIP archive of the results.",
                            code="package_unsupported")
         if job["status"] != "completed":
-            raise Conflict("Il pacchetto si crea da un job completato: contiene i risultati con cui confrontare la "
-                           "riesecuzione.")
+            raise Conflict("The package is created from a completed job: it contains the results to compare the rerun "
+                           "with.")
         params = job.get("params") if isinstance(job.get("params"), dict) else {}
         result = job.get("result") if isinstance(job.get("result"), dict) else {}
         settings = self.settings_provider()
@@ -547,11 +548,12 @@ class ReproducibilityService:
                     manifest = repro.sign(manifest, signing)
                 text = json.dumps(manifest, indent=2, ensure_ascii=False).encode("utf-8")
                 if redactor.leaks(text):  # impossibile dopo l'oscuramento: ultima difesa
-                    raise AppError("Il manifest conterrebbe dati riservati: pacchetto non creato.", code="package_secret")
+                    raise AppError("The manifest would contain confidential data: package not "
+                                   "created.", code="package_secret")
                 zf.writestr(b._info(repro.MANIFEST, len(text)), text)
         except FileNotFoundError:
-            raise Conflict("Un file del job è sparito durante l'esportazione (job eliminato?): riprova.")
-        return f"makphi_riproducibile_{kind}_{job_id}.zip"
+            raise Conflict("A file of the job disappeared during the export (job deleted?): try again.")
+        return f"makphi_reproducible_{kind}_{job_id}.zip"
 
     def _manifest(self, job: dict, params: dict, result: dict, settings, facts: dict) -> dict:
         kind = job["kind"]
@@ -563,26 +565,27 @@ class ReproducibilityService:
         reason = self._refusal_reason(kind, params, result, facts)
         own_notes = []
         if result.get("cached"):
-            own_notes.append(f"Il risultato del job veniva dalla cache dei calcoli (calcolo del "
-                             f"{result.get('cached_at') or '?'}): la riesecuzione lo ricalcola.")
+            own_notes.append("The job result came from the computation cache (computed on "
+                             f"{result.get('cached_at') or '?'}): the rerun recomputes it.")
         own_notes += facts["changed"]
         recorded = self.jobs.environment(job["id"])
         if recorded and "makphi" not in recorded:  # job avviato con BioLoom (fino alla 4.4.0)
             recorded = {**recorded, "makphi": recorded.get("bioloom")}
         if recorded and isinstance(recorded.get("makphi"), dict) and isinstance(recorded.get("environment"), dict):
             makphi = recorded["makphi"]
-            environment = {**recorded["environment"], "detected": f"all'avvio del job "
-                           f"({recorded.get('detected_at') or '?'}), su questa installazione"}
+            environment = {**recorded["environment"], "detected": "at the start of the job "
+                                                                  f"({recorded.get('detected_at') or '?'}), on this "
+                                                                  "installation"}
             exported = versions.makphi()
             if any(exported.get(k) != makphi.get(k) for k in ("version", "fingerprint")):
-                stamp = f" (impronta {exported['fingerprint'][:12]}…)" if exported.get("fingerprint") else ""
-                own_notes.append(f"Il pacchetto è stato esportato con MakPhi {exported.get('version')}{stamp}, "
-                                 "diverso da quello che ha eseguito il calcolo (vedi «makphi»).")
+                stamp = f" (fingerprint {exported['fingerprint'][:12]}…)" if exported.get("fingerprint") else ""
+                own_notes.append(f"The package was exported with MakPhi {exported.get('version')}{stamp}, different "
+                                 "from the one that ran the computation (see \"makphi\").")
         else:
             makphi = versions.makphi()
             environment = {**versions.environment(self._tool_keys(kind, params), settings.modeller_python),
-                           "detected": "all'esportazione, su questa installazione (job anteriore alla registrazione "
-                                       "dell'ambiente all'avvio)"}
+                           "detected": "at the export, on this installation (job created before the environment was "
+                                       "recorded at startup)"}
         return {
             "format": repro.FORMAT, "format_version": repro.FORMAT_VERSION, "created_at": now_iso(),
             "makphi": makphi,
@@ -593,7 +596,7 @@ class ReproducibilityService:
             "params": params,
             "seeds": self._seeds(kind, params, result),
             "settings": {"values": relevant, "meaning": {k: RELEVANT_SETTINGS[k] for k in RELEVANT_SETTINGS},
-                         "note": "impostazioni al momento dell'esportazione che influiscono sul risultato o sui file"},
+                         "note": "settings at the time of the export that affect the result or the files"},
             "cache": {"use_cache": params.get("use_cache"), "result_from_cache": bool(result.get("cached")),
                       "cached_at": result.get("cached_at")},
             "remote": facts["remote"], "databases": facts["databases"],
@@ -611,20 +614,20 @@ class ReproducibilityService:
             # modalità parallela (engines/modeller.PARALLEL_MODULE): assente nei job delle versioni precedenti, seriali
             parallel = bool(options.get("parallel", False))
             return {"modeller_rand_seed": seed, "modeller_parallel": parallel,
-                    "note": "Environ(rand_seed=…) di MODELLER: stesso seme, stessa versione e stesso processore danno "
-                            "gli stessi modelli" + (", con qualunque numero di worker della modalità parallela (che "
-                                                    "dà modelli diversi da quella seriale)." if parallel else ".")}
+                    "note": "Environ(rand_seed=…) of MODELLER: same seed, same version and same processor give the "
+                            "same models" + (", with any number of workers of the parallel mode (which gives "
+                                                    "models different from the serial one)." if parallel else ".")}
         if kind == "loop":
             return {"modeller_rand_seed": modeller.ModelOptions().seed,
-                    "note": "seme predefinito di MODELLER (Environ() senza rand_seed)."}
+                    "note": "default MODELLER seed (Environ() without rand_seed)."}
         if kind == "refine":
             threads = ((result.get("openmm") or {}).get("threads") if isinstance(result.get("openmm"), dict) else None)
             return {"openmm_seed": refinement.MD_SEED, "openmm_threads": threads,
-                    "note": "seme (domain/refinement.MD_SEED) del posizionamento iniziale di idrogeni e atomi aggiunti "
-                            "(PDBFixer, Modeller di OpenMM) e, con la dinamica, dell'integratore di Langevin e delle "
-                            "velocità. Con più thread la piattaforma CPU di OpenMM somma le forze in un ordine che "
-                            "cambia fra le esecuzioni: differenze piccole oltre la tolleranza sono attese; con un "
-                            "thread (OPENMM_CPU_THREADS=1) le esecuzioni sono identiche."}
+                    "note": "seed (domain/refinement.MD_SEED) of the initial placement of the added hydrogens and "
+                            "atoms (PDBFixer, OpenMM Modeller) and, with the dynamics, of the Langevin integrator and "
+                            "of the velocities. With several threads the OpenMM CPU platform sums the forces in an "
+                            "order that changes between runs: small differences beyond the tolerance are expected; "
+                            "with one thread (OPENMM_CPU_THREADS=1) the runs are identical."}
         if kind in ("mutate", "alascan"):
             from ..domain import mutations
 
@@ -635,14 +638,15 @@ class ReproducibilityService:
                 used = []
             energy = bool(params.get("energy"))
             return {"modeller_rand_seed": used, **({"openmm_seed": refinement.MD_SEED} if energy else {}),
-                    "note": f"semi di MODELLER dei {mutations.MODELS} modelli di ogni variante (Environ(rand_seed=…)): "
-                            "stessi semi, stessa versione e stesso processore danno gli stessi modelli."
-                            + (" L'energia passa da OpenMM: con più thread le minimizzazioni cambiano di poco fra le "
-                               "esecuzioni (esito «compatibile» entro le tolleranze scientifiche)." if energy else "")}
+                    "note": f"MODELLER seeds of the {mutations.MODELS} models of each variant (Environ(rand_seed=…)): "
+                            "same seeds, same version and same processor give the same models."
+                            + (" The energy comes from OpenMM: with several threads the minimizations change "
+                               "slightly between runs (outcome \"compatible\" within the scientific "
+                               "tolerances)." if energy else "")}
         if kind == "predict":
-            return {"note": "nessun seme locale: la predizione viene dal servizio remoto (vedi «remote») e il confronto "
-                            "con il modello è deterministico."}
-        return {"note": "calcolo deterministico: nessun seme casuale."}
+            return {"note": "no local seed: the prediction comes from the remote service (see \"remote\") and the "
+                            "comparison with the model is deterministic."}
+        return {"note": "deterministic computation: no random seed."}
 
     @staticmethod
     def _tool_keys(kind: str, params: dict) -> list[str]:
@@ -704,29 +708,29 @@ class ReproducibilityService:
 
     def _refusal_reason(self, kind: str, params: dict, result: dict, facts: dict) -> Optional[str]:
         """Perché il calcolo non si può rieseguire localmente (None se si può)."""
-        when = ", ".join(f"{r['service']} ({r.get('date') or 'data non nota'})" for r in facts["remote"])
+        when = ", ".join(f"{r['service']} ({r.get('date') or 'date unknown'})" for r in facts["remote"])
         if kind == "search":
-            return (f"La ricerca di template interroga servizi remoti o database locali che cambiano ({when}): non è "
-                    "riproducibile localmente. Il pacchetto ne documenta parametri, input e risultati.")
+            return (f"The template search queries remote services or local databases that change ({when}): it cannot "
+                    "be reproduced locally. The package documents its parameters, inputs and results.")
         if kind == "qmean":
             if result.get("source") == "swissmodel":
-                return (f"QMEAN è stato calcolato da SWISS-MODEL, un servizio remoto ({when}): non è riproducibile "
-                        "localmente.")
+                return (f"QMEAN was computed by SWISS-MODEL, a remote service ({when}): it cannot be reproduced "
+                        "locally.")
             database = f" ({result['uniclust']})" if result.get("uniclust") else ""
-            return (f"Il QMEAN locale usa il servizio QMEAN e il database UniClust30/UniRef30{database}: la "
-                    "riesecuzione da pacchetto non è supportata per questo calcolo. Rilancia QMEAN dalla pagina "
-                    "Qualità.")
+            return (f"Local QMEAN uses the QMEAN service and the UniClust30/UniRef30{database} database: rerunning "
+                    "from a package is not supported for this computation. Run QMEAN again from the Quality page.")
         if kind == "predict":
             # il confronto in sé è deterministico, ma rieseguirlo da solo non verificherebbe la parte che conta (la
             # predizione, che non si può riottenere identica): il pacchetto lo documenta, e i due file bastano per
             # ripeterlo dalla pagina Confronto
-            return (f"La predizione viene da un servizio remoto ({when}): non è riproducibile localmente. Il pacchetto "
-                    "contiene la predizione ricevuta (outputs/prediction_*.pdb), la struttura confrontata e il "
-                    "risultato del confronto, che si può ripetere dalla pagina Confronto caricando i due file.")
+            return (f"The prediction comes from a remote service ({when}): it cannot be reproduced locally. The "
+                    "package contains the prediction received (outputs/prediction_*.pdb), the compared structure and "
+                    "the result of the comparison, which can be repeated from the Comparison page by uploading the two "
+                    "files.")
         if kind not in repro.RERUNNABLE:
-            return "Tipo di calcolo non supportato dalla riesecuzione."
+            return "Computation type not supported by the rerun."
         if facts["missing"]:
-            return ("Mancano input non più disponibili quando il pacchetto è stato creato: "
+            return ("Some inputs were no longer available when the package was created: "
                     + "; ".join(facts["missing"]) + ".")
         if facts.get("changed_input"):
             return "; ".join(facts["changed_input"])
@@ -743,7 +747,7 @@ class ReproducibilityService:
                 try:
                     target = complexes.parse_target(params["complex"])
                     raw = complex_templates(target, raw)
-                    records += [(c.name or f"catena_{c.template_chain}", c.sequence) for c in target["chains"]]
+                    records += [(c.name or f"chain_{c.template_chain}", c.sequence) for c in target["chains"]]
                 except AppError:
                     pass
             # copie preparate del job (una per template e catene: lo stesso template può comparire con catene diverse)
@@ -788,7 +792,7 @@ class ReproducibilityService:
             if kind == "analysis" and msa.get("job_id"):
                 self._add_msa_job(b, str(msa["job_id"]), facts)
             if kind == "qmean" and result.get("source") == "swissmodel":
-                facts["remote"].append({"service": "SWISS-MODEL QMEAN", "what": "punteggi QMEAN della struttura",
+                facts["remote"].append({"service": "SWISS-MODEL QMEAN", "what": "QMEAN scores of the structure",
                                         "date": job.get("finished_at"), "url": result.get("url")})
             selection = params.get("selection") if isinstance(params.get("selection"), dict) else {}
             if kind == "alascan" and selection.get("mode") == "pocket" and selection.get("pocket_job"):
@@ -809,17 +813,18 @@ class ReproducibilityService:
                 records.append((str(query.get("name") or "query"), str(query["sequence"])))
             engine = params.get("engine") or "rcsb"
             if engine in SEARCH_SERVICE:
-                facts["remote"].append({"service": SEARCH_SERVICE[engine], "what": "ricerca dei template",
+                facts["remote"].append({"service": SEARCH_SERVICE[engine], "what": "template search",
                                         "date": job.get("finished_at")})
             else:
-                facts["remote"].append({"service": "RCSB PDB (metadati delle strutture trovate)",
-                                        "what": "metodo, risoluzione e titolo dei template", "date": job.get("finished_at")})
+                facts["remote"].append({"service": "RCSB PDB (metadata of the structures found)",
+                                        "what": "method, resolution and title of the "
+                                                "templates", "date": job.get("finished_at")})
                 db = (search.local_database(self.compute.databases_dir) if engine == "local"
                       else search.mmseqs_database(self.compute.databases_dir))
                 if db is not None:
                     facts["databases"].append({"name": "pdbaa" if engine == "local" else "pdbaa (MMseqs2)",
                                                "stamp": search.database_stamp(db),
-                                               "note": "timbro (file, dimensione, data) al momento dell'esportazione"})
+                                               "note": "stamp (file, size, date) at the time of the export"})
         if records:
             ids = [sequences.sanitize_code(name, default=f"seq{i + 1}") for i, (name, _s) in enumerate(records)]
             text = sequences.format_fasta(ids, [s for _n, s in records])
@@ -832,10 +837,10 @@ class ReproducibilityService:
         except AppError:
             if prepared is not None and prepared.is_file():
                 b.add_file(f"inputs/library/{tid}.pdb", prepared, "template")
-                b.notes.append(f"Il template {tid} non è più nella libreria: la riesecuzione parte dalla copia "
-                               "preparata del job (catene, ligandi e ritaglio già applicati).")
+                b.notes.append(f"The template {tid} is no longer in the library: the rerun starts from the copy "
+                               "prepared by the job (chains, ligands and trimming already applied).")
             else:
-                facts["missing"].append(f"template {tid} (non più nella libreria)")
+                facts["missing"].append(f"template {tid} (no longer in the library)")
             return
         b.add_file(f"inputs/library/{path.name}", path, "template")
         try:
@@ -847,7 +852,8 @@ class ReproducibilityService:
         source = str(meta.get("source") or "")
         if source == "RCSB PDB" or source == "alphafold":
             facts["remote"].append({"service": "RCSB PDB" if source == "RCSB PDB" else "AlphaFold DB (EBI)",
-                                    "what": f"template {tid} scaricato nella libreria", "date": meta.get("added_at")})
+                                    "what": f"template {tid} downloaded into the "
+                                            "library", "date": meta.get("added_at")})
         # dopo la fine del job (durante, è il job stesso che l'ha scaricato); le date dei job sono al secondo
         finished = _utc(job.get("finished_at"))
         try:
@@ -855,9 +861,9 @@ class ReproducibilityService:
         except OSError:
             modified = None
         if finished and modified and modified > finished + timedelta(seconds=1):
-            facts["changed"].append(f"Il file del template {tid} in libreria è stato modificato dopo il job: se è "
-                                    "cambiato, la riesecuzione darà risultati diversi (le copie preparate del job sono "
-                                    "nel pacchetto per il confronto).")
+            facts["changed"].append(f"The file of the template {tid} in the library was modified after the job: if it "
+                                    "changed, the rerun will give different results (the copies prepared by the job "
+                                    "are in the package for the comparison).")
 
     def _add_source(self, b: _Builder, source: dict, fingerprint: Optional[str], job: dict, facts: dict) -> None:
         """Struttura d'ingresso di un'analisi: template della libreria, file caricato o file di un altro job."""
@@ -871,21 +877,21 @@ class ReproducibilityService:
                 job_id = validate_identifier(str(source.get("job_id") or "").strip(), "job_id")
                 rel = str(source.get("file") or "").replace("\\", "/")
                 if repro.job_path_problem(rel):
-                    raise AppError(f"percorso {rel!r} non valido", code="unsafe_path")
+                    raise AppError(f"invalid path {rel!r}", code="unsafe_path")
                 path = self.jobs.file_path(job_id, rel)
                 b.add_file(f"inputs/jobs/{job_id}/{rel}", path, "structure")
             elif kind == "upload":
                 name = str(source.get("file") or "")
                 if repro.job_path_problem(name) or "/" in name:
-                    raise AppError(f"nome {name!r} non valido", code="unsafe_path")
+                    raise AppError(f"invalid name {name!r}", code="unsafe_path")
                 path = safe_join(self.paths.uploads, name)
                 if not path.is_file():
-                    raise NotFound("file caricato eliminato dalla pulizia automatica")
+                    raise NotFound("uploaded file deleted by the automatic cleanup")
                 b.add_file(f"inputs/uploads/{name}", path, "structure")
             else:
-                raise AppError("sorgente sconosciuta", code="invalid_source")
+                raise AppError("unknown source", code="invalid_source")
         except AppError as exc:
-            facts["missing"].append(f"struttura {source.get('id') or source.get('file') or '?'} ({exc.message})")
+            facts["missing"].append(f"structure {source.get('id') or source.get('file') or '?'} ({exc.message})")
             return
         if path is not None and fingerprint:
             try:
@@ -894,9 +900,9 @@ class ReproducibilityService:
                 same = True
             if not same:
                 facts.setdefault("changed_input", []).append(
-                    f"Il file analizzato ({source.get('id') or source.get('file')}) è cambiato dopo il calcolo (SHA-256 "
-                    "diverso da quello registrato nel risultato): il pacchetto non contiene più l'input del job e la "
-                    "riesecuzione non sarebbe confrontabile.")
+                    f"The analyzed file ({source.get('id') or source.get('file')}) changed after the computation "
+                    "(SHA-256 different from the one recorded in the result): the package no longer contains the input "
+                    "of the job and the rerun would not be comparable.")
 
     def _add_pockets_job(self, b: _Builder, job_id: str, facts: dict) -> None:
         """Tasche di fpocket scelte per la scansione (`inputs/jobs/<id>/pockets.json`): la riesecuzione le legge dal
@@ -905,7 +911,7 @@ class ReproducibilityService:
             validate_identifier(job_id, "job_id")
             pockets_job = self.jobs.get(job_id)
         except AppError:
-            facts["missing"].append(f"tasche del job {job_id} (job eliminato)")
+            facts["missing"].append(f"pockets of job {job_id} (job deleted)")
             return
         result = pockets_job.get("result") if isinstance(pockets_job.get("result"), dict) else {}
         payload = {"id": job_id, "kind": pockets_job.get("kind"), "status": pockets_job.get("status"),
@@ -922,17 +928,17 @@ class ReproducibilityService:
         if result.get("predictor") == "alphafold":
             entry = origin.get("entry") or result.get("accession") or "?"
             facts["remote"].append({"service": "AlphaFold DB (EBI)",
-                                    "what": f"modello {entry} (a EBI va solo l'accessione)",
+                                    "what": f"model {entry} (only the accession is sent to EBI)",
                                     "date": job.get("finished_at")})
         else:
-            cached = " dalla cache di questo computer" if origin.get("cached") else ""
-            facts["remote"].append({"service": f"ESMFold ({origin.get('service') or 'servizio esterno'})",
-                                    "what": f"predizione della sequenza {seq.get('name') or ''} "
-                                            f"({seq.get('length') or '?'} residui){cached}",
+            cached = " from the cache of this computer" if origin.get("cached") else ""
+            facts["remote"].append({"service": f"ESMFold ({origin.get('service') or 'external service'})",
+                                    "what": f"prediction of the sequence {seq.get('name') or ''} "
+                                            f"({seq.get('length') or '?'} residues){cached}",
                                     "date": origin.get("received") or job.get("finished_at"),
                                     "url": origin.get("service")})
         raw = params.get("sequence") if isinstance(params.get("sequence"), dict) else {}
-        return [(str(raw.get("name") or "sequenza"), str(raw["sequence"]))] if raw.get("sequence") else []
+        return [(str(raw.get("name") or "sequence"), str(raw["sequence"]))] if raw.get("sequence") else []
 
     def _add_msa_job(self, b: _Builder, job_id: str, facts: dict) -> None:
         try:
@@ -940,7 +946,7 @@ class ReproducibilityService:
             msa_job = self.jobs.get(job_id)
             data = msa_job.get("result") if isinstance(msa_job.get("result"), dict) else {}
         except AppError:
-            facts["missing"].append(f"allineamento del job {job_id} (job eliminato)")
+            facts["missing"].append(f"alignment of job {job_id} (job deleted)")
             return
         payload = {k: data.get(k) for k in ("mode", "method", "ids", "aligned")}
         b.add_bytes(f"inputs/jobs/{job_id}/alignment.json",
@@ -957,12 +963,12 @@ class ReproducibilityService:
     def staged_path(self, package_id: str, must_exist: bool = True) -> Path:
         token = str(package_id or "").strip().lower()
         if len(token) != 32 or any(c not in "0123456789abcdef" for c in token):
-            raise AppError("Identificativo del pacchetto non valido.", code="package_not_found")
+            raise AppError("Invalid package identifier.", code="package_not_found")
         self.paths.scratch_tmp.mkdir(parents=True, exist_ok=True)
         path = self.paths.scratch_tmp / f"{STAGE_PREFIX}{token}.zip"
         if must_exist and not path.is_file():
-            raise NotFound("Pacchetto non trovato (forse eliminato dalla pulizia automatica dopo 24 ore): caricalo di "
-                           "nuovo.", code="package_not_found")
+            raise NotFound("Package not found (maybe deleted by the automatic cleanup after 24 hours): upload it "
+                           "again.", code="package_not_found")
         return path
 
     def discard(self, package_id: str) -> None:
@@ -983,10 +989,10 @@ class ReproducibilityService:
         rerun = pkg.manifest.get("rerun") if isinstance(pkg.manifest.get("rerun"), dict) else {}
         if kind not in repro.RERUNNABLE:
             remote = kind in repro.REMOTE_KINDS
-            reason = str(rerun.get("reason") or "") or f"I job di tipo {kind} non si possono rieseguire da pacchetto."
+            reason = str(rerun.get("reason") or "") or f"Jobs of type {kind} cannot be rerun from a package."
             return ("rerun_not_reproducible" if remote else "rerun_unsupported"), reason
         if rerun.get("supported") is False:
-            return "rerun_unsupported", str(rerun.get("reason") or "Il pacchetto non contiene tutti gli input.")
+            return "rerun_unsupported", str(rerun.get("reason") or "The package does not contain all the inputs.")
         return None
 
     def rerun_params(self, pkg: Package) -> dict:
@@ -1000,7 +1006,7 @@ class ReproducibilityService:
             params = model.model_validate(pkg.manifest["params"]).model_dump()
         except ValidationError as exc:
             details = "; ".join(f"{'.'.join(str(p) for p in e.get('loc', []))}: {e.get('msg')}" for e in exc.errors()[:5])
-            raise AppError(f"Parametri del pacchetto non validi per un job {kind}: {details}.",
+            raise AppError(f"Invalid package parameters for a {kind} job: {details}.",
                            code="package_params_invalid")
         params["project_id"] = None
         if "use_cache" in params:
@@ -1011,9 +1017,9 @@ class ReproducibilityService:
             if kind in ("model", "align2d") and params.get("complex"):
                 complex_templates(complexes.parse_target(params["complex"]), params.get("templates") or [])
             elif kind == "model" and not params.get("alignment") and not (params.get("target") or {}).get("sequence"):
-                raise AppError("Indica una sequenza bersaglio oppure un allineamento PIR.", code="target_required")
+                raise AppError("Specify a target sequence or a PIR alignment.", code="target_required")
             elif kind == "align2d" and not (params.get("target") or {}).get("sequence"):
-                raise AppError("Indica la sequenza bersaglio.", code="target_required")
+                raise AppError("Specify the target sequence.", code="target_required")
             if kind == "model":
                 # stessa modalità del job originale (seriale nei pacchetti senza l'informazione: versioni precedenti)
                 options = dict(params.get("options") or {})
@@ -1022,7 +1028,7 @@ class ReproducibilityService:
                     params["options"] = options
                 modeller.parse_options(options)
         except AppError as exc:
-            raise AppError(f"Parametri del pacchetto non validi: {exc.message}", code="package_params_invalid")
+            raise AppError(f"Invalid package parameters: {exc.message}", code="package_params_invalid")
         return params
 
     def summary(self, pkg: Package, package_id: Optional[str] = None) -> dict:
@@ -1048,8 +1054,8 @@ class ReproducibilityService:
         for r in m.get("remote") or []:
             if isinstance(r, dict):
                 checks.append({"level": "info", "code": "rerun_remote_input",
-                               "message": f"Input remoto: {r.get('service')}, {r.get('what')} ("
-                                          f"{r.get('date') or 'data non nota'})."})
+                               "message": f"Remote input: {r.get('service')}, {r.get('what')} "
+                                          f"({r.get('date') or 'date unknown'})."})
         for note in m.get("notes") or []:
             checks.append({"level": "info", "code": "package_note", "message": str(note)})
         files = m.get("files") or []
@@ -1117,7 +1123,7 @@ class ReproducibilityService:
                          "finished_at": original.get("finished_at"), "makphi": (m.get("makphi") or {}).get("version")},
             "project_id": project_id,
         }
-        title = f"Riesecuzione · {original.get('title') or repro.KIND_LABEL.get(pkg.kind, pkg.kind)}"
+        title = f"Rerun · {original.get('title') or repro.KIND_LABEL.get(pkg.kind, pkg.kind)}"
 
         def prepare(_job_id: str, workdir: Path) -> None:
             os.replace(holding, workdir / PACKAGE_NAME)
@@ -1129,7 +1135,7 @@ class ReproducibilityService:
 
     # ------------------------------------------------------------------------------ job di riesecuzione
     def handle(self, ctx: JobContext, p: dict) -> dict:
-        ctx.progress(0.01, "Verifica del pacchetto")
+        ctx.progress(0.01, "Checking the package")
         pkg = open_package(self.jobs.workdir(ctx.job_id) / PACKAGE_NAME)
         refusal = self.refusal(pkg)
         if refusal:
@@ -1142,12 +1148,12 @@ class ReproducibilityService:
         warnings = [w["message"] for w in repro.environment_warnings(
             {"makphi": m.get("makphi") or {}, "environment": m.get("environment") or {}}, current)]
         for w in warnings:
-            ctx.log(f"Avviso: {w}")
-        ctx.log(f"Pacchetto verificato: job {kind} {original.get('id')} del {original.get('finished_at')}, "
-                f"{len(pkg.files)} file, checksum SHA-256 corrispondenti")
-        root = ctx.tmp_dir / "pacchetto"
+            ctx.log(f"Warning: {w}")
+        ctx.log(f"Package verified: {kind} job {original.get('id')} of {original.get('finished_at')}, {len(pkg.files)} "
+                "files, SHA-256 checksums match")
+        root = ctx.tmp_dir / "package"
         remove_tree(root)
-        ctx.progress(0.03, "Estrazione degli input")
+        ctx.progress(0.03, "Extracting the inputs")
         extract(pkg, root, repro.INPUT_ROLES)
         sandbox = PackagedCompute(self.compute, root)
         folder = ctx.workdir / RERUN_DIR
@@ -1157,22 +1163,22 @@ class ReproducibilityService:
             ctx.progress(None if fraction is None else 0.05 + 0.85 * fraction, stage)
 
         sub = ctx.sub(RERUN_DIR, folder, on_progress=progress)
-        ctx.log(f"Riesecuzione con gli stessi parametri: cache dei calcoli ignorata, template e strutture dal "
-                f"pacchetto, nessun download; file in {RERUN_DIR}/")
+        ctx.log("Rerun with the same parameters: computation cache ignored, templates and structures from the package, "
+                f"no download; files in {RERUN_DIR}/")
         started = time.perf_counter()
         inner = self._run(kind, sandbox, sub, params)
         elapsed = time.perf_counter() - started
         atomic_write_json(folder / "result.json", inner)
         ctx.check()
-        ctx.progress(0.92, "Confronto con i risultati del pacchetto")
+        ctx.progress(0.92, "Comparison with the results in the package")
         report = self._compare(pkg, folder, inner, warnings)
         report["duration_seconds"] = round(elapsed, 1)
         atomic_write_json(ctx.workdir / REPORT_JSON, report)
         atomic_write_text(ctx.workdir / REPORT_TEXT, repro.report_text(report))
         counts = report["counts"]
-        ctx.log(f"Esito del confronto: {report['verdict']} ({counts['identical']} file identici, "
-                f"{counts['equivalent']} equivalenti, {counts['different']} diversi, {counts['missing']} mancanti); "
-                f"rapporto in {REPORT_TEXT}")
+        ctx.log(f"Outcome of the comparison: {report['verdict']} ({counts['identical']} identical files, "
+                f"{counts['equivalent']} equivalent, {counts['different']} different, {counts['missing']} missing); "
+                f"report in {REPORT_TEXT}")
         return {key: report[key] for key in ("verdict", "summary", "original", "counts", "structures", "metrics",
                                              "warnings", "tolerance", "scientific", "makphi", "image", "created_at",
                                              "duration_seconds")} | {
@@ -1212,17 +1218,20 @@ class ReproducibilityService:
             mutagenesis = PackagedMutations(self.jobs, sandbox)
             mutagenesis.validate_scan(params)
             return mutagenesis.handle_scan(ctx, params)
-        raise AppError(f"I job di tipo {kind} non si possono rieseguire da pacchetto.", code="rerun_unsupported")
+        raise AppError(f"Jobs of type {kind} cannot be rerun from a package.", code="rerun_unsupported")
 
     # ------------------------------------------------------------------------------ confronto
     def _compare(self, pkg: Package, folder: Path, inner: dict, warnings: list[str]) -> dict:
         files: list[dict] = []
         compared: set[str] = set()
+        italian = repro.is_italian(pkg.manifest)
         with zipfile.ZipFile(pkg.path) as zf:
             for name, entry in sorted(pkg.files.items()):
                 rel = entry.get("job_path")
                 if entry["role"] not in repro.COMPARED_ROLES or not rel:
                     continue
+                if italian:
+                    rel = repro.legacy_path(rel)
                 compared.add(rel)
                 target = safe_join(folder, *rel.split("/"))
                 principal = repro.principal_file(rel, entry["role"], is_intermediate)
@@ -1230,10 +1239,11 @@ class ReproducibilityService:
                     same = target.is_file() and _file_sha256(target) == entry["sha256"]
                     res = {"path": rel, "status": "identical" if same else ("different" if target.is_file()
                                                                             else "missing"),
-                           "detail": "file grande: confrontato solo il checksum"}
+                           "detail": "large file: only the checksum was compared"}
                 else:
                     original = b"".join(_stream(zf, pkg.members[name]))
-                    res = repro.compare_file(rel, original, target.read_bytes() if target.is_file() else None)
+                    res = repro.compare_file(rel, original, target.read_bytes() if target.is_file() else None,
+                                             italian=italian)
                 res.update(role=entry["role"], principal=principal)
                 files.append(res)
         for path in sorted(folder.rglob("*")):
@@ -1253,13 +1263,13 @@ class ReproducibilityService:
         verdict = repro.verdict(files, scientific)
         structures = [{"path": f["path"], "coordinates": f["coordinates"]} for f in files if f.get("coordinates")]
         beyond = sum(1 for section in metrics for row in section["rows"] if not row.get("within"))
-        summary = (f"{repro.VERDICT_TEXT[verdict][0].upper()}{repro.VERDICT_TEXT[verdict][1:]}: "
-                   f"{counts['identical']} file identici su {len(files) - counts['extra']}"
-                   + (f", {counts['equivalent']} equivalenti" if counts["equivalent"] else "")
-                   + (f", {counts['different']} diversi" if counts["different"] else "")
-                   + (f", {counts['missing']} mancanti" if counts["missing"] else "")
-                   + (f", {counts['extra']} in più" if counts["extra"] else "")
-                   + (f"; {beyond} metriche principali oltre la tolleranza" if beyond else "") + ".")
+        summary = (f"{repro.VERDICT_TEXT[verdict][0].upper()}{repro.VERDICT_TEXT[verdict][1:]}: {counts['identical']} "
+                   f"identical files out of {len(files) - counts['extra']}"
+                   + (f", {counts['equivalent']} equivalent" if counts["equivalent"] else "")
+                   + (f", {counts['different']} different" if counts["different"] else "")
+                   + (f", {counts['missing']} missing" if counts["missing"] else "")
+                   + (f", {counts['extra']} extra" if counts["extra"] else "")
+                   + (f"; {beyond} main metrics beyond the tolerance" if beyond else "") + ".")
         return {
             "verdict": verdict, "summary": summary, "counts": counts, "files": files, "structures": structures,
             "metrics": metrics, "warnings": warnings, "scientific": scientific,
@@ -1284,10 +1294,10 @@ class ReproducibilityService:
 
         if kind in ("model", "loop"):
             rerun_models = {m.get("file"): m for m in b.get("models") or [] if isinstance(m, dict)}
-            sections.append({"title": "Modellazione", "rows": repro.metric_rows(
+            sections.append({"title": "Modeling", "rows": repro.metric_rows(
                 {"best_model": a.get("best_model"), "models": len(a.get("models") or [])},
                 {"best_model": b.get("best_model"), "models": len(b.get("models") or [])},
-                (("best_model", "Modello migliore (DOPE minimo)"), ("models", "Modelli prodotti")))})
+                (("best_model", "Best model (lowest DOPE)"), ("models", "Models produced")))})
             for model in a.get("models") or []:
                 if not isinstance(model, dict):
                     continue
@@ -1296,77 +1306,77 @@ class ReproducibilityService:
                 rows += repro.metric_rows(model.get("quality") or {}, other.get("quality") or {},
                                           [m for m in QUALITY_METRICS if m[0] in ("grade_score", "rama_favored",
                                                                                   "clashscore")])
-                sections.append({"title": f"Modello {model.get('file')}" + (" (migliore)" if model.get("best") else ""),
+                sections.append({"title": f"Model {model.get('file')}" + (" (best)" if model.get("best") else ""),
                                  "rows": rows})
             if kind == "model":
                 same = a.get("alignment") == b.get("alignment")
-                sections[0]["rows"].append({"key": "alignment", "label": "Allineamento usato da MODELLER",
-                                            "original": "PIR del pacchetto", "rerun": "identico" if same else "diverso",
+                sections[0]["rows"].append({"key": "alignment", "label": "Alignment used by MODELLER",
+                                            "original": "PIR of the package", "rerun": "identical" if same else "different",
                                             "delta": None, "within": same})
         elif kind == "align2d":
             same = a.get("pir") == b.get("pir")
-            sections.append({"title": "Allineamento", "rows": [
-                {"key": "pir", "label": "Allineamento PIR", "original": "PIR del pacchetto",
-                 "rerun": "identico" if same else "diverso", "delta": None, "within": same}]})
+            sections.append({"title": "Alignment", "rows": [
+                {"key": "pir", "label": "PIR alignment", "original": "PIR of the package",
+                 "rerun": "identical" if same else "different", "delta": None, "within": same}]})
         elif kind == "quality":
-            sections.append({"title": "Qualità", "rows": repro.metric_rows(quality_metrics(a), quality_metrics(b),
+            sections.append({"title": "Quality", "rows": repro.metric_rows(quality_metrics(a), quality_metrics(b),
                                                                             QUALITY_METRICS)})
         elif kind == "align":
             if a.get("mode") == "structural" or b.get("mode") == "structural":
-                sections.append({"title": "Allineamento strutturale", "rows": repro.metric_rows(a, b, STRUCTURAL_METRICS)})
+                sections.append({"title": "Structural alignment", "rows": repro.metric_rows(a, b, STRUCTURAL_METRICS)})
             else:
                 same = a.get("aligned") == b.get("aligned")
-                sections.append({"title": "Allineamento", "rows": [
-                    {"key": "method", "label": "Programma", "original": a.get("method"), "rerun": b.get("method"),
+                sections.append({"title": "Alignment", "rows": [
+                    {"key": "method", "label": "Program", "original": a.get("method"), "rerun": b.get("method"),
                      "delta": None, "within": a.get("method") == b.get("method")},
-                    {"key": "aligned", "label": "Righe allineate", "original": f"{len(a.get('aligned') or [])} righe",
-                     "rerun": "identiche" if same else "diverse", "delta": None, "within": same}]})
+                    {"key": "aligned", "label": "Aligned rows", "original": f"{len(a.get('aligned') or [])} rows",
+                     "rerun": "identical" if same else "different", "delta": None, "within": same}]})
         elif kind == "analysis":
             ia, ib = (a.get("interactions") or {}).get("summary") or {}, (b.get("interactions") or {}).get("summary") or {}
             rows = repro.metric_rows(ia, ib, INTERACTION_METRICS)
             fa, fb = (a.get("interfaces") or {}).get("pairs") or [], (b.get("interfaces") or {}).get("pairs") or []
             rows += repro.metric_rows({"pairs": len(fa), "area": round(sum(p.get("area") or 0 for p in fa), 1)},
                                       {"pairs": len(fb), "area": round(sum(p.get("area") or 0 for p in fb), 1)},
-                                      (("pairs", "Interfacce fra catene"), ("area", "Area sepolta totale (Å²)")))
-            sections.append({"title": "Analisi strutturale", "rows": rows})
+                                      (("pairs", "Interfaces between chains"), ("area", "Total buried area (Å²)")))
+            sections.append({"title": "Structural analysis", "rows": rows})
         elif kind == "refine":
             ea, eb = a.get("energy") or {}, b.get("energy") or {}
-            rows = repro.metric_rows(ea, eb, (("before", "Energia prima (kJ/mol)"), ("after", "Energia dopo (kJ/mol)")))
+            rows = repro.metric_rows(ea, eb, (("before", "Energy before (kJ/mol)"), ("after", "Energy after (kJ/mol)")))
             rows += repro.metric_rows(a.get("rmsd") or {}, b.get("rmsd") or {},
-                                      (("rmsd", "RMSD catena principale (Å)"), ("rmsd_no_fit", "RMSD senza "
-                                                                                              "sovrapposizione (Å)")))
+                                      (("rmsd", "Backbone RMSD (Å)"), ("rmsd_no_fit", "RMSD without "
+                                                                                               "superposition (Å)")))
             after_a = (a.get("quality") or {}).get("after") or {}
             after_b = (b.get("quality") or {}).get("after") or {}
             rows += repro.metric_rows(after_a, after_b, QUALITY_METRICS)
-            sections.append({"title": "Rifinitura", "rows": rows})
+            sections.append({"title": "Refinement", "rows": rows})
         elif kind == "pockets":
             sa, sb = a.get("summary") or {}, b.get("summary") or {}
-            rows = repro.metric_rows(sa, sb, (("count", "Tasche"), ("druggable", "Tasche druggabili")))
+            rows = repro.metric_rows(sa, sb, (("count", "Pockets"), ("druggable", "Druggable pockets")))
             rows += repro.metric_rows(sa.get("best") or {}, sb.get("best") or {},
-                                      (("druggability", "Druggability della migliore"), ("volume", "Volume (Å³)")))
-            sections.append({"title": "Tasche", "rows": rows})
+                                      (("druggability", "Druggability of the best one"), ("volume", "Volume (Å³)")))
+            sections.append({"title": "Pockets", "rows": rows})
         elif kind == "electrostatics":
-            rows = repro.metric_rows(a, b, (("net_charge", "Carica netta"),))
+            rows = repro.metric_rows(a, b, (("net_charge", "Net charge"),))
             rows += repro.metric_rows(a.get("summary") or {}, b.get("summary") or {},
-                                      (("min", "Potenziale minimo (kT/e)"), ("max", "Potenziale massimo (kT/e)"),
-                                       ("mean", "Potenziale medio (kT/e)")))
-            sections.append({"title": "Elettrostatica", "rows": rows})
+                                      (("min", "Minimum potential (kT/e)"), ("max", "Maximum potential (kT/e)"),
+                                       ("mean", "Mean potential (kT/e)")))
+            sections.append({"title": "Electrostatics", "rows": rows})
         elif kind == "mutate":
-            sections.append({"title": f"Mutagenesi {a.get('notation') or ''}".strip(),
+            sections.append({"title": f"Mutagenesis {a.get('notation') or ''}".strip(),
                              "rows": repro.metric_rows(_mutation_values(a), _mutation_values(b), MUTATION_METRICS)})
         elif kind == "alascan":
             ra = {r.get("label"): r for r in a.get("rows") or [] if isinstance(r, dict)}
             rb = {r.get("label"): r for r in b.get("rows") or [] if isinstance(r, dict)}
             ca, cb = ((x.get("summary") or {}).get("counts") or {} for x in (a, b))
-            rows = [{"key": "counts", "label": "Classi (destabilizzanti / incerte / neutre)",
+            rows = [{"key": "counts", "label": "Classes (destabilizing / uncertain / neutral)",
                      "original": _counts_text(ca), "rerun": _counts_text(cb), "delta": None, "within": ca == cb}]
             rows += repro.metric_rows({"order": " ".join(ra)}, {"order": " ".join(rb)},
-                                      (("order", "Ordine della tabella"),))
+                                      (("order", "Order of the table"),))
             for label, row in ra.items():
                 other = rb.get(label) or {}
                 rows += [{**r, "key": f"{label}:{r['key']}", "label": f"{label}: {r['label']}"}
                          for r in repro.metric_rows(_mutation_values(row), _mutation_values(other), SCAN_METRICS)]
-            sections.append({"title": "Scansione di alanina", "rows": rows})
+            sections.append({"title": "Alanine scan", "rows": rows})
         return [s for s in sections if s["rows"]]
 
 
@@ -1382,7 +1392,7 @@ def _copy_limited(source: BinaryIO, dest: Path, limit: int = repro.MAX_PACKAGE_B
                     break
                 written += len(chunk)
                 if written > limit:
-                    raise AppError(f"Il pacchetto supera {limit // 1024 ** 2} MB.", code="package_too_large",
+                    raise AppError(f"The package exceeds {limit // 1024 ** 2} MB.", code="package_too_large",
                                    status=413)
                 out.write(chunk)
     except BaseException:

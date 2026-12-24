@@ -47,14 +47,14 @@ def unavailable(settings) -> Optional[str]:
     mode = "local" if settings.qmean_mode == "auto" else settings.qmean_mode
     if mode == "remote":
         if not settings.qmean_remote:
-            return "l'invio a SWISS-MODEL non è consentito nelle Impostazioni"
+            return "sending data to SWISS-MODEL is not allowed in Settings"
         if not settings.contact_email:
-            return "per QMEAN su SWISS-MODEL manca l'email nelle Impostazioni"
+            return "QMEAN on SWISS-MODEL needs the email address in Settings"
         return None
     if qmean_local.base_url() or (settings.qmean_fallback_remote and settings.remote_qmean_allowed()):
         return None
-    return ("il servizio QMEAN locale non è attivo (nessun UniClust30/UniRef30 configurato nell'avviatore) e il "
-            "fallback su SWISS-MODEL non è consentito nelle Impostazioni")
+    return ("the local QMEAN service is not running (no UniClust30/UniRef30 configured in the launcher) and the "
+            "fallback to SWISS-MODEL is not allowed in Settings")
 
 
 class AutoQmean:
@@ -97,7 +97,7 @@ class AutoQmean:
         try:
             submitted, note = self.submit_for(job_id)
         except Exception as exc:  # QMEAN automatico non deve mai disturbare il job concluso
-            submitted, note = 0, f"QMEAN automatico non accodato: {exc}"
+            submitted, note = 0, f"Automatic QMEAN not queued: {exc}"
         finally:
             with self._lock:
                 self._submitting.discard(job_id)
@@ -164,10 +164,10 @@ class AutoQmean:
         job = self.jobs.get(job_id)
         reason = unavailable(self.jobs.settings_provider())
         if reason:
-            return 0, f"QMEAN automatico non accodato: {reason}."
+            return 0, f"Automatic QMEAN not queued: {reason}."
         targets = self._targets(job)
         if not targets:
-            return 0, "QMEAN automatico: nessun modello da valutare."
+            return 0, "Automatic QMEAN: no models to evaluate."
         taken = self._taken(job_id)
         todo = [(file, name) for file, name in targets if file not in taken]
         submitted, failed = 0, None
@@ -176,17 +176,17 @@ class AutoQmean:
             try:
                 self.jobs.submit("qmean", {"project_id": job.get("project_id"), "source": source, "mode": None,
                                            "method": "auto", "fallback": None, "database": None, "auto": True},
-                                 project_id=job.get("project_id"), title=f"QMEAN · {name} (automatico)")
+                                 project_id=job.get("project_id"), title=f"QMEAN · {name} (automatic)")
                 submitted += 1
             except AppError as exc:  # es. progetto eliminato nel frattempo: inutile continuare
                 failed = exc.message
                 break
-        parts = [f"QMEAN automatico: {submitted} {'calcolo accodato' if submitted == 1 else 'calcoli accodati'}"]
+        parts = [f"Automatic QMEAN: {submitted} {'computation' if submitted == 1 else 'computations'} queued"]
         if len(targets) > len(todo):
             skipped = len(targets) - len(todo)
-            parts.append(f"{skipped} {'modello aveva' if skipped == 1 else 'modelli avevano'} già QMEAN")
+            parts.append(f"{skipped} {'model' if skipped == 1 else 'models'} already had QMEAN")
         if failed:
-            parts.append(f"interrotto: {failed}")
+            parts.append(f"interrupted: {failed}")
         return submitted, ", ".join(parts) + "."
 
     def retry_failed(self, job_id: str) -> dict:
@@ -197,10 +197,11 @@ class AutoQmean:
         fallire 107.918). Il lavoro va in un thread, perché con centinaia di migliaia di QMEAN richiede minuti; alla
         fine dei QMEAN l'avviso per email parte di nuovo. Restituisce `requeued` (da rimettere in coda) e `skipped`."""
         if not self.status(job_id)["requested"]:  # NotFound per un job inesistente
-            raise AppError("Questo job non ha chiesto QMEAN automatico.", code="qmean_auto_not_requested")
+            raise AppError("This job did not request automatic QMEAN.", code="qmean_auto_not_requested")
         with self._lock:
             if job_id in self._submitting:
-                raise Conflict("I QMEAN automatici di questo job si stanno già accodando: riprova fra qualche minuto.")
+                raise Conflict("The automatic QMEAN computations of this job are already being queued: try again in a "
+                               "few minutes.")
         taken = self._taken(job_id)
         ids, skipped = [], 0
         for row in self._failed(job_id):
@@ -223,7 +224,7 @@ class AutoQmean:
         try:
             for qmean_id in ids:
                 try:
-                    self.jobs.requeue(qmean_id, note="QMEAN automatico rilanciato", stage="In coda (rilanciato)")
+                    self.jobs.requeue(qmean_id, note="Automatic QMEAN restarted", stage="Queued (restarted)")
                     done += 1
                 except AppError:  # ripreso, annullato o eliminato nel frattempo
                     continue
@@ -231,9 +232,8 @@ class AutoQmean:
             with self._lock:
                 self._submitting.discard(job_id)
             try:
-                self.jobs.log_if_present(job_id, f"QMEAN automatico: {done} "
-                                                 f"{'calcolo fallito rimesso' if done == 1 else 'calcoli falliti rimessi'}"
-                                                 " in coda.")
+                self.jobs.log_if_present(job_id, f"Automatic QMEAN: {done} failed "
+                                                 f"{'computation' if done == 1 else 'computations'} queued again.")
                 self._check_done(job_id)
             except Exception:  # database chiuso (arresto): il rilancio non deve far rumore
                 pass

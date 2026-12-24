@@ -42,10 +42,10 @@ def _keep_plot(path: Path, choice: str) -> bool:
 def run(pdb_path: Path, ctx: JobContext, workdir: Path, resolution: float = 2.0) -> dict:
     exe = tools.find("procheck")
     if not exe:
-        raise ToolUnavailable("PROCHECK non è installato in questa immagine.")
+        raise ToolUnavailable("PROCHECK is not installed in this image.")
     csh = shutil.which("csh") or shutil.which("tcsh")
     if not csh:
-        raise ToolUnavailable("PROCHECK richiede la shell csh.")
+        raise ToolUnavailable("PROCHECK requires the csh shell.")
     workdir.mkdir(parents=True, exist_ok=True)
     model = workdir / "model.pdb"
     shutil.copyfile(pdb_path, model)
@@ -53,7 +53,7 @@ def run(pdb_path: Path, ctx: JobContext, workdir: Path, resolution: float = 2.0)
     summary = workdir / "model.sum"
     if not summary.exists():
         tail = "\n".join(result.output.strip().splitlines()[-8:])
-        raise AppError(f"PROCHECK non ha prodotto il riepilogo (codice {result.returncode}).\n{tail}",
+        raise AppError(f"PROCHECK did not produce the summary (code {result.returncode}).\n{tail}",
                        code="procheck_error")
     data = parser.parse_sum(summary.read_text(encoding="utf-8", errors="replace"))
     choice = getattr(ctx.settings, "procheck_plots", "all")

@@ -72,10 +72,10 @@ def pir_coverage(text: str) -> tuple[str, list[dict], Optional[str]]:
     entries = sequences.parse_pir(text)
     target = next((e for e in entries if e.kind == "sequence"), None)
     if target is None:
-        raise AppError("Il PIR non contiene la voce del bersaglio (riga 'sequence').", code="invalid_pir")
+        raise AppError("The PIR does not contain the target entry ('sequence' line).", code="invalid_pir")
     if "/" in target.sequence.strip("/"):
-        return "", [], ("Bersaglio con più catene: gli avvisi su disordine e domini valgono per un bersaglio a catena "
-                        "singola.")
+        return "", [], ("Target with several chains: the warnings about disorder and domains apply to a single-chain "
+                        "target.")
     letters = "".join(c for c in target.sequence if c.isalpha())
     out = []
     for e in entries:
@@ -103,23 +103,24 @@ class CoverageService:
         """Domini di InterPro riportati sul bersaglio e le informazioni sulla loro provenienza."""
         if not (accession or "").strip():
             return [], {"source": None, "accession": None, "available": False,
-                        "note": "Nessuna accessione UniProt: i domini non sono noti (MakPhi non li cerca da sé)."}
+                        "note": "No UniProt accession: the domains are not known (MakPhi does not search for them on "
+                                "its own)."}
         acc = remote.validate_uniprot_accession(accession or "")
         info = {"source": "InterPro", "accession": acc, "available": False, "note": None}
         try:
             entry = remote.uniprot_entry(acc)
             entries = remote.interpro_domains(acc)
         except NotFound:
-            info["note"] = f"UniProt non conosce l'accessione {acc}: domini non disponibili."
+            info["note"] = f"UniProt does not know the accession {acc}: domains not available."
             return [], info
         except RemoteServiceError as exc:
-            info["note"] = f"Domini non disponibili: {exc.message}"
+            info["note"] = f"Domains not available: {exc.message}"
             return [], info
         reference = str(entry.get("sequence") or "").upper()
         offset = 0 if reference == target else reference.find(target) if target else -1
         if offset < 0:
-            info["note"] = (f"La sequenza del bersaglio non coincide con quella di UniProt {acc} né con un suo tratto: i "
-                            "confini dei domini non si possono riportare sul bersaglio.")
+            info["note"] = (f"The target sequence matches neither the UniProt {acc} sequence nor a segment of it: the "
+                            "domain boundaries cannot be mapped onto the target.")
             return [], info
         shifted = []
         for e in entries:
@@ -129,7 +130,7 @@ class CoverageService:
             shifted.append({**e, "locations": locations})
         info["available"] = True
         if offset:
-            info["note"] = f"Bersaglio = residui {offset + 1}–{offset + len(target)} di UniProt {acc}."
+            info["note"] = f"Target = residues {offset + 1}–{offset + len(target)} of UniProt {acc}."
         return disorder.target_domains(shifted, len(target)), info
 
     # ------------------------------------------------------------------------------ copertura dei template
@@ -142,7 +143,8 @@ class CoverageService:
         chosen = [c for c in chains if c] or list(available)[:1]
         missing = [c for c in chosen if c not in available]
         if missing:
-            raise AppError(f"Il template {tid} non ha la catena {', '.join(missing)}.", code="template_chain_missing")
+            raise AppError(f"The template {tid} does not have the chain "
+                           f"{', '.join(missing)}.", code="template_chain_missing")
         trim_note = None
         kept: dict[str, list[bool]] = {}
         if plddt_min is not None and self.library.is_predicted(tid):
@@ -151,7 +153,7 @@ class CoverageService:
                 rows = plddt.low_confidence(model, [c], float(plddt_min))["rows"]
                 if len(rows) == len(available[c]["sequence"]):
                     kept[c] = [bool(r[5]) for r in rows]
-            trim_note = f"residui con pLDDT < {float(plddt_min):g} esclusi, come nel ritaglio della modellazione"
+            trim_note = f"residues with pLDDT < {float(plddt_min):g} excluded, as in the modeling trimming"
         covered: set[int] = set()
         # identità: sulla catena con più coppie allineate (quella su cui MODELLER allinea il bersaglio; le catene di un
         # omo-oligomero danno la stessa), sui soli residui che restano nel template
@@ -175,9 +177,9 @@ class CoverageService:
               plddt_min: Optional[float] = None, max_length: int = disorder.MAX_LENGTH) -> dict:
         templates, ranges = templates or [], ranges or []
         if len(templates) > MAX_TEMPLATES:
-            raise AppError(f"Massimo {MAX_TEMPLATES} template per verifica.", code="too_many_templates")
+            raise AppError(f"At most {MAX_TEMPLATES} templates per check.", code="too_many_templates")
         if len(ranges) > MAX_RANGES:
-            raise AppError(f"Massimo {MAX_RANGES} intervalli per verifica.", code="too_many_ranges")
+            raise AppError(f"At most {MAX_RANGES} ranges per check.", code="too_many_ranges")
         note = None
         sets: list[dict] = []  # usati insieme (modellazione): valutati anche in `combined`
         if alignment:
@@ -216,12 +218,12 @@ class CoverageService:
         combined = None
         if valid:
             union = set().union(*(s["covered_positions"] for s in valid))
-            combined = {"label": "template insieme" if len(valid) > 1 else valid[0]["label"], **assess(union)}
+            combined = {"label": "templates together" if len(valid) > 1 else valid[0]["label"], **assess(union)}
         for r in ranges:  # candidati alternativi (hit della ricerca): uno per uno
             try:
                 start, end = int(r.get("start")), int(r.get("end"))
             except (TypeError, ValueError):
-                raise AppError("Intervallo di copertura non valido: servono inizio e fine numerici.",
+                raise AppError("Invalid coverage range: numeric start and end are required.",
                                code="invalid_range")
             start, end = max(1, min(start, end)), min(n, max(start, end))
             out_templates.append({"label": str(r.get("label") or f"{start}-{end}")[:80],

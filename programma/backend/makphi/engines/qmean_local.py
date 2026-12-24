@@ -28,10 +28,10 @@ from .remote import normalize_qmean
 
 POLL_SECONDS = 3.0
 STATUS_TTL = 15.0
-NOT_RUNNING = ("QMEAN locale non attivo: collega il disco con UniClust30/UniRef30 e avvia (o riavvia) MakPhi "
-               "dall'avviatore, che attiva il servizio quando trova il database.")
-UNREACHABLE = ("Il servizio QMEAN locale non risponde: è avviato ma occupato o bloccato. Se dura, riavvia MakPhi "
-               "dall'avviatore.")
+NOT_RUNNING = ("Local QMEAN is not running: connect the disk with UniClust30/UniRef30 and start (or restart) MakPhi "
+               "with the launcher, which enables the service when it finds the database.")
+UNREACHABLE = ("The local QMEAN service does not respond: it is started but busy or stuck. If this continues, restart "
+               "MakPhi with the launcher.")
 # Servizio configurato che non risponde (occupato, bloccato o in riavvio): il calcolo aspetta e riprova ogni
 # RETRY_SECONDS per al più WAIT_MINUTES, poi fallisce. Prima falliva subito: sul server una pipeline ha perso 107.918
 # QMEAN in 5 ore, uno ogni 4 s, perché ogni fallimento lasciava partire subito il calcolo seguente.
@@ -65,7 +65,7 @@ MEMINFO_TOLERANCE = 0.95
 
 
 def _gb(value: float, decimals: int = 1) -> str:
-    return f"{value / GIB:.{decimals}f}".replace(".", ",")
+    return f"{value / GIB:.{decimals}f}"
 
 
 def memory_requirement(uniclust: Optional[dict]) -> Optional[dict]:
@@ -95,7 +95,7 @@ def memory_problem(uniclust: Optional[dict], memory: Optional[dict]) -> Optional
     uniclust = uniclust if isinstance(uniclust, dict) else {}
     fit = uniclust.get("memory")
     if fit == "insufficient":
-        return uniclust.get("memory_message") or "memoria insufficiente per HHblits."
+        return uniclust.get("memory_message") or "not enough memory for HHblits."
     if fit == "ok":
         return None
     total = (memory or {}).get("total") if isinstance(memory, dict) else None
@@ -104,13 +104,13 @@ def memory_problem(uniclust: Optional[dict], memory: Optional[dict]) -> Optional
         return None  # worker di una versione che non misura la memoria: nessun controllo
     if total >= need["bytes"] * MEMINFO_TOLERANCE:
         return None
-    name = uniclust.get("prefix") or "il database scelto"
-    basis = "valore misurato" if need["basis"] == "measured" else \
-        f"stima dalla dimensione del database, {_gb(float(uniclust.get('size') or 0), 0)} GB"
-    return (f"memoria insufficiente per {name}: servono circa {_gb(need['bytes'], 0)} GB assegnati a Docker "
-            f"({basis}) e il servizio QMEAN ne ha {_gb(total)}. Con meno memoria HHblits rilegge di continuo il "
-            "cs219 e il calcolo si fermerebbe a metà per il timeout. Aumenta la memoria di Docker, scegli una "
-            "versione più piccola del database oppure usa il fallback su SWISS-MODEL.")
+    name = uniclust.get("prefix") or "the chosen database"
+    basis = "measured value" if need["basis"] == "measured" else \
+        f"estimate from the database size, {_gb(float(uniclust.get('size') or 0), 0)} GB"
+    return (f"not enough memory for {name}: about {_gb(need['bytes'], 0)} GB assigned to Docker are needed ({basis}) "
+            f"and the QMEAN service has {_gb(total)}. With less memory HHblits keeps rereading the cs219 file and the "
+            "computation would stop halfway because of the timeout. Increase the Docker memory, choose a smaller "
+            "version of the database or use the fallback to SWISS-MODEL.")
 
 
 def memory_sufficient(uniclust: Optional[dict], memory: Optional[dict]) -> Optional[bool]:
@@ -186,9 +186,9 @@ def _fetch_status(prefer: str, force: bool) -> dict:
         # memoria che non basta: HHblits si fermerebbe a metà (o verrebbe interrotto), meglio dirlo subito
         no_memory = memory_problem(uniclust, data.get("memory")) if valid else None
         if not valid:
-            message = f"UniClust30 non utilizzabile: {uniclust.get('error')}"
+            message = f"UniClust30 cannot be used: {uniclust.get('error')}"
         else:
-            message = f"QMEAN locale non utilizzabile: {no_memory}" if no_memory else None
+            message = f"Local QMEAN cannot be used: {no_memory}" if no_memory else None
         value = {"configured": True, "reachable": True, "available": valid and not no_memory,
                  "uniclust": uniclust, "selected": data.get("selected"), "preferred": prefer or None,
                  "databases": data.get("databases") or [], "archives": data.get("archives") or [],
@@ -224,7 +224,7 @@ class _WorkerLost(AppError):
     """Il worker non conosce più il job (è stato riavviato mentre MakPhi lo seguiva)."""
 
     def __init__(self, what: str) -> None:
-        super().__init__(f"{what}: il servizio QMEAN locale è stato riavviato e ha perso il calcolo.",
+        super().__init__(f"{what}: the local QMEAN service was restarted and lost the computation.",
                          code="qmean_lost")
 
 
@@ -240,19 +240,19 @@ class _Patience:
 
     def ok(self) -> None:
         if self.since is not None:
-            self.ctx.log("Il servizio QMEAN locale risponde di nuovo")
+            self.ctx.log("The local QMEAN service is responding again")
         self.since, self.tries = None, 0
 
     def wait(self) -> None:
         now = time.monotonic()
         if self.since is None:
             self.since = now
-            self.ctx.log(f"Il servizio QMEAN locale non risponde: nuovo tentativo ogni {int(RETRY_SECONDS)} s per "
-                         f"al più {int(WAIT_MINUTES)} minuti")
+            self.ctx.log(f"The local QMEAN service does not respond: retrying every {int(RETRY_SECONDS)} s for at most "
+                         f"{int(WAIT_MINUTES)} minutes")
         self.tries += 1
         if self.tries > WAIT_MINUTES * 60 / RETRY_SECONDS or now - self.since > WAIT_MINUTES * 60:
-            raise ToolUnavailable(f"{UNREACHABLE} Atteso per {int(WAIT_MINUTES)} minuti.")
-        self.ctx.progress(None, f"QMEAN locale: il servizio non risponde, nuovo tentativo fra {int(RETRY_SECONDS)} s")
+            raise ToolUnavailable(f"{UNREACHABLE} Waited for {int(WAIT_MINUTES)} minutes.")
+        self.ctx.progress(None, f"Local QMEAN: the service does not respond, retrying in {int(RETRY_SECONDS)} s")
         for _ in range(int(RETRY_SECONDS)):  # a passi di un secondo: l'annullamento arriva subito
             self.ctx.check()
             self.sleep(1.0)
@@ -269,8 +269,8 @@ def _follow(c: httpx.Client, job_id: str, ctx: JobContext, *, timeout_minutes: f
         while True:
             ctx.check()
             if time.monotonic() > deadline:
-                raise AppError(f"{what} non ha terminato entro {int(timeout_minutes)} minuti "
-                               "(il tempo si modifica nelle Impostazioni).", code="timeout")
+                raise AppError(f"{what} did not finish within {int(timeout_minutes)} minutes (the time can be changed "
+                               "in Settings).", code="timeout")
             try:
                 resp = c.get(f"/jobs/{job_id}")
                 job = resp.json()
@@ -284,9 +284,9 @@ def _follow(c: httpx.Client, job_id: str, ctx: JobContext, *, timeout_minutes: f
             if state == "completed":
                 return job
             if state in ("failed", "cancelled"):
-                raise AppError(f"{what} non riuscito: " + str(job.get("error") or state), code="qmean_error")
+                raise AppError(f"{what} failed: " + str(job.get("error") or state), code="qmean_error")
             if state == "queued":
-                current = (0.1, f"{what} in coda (posizione {job.get('position', 0) + 1})")
+                current = (0.1, f"{what} queued (position {job.get('position', 0) + 1})")
             elif job.get("progress") is not None:  # il worker misura l'avanzamento (copie)
                 current = (0.05 + 0.9 * float(job["progress"]), job.get("stage") or running_stage)
             else:
@@ -319,7 +319,7 @@ def score(pdb_text: str, ctx: JobContext, *, method: str = "auto", seqres: str =
             patience.wait()
             info = status(database, force=True)
         if not info["available"]:
-            raise ToolUnavailable(info["message"] or "QMEAN locale non disponibile.")
+            raise ToolUnavailable(info["message"] or "Local QMEAN not available.")
         with _client() as c:
             try:
                 resp = c.post("/jobs", json=body)
@@ -328,34 +328,34 @@ def score(pdb_text: str, ctx: JobContext, *, method: str = "auto", seqres: str =
                 patience.wait()  # nessuna risposta all'invio: si riprova dopo aver riletto lo stato
                 continue
             if accepted is None:
-                raise AppError(f"QMEAN locale: {_error_text(resp)}", code="qmean_error")
+                raise AppError(f"Local QMEAN: {_error_text(resp)}", code="qmean_error")
             chosen = info["uniclust"]
-            ctx.log(f"Modello inviato al servizio QMEAN locale (database {chosen.get('prefix')}"
-                    f"{', versione ' + chosen['version'] if chosen.get('version') else ''})")
+            ctx.log("Model sent to the local QMEAN service (database "
+                    f"{chosen.get('prefix')}{', version ' + chosen['version'] if chosen.get('version') else ''})")
             try:
                 job = _follow(c, accepted["id"], ctx, timeout_minutes=timeout_minutes, sleep=sleep,
-                              what="QMEAN locale", patience=patience,
-                              running_stage="QMEAN locale: profilo HHblits su UniClust30 e punteggi")
+                              what="Local QMEAN", patience=patience,
+                              running_stage="Local QMEAN: HHblits profile on UniClust30 and scores")
                 break
             except _WorkerLost as exc:
                 lost += 1
                 if lost > LOST_RETRIES:
                     raise
-                ctx.log(f"{exc.message} Nuovo invio ({lost} di {LOST_RETRIES})")
+                ctx.log(f"{exc.message} Submitting again ({lost} of {LOST_RETRIES})")
     result = job.get("result") or {}
     used = result.get("makphi_database") or {}
     hhblits = _hhblits(result.get("makphi_hhblits"))
     if hhblits and hhblits["seconds"] is not None:
-        ctx.log(f"QMEAN locale concluso in {hhblits['seconds']} s nel worker (HHblits su "
-                f"{hhblits['cpu'] or '?'} processori, memoria {hhblits['memory'] or 'non nota'})")
+        ctx.log(f"Local QMEAN finished in {hhblits['seconds']} s in the worker (HHblits on {hhblits['cpu'] or '?'} "
+                f"processors, memory {hhblits['memory'] or 'unknown'})")
     profiles = result.get("makphi_profiles")
     if hhblits is not None and isinstance(profiles, dict):
         hhblits["profiles_reused"] = _count(profiles.get("reused"))
         hhblits["profiles_computed"] = _count(profiles.get("computed"))
         if hhblits["profiles_reused"]:
-            ctx.log(f"Profilo HHblits riusato per {hhblits['profiles_reused']} "
-                    f"{'sequenza' if hhblits['profiles_reused'] == 1 else 'sequenze'} già valutate con lo stesso "
-                    "database: ricerca su UniRef30 saltata, stesso risultato")
+            ctx.log(f"HHblits profile reused for {hhblits['profiles_reused']} "
+                    f"{'sequence' if hhblits['profiles_reused'] == 1 else 'sequences'} already evaluated with the same "
+                    "database: search on UniRef30 skipped, same result")
     return {**normalize_qmean(result), "source": "local",
             "uniclust": used.get("name") or chosen.get("prefix"), "uniclust_version": used.get("version"),
             "qmtl": (info.get("qmtl") or {}).get("version"), "hhblits": hhblits}
@@ -386,10 +386,10 @@ def convert(database: str, ctx: JobContext, *, sleep: Callable[[float], None] = 
     with _client() as c:
         resp = c.post("/convert", json={"database": database})
         if resp.status_code != 202:
-            raise AppError(f"Conversione non avviata: {resp.json().get('error', resp.text)}", code="qmean_error")
-        ctx.log(f"Conversione del database {database} per HH-suite 3 (cstranslate) avviata")
-        job = _follow(c, resp.json()["id"], ctx, timeout_minutes=48 * 60, sleep=sleep, what="La conversione",
-                      running_stage="Ricostruzione del file cs219 dagli allineamenti (cstranslate)")
+            raise AppError(f"Conversion not started: {resp.json().get('error', resp.text)}", code="qmean_error")
+        ctx.log(f"Conversion of the database {database} for HH-suite 3 (cstranslate) started")
+        job = _follow(c, resp.json()["id"], ctx, timeout_minutes=48 * 60, sleep=sleep, what="The conversion",
+                      running_stage="Rebuilding the cs219 file from the alignments (cstranslate)")
     status(force=True)
     return job.get("result") or {}
 
@@ -402,15 +402,16 @@ def local_copy(database: str, action: str, ctx: JobContext, *, sleep: Callable[[
     with _client() as c:
         resp = c.post("/local", json={"database": database, "action": action})
         if resp.status_code != 202:
-            raise AppError(f"Operazione non avviata: {resp.json().get('error', resp.text)}", code="qmean_error")
+            raise AppError(f"Operation not started: {resp.json().get('error', resp.text)}", code="qmean_error")
         if action == "copy":
-            ctx.log(f"Copia di indici e cs219 di {database} nel volume locale (i file grandi restano sul disco)")
+            ctx.log(f"Copying the indexes and cs219 of {database} to the local volume (the large files stay on the "
+                    "disk)")
         job = _follow(c, resp.json()["id"], ctx, timeout_minutes=12 * 60, sleep=sleep,
-                      what="La copia locale" if action == "copy" else "La rimozione della copia locale",
-                      running_stage="Copia degli indici su questo computer" if action == "copy"
-                      else "Rimozione della copia locale")
+                      what="The local copy" if action == "copy" else "The removal of the local copy",
+                      running_stage="Copying the indexes to this computer" if action == "copy"
+                      else "Removing the local copy")
     status(force=True)
     result = job.get("result") or {}
     if action == "copy" and result.get("seconds") is not None:
-        ctx.log(f"Copia locale pronta in {result['seconds']} s")
+        ctx.log(f"Local copy ready in {result['seconds']} s")
     return result

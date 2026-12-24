@@ -18,14 +18,14 @@ def main() -> None:
         from .cli import rerun_main
 
         sys.exit(rerun_main(sys.argv[2:]))
-    parser = argparse.ArgumentParser(prog="makphi", description="MakPhi - modellazione per omologia",
-                                     epilog="Comandi: rerun <pacchetto.zip> [--data <cartella>] riesegue un pacchetto "
-                                            "di riproducibilità e confronta i risultati.")
+    parser = argparse.ArgumentParser(prog="makphi", description="MakPhi - homology modeling",
+                                     epilog="Commands: rerun <package.zip> [--data <folder>] reruns a reproducibility "
+                                            "package and compares the results.")
     parser.add_argument("--host", default=os.environ.get("MAKPHI_HOST", "127.0.0.1"),
-                        help="Indirizzo di ascolto (default 127.0.0.1: solo questo computer)")
+                        help="Listening address (default 127.0.0.1: this computer only)")
     parser.add_argument("--port", type=int, default=int(os.environ.get("MAKPHI_PORT", "8765")))
-    parser.add_argument("--data-dir", help="Cartella dati (default: <installazione>/data)")
-    parser.add_argument("--no-browser", action="store_true", help="Non aprire il browser all'avvio")
+    parser.add_argument("--data-dir", help="Data folder (default: <installation>/data)")
+    parser.add_argument("--no-browser", action="store_true", help="Do not open the browser at startup")
     args = parser.parse_args()
 
     if args.data_dir:
@@ -47,8 +47,8 @@ def main() -> None:
         while not server.started:
             time.sleep(0.1)
         app.state.core.server = server
-        print(f"\n  MakPhi v{__version__} in esecuzione su {url}\n  Dati: {app.state.core.paths.data}\n"
-              f"  Premi Ctrl+C per arrestare.\n", flush=True)
+        print(f"\n  MakPhi v{__version__} running at {url}\n  Data: {app.state.core.paths.data}\n  Press Ctrl+C to "
+              "stop.\n", flush=True)
         if not args.no_browser:
             webbrowser.open(url)
 

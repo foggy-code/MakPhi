@@ -18,8 +18,8 @@ from ..core.errors import AppError, Conflict, NotFound
 from ..core.jobs import QMEAN_LOCAL, JobCancelled, JobContext, JobManager
 from ..core.parallel import Steps
 from ..core.storage import atomic_write_json, atomic_write_text, read_json, safe_join
-from ..domain import (assembly, complexes, consensus, interactions, interfaces, ligands, multitemplate, plddt,
-                      sequences, structure, template_rank)
+from ..domain import (assembly, complexes, consensus, interactions, interfaces, legacy, ligands, multitemplate,
+                      plddt, sequences, structure, template_rank)
 from ..domain.preflight import IDENTICAL_MODELS
 from ..domain.sequences import SeqRecord
 from ..engines import align, modeller, qmean_local, quality, remote, search
@@ -104,27 +104,27 @@ class PreparedTemplates:
 def check_length(seq: str, max_length: int) -> None:
     """Sequenza bersaglio entro la lunghezza massima (impostazione `max_sequence_length`)."""
     if len(seq) > max_length:
-        raise AppError(f"Sequenza troppo lunga ({len(seq)} residui, massimo {max_length}: si cambia nelle "
-                       "Impostazioni).", code="sequence_too_long")
+        raise AppError(f"Sequence too long ({len(seq)} residues, maximum {max_length}: it can be changed in "
+                       "Settings).", code="sequence_too_long")
 
 
 def _record(raw: dict, max_length: int, default: str = "TARGET") -> SeqRecord:
-    seq, _kind = sequences.validate_sequence(raw.get("sequence", ""), "protein", raw.get("name") or "sequenza")
+    seq, _kind = sequences.validate_sequence(raw.get("sequence", ""), "protein", raw.get("name") or "sequence")
     check_length(seq, max_length)
     return SeqRecord(sequences.sanitize_code(raw.get("name"), default=default), seq)
 
 
 def _template_specs(raw: list[dict], keep_order: bool = False) -> list[TemplateSpec]:
     if not raw:
-        raise AppError("Seleziona almeno un template.", code="bad_request")
+        raise AppError("Select at least one template.", code="bad_request")
     if len(raw) > 10:
-        raise AppError("Massimo 10 template per modello.", code="too_many_templates")
+        raise AppError("At most 10 templates per model.", code="too_many_templates")
     specs = []
     for t in raw:
         tid = str(t.get("id", "")).strip()
         chains = [c.strip() for c in t.get("chains", []) if str(c).strip()]
         if not tid:
-            raise AppError("Template senza identificativo.", code="template_id_required")
+            raise AppError("Template without an identifier.", code="template_id_required")
         specs.append(TemplateSpec(id=tid, chains=chains, hetatm=bool(t.get("hetatm", False)), keep_order=keep_order))
     return specs
 
@@ -132,8 +132,8 @@ def _template_specs(raw: list[dict], keep_order: bool = False) -> list[TemplateS
 def complex_templates(target: dict, templates_raw: list[dict]) -> list[dict]:
     """Complesso (F5.3): un solo template (o assemblaggio), con le catene nell'ordine delle catene del bersaglio."""
     if len(templates_raw or []) != 1:
-        raise AppError("Nella modalità Complesso scegli un solo template (o un assemblaggio biologico): la disposizione "
-                       "delle catene viene da quel template. Per più template usa un PIR a più catene.",
+        raise AppError("In Complex mode choose a single template (or a biological assembly): the arrangement of the "
+                       "chains comes from that template. To use several templates, provide a PIR with multiple chains.",
                        code="invalid_complex")
     return [{**templates_raw[0], "chains": [c.template_chain for c in target["chains"]]}]
 
@@ -151,10 +151,12 @@ def _apply_ligand_options(specs: list[TemplateSpec], opts: modeller.ModelOptions
     for g in opts.ligands or []:
         label = f"{g['resname']} {g['chain']}{g['resnum']}"
         if not g["template"] and len(specs) > 1:
-            raise AppError(f"Con più template indica da quale template trasferire il ligando {label}.",
+            raise AppError(f"With several templates, specify which template the ligand {label} should be transferred "
+                           "from.",
                            code="invalid_ligand")
         if g["template"] and normalize_id(g["template"]) not in known:
-            raise AppError(f"Il ligando {label} indica il template {g['template']}, che non è tra quelli scelti.",
+            raise AppError(f"The ligand {label} refers to the template {g['template']}, which is not among those "
+                           "selected.",
                            code="invalid_ligand")
     for s in specs:
         if opts.hetatm:
@@ -200,9 +202,9 @@ def _removed_text(trim: dict) -> str:
     residui")."""
     below = trim.get("removed_threshold", trim["removed"])
     fragments = trim.get("removed_fragments") or 0
-    text = f"{below} {'residuo' if below == 1 else 'residui'} con pLDDT < {trim['threshold']:g}"
+    text = f"{below} {'residue' if below == 1 else 'residues'} with pLDDT < {trim['threshold']:g}"
     if fragments:
-        text += f" e {fragments} in frammenti isolati di meno di {trim.get('min_fragment', 5)} residui"
+        text += f" and {fragments} in isolated fragments of fewer than {trim.get('min_fragment', 5)} residues"
     return text
 
 
@@ -226,7 +228,8 @@ def _apply_plddt_trim(entry: sequences.PirEntry, fields: list[str], t: dict) -> 
         for i, (c, r, _aa, _keep) in enumerate(rows):
             if r == value and (chain is None or c == chain):
                 return i
-        raise AppError(f"Il PIR indica il residuo {value}:{chain or '?'} che non esiste nel template {code}.",
+        raise AppError(f"The PIR refers to the residue {value}:{chain or '?'}, which does not exist in the template "
+                       f"{code}.",
                        code="invalid_pir")
 
     start = locate(fields[0], fields[1], 0)
@@ -237,13 +240,13 @@ def _apply_plddt_trim(entry: sequences.PirEntry, fields: list[str], t: dict) -> 
         end = locate(fields[2], fields[3], len(rows) - 1)
     segment = rows[start:end + 1]
     if not segment:
-        raise AppError(f"Intervallo di residui del template {code} vuoto nel PIR.", code="invalid_pir")
+        raise AppError(f"The residue range of the template {code} in the PIR is empty.", code="invalid_pir")
     letters = "".join(c for c in entry.sequence if c.isalpha())
     full = "".join(r[2] for r in segment)
     kept_rows = [r for r in segment if r[3]]
     kept = "".join(r[2] for r in kept_rows)
     if not kept_rows:
-        raise AppError(f"Nessun residuo del template {code} nell'intervallo del PIR supera la soglia pLDDT.",
+        raise AppError(f"No residue of the template {code} in the PIR range is above the pLDDT threshold.",
                        code="plddt_too_few")
     if letters == full and full != kept:
         out, k = [], 0
@@ -256,9 +259,9 @@ def _apply_plddt_trim(entry: sequences.PirEntry, fields: list[str], t: dict) -> 
         entry.sequence = "".join(out)
     elif letters != kept:
         threshold = t["plddt"]["threshold"]
-        raise AppError(f"Nel PIR la sequenza del template {code} non corrisponde al file del template, né completo né "
-                       f"ritagliato per pLDDT < {threshold:g} ({len(letters)} residui nel PIR, {len(full)} nel "
-                       f"template, {len(kept)} dopo il ritaglio).", code="invalid_pir")
+        raise AppError(f"In the PIR, the sequence of the template {code} does not match the template file, neither "
+                       f"complete nor trimmed for pLDDT < {threshold:g} ({len(letters)} residues in the PIR, "
+                       f"{len(full)} in the template, {len(kept)} after trimming).", code="invalid_pir")
     if fields[0] and fields[0].upper() not in ("FIRST", "."):
         fields[0], fields[1] = kept_rows[0][1], kept_rows[0][0]
     if fields[2] and fields[2].upper() not in ("LAST", "."):
@@ -311,22 +314,22 @@ class ComputeService:
         file = str(source.get("file") or "")
         if kind == "template":
             if not ident:
-                raise AppError("Indica l'identificativo del template da analizzare.", code="invalid_source")
+                raise AppError("Specify the identifier of the template to analyze.", code="invalid_source")
             path = self.library.path(ident)
             return path, path.stem
         if kind == "job":
             if not job_id or not file.strip():
-                raise AppError("Indica il job e il file della struttura da analizzare.", code="invalid_source")
+                raise AppError("Specify the job and the file of the structure to analyze.", code="invalid_source")
             path = self.jobs.file_path(job_id, file)
             return path, path.stem
         if kind == "upload":
             if not file.strip():
-                raise AppError("Indica il file caricato da analizzare.", code="invalid_source")
+                raise AppError("Specify the uploaded file to analyze.", code="invalid_source")
             path = safe_join(self.uploads_dir, file)
             if not path.is_file():
-                raise AppError("File caricato non trovato.", code="bad_request")
+                raise AppError("Uploaded file not found.", code="bad_request")
             return path, path.stem
-        raise AppError("Sorgente della struttura non valida.", code="invalid_source")
+        raise AppError("Invalid structure source.", code="invalid_source")
 
     # ------------------------------------------------------------------------------ ricerca
     def handle_search(self, ctx: JobContext, p: dict) -> dict:
@@ -336,12 +339,12 @@ class ComputeService:
                                databases_dir=self.databases_dir, taxid=str(p.get("taxid", "")).strip(),
                                use_cache=bool(p.get("use_cache", True)), uniprot=str(p.get("uniprot") or "").strip())
         best = search.best_template(result["hits"])
-        ctx.log(f"{len(result['hits'])} template trovati")
+        ctx.log(f"{len(result['hits'])} templates found")
         # template consigliati: il migliore più quelli complementari, con la motivazione di scelte ed esclusioni
         suggested = template_rank.select_complementary(result["hits"], result.get("query_length") or len(rec.sequence))
         if suggested["templates"]:
             chosen = ", ".join(f"{t['template_id']} ({t['role']})" for t in suggested["templates"])
-            ctx.log(f"Template consigliati: {chosen}; copertura complessiva {suggested['coverage']}%")
+            ctx.log(f"Suggested templates: {chosen}; overall coverage {suggested['coverage']}%")
         return {**result, "query": rec.to_dict(), "best": best["template_id"] if best else None,
                 "suggested": suggested}
 
@@ -352,7 +355,7 @@ class ComputeService:
         if mode == "structural":
             structs = p.get("structures") or []
             if len(structs) != 2:
-                raise AppError("L'allineamento strutturale richiede esattamente due strutture.",
+                raise AppError("The structural alignment requires exactly two structures.",
                                code="two_structures_required")
             (path_a, label_a), (path_b, label_b) = (self.resolve_structure(s) for s in structs)
             res = align.structural(path_a, structs[0].get("chain"), path_b, structs[1].get("chain"), ctx,
@@ -372,20 +375,20 @@ class ComputeService:
                 seq, _k = sequences.validate_sequence(raw.get("sequence", ""), kind, raw.get("name") or f"seq{i + 1}")
                 records.append(SeqRecord(sequences.sanitize_code(raw.get("name"), default=f"seq{i + 1}"), seq))
             if len(records) < 2:
-                raise AppError("Servono almeno due sequenze.", code="too_few_sequences")
+                raise AppError("At least two sequences are required.", code="too_few_sequences")
             if mode == "pairwise":
                 if len(records) != 2:
-                    raise AppError("L'allineamento pairwise richiede esattamente due sequenze.",
+                    raise AppError("The pairwise alignment requires exactly two sequences.",
                                    code="two_sequences_required")
                 res = align.pairwise(records[0], records[1], mode=p.get("algorithm", "global"),
                                      matrix=p.get("matrix", ""), gap_open=float(p.get("gap_open", 10)),
                                      gap_extend=float(p.get("gap_extend", 0.5)), kind=kind)
             elif mode == "multiple":
                 if len(records) > 200:
-                    raise AppError("Massimo 200 sequenze per l'allineamento multiplo.", code="too_many_sequences")
+                    raise AppError("At most 200 sequences for the multiple alignment.", code="too_many_sequences")
                 res = align.multiple(records, ctx, tool=p.get("tool", "auto"), kind=kind, use_cache=use_cache)
             else:
-                raise AppError(f"Modalità di allineamento sconosciuta: {mode}", code="unknown_alignment_mode")
+                raise AppError(f"Unknown alignment mode: {mode}", code="unknown_alignment_mode")
         if res.get("aligned"):
             ids, aligned = res["ids"], res["aligned"]
             atomic_write_text(ctx.path("alignment.fasta"), sequences.format_fasta(ids, aligned))
@@ -408,14 +411,14 @@ class ComputeService:
             ctx.check()
             if not self.library.exists(spec.id):
                 if auto_fetch and len(spec.id) == 4:
-                    ctx.log(f"Template {spec.id} non in libreria: download da RCSB")
+                    ctx.log(f"Template {spec.id} not in the library: downloading from RCSB")
                     self.library.fetch(spec.id)
                 elif auto_fetch and remote.parse_alphafold_id(spec.id):
-                    ctx.log(f"Template {spec.id} non in libreria: download da AlphaFold DB (EBI)")
+                    ctx.log(f"Template {spec.id} not in the library: downloading from AlphaFold DB (EBI)")
                     # annullabile anche durante i tentativi e l'attesa di un altro elemento che lo sta scaricando
                     self.library.fetch_alphafold(spec.id, check=ctx.check, log=ctx.log)
                 else:
-                    raise AppError(f"Template {spec.id} non presente nella libreria.", code="template_missing")
+                    raise AppError(f"Template {spec.id} is not in the library.", code="template_missing")
             predicted = self.library.is_predicted(spec.id)
             spec.plddt_min = plddt_min if predicted else None
             source = self.library.path(spec.id)
@@ -423,16 +426,16 @@ class ComputeService:
                 info, reused = cache.get(source, spec, workdir, ctx.check)
             else:
                 info, reused = modeller.prepare_template(source, spec, workdir), False
-            ctx.log(f"Template {info['code']}: catene {','.join(info['chains'])}, "
-                    f"residui {info['first']}–{info['last']}, {len(info['sequence'].replace('/', ''))} aa"
-                    + (" (preparazione riusata da un elemento precedente)" if reused else ""))
+            ctx.log(f"Template {info['code']}: chains {','.join(info['chains'])}, residues "
+                    f"{info['first']}–{info['last']}, {len(info['sequence'].replace('/', ''))} aa"
+                    + (" (preparation reused from a previous item)" if reused else ""))
             if info.get("ligand_groups") is not None:
                 chosen = ", ".join(f"{g['resname']} {g['chain']}{g['resnum']} ({g['label']})"
                                    for g in info["ligand_groups"])
                 left = "; ".join(f"{g['resname']} {g['chain']}{g['resnum']} ({g['reason'] or g['label']})"
                                  for g in info.get("ligands_excluded") or [])
-                ctx.log(f"Template {info['code']}: ligandi trasferiti: {chosen or 'nessuno'}"
-                        + (f"; non trasferiti: {left}" if left else ""))
+                ctx.log(f"Template {info['code']}: ligands transferred: {chosen or 'none'}"
+                        + (f"; not transferred: {left}" if left else ""))
             if predicted:
                 info["predicted"] = True
                 # predittore riconosciuto (plddt.predictor, nei metadati): i testi non dicono AlphaFold per ESMFold
@@ -440,17 +443,17 @@ class ComputeService:
                 what = plddt.predicted_text(info["predictor"], spec.id)
                 trim = info.get("plddt")
                 if trim is None:
-                    ctx.log(f"Template {info['code']}: {what}, usato senza ritaglio pLDDT")
+                    ctx.log(f"Template {info['code']}: {what}, used without pLDDT trimming")
                 else:
                     where = ", ".join(f"{a}–{b}:{c}" if a != b else f"{a}:{c}" for a, b, c in trim["removed_ranges"])
-                    ctx.log(f"Template {info['code']}: {what}, rimossi {_removed_text(trim)}"
+                    ctx.log(f"Template {info['code']}: {what}, removed {_removed_text(trim)}"
                             + (f" ({where})" if where else "")
-                            + f", restano {trim['kept']} di {trim['total']}; pLDDT medio {trim['mean_before']} → "
+                            + f", {trim['kept']} of {trim['total']} left; mean pLDDT {trim['mean_before']} → "
                               f"{trim['mean_after']}")
             prepared.append(info)
         codes = [t["code"] for t in prepared]
         if len(set(codes)) != len(codes):
-            raise AppError("Lo stesso template/catena è stato selezionato più volte.", code="duplicate_template")
+            raise AppError("The same template/chain was selected more than once.", code="duplicate_template")
         return prepared
 
     @staticmethod
@@ -465,15 +468,15 @@ class ComputeService:
             if not t.get("predicted"):
                 continue
             trim = t.get("plddt")
-            text = (f"{t['code']}: {plddt.predicted_text(t.get('predictor'), str(t.get('id') or t['code']))}, non una "
-                    "struttura sperimentale")
+            text = (f"{t['code']}: {plddt.predicted_text(t.get('predictor'), str(t.get('id') or t['code']))}, not an "
+                    "experimental structure")
             if trim is None:
-                text += "; nessun ritaglio dei residui a basso pLDDT."
+                text += "; no trimming of low-pLDDT residues."
             elif trim["removed"]:
-                text += (f"; rimossi {_removed_text(trim)} (restano {trim['kept']} di {trim['total']}), "
-                         "costruiti senza vincoli dal template.")
+                text += (f"; removed {_removed_text(trim)} ({trim['kept']} of {trim['total']} left), built without "
+                         "restraints from the template.")
             else:
-                text += f"; tutti i residui hanno pLDDT ≥ {trim['threshold']:g}."
+                text += f"; all residues have pLDDT ≥ {trim['threshold']:g}."
             notes.append(text)
         return notes
 
@@ -485,7 +488,7 @@ class ComputeService:
         if target.name in {t["code"] for t in templates}:
             target = SeqRecord(f"{target.name}_target", target.sequence)
         atomic_write_text(workdir / "target.ali", modeller.target_ali(target.name, target.sequence))
-        ctx.progress(progress[0], "Allineamento sequenza-struttura")
+        ctx.progress(progress[0], "Sequence-structure alignment")
         modeller.run_script(ctx, modeller.build_alignment_script(templates, target.name), "align.py",
                             workdir=workdir, progress_range=progress)
         if len(templates) > 1:
@@ -503,22 +506,22 @@ class ComputeService:
             code = f"{code}_target"
         for i, chain in enumerate(target["chains"]):
             atomic_write_text(workdir / modeller.chain_target_file(i), modeller.target_ali(code, chain.sequence))
-        ctx.progress(progress[0], "Allineamento per catena")
+        ctx.progress(progress[0], "Alignment by chain")
         modeller.run_script(ctx, modeller.build_complex_alignment_script(template, code), "align.py",
                             workdir=workdir, progress_range=progress)
         texts = []
         for i in range(len(target["chains"])):
             path = workdir / modeller.chain_alignment_file(i)
             if not path.exists():
-                raise AppError(f"MODELLER non ha scritto l'allineamento della catena {template['chains'][i]}.",
+                raise AppError(f"MODELLER did not write the alignment of the chain {template['chains'][i]}.",
                                code="modeller_error")
             texts.append(path.read_text(encoding="utf-8"))
         entries = complexes.merge_chain_alignments(texts, template, code)
         for chain, tc, piece_t, piece_s in zip(target["chains"], template["chains"], entries[0].sequence.split("/"),
                                                entries[1].sequence.split("/")):
             pairs, same = multitemplate.identical_pairs(piece_s, piece_t)
-            ctx.log(f"Catena {tc} del template ← {chain.name}: {len(chain.sequence)} residui, {pairs} allineati, "
-                    f"identità {100.0 * same / pairs if pairs else 0.0:.1f}%")
+            ctx.log(f"Template chain {tc} ← {chain.name}: {len(chain.sequence)} residues, {pairs} aligned, identity "
+                    f"{100.0 * same / pairs if pairs else 0.0:.1f}%")
         pir = sequences.format_pir(entries)
         atomic_write_text(workdir / "alignment.ali", pir)
         return pir, code
@@ -533,13 +536,13 @@ class ComputeService:
         for i in range(len(templates)):
             path = workdir / modeller.pair_file(i)
             if not path.exists():
-                raise AppError(f"MODELLER non ha scritto l'allineamento del bersaglio sul template "
+                raise AppError("MODELLER did not write the alignment of the target to the template "
                                f"{templates[i]['code']}.", code="modeller_error")
             pairs.append(path.read_text(encoding="utf-8"))
         try:
             choice = multitemplate.choose(salign, pairs)
         except ValueError as exc:
-            raise AppError(f"Allineamento sui template non riuscito: {exc}.", code="modeller_error") from exc
+            raise AppError(f"Alignment to the templates failed: {exc}.", code="modeller_error") from exc
         ctx.log(choice["message"])
         if choice["strategy"] == "pairwise":
             (workdir / "alignment.pap").unlink(missing_ok=True)  # vista di salign, non più quella usata
@@ -551,13 +554,13 @@ class ComputeService:
         """Adatta un PIR fornito dall'utente ai template preparati: codici e file coerenti."""
         report = sequences.validate_pir(text)
         if not report["valid"]:
-            raise AppError("Allineamento PIR non valido: " + " ".join(report["errors"]), code="invalid_pir",
+            raise AppError("Invalid PIR alignment: " + " ".join(report["errors"]), code="invalid_pir",
                            details=report)
         entries = sequences.parse_pir(text)
         tmpl_entries = [e for e in entries if e.is_template]
         if len(tmpl_entries) != len(templates):
-            raise AppError(f"Il PIR contiene {len(tmpl_entries)} template ma ne sono stati selezionati "
-                           f"{len(templates)}.", code="pir_template_mismatch")
+            raise AppError(f"The PIR contains {len(tmpl_entries)} templates but {len(templates)} were "
+                           "selected.", code="pir_template_mismatch")
         by_code = {t["code"].upper(): t for t in templates}
         used = set()
         trimmed = False
@@ -607,7 +610,7 @@ class ComputeService:
         specs = _template_specs(templates_raw, keep_order=complex_target is not None)
         _apply_ligand_options(specs, opts)
         modeller.modeller_python(ctx)  # errore immediato se MODELLER manca
-        ctx.progress(0.02, "Preparazione dei template")
+        ctx.progress(0.02, "Preparing the templates")
         templates = self._prepare_templates(ctx, specs, workdir,
                                             plddt_min=opts.plddt_min if opts.plddt_trim else None,
                                             cache=template_cache)
@@ -619,15 +622,15 @@ class ComputeService:
                 given = complexes.target_chains(next(e for e in sequences.parse_pir(pir) if e.kind == "sequence"))
                 wanted = [c.sequence for c in complex_target["chains"]]
                 if given != wanted:
-                    raise AppError(f"Il PIR ha {len(given)} catene nel bersaglio che non corrispondono alle "
-                                   f"{len(wanted)} sequenze del complesso (stesse catene, nello stesso ordine).",
+                    raise AppError(f"The PIR has {len(given)} chains in the target that do not match the {len(wanted)} "
+                                   "sequences of the complex (same chains, in the same order).",
                                    code="invalid_pir")
         elif complex_target is not None:
             pir, target_code = self._run_complex_alignment(ctx, complex_target, templates[0], workdir, (0.05, 0.12))
             warnings = list(sequences.validate_pir(pir)["warnings"])
         else:
             if target is None:
-                raise AppError("Indica la sequenza bersaglio oppure un allineamento PIR.", code="target_required")
+                raise AppError("Specify the target sequence or a PIR alignment.", code="target_required")
             pir, alignment_notes = self._run_alignment(ctx, target, templates, workdir, (0.05, 0.12))
             report = sequences.validate_pir(pir)
             warnings = [*report["warnings"], *alignment_notes]
@@ -646,7 +649,7 @@ class ComputeService:
         if water_pir is not None:
             alnfile = modeller.WATER_ALIGNMENT_FILE
             atomic_write_text(workdir / alnfile, water_pir)
-            ctx.log(f"Acque trasferite: {len(ligands.water_columns(entries, templates))} (colonne 'w' in {alnfile})")
+            ctx.log(f"Transferred waters: {len(ligands.water_columns(entries, templates))} ('w' columns in {alnfile})")
         warnings = [*warnings, *self._predicted_notes(templates)]
         # template di strutture diverse senza residui comuni a sufficienza: orientamento relativo arbitrario
         anchor = multitemplate.unanchored(entries, templates) if len(templates) > 1 else None
@@ -658,14 +661,14 @@ class ComputeService:
         if opts.refinement == "very_fast" and opts.models > 1:  # a.very_fast() non perturba le coordinate iniziali
             warnings.append(IDENTICAL_MODELS.format(n=opts.models))
         for w in warnings:
-            ctx.log(f"Avviso: {w}")
+            ctx.log(f"Warning: {w}")
         if multi["chains"]:
-            ctx.log("Complesso: " + ", ".join(f"catena {c['model_chain']} ({c['length']} residui"
-                                              + (f", catena {c['template_chain']} del template" if c["template_chain"]
+            ctx.log("Complex: " + ", ".join(f"chain {c['model_chain']} ({c['length']} residues"
+                                              + (f", template chain {c['template_chain']}" if c["template_chain"]
                                                  else "") + ")" for c in multi["chains"])
-                    + (f"; simmetria sui C-alfa fra {', '.join('='.join(g) for g in multi['symmetry']['groups'])}, "
-                       f"peso {opts.symmetry_weight:g}" if multi["symmetry"]["applied"] else ""))
-        ctx.progress(0.15, "Costruzione dei modelli")
+                    + (f"; C-alpha symmetry between {', '.join('='.join(g) for g in multi['symmetry']['groups'])}, "
+                       f"weight {opts.symmetry_weight:g}" if multi["symmetry"]["applied"] else ""))
+        ctx.progress(0.15, "Building the models")
         # modalità parallela con almeno 2 modelli: worker dagli slot liberi del budget di CPU, al massimo uno per modello
         # (engines/modeller.PARALLEL_MODULE); nel risultato `options.parallel` dice quale modalità è stata usata
         opts.parallel = opts.parallel and opts.models >= 2
@@ -675,7 +678,7 @@ class ComputeService:
         files = None
         if opts.parallel:
             code = glob.escape(target_code)
-            files = [(f"{code}.B9999*.pdb", "Modello", opts.models)]
+            files = [(f"{code}.B9999*.pdb", "Model", opts.models)]
             if opts.loop_refinement:
                 files.append((f"{code}.BL*.pdb", "Loop", opts.models * opts.loop_models))
         modeller.run_script(ctx, script, "model.py", workdir=workdir, progress_range=(0.15, 0.8),
@@ -688,7 +691,7 @@ class ComputeService:
             models.append({**m, "kind": "loop"})
         ok = [m for m in models if not m.get("failure") and m.get("file") and (workdir / m["file"]).exists()]
         if not ok:
-            raise AppError("MODELLER non ha prodotto modelli validi.", code="modeller_error")
+            raise AppError("MODELLER did not produce any valid model.", code="modeller_error")
         best = min(ok, key=lambda m: m["dope"] if m.get("dope") is not None else float("inf"))
         for m in models:
             m["best"] = m is best
@@ -709,16 +712,16 @@ class ComputeService:
 
         workers = min(len(targets), QUALITY_MODELS_PARALLEL, max(1, int(ctx.settings.effective_workers())))
         if workers > 1:
-            ctx.log(f"Analisi di qualità di {len(targets)} modelli, {workers} in parallelo")
+            ctx.log(f"Quality analysis of {len(targets)} models, {workers} in parallel")
         # esiti letti nell'ordine dei modelli: il primo modello fallito (in quest'ordine) fa fallire il job
-        with Steps(check=ctx.check, parallel=workers > 1, workers=workers, name="modelli") as steps:
+        with Steps(check=ctx.check, parallel=workers > 1, workers=workers, name="models") as steps:
             for m in targets:
                 steps.start(m["file"], partial(assess, m))
             for n, m in enumerate(targets):
                 ctx.check()
                 ctx.progress(0.8 + 0.18 * n / max(1, len(targets)),
-                             f"Analisi di qualità di {m['file']}" if workers == 1 else
-                             f"Analisi di qualità dei modelli ({n} di {len(targets)} completate)")
+                             f"Quality analysis of {m['file']}" if workers == 1 else
+                             f"Quality analysis of the models ({n} of {len(targets)} completed)")
                 steps.result(m["file"])
         target_seq = next((e.sequence for e in sequences.parse_pir(pir) if e.kind == "sequence"), "")
         result = {
@@ -744,17 +747,16 @@ class ComputeService:
             # gruppi scritti da MODELLER, contati sul file (anche se la verifica non fosse riuscita)
             lines = (workdir / best["file"]).read_text(encoding="utf-8", errors="replace").splitlines()
             hetatm = [ln for ln in lines if ln.startswith("HETATM")]
-            for water, what, column in ((False, "gruppi eteroatomici", "'.'"), (True, "acque", "'w'")):
+            for water, what, column in ((False, "heteroatom groups", "'.'"), (True, "waters", "'w'")):
                 expected = [label for label, members in zip(transferred, model_groups)
                             if (members[0][1].get("class") == "water") == water]
                 written = len({(ln[21], ln[22:27]) for ln in hetatm
                                if (ln[17:20].strip() in structure.WATER_NAMES) == water})
                 if written < len(expected):
-                    text = (f"Il modello migliore contiene {written} {'delle' if water else 'dei'} {len(expected)} "
-                            f"{what} {'trasferite' if water else 'trasferiti'} ({', '.join(expected)}): controlla le "
-                            f"colonne {column} dell'allineamento.")
+                    text = (f"The best model contains {written} of the {len(expected)} transferred {what} "
+                            f"({', '.join(expected)}): check the {column} columns of the alignment.")
                     warnings.append(text)
-                    ctx.log(f"Avviso: {text}")
+                    ctx.log(f"Warning: {text}")
             result["ligands"] = {"transferred": [
                 {"template": ", ".join(code for code, _g in members),
                  **{k: members[0][1][k] for k in ("resname", "chain", "resnum", "class", "label")},
@@ -818,8 +820,8 @@ class ComputeService:
                  "symmetry": {"requested": opts.symmetry, "applied": False, "groups": [], "weight": opts.symmetry_weight}}
         if len(chain_seqs) < 2:
             if opts.symmetry:
-                empty["warnings"].append("Restrizioni di simmetria richieste, ma il bersaglio ha una sola catena: "
-                                         "nessuna restrizione aggiunta.")
+                empty["warnings"].append("Symmetry restraints requested, but the target has a single chain: no "
+                                         "restraint added.")
             return empty
         warnings = complexes.check_chains(entries, templates, strict=complex_target is not None)
         principal, span = None, None
@@ -837,13 +839,13 @@ class ComputeService:
                 break
         names = list(span) if span else list(assembly.CHAIN_IDS[:len(chain_seqs)])
         if principal is None:
-            warnings.append("Nessun template ha una catena di fronte a ogni catena del bersaglio con i '/' nelle "
-                            "stesse colonne: le catene del modello si chiamano A, B, C… e le interfacce non si "
-                            "confrontano con un template.")
+            warnings.append("No template has a chain facing every chain of the target with the '/' in the same "
+                            "columns: the model chains are named A, B, C… and the interfaces are not compared with a "
+                            "template.")
         groups = complexes.symmetry_groups(chain_seqs) if opts.symmetry else []
         if opts.symmetry and not groups:
-            warnings.append("Restrizioni di simmetria richieste, ma nessuna coppia di catene del bersaglio ha la stessa "
-                            "sequenza: nessuna restrizione aggiunta.")
+            warnings.append("Symmetry restraints requested, but no pair of target chains has the same sequence: no "
+                            "restraint added.")
         by_chain = {c.template_chain: c for c in (complex_target or {}).get("chains") or []}
         described = []
         for k, seq in enumerate(chain_seqs):
@@ -855,7 +857,7 @@ class ComputeService:
         return {"chains": described, "names": names, "groups": groups, "warnings": warnings,
                 "template": principal["code"] if principal else None,
                 "symmetry": {"requested": opts.symmetry, "applied": bool(groups), "weight": opts.symmetry_weight,
-                             "groups": [[names[i] for i in g] for g in groups], "atoms": "CA dei residui standard"}}
+                             "groups": [[names[i] for i in g] for g in groups], "atoms": "CA of the standard residues"}}
 
     @staticmethod
     def _complex_assessor(ctx: JobContext, workdir: Path, entries: list, templates: list[dict],
@@ -876,12 +878,12 @@ class ComputeService:
             except JobCancelled:
                 raise
             except Exception as exc:  # anche un errore inatteso: si analizzano solo le interfacce del modello
-                ctx.log(f"Interfacce del template {template['code']} non calcolate: {exc}")
+                ctx.log(f"Interfaces of the template {template['code']} not computed: {exc}")
                 template = None
             else:
-                ctx.log(f"Interfacce del template {template['code']}: "
+                ctx.log(f"Interfaces of the template {template['code']}: "
                         + (", ".join(f"{'–'.join(p['chains'])} {p['area']:.0f} Å²" for p in template_ifaces["pairs"])
-                           or "nessuna"))
+                           or "none"))
 
         def check(model_file: str, log: Callable[[str], None], cancel: Callable[[], None]) -> Optional[dict]:
             try:
@@ -890,8 +892,8 @@ class ComputeService:
                     iface = interfaces.analyze(model, interactions.analyze(model), check=cancel)
                     out = {"version": complexes.VERSION, "template": None, "chains": [],
                            "interfaces": {k: v for k, v in iface.items() if k != "residues"},
-                           "template_interfaces": None, "comparison": [], "status": "non valutabile", "tone": "warn",
-                           "summary": "Nessun template confrontabile: solo le interfacce del modello.", "notes": [],
+                           "template_interfaces": None, "comparison": [], "status": "not assessable", "tone": "warn",
+                           "summary": "No comparable template: only the interfaces of the model.", "notes": [],
                            "limits": complexes.LIMITS}
                 else:
                     out = complexes.assess(model, template_model, entries, template, template_ifaces=template_ifaces,
@@ -899,15 +901,15 @@ class ComputeService:
             except JobCancelled:
                 raise
             except (AppError, ValueError, KeyError, IndexError) as exc:
-                log(f"Analisi delle interfacce di {model_file} non riuscita: {exc}")
+                log(f"Interface analysis of {model_file} failed: {exc}")
                 return None
             except Exception as exc:  # un errore inatteso dell'analisi non fa fallire la modellazione
-                log(f"Analisi delle interfacce di {model_file} non riuscita (errore inatteso): {exc!r}")
+                log(f"Interface analysis of {model_file} failed (unexpected error): {exc!r}")
                 return None
             pairs = out["interfaces"].get("pairs") or []
-            log(f"Interfacce di {model_file}: "
-                + (", ".join(f"{'–'.join(p['chains'])} {p['area']:.0f} Å²" for p in pairs) or "nessuna")
-                + (f"; confronto con {out['template']}: {out['status']}" if out.get("template") else ""))
+            log(f"Interfaces of {model_file}: "
+                + (", ".join(f"{'–'.join(p['chains'])} {p['area']:.0f} Å²" for p in pairs) or "none")
+                + (f"; comparison with {out['template']}: {out['status']}" if out.get("template") else ""))
             return out
 
         return check
@@ -931,11 +933,11 @@ class ComputeService:
                 # il modello contiene solo le acque trasferite: si verificano tutte
                 checked = ligands.evaluate(model, contexts=contexts, notes=notes, waters=True)
             except (AppError, ValueError, KeyError, IndexError) as exc:
-                log(f"Verifica dei ligandi di {model_file} non riuscita: {exc}")
+                log(f"Ligand check of {model_file} failed: {exc}")
                 return None
             if checked is not None:
                 counts = ", ".join(f"{n} {s}" for s, n in checked["counts"].items() if n)
-                log(f"Ligandi di {model_file}: {counts}")
+                log(f"Ligands of {model_file}: {counts}")
             return checked
 
         return verify
@@ -960,7 +962,7 @@ class ComputeService:
             anchor = multitemplate.unanchored(sequences.parse_pir(pir), templates)
             warnings = [*warnings, *([anchor] if anchor else [])]
         for w in warnings:
-            ctx.log(f"Avviso: {w}")
+            ctx.log(f"Warning: {w}")
         # Template AlphaFold interi: in modellazione, con il ritaglio pLDDT, i residui tolti diventano gap del PIR
         return {"pir": pir, "report": sequences.validate_pir(pir), "templates": self._public(templates),
                 "warnings": warnings,
@@ -980,7 +982,7 @@ class ComputeService:
         chain = str(p.get("chain", "A")).strip() or "A"
         start, end = f"{int(p['start'])}:{chain}", f"{int(p['end'])}:{chain}"
         if int(p["end"]) - int(p["start"]) < 1 or int(p["end"]) - int(p["start"]) > 30:
-            raise AppError("Il loop deve contenere da 2 a 31 residui.", code="invalid_loop_region")
+            raise AppError("The loop must contain 2 to 31 residues.", code="invalid_loop_region")
         n_models = int(p.get("models", 4))
         code = sequences.sanitize_code(label, default="MODEL")
         shutil.copyfile(path, ctx.workdir / f"{code}.pdb")
@@ -989,12 +991,12 @@ class ComputeService:
         models = [m for m in modeller.read_models(ctx.workdir).get("loop_models", [])
                   if not m.get("failure") and (ctx.workdir / m["file"]).exists()]
         if not models:
-            raise AppError("Il raffinamento non ha prodotto modelli validi.", code="loop_refinement_failed")
+            raise AppError("The refinement did not produce any valid model.", code="loop_refinement_failed")
         best = min(models, key=lambda m: m["dope"] if m.get("dope") is not None else float("inf"))
         for m in models:
             m["best"] = m is best
             m["kind"] = "loop"
-        ctx.progress(0.88, "Analisi di qualità del modello migliore")
+        ctx.progress(0.88, "Quality analysis of the best model")
         report = quality.analyze(ctx.workdir / best["file"], ctx.sub("qa", ctx.workdir / "qa"),
                                  dope_workdir=ctx.workdir / "qa")
         atomic_write_json(ctx.workdir / f"{best['file']}.quality.json", report)
@@ -1030,12 +1032,12 @@ class ComputeService:
 
         def swissmodel(reason: Optional[str] = None) -> dict:
             if not settings.qmean_remote:
-                raise AppError("L'invio a SWISS-MODEL non è consentito: abilitalo nelle Impostazioni.",
+                raise AppError("Sending data to SWISS-MODEL is not allowed: enable it in Settings.",
                                code="qmean_disabled")
             if not settings.contact_email:
-                raise AppError("Per QMEAN su SWISS-MODEL imposta la tua email nelle Impostazioni.",
+                raise AppError("For QMEAN on SWISS-MODEL, enter your email address in Settings.",
                                code="email_required")
-            ctx.progress(0.1, "Invio a SWISS-MODEL QMEAN")
+            ctx.progress(0.1, "Submitting to SWISS-MODEL QMEAN")
             out = remote.swissmodel_qmean(pdb_text, settings.contact_email, check=ctx.check, log=ctx.log)
             if reason:
                 out["fallback"] = {"from": "local", "reason": reason}
@@ -1046,7 +1048,7 @@ class ComputeService:
         else:
             try:
                 try:
-                    ctx.progress(0.05, "QMEAN locale")
+                    ctx.progress(0.05, "Local QMEAN")
                     result = qmean_local.score(pdb_text, ctx, method=p.get("method", "auto"),
                                                database=p.get("database") or settings.qmean_uniclust,
                                                timeout_minutes=settings.qmean_timeout_minutes)
@@ -1060,16 +1062,17 @@ class ComputeService:
                 reason = exc.message.splitlines()[0]
                 if not fallback:
                     hint = "" if settings.remote_qmean_allowed() else \
-                        " Puoi attivare il fallback su SWISS-MODEL nelle Impostazioni."
+                        " You can enable the fallback to SWISS-MODEL in Settings."
                     raise AppError(f"{reason}{hint}", code=exc.code, status=exc.status) from exc
                 if not settings.remote_qmean_allowed():
-                    raise AppError(f"{reason.rstrip('.')}. Il fallback su SWISS-MODEL è attivo ma serve anche il consenso "
-                                   "all'invio e l'email nelle Impostazioni.", code="qmean_unavailable") from exc
-                ctx.log(f"QMEAN locale non riuscito ({reason}): fallback su SWISS-MODEL")
+                    raise AppError(f"{reason.rstrip('.')}. The fallback to SWISS-MODEL is on, but it "
+                                   "also needs the consent to send data and the email address in "
+                                   "Settings.", code="qmean_unavailable") from exc
+                ctx.log(f"Local QMEAN failed ({reason}): falling back to SWISS-MODEL")
                 try:
                     result = swissmodel(reason)
                 except AppError as remote_exc:
-                    raise AppError(f"QMEAN locale: {reason.rstrip('.')}. Fallback su SWISS-MODEL non riuscito: "
+                    raise AppError(f"Local QMEAN: {reason.rstrip('.')}. The fallback to SWISS-MODEL failed: "
                                    f"{remote_exc.message}", code=remote_exc.code) from remote_exc
         return {"source": p.get("source"), "label": label, **result, "source_sha256": fingerprint}
 
@@ -1090,18 +1093,18 @@ class ComputeService:
         job = self.jobs.get(job_id)
         if model:
             try:
-                report = read_json(self.jobs.file_path(job_id, f"{model}.quality.json"))
+                report = legacy.read_json(self.jobs.file_path(job_id, f"{model}.quality.json"))
             except NotFound:
                 report = None
             if not isinstance(report, dict):
-                raise NotFound("Rapporto di qualità non disponibile per questo modello.")
+                raise NotFound("Quality report not available for this model.")
             source = {"type": "job", "job_id": job_id, "file": model}
         else:
             if job["kind"] != "quality":
-                raise AppError("Per questo job indica il file del modello di cui calcolare il consenso.",
+                raise AppError("For this job, specify the model file for which to compute the consensus.",
                                code="consensus_model_required")
             if job["status"] != "completed" or not isinstance(job.get("result"), dict):
-                raise Conflict("L'analisi di qualità non è completata: il consenso non è ancora disponibile.")
+                raise Conflict("The quality analysis is not completed: the consensus is not available yet.")
             report = job["result"]
             source = (job.get("params") or {}).get("source")
             source = source if isinstance(source, dict) else {}
@@ -1157,20 +1160,20 @@ class ComputeService:
         """
         job = self.jobs.get(qmean_job)
         if job["kind"] != "qmean":
-            raise AppError(f"Il job {qmean_job} non è un calcolo QMEAN.", code="qmean_job_invalid")
+            raise AppError(f"Job {qmean_job} is not a QMEAN computation.", code="qmean_job_invalid")
         if job["status"] != "completed" or not isinstance(job.get("result"), dict):
-            raise Conflict("Il calcolo QMEAN non è completato: il consenso non può ancora includerlo.")
+            raise Conflict("The QMEAN computation is not completed: the consensus cannot include it yet.")
         # nel risultato "source" è il servizio (local/swissmodel): la struttura sta nei parametri del job
         q_source = (job.get("params") or {}).get("source")
         if not isinstance(q_source, dict) or source_key(q_source) != source_key(source):
-            raise AppError(f"Il calcolo QMEAN riguarda un'altra struttura ({describe_source(q_source)}, non "
-                           f"{describe_source(source)}): i suoi punteggi non valgono per questo modello.",
+            raise AppError(f"The QMEAN computation refers to another structure ({describe_source(q_source)}, not "
+                           f"{describe_source(source)}): its scores do not apply to this model.",
                            code="qmean_source_mismatch")
         q_fingerprint = job["result"].get("source_sha256")
         if fingerprint and q_fingerprint and fingerprint != q_fingerprint:
-            raise AppError(f"Il file di {describe_source(source)} è cambiato tra l'analisi di qualità e il calcolo "
-                           "QMEAN (stesso nome, contenuto diverso): i punteggi QMEAN non valgono per la struttura "
-                           "analizzata. Ripeti l'analisi di qualità sul file attuale.", code="qmean_source_mismatch")
+            raise AppError(f"The file of {describe_source(source)} changed between the quality analysis and the QMEAN "
+                           "computation (same name, different content): the QMEAN scores do not apply to the analyzed "
+                           "structure. Repeat the quality analysis on the current file.", code="qmean_source_mismatch")
         return job["result"]
 
 
@@ -1230,14 +1233,14 @@ def describe_source(source: Optional[dict]) -> str:
     if source.get("type") == "template":
         return f"template {source.get('id')}"
     if source.get("type") == "job":
-        return f"{source.get('file')} del job {source.get('job_id')}"
+        return f"{source.get('file')} of job {source.get('job_id')}"
     if source.get("type") == "upload":
-        return f"file caricato {source.get('file')}"
-    return "sorgente sconosciuta"
+        return f"uploaded file {source.get('file')}"
+    return "unknown source"
 
 
 def load_quality_report(jobs: JobManager, job_id: str, model_file: str) -> Optional[dict]:
     try:
-        return read_json(jobs.file_path(job_id, f"{model_file}.quality.json"))
+        return legacy.read_json(jobs.file_path(job_id, f"{model_file}.quality.json"))
     except AppError:
         return None

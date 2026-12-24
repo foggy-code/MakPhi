@@ -49,7 +49,7 @@ def _records(text: str) -> tuple[list[str], list[str], bool, dict[str, str]]:
     I nomi sono sanificati (`sanitize_code`, poi resi univoci): `alias` porta dal nome del file (intestazione intera,
     primo token, forma sanificata) al nome univoco, così la riga indicata con il nome del FASTA si ritrova. Con nomi
     ripetuti vale la prima occorrenza."""
-    parsed = fileformats.parse_records(text.encode("utf-8"), "allineamento")
+    parsed = fileformats.parse_records(text.encode("utf-8"), "alignment")
     names: list[str] = []
     rows: list[str] = []
     aliases: dict[str, str] = {}
@@ -90,7 +90,7 @@ def _resolve_row(row: Optional[str], names: list[str], aliases: Optional[dict[st
         if candidate in aliases:
             return aliases[candidate]
     shown = ", ".join(names[:8]) + (" …" if len(names) > 8 else "")
-    raise AppError(f"La riga {row} non è nell'allineamento (righe: {shown}).", code="conservation_invalid")
+    raise AppError(f"Row {row} is not in the alignment (rows: {shown}).", code="conservation_invalid")
 
 
 class AnalysisService:
@@ -115,17 +115,17 @@ class AnalysisService:
         elif msa.get("text"):
             names, rows, aligned, aliases = _records(str(msa["text"]))
             if len(rows) < 2:
-                raise AppError("Per la conservazione servono almeno due sequenze.", code="conservation_invalid")
+                raise AppError("Conservation requires at least two sequences.", code="conservation_invalid")
             if aligned:
                 conservation.validate(names, rows)
             elif len(rows) > MAX_UNALIGNED:
-                raise AppError(f"Da allineare al massimo {MAX_UNALIGNED} sequenze: fornisci un allineamento già "
-                               "calcolato.", code="conservation_invalid")
+                raise AppError(f"At most {MAX_UNALIGNED} sequences can be aligned here: provide an alignment that is "
+                               "already computed.", code="conservation_invalid")
             else:
                 for name, seq in zip(names, rows):
                     sequences.validate_sequence(seq, "protein", name)
         else:
-            raise AppError("Indica un job di allineamento oppure le sequenze per la conservazione.",
+            raise AppError("Specify an alignment job or the sequences for the conservation.",
                            code="conservation_invalid")
         # riga indicata: deve esserci (con il nome dell'allineamento o quello del file) e avere dei residui; le
         # sequenze non allineate mantengono i loro nomi nell'allineamento multiplo
@@ -136,16 +136,16 @@ class AnalysisService:
     def _job_alignment(self, job_id: str) -> tuple[list[str], list[str], str]:
         job = self.jobs.get(job_id)
         if job["kind"] != "align":
-            raise AppError(f"Il job {job_id} non è un allineamento.", code="conservation_invalid")
+            raise AppError(f"Job {job_id} is not an alignment.", code="conservation_invalid")
         if job["status"] != "completed" or not isinstance(job.get("result"), dict):
-            raise Conflict("L'allineamento non è completato: la conservazione non è ancora calcolabile.")
+            raise Conflict("The alignment is not completed: the conservation cannot be computed yet.")
         result = job["result"]
         ids, aligned = list(result.get("ids") or []), list(result.get("aligned") or [])
         if len(aligned) < 2 or len(ids) != len(aligned):
-            raise AppError(f"Il job {job_id} non contiene un allineamento di almeno due sequenze.",
+            raise AppError(f"Job {job_id} does not contain an alignment of at least two sequences.",
                            code="conservation_invalid")
         return [str(i) for i in ids], [str(s) for s in aligned], \
-            f"job di allineamento {job_id}: {result.get('method') or result.get('mode') or 'allineamento'}"
+            f"alignment job {job_id}: {result.get('method') or result.get('mode') or 'alignment'}"
 
     def _alignment(self, ctx: JobContext, msa: dict) -> tuple[list[str], list[str], str, dict[str, str]]:
         """(nomi, righe allineate, descrizione, alias dei nomi originali) dell'allineamento della conservazione."""
@@ -153,17 +153,17 @@ class AnalysisService:
             return (*self._job_alignment(str(msa["job_id"])), {})
         names, rows, aligned, aliases = _records(str(msa.get("text") or ""))
         if aligned:
-            return names, rows, "allineamento fornito", aliases
+            return names, rows, "provided alignment", aliases
         if len(rows) > MAX_UNALIGNED:
-            raise AppError(f"Da allineare al massimo {MAX_UNALIGNED} sequenze.", code="conservation_invalid")
+            raise AppError(f"At most {MAX_UNALIGNED} sequences can be aligned here.", code="conservation_invalid")
         records = []
         for name, seq in zip(names, rows):
             clean, _kind = sequences.validate_sequence(seq, "protein", name)
             records.append(SeqRecord(name, clean))
-        ctx.log(f"Sequenze non allineate: allineamento multiplo di {len(records)} sequenze")
+        ctx.log(f"Unaligned sequences: multiple alignment of {len(records)} sequences")
         res = align.multiple(records, ctx, tool=str(msa.get("tool") or "auto"),
                              use_cache=bool(msa.get("use_cache", True)))
-        return (list(res["ids"]), list(res["aligned"]), f"allineamento multiplo calcolato: {res.get('method')}",
+        return (list(res["ids"]), list(res["aligned"]), f"computed multiple alignment: {res.get('method')}",
                 aliases)
 
     # ------------------------------------------------------------------------------ job
@@ -172,43 +172,43 @@ class AnalysisService:
         path, label = self.compute.resolve_structure(source)
         fingerprint = cache.content_hash(path)  # confrontata dal report con quella del modello
         started = time.perf_counter()
-        ctx.progress(0.05, "Lettura della struttura")
+        ctx.progress(0.05, "Reading the structure")
         st = structure.load_structure(path, path.stem)
         model = structure.first_model(st)
         stats = structure.structure_stats(model)
         if stats["residues"] == 0:
-            raise AppError("La struttura non contiene residui amminoacidici con C-alfa.", code="no_ca_atoms")
-        timings: dict[str, float] = {"lettura": time.perf_counter() - started}
+            raise AppError("The structure contains no amino acid residues with a C-alpha.", code="no_ca_atoms")
+        timings: dict[str, float] = {"reading": time.perf_counter() - started}
         warnings: list[str] = []
         if len(st) > 1:
-            warnings.append(f"La struttura ha {len(st)} modelli: analizzato il primo.")
+            warnings.append(f"The structure has {len(st)} models: the first one was analyzed.")
 
-        ctx.progress(0.1, "Legami idrogeno, ponti salini, disolfuri e interazioni aromatiche")
+        ctx.progress(0.1, "Hydrogen bonds, salt bridges, disulfides and aromatic interactions")
         t = time.perf_counter()
         inter = interactions.analyze(model)
-        timings["interazioni"] = time.perf_counter() - t
+        timings["interactions"] = time.perf_counter() - t
         ctx.check()
-        ctx.progress(0.35, "Interfacce fra catene (SASA)")
+        ctx.progress(0.35, "Interfaces between chains (SASA)")
         t = time.perf_counter()
         iface = interfaces.analyze(model, inter, check=ctx.check)
-        timings["interfacce"] = time.perf_counter() - t
+        timings["interfaces"] = time.perf_counter() - t
         cons = None
         msa = p.get("msa")
         if msa:
-            ctx.progress(0.7, "Allineamento per la conservazione")
+            ctx.progress(0.7, "Alignment for the conservation")
             t = time.perf_counter()
             ids, rows, description, aliases = self._alignment(ctx, msa)
-            ctx.progress(0.85, "Conservazione per residuo")
+            ctx.progress(0.85, "Conservation per residue")
             cons = conservation.compute(model, ids, rows, chains=list(p.get("chains") or []) or None,
                                         row=_resolve_row(msa.get("row"), ids, aliases), source=description,
                                         check=ctx.check)
-            timings["conservazione"] = time.perf_counter() - t
+            timings["conservation"] = time.perf_counter() - t
         total = time.perf_counter() - started
-        ctx.log("Analisi strutturale in {:.2f} s ({} s)".format(
+        ctx.log("Structural analysis in {:.2f} s ({} s)".format(
             total, ", ".join(f"{k} {v:.2f}" for k, v in timings.items())))
         s = inter["summary"]
-        ctx.log(f"{s['hbonds']} legami idrogeno, {s['salt_bridges']} ponti salini, {s['disulfides']} ponti disolfuro, "
-                f"{s['pi_stacking']} π-stacking, {s['cation_pi']} catione-π; {len(iface['pairs'])} interfacce")
+        ctx.log(f"{s['hbonds']} hydrogen bonds, {s['salt_bridges']} salt bridges, {s['disulfides']} disulfide bonds, "
+                f"{s['pi_stacking']} π-stacking, {s['cation_pi']} cation-π; {len(iface['pairs'])} interfaces")
         return {
             "source": source, "label": label, "source_sha256": fingerprint,
             "structure": {"file": path.name, **stats, "chains_detail": structure.chain_summaries(model)},
