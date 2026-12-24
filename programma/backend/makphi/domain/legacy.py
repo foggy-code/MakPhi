@@ -16,7 +16,10 @@ import re
 from pathlib import Path
 from typing import Any
 
-KEYS = ("band", "status", "dockq_class", "confidence", "level", "verdict", "role")
+# "hotspot" (scansione alla alanina) e "rank_band" (fascia di un template nel risultato di una ricerca) portano
+# gli stessi valori di "level" e "band", ma con la loro chiave: senza di loro un risultato vecchio si
+# leggerebbe metà in inglese e metà in italiano nella stessa schermata
+KEYS = ("band", "rank_band", "status", "dockq_class", "confidence", "level", "hotspot", "verdict", "role")
 VALUES = {
     # consenso fra i metodi e punteggio dei template
     "buona": "good", "intermedia": "intermediate", "scarsa": "poor",

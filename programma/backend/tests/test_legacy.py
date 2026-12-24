@@ -18,6 +18,8 @@ from makphi.domain import reproducibility as repro
     ("dockq_class", "media", "medium"), ("confidence", "molto incerta", "very uncertain"),
     ("level", "bassa", "low"), ("verdict", "meglio", "better"), ("role", "complementare", "complementary"),
     ("level", "probabile", "probable"), ("verdict", "identico", "identical"),
+    # hot spot di una scansione e fascia di un template salvata nel risultato di una ricerca
+    ("hotspot", "probabile", "probable"), ("hotspot", "possibile", "possible"), ("rank_band", "buona", "good"),
 ])
 def test_valori_vecchi_convertiti(key, old, new):
     assert json.loads(legacy.modern_text(json.dumps({"a": [{key: old}]}))) == {"a": [{key: new}]}

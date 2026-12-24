@@ -22,7 +22,7 @@ ENV_FILE="$BASE/.env.locale"
 DATA_DIR="$BASE/data"
 IMAGES_DIR="$BASE/immagini"
 VERSION="$(head -n1 "$ROOT/launcher/VERSION" 2>/dev/null | tr -d '[:space:]')"   # unica fonte della versione
-ACTION="start"; DEST=""; NO_BROWSER=0; NO_MENU=0; NO_DATA=0; NO_QMEAN=0; WITH_LICENSES=0; MOVE_PROSA=0
+ACTION="start"; DEST=""; UNKNOWN=""; NO_BROWSER=0; NO_MENU=0; NO_DATA=0; NO_QMEAN=0; WITH_LICENSES=0; MOVE_PROSA=0
 UNICLUST_CHOICE=""; UNICLUST_CHOICE_SET=0; UNICLUST_MANUAL=""
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -35,6 +35,9 @@ while [ $# -gt 0 ]; do
     --uniclust) UNICLUST_CHOICE="${2:-}"; UNICLUST_CHOICE_SET=1; shift
                 case "$UNICLUST_CHOICE" in auto|automatic) UNICLUST_CHOICE="" ;; esac ;;
     start|stop|status|logs|check|prepare|server|update) ACTION="$1" ;;
+    # dalla 6.0.0 le azioni non hanno alias italiani: una parola sconosciuta diventerebbe la destinazione di
+    # prepare (`makphi.sh arresta` avvierebbe MakPhi), quindi si distingue e ci si ferma più sotto, con fail()
+    -*) UNKNOWN="$1" ;;
     *) DEST="$1" ;;
   esac
   shift
@@ -52,6 +55,15 @@ say()   { printf '  %s\n' "$*"; }
 title() { printf '\n  %s%s%s\n' "$c_cyan" "$*" "$c_off"; }
 warn()  { printf '  %s%s%s\n' "$c_yellow" "$*" "$c_off"; }
 fail()  { printf '\n  %s[!] %s%s\n\n' "$c_red" "$*" "$c_off"; exit 1; }
+
+# Argomenti sconosciuti (si controllano qui perché fail() è definita ora): un'azione o un'opzione con il nome
+# vecchio non deve far fare all'avviatore un'altra cosa senza dirlo
+if [ -n "$UNKNOWN" ]; then
+  fail "Unknown option: $UNKNOWN (--no-browser, --no-menu, --no-data, --no-qmean, --with-licenses, --move-prosa, --uniclust <folder>)."
+fi
+if [ -n "$DEST" ] && [ "$ACTION" != prepare ]; then
+  fail "Unknown action: $DEST (start, stop, status, logs, check, prepare, server, update). A folder is only given to prepare."
+fi
 
 # ------------------------------------------------------------------------------------- da BioLoom (fino alla 4.4.0)
 # Il programma si chiamava BioLoom: variabili BIOLOOM_*, progetto compose "bioloom" (container e volumi bioloom_*).
@@ -115,7 +127,7 @@ legacy_containers() {  # prima di avviare: i container di BioLoom (progetto "bio
     warn "(the running computations are interrupted; the data stays in its own data folder)."
     if [ "$NO_MENU" = 0 ]; then read -r -p "  Stop it and continue? [y/N] " answer || answer=""; fi
     case "$answer" in
-      [sS]*) ;;
+      [yY]*) ;;
       *) fail "$1: BioLoom is still running. Stop it first (Stop BioLoom, or docker compose -p bioloom down) and try again." ;;
     esac
   fi
@@ -312,19 +324,19 @@ update_qmean_image() {  # $1 cartella di UniClust configurata; QMEAN si aggiorna
 }
 
 check_image() {  # all'avvio, dopo ensure_image: immagine costruita da un codice diverso da quello in programma/
-  local server="${1:-0}" answer="" ask="[S/n]" tarfile="$IMAGES_DIR/makphi-$VERSION.tar"
+  local server="${1:-0}" answer="" ask="[Y/n]" tarfile="$IMAGES_DIR/makphi-$VERSION.tar"
   image_outdated "makphi:$VERSION" || return 0
   if [ "$server" = 0 ] && [ "$NO_MENU" = 0 ]; then
     warn "The MakPhi image does not match the code in programma/ (updated without rebuilding the image)."
     # senza un file in immagini/ da caricare si ricostruisce: se così si perdono PROCHECK o ProSA, Invio vale "no"
-    if { [ ! -f "$tarfile" ] || [ "$LOADED_TAR" = "$tarfile" ]; } && warn_vendor; then ask="[s/N]"; fi
+    if { [ ! -f "$tarfile" ] || [ "$LOADED_TAR" = "$tarfile" ]; } && warn_vendor; then ask="[y/N]"; fi
     read -r -p "  Update it now? $ask " answer || answer="n"
     case "$answer" in
-      [sS]*) answer=s ;;
+      [yY]*) answer=y ;;
       [nN]*) answer=n ;;
-      *) if [ "$ask" = "[s/N]" ]; then answer=n; else answer=s; fi ;;
+      *) if [ "$ask" = "[y/N]" ]; then answer=n; else answer=y; fi ;;
     esac
-    [ "$answer" = s ] && update_makphi_image && return 0
+    [ "$answer" = y ] && update_makphi_image && return 0
     warn "Starting with the existing image: to update it use $LAUNCH_CMD update"
     return 0
   fi
@@ -427,7 +439,7 @@ single_instance() {  # prima di avviare: il MakPhi partito da un'altra cartella 
   warn "(the running computations are interrupted; its data stays in ${OTHER_DATA:-that folder})."
   if [ "$NO_MENU" = 0 ]; then read -r -p "  Stop it and continue? [y/N] " answer || answer=""; fi
   case "$answer" in
-    [sS]*) ;;
+    [yY]*) ;;
     *) fail "$1: the MakPhi of $OTHER_DIR is still running. To use this copy stop it first ($LAUNCH_CMD stop) and try again." ;;
   esac
   warn "Stopping the MakPhi started from $OTHER_DIR..."
@@ -612,14 +624,14 @@ prosa_check() {  # $1 MAC della licenza  $2 cartella dati  $3 1 = si può chiede
   warn "ProSA: the license is active on another computer (it is valid for one computer at a time)."
   warn "To use it here ask for a key for this computer, or move it here (the other computer loses it)."
   if [ "$MOVE_PROSA" = 1 ]; then
-    answer=s
+    answer=y
   elif [ "$3" = 1 ]; then
     read -r -p "  Move the ProSA license to this computer? [y/N] " answer || answer=""
   else
     warn "To move it here run again with --move-prosa."
   fi
   case "$answer" in
-    [sS]*) if prosa_bind "$1" "$id" "$file"; then PROSA_STATE=moved; return 0; fi
+    [yY]*) if prosa_bind "$1" "$id" "$file"; then PROSA_STATE=moved; return 0; fi
            warn "ProSA: the move could not be recorded in $file: the license was not moved." ;;
   esac
   PROSA_STATE=other
@@ -855,7 +867,7 @@ start_local() {
     this)     say "ProSA:       license of this computer, MAC applied" ;;
     moved)    say "ProSA:       license moved to this computer, MAC applied" ;;
     no-id)    say "ProSA:       license found, MAC applied (computer not identified: no check)" ;;
-    altro)    if [ "$NO_MENU" = 1 ]; then hint="per spostarla qui: --sposta-prosa"; else hint="R per spostarla qui"; fi
+    other)    if [ "$NO_MENU" = 1 ]; then hint="to move it here: --move-prosa"; else hint="press R to move it here"; fi
               say "${c_yellow}ProSA:       license active on another computer, MAC not applied ($hint)${c_off}" ;;
     *)        say "ProSA:       no license (it is uploaded from Settings > Licenses)" ;;
   esac
@@ -965,7 +977,7 @@ prepare_portable() {
   local left=""
   [ -n "$(leftover "$DEST/programma/docker/vendor")" ] && left="pacchetti con licenza in programma/docker/vendor"
   if [ "$WITH_LICENSES" = 0 ] && [ -n "$(leftover "$DEST/data/licenses" "$DEST/data/access_key")" ]; then
-    left="${left:+$left, }licenze o chiave d'accesso in data"
+    left="${left:+$left, }licenses or access key in data"
   fi
   title "The portable copy is ready: $DEST"
   say "The destination computer only needs Docker: double-click 'Start MakPhi' (.bat, .command or start-makphi.sh)."
@@ -1130,11 +1142,11 @@ update_all() {  # azione aggiorna: immagini al codice in programma/, poi riavvio
 # Server con Podman ma senza compose (per esempio RHEL 8, Podman 2.x): le stesse azioni con podman run. L'avvio dal
 # desktop e aggiorna senza server.env finirebbero su "docker compose" con errori poco chiari: si dice cosa fare
 if command -v podman >/dev/null 2>&1 && ! docker compose version >/dev/null 2>&1; then
-  podman_opts=""; [ "$MOVE_PROSA" = 1 ] && podman_opts="--sposta-prosa"
+  podman_opts=""; [ "$MOVE_PROSA" = 1 ] && podman_opts="--move-prosa"
   [ "$NO_MENU" = 1 ] && podman_opts="$podman_opts --no-menu"
   # shellcheck disable=SC2086 # podman_opts va diviso negli spazi: una parola per opzione
   case "$ACTION" in
-    server) exec bash "$ROOT/launcher/makphi-podman.sh" avvia $podman_opts ;;
+    server) exec bash "$ROOT/launcher/makphi-podman.sh" start $podman_opts ;;
     # anche senza server.env (copia nuova, per esempio): i container hanno nomi fissi, quindi arresta ferma il MakPhi
     # acceso da qualunque cartella sia partito, come con Docker; per queste azioni bastano i predefiniti di server.env
     stop|status|logs|check) exec bash "$ROOT/launcher/makphi-podman.sh" "$ACTION" $podman_opts ;;

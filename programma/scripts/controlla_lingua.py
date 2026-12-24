@@ -45,6 +45,9 @@ PERCORSI: tuple[str, ...] = (
     # Compito 8: avviatori (quelli che l'utente apre con un doppio clic e quelli che stampano i messaggi)
     "programma/launcher/*.sh",
     "programma/launcher/*.ps1",
+    # i modelli di server.env e posta.env: i loro commenti sono le istruzioni che l'utente legge e copia
+    "programma/launcher/*.env.example",
+    "programma/launcher/compose.yml",
     "*.bat",
     "*.command",
     "start-makphi.sh",
@@ -67,11 +70,19 @@ PAROLE = frozenset({
     "ogni", "già", "anche", "oppure", "quindi", "fra", "tra", "quando",
     "di", "del", "un", "una", "nel", "nella", "nei", "nelle", "dal", "dalla", "dalle", "alla", "allo", "alle",
     "sul", "sulla", "sulle", "è", "cui", "dopo", "almeno", "troppo", "troppi",
+    # Forme elise: il separatore di parole divide dell'immagine in dell + immagine
+    "dell", "nell", "sull", "dall", "quell", "qual",
+    # Verbi e forme brevi dei messaggi degli avviatori, che spesso non hanno parole funzionali
+    "poi", "qui", "servono", "prima", "ancora", "adesso", "rilancia", "controlla", "continuare",
+    "arrestarlo", "spostarla", "aggiornarla", "uso", "avvio",
     # Termini di MakPhi: riconoscono anche le etichette brevi, che spesso non hanno parole funzionali
     "modello", "modelli", "sequenza", "sequenze", "catena", "catene", "struttura", "strutture", "allineamento",
     "allineamenti", "errore", "errori", "valido", "valida", "validi", "trovato", "trovata", "trovati", "trovate",
     "massimo", "mancante", "mancanti", "riuscito", "riuscita", "qualità", "copertura", "identità", "residuo",
     "residui", "lunghezza", "punteggio", "progetto", "progetti", "ligando", "ligandi",
+    # non "immagine", "immagini", "cartella", "cartelle": sono nomi di cartelle dell'installazione
+    # (immagini/, makphi.cartella) e di variabili, cioè identificatori, non testo da leggere
+    "chiave", "chiavi", "costruzione", "minuti", "porta",
 })
 
 # Sequenze di lettere (accentate comprese), senza cifre né trattini bassi

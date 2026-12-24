@@ -106,7 +106,7 @@ ensure_image() {  # $1 immagine  $2 file tar in immagini/  $3 Dockerfile  $4 con
     warn "Loading failed: trying to build the image."
   fi
   [ -f "$3" ] || return 1
-  warn "Costruzione dell'immagine $1 (serve internet, 10-20 minuti)."
+  warn "Building image $1 (internet needed, 10-20 minutes)."
   build_image "$1" "$3" "$4"
 }
 
@@ -159,7 +159,7 @@ image_current() {  # vero se si sa che l'immagine $1 corrisponde al codice in pr
 check_image() {  # all'avvio: sul server non si chiede, si avvisa
   image_outdated "makphi:$VERSION" || return 0
   warn "The MakPhi image does not match the code in programma/ (updated without rebuilding the image):"
-  warn "per aggiornarla usa '$0 aggiorna'. Avvio con l'immagine esistente."
+  warn "to update it use '$0 update'. Starting with the existing image."
 }
 
 update_makphi_image() {  # porta makphi:$VERSION al codice: prima il file in immagini/, poi la costruzione
@@ -203,9 +203,9 @@ update_qmean_image() {  # $1 UNICLUST_PATH; QMEAN si aggiorna se Ã¨ in uso o se 
     warn "Loading failed: trying to build the image."
   fi
   if [ -f "$ROOT/docker/qmean/Dockerfile" ]; then
-    warn "Costruzione dell'immagine $img (serve internet)..."
+    warn "Building image $img (internet needed)..."
     if build_image "$img" "$ROOT/docker/qmean/Dockerfile" "$ROOT/docker/qmean"; then
-      say "${c_green}Immagine $img aggiornata.${c_off}"; return 0
+      say "${c_green}Image $img updated.${c_off}"; return 0
     fi
   fi
   warn "Image $img was not updated: local QMEAN keeps the image it had (if it had one)."
@@ -282,7 +282,7 @@ prosa_check() {  # $1 MAC della licenza  $2 cartella dati; vero se il MAC si puÃ
     if prosa_bind "$1" "$id" "$file"; then PROSA_STATE=moved; return 0; fi
     warn "ProSA: the move could not be recorded in $file: the license was not moved."
   else
-    warn "Per spostarla qui rilancia con --sposta-prosa."
+    warn "To move it here run again with --move-prosa."
   fi
   PROSA_STATE=other
   return 1
@@ -297,10 +297,10 @@ create_env() {
       -e "s|^MAKPHI_DATA_PATH=.*|MAKPHI_DATA_PATH=$BASE/data|" \
       "$ROOT/launcher/server.env.example" > "$ENV_FILE"
   chmod 600 "$ENV_FILE"
-  title "Creato $ENV_FILE"
-  say "Chiave d'accesso generata: $key"
+  title "$ENV_FILE created"
+  say "Access key generated: $key"
   say "MakPhi will listen on 127.0.0.1 only (MAKPHI_BIND): from other computers through an SSH tunnel or an HTTPS reverse proxy."
-  say "Controlla cartella dati, UniClust30 e porta, poi rilancia: $0 avvia"
+  say "Check the data folder, UniClust30 and the port, then run again: $0 start"
 }
 
 remove_containers() {  # ferma e rimuove i container, aspettando che il nome si liberi davvero: con Podman 2.2.1
@@ -358,10 +358,10 @@ legacy_containers() {  # prima di avviare: i container di BioLoom (bioloom, biol
   if [ "$running" = 1 ]; then
     warn "BioLoom is running, the name of MakPhi up to 4.4.0: it has to be stopped to continue"
     warn "(the running computations are interrupted; the data stays in its own data folder)."
-    if [ "$NO_MENU" = 0 ]; then read -r -p "  Arrestarlo e continuare? [s/N] " answer || answer=""; fi
+    if [ "$NO_MENU" = 0 ]; then read -r -p "  Stop it and continue? [y/N] " answer || answer=""; fi
     case "$answer" in
-      [sS]*) ;;
-      *) fail "$1: resta in esecuzione BioLoom. Arrestalo prima (podman stop bioloom-qmean bioloom) e riprova." ;;
+      [yY]*) ;;
+      *) fail "$1: BioLoom is still running. Stop it first (podman stop bioloom-qmean bioloom) and try again." ;;
     esac
   fi
   for unit in container-bioloom-qmean.service container-bioloom.service; do
@@ -393,9 +393,9 @@ single_instance() {  # prima di avviare: il MakPhi partito da un'altra cartella 
   warn "MakPhi is already running from another folder: $OTHER_DIR"
   warn "The copies of MakPhi on this server use the same containers: it has to be stopped to continue"
   warn "(the running computations are interrupted; its data stays where it is)."
-  if [ "$NO_MENU" = 0 ]; then read -r -p "  Arrestarlo e continuare? [s/N] " answer || answer=""; fi
+  if [ "$NO_MENU" = 0 ]; then read -r -p "  Stop it and continue? [y/N] " answer || answer=""; fi
   case "$answer" in
-    [sS]*) ;;
+    [yY]*) ;;
     *) fail "$1: the MakPhi of $OTHER_DIR is still running. To use this copy stop it first ('$0 stop') and try again." ;;
   esac
   warn "Stopping the MakPhi started from $OTHER_DIR..."
@@ -558,7 +558,7 @@ start() {
     find "$uniclust" -maxdepth 4 -type f \( -name '*_a3m.ffindex' -o -name '*_a3m_db.index' \) -size +0 2>/dev/null \
       | grep -q . || fail "UNICLUST_PATH in server.env holds no UniClust30/UniRef30 database (within 3 levels): $uniclust"
   fi
-  single_instance "Avvio annullato"
+  single_instance "Start cancelled"
   check_storage
   check_port "$port" "$bind"
 
@@ -644,7 +644,7 @@ start() {
   fi
   if loopback "$bind"; then
     say "From your computer: ssh -N -L $port:127.0.0.1:$port ${USER:-user}@$(hostname -f 2>/dev/null || hostname)"
-    say "poi apri http://localhost:$port"
+    say "then open http://localhost:$port"
   else
     warn "MAKPHI_BIND=$bind: MakPhi is reachable from the network over HTTP, with the access key and cookies in the clear."
     # Podman con root (come Docker) pubblica la porta con regole NAT, prima di quelle del firewall; senza root la porta
@@ -652,7 +652,7 @@ start() {
     [ "$ROOTLESS" = 1 ] || warn "The port $PODMAN publishes bypasses the firewall (firewalld, ufw)."
     warn "MAKPHI_BIND=127.0.0.1 with an SSH tunnel or an HTTPS reverse proxy is better ('Guida/5 - USB drive and server.md')."
   fi
-  say "Chiave d'accesso: MAKPHI_ACCESS_KEY in $ENV_FILE"
+  say "Access key: MAKPHI_ACCESS_KEY in $ENV_FILE"
   case "$PROSA_STATE" in
     activated) say "ProSA: license activated on this computer, MAC applied." ;;
     moved)     say "ProSA: license moved to this computer, MAC applied." ;;

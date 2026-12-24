@@ -154,7 +154,7 @@ You can also update without starting MakPhi; if it is running it is restarted wi
 computations are interrupted:
 
 ```bat
-powershell -ExecutionPolicy Bypass -File programma\launcher\makphi.ps1 -Azione update
+powershell -ExecutionPolicy Bypass -File programma\launcher\makphi.ps1 -Action update
 ```
 
 ```bash

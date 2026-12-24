@@ -31,6 +31,20 @@ def _modulo():
     return controlla_lingua
 
 
+def test_trova_le_frasi_brevi_senza_parole_funzionali():
+    """Messaggi brevi come quelli degli avviatori: l'articolo è elided o manca, restano i nomi."""
+    cl = _modulo()
+    assert cl.trova_italiano("Costruzione dell'immagine $1 (serve internet, 10-20 minuti).")
+    assert cl.trova_italiano("Per spostarla qui rilancia con --move-prosa.")
+    assert cl.trova_italiano("Controlla cartella dati, UniClust30 e porta, poi rilancia: $0 start")
+    assert cl.trova_italiano("Chiave d'accesso generata: $key")
+    assert cl.trova_italiano("Arrestarlo e continuare? [y/N]")
+    assert cl.trova_italiano("uso: sh impronta.sh <cartella programma>")
+    # e non segnala l'inglese che somiglia a quelle parole
+    assert cl.trova_italiano("Image build in progress (internet needed, 10-20 minutes).") == []
+    assert cl.trova_italiano("The access key is in server.env") == []
+
+
 def test_trova_parole_italiane():
     cl = _modulo()
     assert cl.trova_italiano("Il modello non è stato trovato") == ["il", "modello", "non", "è", "trovato"]
@@ -50,7 +64,9 @@ def test_non_segnala_parole_inglesi_simili():
     # le opzioni dei comandi sono identificatori: "id -un", "--no-menu", "ss -ltnp"
     assert cl.trova_italiano("loginctl show-user $USER -p Linger") == []
     assert cl.trova_italiano("id -un") == []
-    assert cl.trova_italiano("rilancia il comando") == ["il"]
+    assert cl.trova_italiano("rilancia il comando") == ["rilancia", "il"]
+    # "all" e "serve" sono anche inglesi: non stanno nella lista
+    assert cl.trova_italiano("all chains") == [] and cl.trova_italiano("serve the page") == []
     # i collegamenti sono identificatori: il nome del file e l'ancora non sono testo da leggere
     assert cl.trova_italiano("see [Architecture](programma/docs/ARCHITETTURA.md#aggiornamento-delle-immagini)") == []
     assert cl.trova_italiano("<https://salilab.org/modeller/della-prova>") == []

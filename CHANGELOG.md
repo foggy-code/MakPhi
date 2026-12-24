@@ -37,7 +37,12 @@ programma è pensato per ricercatori e studenti anche fuori dall'Italia.
   `qualita/`→`quality/`, `riepilogo.csv`→`summary.csv`, `metriche.csv`→`metrics.csv`,
   `migliori.csv`→`best.csv`, `parametri.json`→`parameters.json`, `LEGGIMI.txt`→`README.txt`,
   `programmi.log`→`programs.log`, `report/non_generati.txt`→`report/not_generated.txt`,
-  `RAPPORTO_RIESECUZIONE.txt`→`RERUN_REPORT.txt`. Le colonne dei CSV erano già in inglese e non cambiano.
+  `report_non_generati.txt`→`reports_not_generated.txt`, `RAPPORTO_RIESECUZIONE.txt`→`RERUN_REPORT.txt`.
+- **Le colonne di `alascan.csv` cambiano nome** (le altre esportazioni avevano già intestazioni inglesi):
+  `mutazione`→`mutation`, `classe`→`class`, `punteggio`→`score`, `delta_dope_residui_equivalenti`→
+  `delta_dope_residue_equivalents`, `delta_dope_locale`→`delta_dope_local`,
+  `delta_dope_fra_catene`→`delta_dope_interchain`, `rsa_selvatico`→`rsa_wild_type`,
+  `struttura_secondaria`→`secondary_structure`, `interfaccia`→`interface`, `motivi`→`reasons`.
 - **La ricerca globale usa `type:`** (e `in:`), non più `tipo:`: `tipo:job` adesso è testo da cercare. `#etichetta`
   resta com'era.
 - **I risultati già salvati continuano a funzionare.** I valori enumerati che pilotano colori, conteggi e

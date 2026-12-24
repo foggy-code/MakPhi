@@ -22,7 +22,7 @@
 set -eu
 
 if [ $# -ne 1 ] || [ ! -d "$1" ]; then
-  echo "uso: sh impronta.sh <cartella programma>" >&2
+  echo "usage: sh impronta.sh <programma folder>" >&2
   exit 2
 fi
 cd "$1" || exit 2
