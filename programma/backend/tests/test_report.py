@@ -23,6 +23,7 @@ from html.parser import HTMLParser
 
 import pytest
 
+from makphi import __version__
 from makphi.core.errors import AppError
 from makphi.domain import consensus, grading, report, sequences
 from makphi.engines import modeller, quality
@@ -307,7 +308,8 @@ def test_model_report_route(client_with_ubq):
     text = r.text
     for sid in SECTIONS:
         assert f'id="{sid}"' in text, sid
-    assert "MODELLER 10.8" in text and "MakPhi 5." in text and "uploaded file" in text  # 1UBQ caricato nei test
+    # la versione viene da programma/launcher/VERSION: il test non la fissa, altrimenti ogni rilascio lo rompe
+    assert "MODELLER 10.8" in text and f"MakPhi {__version__}" in text and "uploaded file" in text
     assert "96.1%" in text and "Avviso del job di prova" in text and "optimization failed" in text
     assert "99.6/100" in text and rama_points(text) == 74
     assert flagged(text, "DOPE energy per residue (MODELLER moving average)") == 4

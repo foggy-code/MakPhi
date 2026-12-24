@@ -8,8 +8,8 @@ volumes and configuration stay valid ([Getting started](Guida/1%20-%20Getting%20
 
 | Version | Security fixes |
 |---|---|
-| 5.x (the latest) | yes |
-| up to 4.4.0 (BioLoom) | no |
+| 6.x (the latest) | yes |
+| 5.x and earlier (BioLoom up to 4.4.0) | no |
 
 ## Reporting a vulnerability
 
