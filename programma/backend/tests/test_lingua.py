@@ -45,6 +45,47 @@ def test_main_su_file_pulito_e_sporco(tmp_path):
     assert cl.main([str(sporco)]) == 1
 
 
+def test_i_commenti_restano_in_italiano_e_non_si_segnalano(tmp_path):
+    """I commenti del codice restano in italiano per decisione di progetto: segnalarli renderebbe il controllo
+    inutilizzabile su qualunque file sorgente. Il testo che l'utente legge sta nelle stringhe, e lì si controlla."""
+    cl = _modulo()
+    ts = tmp_path / "a.tsx"
+    ts.write_text('// la barra laterale non si chiude\nconst T = { titolo: "Pockets" }; /* nessuna altra nota */\n',
+                  encoding="utf-8")
+    assert cl.main([str(ts)]) == 0
+
+    sporco = tmp_path / "b.tsx"
+    sporco.write_text('// commento qualsiasi\nconst T = { titolo: "Le tasche della proteina" };\n', encoding="utf-8")
+    assert cl.main([str(sporco)]) == 1
+
+    py = tmp_path / "c.py"
+    py.write_text('"""Docstring in italiano con nessuna conseguenza."""\n# anche questo commento\nX = "Pockets"\n',
+                  encoding="utf-8")
+    assert cl.main([str(py)]) == 0
+
+
+def test_i_file_di_test_restano_in_italiano(tmp_path):
+    """I test sono per chi sviluppa, non per chi usa: nel progetto le loro descrizioni sono in italiano
+    (`describe("normalizzazione delle etichette…")`), quindi il controllo non li guarda."""
+    cl = _modulo()
+    ts = tmp_path / "a.test.ts"
+    ts.write_text('it("non segnala niente", () => {});', encoding="utf-8")
+    assert cl.main([str(ts)]) == 0
+
+    py = tmp_path / "tests" / "test_qualcosa.py"
+    py.parent.mkdir()
+    py.write_text('def test_x():\n    assert "la tasca non c\'è"\n', encoding="utf-8")
+    assert cl.main([str(py)]) == 0
+
+
+def test_i_markdown_si_controllano_interi(tmp_path):
+    """In un .md non ci sono commenti: è tutto testo rivolto all'utente."""
+    cl = _modulo()
+    md = tmp_path / "g.md"
+    md.write_text("# Guida\n\nQuesto capitolo non serve.\n", encoding="utf-8")
+    assert cl.main([str(md)]) == 1
+
+
 def test_stampa_righe_con_caratteri_fuori_dal_cp1252(tmp_path):
     """La documentazione di MakPhi usa `→` (e altri caratteri che cp1252 non ha): su un terminale Windows la stampa
     non deve morire di UnicodeEncodeError, altrimenti il controllo non riesce a dire che cosa ha trovato.

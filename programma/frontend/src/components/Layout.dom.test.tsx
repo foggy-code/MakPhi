@@ -7,6 +7,7 @@ import { AUTH_EVENT } from "../api/client";
 import { ProjectProvider, ToastProvider } from "../lib/context";
 import { json, mockFetch, setVisibility, systemInfo } from "../test/dom";
 import { Layout } from "./Layout";
+import { LAYOUT } from "../text";
 
 // Barra laterale e barra in alto con gli effetti veri (jsdom): polling del contatore dei job con la scheda nascosta e
 // «Esci da tutti i dispositivi» in modalità server. jsdom non ha EventSource: niente flusso, il contatore usa il polling.
@@ -72,8 +73,8 @@ describe("Esci da tutti i dispositivi (modalità server)", () => {
   it("in locale (accesso libero) il pulsante non c'è", async () => {
     server({ auth: false });
     renderLayout();
-    expect(await screen.findByText(/job in parallelo/)).toBeTruthy(); // informazioni di sistema arrivate
-    expect(screen.queryByRole("button", { name: /Esci da tutti i dispositivi/ })).toBeNull();
+    expect(await screen.findByText(/jobs in parallel/)).toBeTruthy(); // informazioni di sistema arrivate
+    expect(screen.queryByRole("button", { name: LAYOUT.signOutEverywhere })).toBeNull();
   });
 
   it("conferma → POST /api/auth/logout-all → notifica e schermata di accesso (evento auth-required)", async () => {
@@ -82,12 +83,12 @@ describe("Esci da tutti i dispositivi (modalità server)", () => {
     window.addEventListener(AUTH_EVENT, required);
     try {
       renderLayout();
-      await userEvent.click(await screen.findByRole("button", { name: /Esci da tutti i dispositivi/ }));
+      await userEvent.click(await screen.findByRole("button", { name: LAYOUT.signOutEverywhere }));
       const dialog = screen.getByRole("dialog");
-      expect(dialog.textContent).toContain("compresa questa");
+      expect(dialog.textContent).toContain("including this one");
       expect(count("POST", "/api/auth/logout-all")).toBe(0); // niente prima della conferma
-      await userEvent.click(within(dialog).getByRole("button", { name: "Esci da tutti" }));
-      expect(await screen.findByText(/Tutte le sessioni sono state chiuse/)).toBeTruthy();
+      await userEvent.click(within(dialog).getByRole("button", { name: LAYOUT.signOutEverywhereConfirm }));
+      expect(await screen.findByText(new RegExp(LAYOUT.signedOutEverywhere.slice(0, 30)))).toBeTruthy();
       expect(count("POST", "/api/auth/logout-all")).toBe(1);
       expect(required).toHaveBeenCalledTimes(1);
       expect(screen.queryByRole("dialog")).toBeNull();
@@ -99,7 +100,7 @@ describe("Esci da tutti i dispositivi (modalità server)", () => {
   it("Annulla: nessuna richiesta, la sessione resta", async () => {
     const { count } = server({ auth: true });
     renderLayout();
-    await userEvent.click(await screen.findByRole("button", { name: /Esci da tutti i dispositivi/ }));
+    await userEvent.click(await screen.findByRole("button", { name: LAYOUT.signOutEverywhere }));
     await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Annulla" }));
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(count("POST", "/api/auth/logout-all")).toBe(0);
@@ -117,8 +118,8 @@ describe("Esci da tutti i dispositivi (modalità server)", () => {
     window.addEventListener(AUTH_EVENT, required);
     try {
       renderLayout();
-      await userEvent.click(await screen.findByRole("button", { name: /Esci da tutti i dispositivi/ }));
-      await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Esci da tutti" }));
+      await userEvent.click(await screen.findByRole("button", { name: LAYOUT.signOutEverywhere }));
+      await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: LAYOUT.signOutEverywhereConfirm }));
       expect(await screen.findByText(/Errore interno \(codice ab12cd34\)/)).toBeTruthy();
       expect(required).not.toHaveBeenCalled();
     } finally {

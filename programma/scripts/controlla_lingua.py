@@ -26,7 +26,11 @@ from pathlib import Path
 RADICE = Path(__file__).resolve().parents[2]
 
 # Percorsi coperti dal controllo: ogni area convertita in inglese aggiunge qui i suoi glob, così non può regredire.
-PERCORSI: tuple[str, ...] = ()
+PERCORSI: tuple[str, ...] = (
+    # Compito 6: testi del frontend raccolti per area, e il Layout che li usa
+    "programma/frontend/src/text/*.ts",
+    "programma/frontend/src/components/Layout.tsx",
+)
 
 # Parole funzionali italiane assenti dall'inglese (vedi il criterio nella docstring).
 PAROLE = frozenset({
@@ -38,6 +42,33 @@ PAROLE = frozenset({
 # Sequenze di lettere (accentate comprese), senza cifre né trattini bassi
 _PAROLA = re.compile(r"[^\W\d_]+", re.UNICODE)
 
+# Commenti da togliere prima di cercare: restano in italiano per decisione di progetto (sono per chi sviluppa, non
+# per chi usa). I .md non hanno commenti e si controllano interi: sono tutti testo rivolto all'utente.
+_BLOCCHI = {
+    ".ts": (r"/\*.*?\*/",), ".tsx": (r"/\*.*?\*/",), ".js": (r"/\*.*?\*/",),
+    ".py": (r'"""(?s:.*?)"""', r"'''(?s:.*?)'''"),
+    ".ps1": (r"<#.*?#>",),
+}
+_RIGA = {
+    ".ts": r"//[^\n]*", ".tsx": r"//[^\n]*", ".js": r"//[^\n]*",
+    ".py": r"#[^\n]*", ".sh": r"#[^\n]*", ".ps1": r"#[^\n]*", ".yml": r"#[^\n]*",
+}
+
+
+def _solo_a_capo(corrispondenza: re.Match[str]) -> str:
+    """Sostituisce un commento con i soli a capo che conteneva, così i numeri di riga restano quelli veri."""
+    return "\n" * corrispondenza.group(0).count("\n")
+
+
+def senza_commenti(testo: str, suffisso: str) -> str:
+    """Il testo senza i commenti del linguaggio indicato dal suffisso (`.tsx`, `.py`…); invariato se non ne ha."""
+    for schema in _BLOCCHI.get(suffisso, ()):
+        testo = re.sub(schema, _solo_a_capo, testo, flags=re.DOTALL)
+    schema_riga = _RIGA.get(suffisso)
+    if schema_riga:
+        testo = re.sub(schema_riga, "", testo)
+    return testo
+
 
 def trova_italiano(testo: str) -> list[str]:
     """Parole italiane trovate nel testo, minuscole, in ordine di comparsa e senza ripetizioni."""
@@ -48,13 +79,16 @@ def trova_italiano(testo: str) -> list[str]:
     return trovate
 
 
+def _e_un_test(percorso: Path) -> bool:
+    """I test sono per chi sviluppa: nel progetto le loro descrizioni sono in italiano, e restano tali."""
+    return ".test." in percorso.name or percorso.name.startswith("test_") or "tests" in percorso.parts
+
+
 def _file_da_controllare(argv: list[str]) -> list[Path]:
-    if argv:
-        return [Path(a) for a in argv]
-    file: list[Path] = []
-    for schema in PERCORSI:
-        file.extend(sorted(RADICE.glob(schema)))
-    return file
+    file = [Path(a) for a in argv] if argv else [
+        p for schema in PERCORSI for p in sorted(RADICE.glob(schema))
+    ]
+    return [p for p in file if not _e_un_test(p)]
 
 
 def main(argv: list[str]) -> int:
@@ -62,11 +96,12 @@ def main(argv: list[str]) -> int:
     sporchi = 0
     for percorso in _file_da_controllare(argv):
         try:
-            righe = percorso.read_text(encoding="utf-8", errors="replace").splitlines()
+            testo = percorso.read_text(encoding="utf-8", errors="replace")
         except OSError as errore:  # file illeggibile: è un difetto del controllo, non del testo
             print(f"{percorso}: non leggibile ({errore})", file=sys.stderr)
             sporchi += 1
             continue
+        righe = senza_commenti(testo, percorso.suffix.lower()).splitlines()
         for numero, riga in enumerate(righe, 1):
             parole = trova_italiano(riga)
             if parole:
