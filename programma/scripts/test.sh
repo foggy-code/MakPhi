@@ -74,6 +74,16 @@ in_container() {
 lint() {
   echo "== ruff"
   in_container ruff check --no-cache --config /src/backend/pyproject.toml /src/backend /src/docker/qmean
+  echo "== lingua"
+  # Sull'host e non nel container: il container monta solo programma/, mentre il controllo deve vedere anche
+  # Guida/, README.md e SECURITY.md, che stanno nella radice del repository. Non ha dipendenze oltre a Python.
+  local py=""
+  for c in python3 python py; do command -v "$c" >/dev/null 2>&1 && { py="$c"; break; }; done
+  if [ -z "$py" ]; then
+    echo "Serve Python sull'host per il controllo della lingua (programma/scripts/controlla_lingua.py)." >&2
+    return 2
+  fi
+  "$py" "$ROOT/scripts/controlla_lingua.py"
 }
 
 backend() {
