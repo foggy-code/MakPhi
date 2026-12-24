@@ -1,186 +1,185 @@
-# Primo avvio
+# Getting started
 
-Guida di MakPhi: **1. Primo avvio** · [2. Funzioni](2%20-%20Funzioni.md) · [3. QMEAN e UniClust](3%20-%20QMEAN%20e%20UniClust.md) · [4. Dati e privacy](4%20-%20Dati%20e%20privacy.md) · [5. Chiavetta e server](5%20-%20Chiavetta%20e%20server.md) · [6. Licenze](6%20-%20Licenze.md)
+MakPhi guide: **1. Getting started** · [2. Features](2%20-%20Features.md) · [3. QMEAN and UniClust](3%20-%20QMEAN%20and%20UniClust.md) · [4. Data and privacy](4%20-%20Data%20and%20privacy.md) · [5. USB drive and server](5%20-%20USB%20drive%20and%20server.md) · [6. Licenses](6%20-%20Licenses.md)
 
-## Avvio
+## Starting MakPhi
 
-1. Installa **Docker Desktop** (Windows, macOS; [licenza e alternative](#docker-desktop-licenza-e-alternative)) oppure
-   **Docker Engine** con il plugin compose (Linux): <https://www.docker.com/products/docker-desktop/>,
+1. Install **Docker Desktop** (Windows, macOS; [license and alternatives](#docker-desktop-license-and-alternatives)) or
+   **Docker Engine** with the compose plugin (Linux): <https://www.docker.com/products/docker-desktop/>,
    <https://docs.docker.com/engine/install/>.
-2. Fai doppio clic sull'avviatore:
+2. Double-click the launcher:
 
-   | Sistema | Avvio | Arresto |
+   | System | Start | Stop |
    |---|---|---|
-   | Windows | `Avvia MakPhi.bat` | `Arresta MakPhi.bat` |
-   | macOS | `Avvia MakPhi.command` | `Arresta MakPhi.command` |
-   | Linux | `./avvia-makphi.sh` | `./avvia-makphi.sh arresta` |
+   | Windows | `Start MakPhi.bat` | `Stop MakPhi.bat` |
+   | macOS | `Start MakPhi.command` | `Stop MakPhi.command` |
+   | Linux | `./start-makphi.sh` | `./start-makphi.sh stop` |
 
-3. Si apre il browser su `http://127.0.0.1:8765` (se la porta è occupata, un'altra fino alla 8800: [Porta
-   occupata](#porta-occupata)). Al primo
-   avvio inserisci la chiave di licenza di MODELLER in **Impostazioni → Licenze**: è gratuita per uso accademico
+3. The browser opens at `http://127.0.0.1:8765` (if the port is busy, another one up to 8800: [Port already in
+   use](#port-already-in-use)). The first
+   time, enter your MODELLER license key in **Settings → Licenses**: it is free for academic use
    (<https://salilab.org/modeller/>).
 
-L'avviatore fa da solo il resto:
+The launcher does the rest by itself:
 
-- avvia Docker Desktop se è spento (Windows e macOS);
-- carica le immagini dalla cartella `immagini/` (senza internet) oppure le costruisce la prima volta;
-- trova il disco con **UniClust30/UniRef30** per QMEAN locale, in qualunque versione, anche se cambia la lettera di
-  unità o il punto di montaggio;
-- assegna al container il MAC richiesto dalla licenza **ProSA**, sul computer a cui la licenza è legata
-  ([un computer alla volta](6%20-%20Licenze.md#prosa-un-computer-alla-volta));
-- sceglie una porta libera ([Porta occupata](#porta-occupata));
-- si accorge se l'immagine Docker non corrisponde più al codice in `programma/` e propone di aggiornarla
-  ([sotto](#aggiornare-makphi)).
+- starts Docker Desktop if it is off (Windows and macOS);
+- loads the images from the `immagini/` folder (no internet needed) or builds them the first time;
+- finds the disk holding **UniClust30/UniRef30** for local QMEAN, in any version, even when the drive letter or the
+  mount point changes;
+- gives the container the MAC address the **ProSA** license requires, on the computer the license is tied to
+  ([one computer at a time](6%20-%20Licenses.md#prosa-one-computer-at-a-time));
+- picks a free port ([Port already in use](#port-already-in-use));
+- notices when the Docker image no longer matches the code in `programma/` and offers to update it
+  ([below](#updating-makphi)).
 
-Dalla sua finestra: **A** riapre il browser, **V** verifica gli strumenti, **L** mostra i log, **R** riavvia rifacendo la
-ricerca dei dischi (dopo aver collegato quello di UniClust30), **U** indica a mano la cartella di UniClust30, **S** arresta
-MakPhi, **C** chiude la finestra lasciando MakPhi attivo.
+From its window: **A** reopens the browser, **V** checks the tools, **L** shows the logs, **R** restarts and searches
+the disks again (after plugging in the UniClust30 one), **U** points to the UniClust30 folder by hand, **S** stops
+MakPhi, **C** closes the window and leaves MakPhi running.
 
-### Docker Desktop: licenza e alternative
+### Docker Desktop: license and alternatives
 
-Docker Desktop è gratuito per uso personale, didattico e nelle aziende piccole (meno di 250 dipendenti e meno di 10
-milioni di dollari di fatturato annuo). Negli enti pubblici, anche piccoli, e nelle altre organizzazioni, se l'uso non è
-didattico, verifica la licenza (<https://www.docker.com/pricing/>): può servire un abbonamento a pagamento. Su Linux
-Docker Engine con il plugin compose è gratuito.
+Docker Desktop is free for personal use, for education and in small companies (fewer than 250 employees and less than
+10 million dollars in annual revenue). In public bodies, even small ones, and in other organizations, if the use is not
+educational, check the license (<https://www.docker.com/pricing/>): a paid subscription may be required. On Linux,
+Docker Engine with the compose plugin is free.
 
-In alternativa va bene un programma che dia i comandi `docker` e `docker compose`: Rancher Desktop, Podman Desktop con
-la compatibilità Docker e, su macOS, Colima. Non sono stati provati con MakPhi. Se Docker manca, su Windows e macOS
-l'avviatore ricorda la licenza e queste alternative prima di fermarsi; su Linux indica Docker Engine con il plugin
-compose.
+Any program that provides the `docker` and `docker compose` commands works as well: Rancher Desktop, Podman Desktop
+with Docker compatibility and, on macOS, Colima. They have not been tested with MakPhi. If Docker is missing, on
+Windows and macOS the launcher reminds you of the license and of these alternatives before stopping; on Linux it points
+to Docker Engine with the compose plugin.
 
-### Porta occupata
+### Port already in use
 
-MakPhi usa la porta dell'ultimo avvio (la prima volta la 8765). Se un altro programma la occupa, l'avviatore prova le
-successive fino alla 8800 e poi riparte dalla 8765; la porta del MakPhi già acceso conta come libera. Se sono tutte
-occupate si ferma prima di avviare («Nessuna porta libera per MakPhi: le porte da 8765 a 8800 sono tutte usate da altri
-programmi…») e indica il comando per vedere quali programmi le usano:
+MakPhi uses the port of the last run (8765 the first time). If another program is using it, the launcher tries the next
+ones up to 8800 and then starts over from 8765; the port of a MakPhi that is already running counts as free. If they are
+all busy it stops before starting ("No free port for MakPhi: ports 8765 to 8800 are all used by other programs…") and
+gives the command that shows which programs are using them:
 
-| Sistema | Comando |
+| System | Command |
 |---|---|
-| Windows | `netstat -ano \| findstr LISTENING` (il numero in fondo è il processo, in Gestione attività → Dettagli) |
+| Windows | `netstat -ano \| findstr LISTENING` (the number at the end is the process, in Task Manager → Details) |
 | macOS | `lsof -nP -iTCP -sTCP:LISTEN` |
 | Linux | `ss -ltnp` |
 
-Chiudi uno di quei programmi, oppure scegli tu la porta con la variabile `MAKPHI_PORT`, dalla cartella di MakPhi:
+Close one of those programs, or choose the port yourself with the `MAKPHI_PORT` variable, from the MakPhi folder:
 
-| Dove | Comando |
+| Where | Command |
 |---|---|
-| Prompt dei comandi (Windows) | `set MAKPHI_PORT=9000`, poi `"Avvia MakPhi.bat"` |
-| PowerShell (Windows) | `$env:MAKPHI_PORT = 9000`, poi `& ".\Avvia MakPhi.bat"` |
-| Terminale (macOS, Linux) | `MAKPHI_PORT=9000 ./avvia-makphi.sh` |
+| Command Prompt (Windows) | `set MAKPHI_PORT=9000`, then `"Start MakPhi.bat"` |
+| PowerShell (Windows) | `$env:MAKPHI_PORT = 9000`, then `& ".\Start MakPhi.bat"` |
+| Terminal (macOS, Linux) | `MAKPHI_PORT=9000 ./start-makphi.sh` |
 
-Con `MAKPHI_PORT` la porta è fissa: se è occupata l'avviatore si ferma («La porta 9000 (MAKPHI_PORT) è già usata da un
-altro programma…»), e un valore che non è un numero da 1 a 65535 non è accettato. La porta scelta diventa quella
-dell'ultimo avvio: le volte successive, anche senza la variabile, MakPhi riparte da lì se è libera. `aggiorna` riavvia
-MakPhi sempre sulla porta dell'ultimo avvio. Sul server la porta è quella di `server.env`
-([Chiavetta e server](5%20-%20Chiavetta%20e%20server.md#installazione)).
+With `MAKPHI_PORT` the port is fixed: if it is busy the launcher stops ("Port 9000 (MAKPHI_PORT) is already used by
+another program…"), and a value that is not a number from 1 to 65535 is not accepted. The chosen port becomes the port
+of the last run: next time, even without the variable, MakPhi starts there again if it is free. `update` always
+restarts MakPhi on the port of the last run. On a server the port is the one in `server.env`
+([USB drive and server](5%20-%20USB%20drive%20and%20server.md#installation)).
 
-### macOS: doppio clic bloccato
+### macOS: double click blocked
 
-I file scaricati da internet (zip di GitHub, allegati di posta) restano in quarantena e macOS non apre
-`Avvia MakPhi.command`. La prima volta fai clic destro sul file → **Apri** e conferma (da macOS 15: Impostazioni di
-Sistema → Privacy e sicurezza → **Apri comunque**), oppure togli la quarantena a tutta la cartella dal Terminale. Se il
-doppio clic dice invece che mancano i permessi, rendi eseguibili gli avviatori:
+Files downloaded from the internet (GitHub zip archives, mail attachments) stay in quarantine and macOS does not open
+`Start MakPhi.command`. The first time, right-click the file → **Open** and confirm (from macOS 15: System Settings →
+Privacy & Security → **Open Anyway**), or remove the quarantine from the whole folder in Terminal. If the double click
+says permissions are missing instead, make the launchers executable:
 
 ```bash
-cd /percorso/di/MakPhi        # scrivi "cd " e trascina la cartella nel Terminale
+cd /path/to/MakPhi             # type "cd " and drag the folder into Terminal
 xattr -dr com.apple.quarantine .
-chmod +x "Avvia MakPhi.command" "Arresta MakPhi.command" avvia-makphi.sh programma/launcher/makphi.sh   # permessi
+chmod +x "Start MakPhi.command" "Stop MakPhi.command" start-makphi.sh programma/launcher/makphi.sh   # permissions
 ```
 
-### Mac con processore Apple
+### Mac with an Apple processor
 
-MODELLER, ProSA e QMEAN esistono solo per processori x86: sui Mac con processore Apple (M1, M2…) i container girano in
-emulazione e i calcoli sono più lenti. L'avviatore lo ricorda alla fine dell'avvio («Mac ARM: container amd64 in
-emulazione…»). In Docker Desktop attiva **Settings → General → Use Rosetta for x86_64/amd64 emulation on Apple
-Silicon**, l'emulazione più veloce. ProSA II è un programma x86 a 32 bit e su questi Mac non è stato provato: potrebbe
-non funzionare, e in quel caso l'analisi di qualità prosegue senza ProSA, con un avviso.
+MODELLER, ProSA and QMEAN exist for x86 processors only: on Macs with an Apple processor (M1, M2…) the containers run
+under emulation and the computations are slower. The launcher points this out at the end of startup ("ARM Mac: amd64
+containers under emulation…"). In Docker Desktop turn on **Settings → General → Use Rosetta for x86_64/amd64 emulation
+on Apple Silicon**, the faster emulation. ProSA II is a 32-bit x86 program and has not been tested on these Macs: it
+may not work, and in that case the quality analysis goes on without ProSA, with a warning.
 
-### Un MakPhi alla volta
+### One MakPhi at a time
 
-Tutte le copie di MakPhi di un computer (per esempio quella installata e quella della chiavetta) usano gli stessi
-container Docker, quindi ne gira una alla volta. Se avvii una copia mentre è acceso il MakPhi di un'altra cartella,
-l'avviatore lo dice («È già in esecuzione MakPhi da un'altra cartella: …») e chiede «Arrestarlo e continuare? [s/N]»:
+Every copy of MakPhi on a computer (the installed one and the one on the USB drive, for instance) uses the same Docker
+containers, so one runs at a time. If you start a copy while the MakPhi of another folder is running, the launcher says
+so ("MakPhi is already running from another folder: …") and asks "Stop it and continue? [y/N]":
 
-- con **s** arresta l'altro (i suoi calcoli in corso si interrompono, i suoi dati restano nella sua cartella) e avvia
-  questa copia;
-- con Invio o **n** non tocca nulla e si ferma («Avvio annullato: resta in esecuzione il MakPhi di …»); con
-  `-NoMenu` / `--no-menu` si ferma senza chiedere.
+- with **y** it stops the other one (its running computations are interrupted, its data stays in its folder) and starts
+  this copy;
+- with Enter or **n** it touches nothing and stops ("Startup canceled: the MakPhi of … is still running"); with
+  `-NoMenu` / `--no-menu` it stops without asking.
 
-Lo stesso vale per l'azione `aggiorna`, quando deve riavviare MakPhi. **Arresta MakPhi** invece arresta il MakPhi
-acceso da qualunque cartella sia partito, anche se quella copia non c'è più (chiavetta tolta), e dice quale era; le
-azioni `stato`, `log` e `verifica` lo segnalano.
+The same goes for the `update` action, when it has to restart MakPhi. **Stop MakPhi** instead stops the running MakPhi
+whatever folder it started from, even when that copy is gone (USB drive removed), and says which one it was; the
+`status`, `logs` and `check` actions report it.
 
-## Un percorso tipico
+## A typical path
 
-| Passo | Dove | Che cosa succede |
+| Step | Where | What happens |
 |---|---|---|
-| 1. Sequenza | **Sequenze** | incolli, carichi da file o importi da UniProt la sequenza; vedi proprietà, struttura secondaria predetta e la mappa di disordine, bassa complessità e domini |
-| 2. Template | **Ricerca template**, **Libreria template** | MakPhi cerca strutture omologhe, dà a ognuna un punteggio motivato e propone i template consigliati; **Usa i consigliati per la modellazione** porta al passo successivo |
-| 3. Allineamento | **Modellazione** o **Editor PIR** | MODELLER allinea il bersaglio ai template; nell'Editor PIR l'allineamento si corregge a mano |
-| 4. Modello | **Modellazione** | i controlli prima dell'avvio segnalano i problemi; MODELLER costruisce i modelli e sceglie il migliore (DOPE minimo) |
-| 5. Qualità | **Qualità** | voto A–D, consenso tra i metodi, problemi per residuo colorati sul 3D, confronto con il template o con una predizione |
-| 6. Report | pulsante **Report** | un file HTML autonomo con tutto il percorso, da archiviare o stampare in PDF |
+| 1. Sequence | **Sequences** | you paste, upload from a file or import from UniProt the sequence; you see properties, predicted secondary structure and the map of disorder, low complexity and domains |
+| 2. Templates | **Template search**, **Template library** | MakPhi looks for homologous structures, gives each a score with its reasons and suggests the recommended templates; **Use the suggested ones for modeling** takes you to the next step |
+| 3. Alignment | **Modeling** or **PIR editor** | MODELLER aligns the target to the templates; in the PIR editor the alignment can be corrected by hand |
+| 4. Model | **Modeling** | the checks before starting report the problems; MODELLER builds the models and picks the best one (lowest DOPE) |
+| 5. Quality | **Quality** | grade A–D, consensus among the methods, per-residue problems colored on the 3D view, comparison with the template or with a prediction |
+| 6. Report | **Report** button | a self-contained HTML file with the whole path, to archive or print to PDF |
 
-**Nuovo modello guidato** (barra laterale e Panoramica) fa lo stesso percorso in sei passi, con valori predefiniti
-spiegati: sequenza (incollata, dal progetto, da file o da UniProt) → template (motore consigliato e template consigliati
-già scelti) → allineamento (si apre nell'Editor PIR, oppure si usa un documento PIR del progetto) → opzioni (5 modelli,
-raffinamento Rapido, analisi estesa se PROCHECK o ProSA ci sono, ligandi se i template ne hanno, ritaglio pLDDT per i
-template AlphaFold) → avvio con l'avanzamento in tempo reale → risultati (modello migliore, voto, consenso, con
-**Qualità**, **Confronta con il template** e **Report**). Il passo e i job stanno nell'indirizzo della pagina: si ricarica,
-si torna indietro con il browser, si riprende più tardi o da un altro computer con lo stesso link.
+**Guided new model** (sidebar and Overview) walks the same path in six steps, with explained defaults: sequence (pasted,
+from the project, from a file or from UniProt) → templates (recommended engine and recommended templates already
+selected) → alignment (opens in the PIR editor, or uses a PIR document of the project) → options (5 models, Fast
+refinement, extended analysis if PROCHECK or ProSA are there, ligands if the templates have any, pLDDT trimming for
+AlphaFold templates) → start, with live progress → results (best model, grade, consensus, with **Quality**, **Compare
+with the template** and **Report**). The step and the jobs are in the page address: you can reload, go back with the
+browser, resume later or from another computer with the same link.
 
-Per molte sequenze insieme c'è la **Pipeline batch** ([sotto](2%20-%20Funzioni.md#pipeline-job-e-coda-dei-calcoli)).
+For many sequences at once there is the **Batch pipeline** ([below](2%20-%20Features.md#pipeline-jobs-and-the-compute-queue)).
 
-## Aggiornare MakPhi
+## Updating MakPhi
 
-1. Arresta MakPhi e sostituisci nella sua cartella `programma/`, gli avviatori, `Guida/`, `README.md`, `LEGGIMI.txt`,
-   `LICENSE` e `THIRD_PARTY_NOTICES.md`
-   con quelli della nuova versione (anche `immagini/`, se la nuova versione ce l'ha). `data/` resta com'è: progetti,
-   risultati e licenze non si toccano, e se la nuova versione cambia la struttura del database la aggiorna da sola dopo
-   averne salvato una copia ([Dati e privacy](4%20-%20Dati%20e%20privacy.md#dove-stanno-i-dati)). Se hai i pacchetti di
-   PROCHECK e ProSA in `programma/docker/vendor/`, mettili da parte e rimettili nella nuova `programma/` prima di
-   avviare: la nuova versione non li contiene e un'immagine ricostruita senza sarebbe priva dei due strumenti
-   ([pacchetti con licenza](../programma/docker/vendor/README.md)).
-2. Avvia come sempre. Con un numero di versione nuovo l'avviatore carica o costruisce le immagini come al primo avvio.
-   Se la versione è la stessa ma il codice è cambiato (per esempio una correzione), se ne accorge confrontando il codice
-   in `programma/` con l'impronta salvata nell'immagine e chiede «Aggiornarla ora? [S/n]»: con Invio carica l'immagine
-   della cartella `immagini/`, se corrisponde al codice, altrimenti la ricostruisce (serve internet; pochi minuti, 10–20
-   la prima volta). Con **n** MakPhi parte con l'immagine che c'era. Se per ricostruirla mancano i pacchetti di
-   PROCHECK o ProSA, l'avviatore lo dice prima e la domanda diventa «[s/N]»: con Invio non ricostruisce, così non
-   perdi i due strumenti per sbaglio.
+1. Stop MakPhi and replace, in its folder, `programma/`, the launchers, `Guida/`, `README.md`, `READ ME.txt`,
+   `LICENSE` and `THIRD_PARTY_NOTICES.md`
+   with the ones of the new version (and `immagini/` too, if the new version has it). `data/` stays as it is: projects,
+   results and licenses are untouched, and if the new version changes the database structure it updates it by itself
+   after saving a copy ([Data and privacy](4%20-%20Data%20and%20privacy.md#where-the-data-is)). If you have the PROCHECK
+   and ProSA packages in `programma/docker/vendor/`, set them aside and put them back into the new `programma/` before
+   starting: the new version does not contain them, and an image rebuilt without them would lack the two tools
+   ([licensed packages](../programma/docker/vendor/README.md)).
+2. Start as usual. With a new version number the launcher loads or builds the images as on the first run.
+   If the version is the same but the code has changed (a fix, for instance), it notices by comparing the code in
+   `programma/` with the fingerprint stored in the image and asks "Update it now? [Y/n]": with Enter it loads the image
+   from the `immagini/` folder, if it matches the code, and otherwise rebuilds it (internet needed; a few minutes,
+   10–20 the first time). With **n** MakPhi starts with the image that was already there. If the PROCHECK or ProSA
+   packages are missing for the rebuild, the launcher says so first and the question becomes "[y/N]": with Enter it
+   does not rebuild, so you do not lose the two tools by mistake.
 
-Si può anche aggiornare senza avviare MakPhi; se è acceso, viene riavviato con le immagini nuove e i calcoli in corso si
-interrompono:
+You can also update without starting MakPhi; if it is running it is restarted with the new images and the running
+computations are interrupted:
 
 ```bat
-powershell -ExecutionPolicy Bypass -File programma\launcher\makphi.ps1 -Azione aggiorna
+powershell -ExecutionPolicy Bypass -File programma\launcher\makphi.ps1 -Azione update
 ```
 
 ```bash
-./avvia-makphi.sh aggiorna
+./start-makphi.sh update
 ```
 
-L'azione aggiorna anche l'immagine di QMEAN, se QMEAN locale è in uso. Una ricostruzione include PROCHECK e ProSA solo se
-i loro pacchetti sono in `programma/docker/vendor/`, che la copia portatile non contiene: in quel caso usa la cartella
-`immagini/` della nuova copia portatile. Le immagini sostituite restano su disco: si cancellano da Docker Desktop
-(Images), oppure con `docker image rm makphi:<versione vecchia>` e, per quelle rimaste senza nome, `docker image prune`.
+The action updates the QMEAN image too, if local QMEAN is in use. A rebuild includes PROCHECK and ProSA only if their
+packages are in `programma/docker/vendor/`, which the portable copy does not contain: in that case use the `immagini/`
+folder of the new portable copy. The replaced images stay on disk: delete them from Docker Desktop (Images), or with
+`docker image rm makphi:<old version>` and, for the ones left without a name, `docker image prune`.
 
-### Da BioLoom a MakPhi
+### From BioLoom to MakPhi
 
-Fino alla versione 4.4.0 MakPhi si chiamava **BioLoom**. Per aggiornare una cartella di BioLoom segui i passi qui sopra:
-gli avviatori nuovi sono `Avvia MakPhi` e `Arresta MakPhi`, quindi cancella `Avvia BioLoom` e `Arresta BioLoom` (e
-rifai i collegamenti sul desktop, se li avevi). Al primo avvio MakPhi riprende tutto da solo:
+Up to version 4.4.0 MakPhi was called **BioLoom**. To update a BioLoom folder follow the steps above: the new launchers
+are `Start MakPhi` and `Stop MakPhi`, so delete `Avvia BioLoom` and `Arresta BioLoom` (and redo the desktop shortcuts,
+if you had them). On the first run MakPhi takes everything over by itself:
 
-- **dati**: `data/bioloom.db` diventa `data/makphi.db`; progetti, risultati e licenze restano dove sono;
-- **configurazione**: le righe `BIOLOOM_…` di `.env.locale` diventano `MAKPHI_…` (l'originale resta in
-  `.env.locale.bioloom`); una variabile `BIOLOOM_…` impostata a mano vale ancora;
-- **container**: quelli di BioLoom si rimuovono prima dell'avvio; se BioLoom è acceso l'avviatore chiede prima di
-  arrestarlo, come per [un'altra copia](#un-makphi-alla-volta);
-- **volumi di Docker**: l'indice MMseqs2 e le copie di UniClust (`bioloom_cache`, `bioloom_qmean_cache`) si riusano
-  senza ricostruirli;
-- **browser**: tema, progetto attivo e pannelli restano come li avevi; la sessione con la chiave d'accesso resta
-  aperta.
+- **data**: `data/bioloom.db` becomes `data/makphi.db`; projects, results and licenses stay where they are;
+- **configuration**: the `BIOLOOM_…` lines of `.env.locale` become `MAKPHI_…` (the original stays in
+  `.env.locale.bioloom`); a `BIOLOOM_…` variable set by hand still counts;
+- **containers**: BioLoom's are removed before starting; if BioLoom is running the launcher asks before stopping it, as
+  for [another copy](#one-makphi-at-a-time);
+- **Docker volumes**: the MMseqs2 index and the UniClust copies (`bioloom_cache`, `bioloom_qmean_cache`) are reused
+  without rebuilding them;
+- **browser**: theme, active project and panels stay as you had them; the session with the access key stays open.
 
-Le immagini di BioLoom (`bioloom:<versione>`, `bioloom-qmean:<versione>`) restano su disco: si cancellano con
-`docker image rm`. I pacchetti di riproducibilità creati con BioLoom si aprono e si rieseguono come prima.
+The BioLoom images (`bioloom:<version>`, `bioloom-qmean:<version>`) stay on disk: delete them with `docker image rm`.
+Reproducibility packages created with BioLoom open and rerun as before.

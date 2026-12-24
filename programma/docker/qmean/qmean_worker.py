@@ -227,14 +227,14 @@ def database_status(prefer=None, force=False):
                   "size": chosen["size"], "hhm": chosen["hhm"], "error": None}
     else:
         if prefer and any(d["id"] == prefer for d in scan["databases"]):
-            error = "la versione scelta (%s) non è pronta" % prefer
+            error = "the chosen version (%s) is not ready" % prefer
         elif scan["databases"]:
-            error = "nessun database pronto: " + "; ".join(
-                "%s: %s" % (d["name"], ", ".join(d["problems"]) or "da convertire") for d in scan["databases"])
+            error = "no database ready: " + "; ".join(
+                "%s: %s" % (d["name"], ", ".join(d["problems"]) or "to be converted") for d in scan["databases"])
         elif scan["archives"]:
-            error = "trovato solo l'archivio compresso (%s): va estratto sul disco" % scan["archives"][0]["file"]
+            error = "only the compressed archive was found (%s): it must be extracted on the disk" % scan["archives"][0]["file"]
         else:
-            error = "nessun database UniClust30/UniRef30 nella cartella montata"
+            error = "no UniClust30/UniRef30 database in the mounted folder"
         compat = {"valid": False, "prefix": None, "id": None, "error": error}
     known = {uniclust.safe_id(d["id"]) for d in scan["databases"]}
     orphans = [c for c in uniclust.local_copies() if c["id"] not in known]
@@ -270,7 +270,7 @@ def _run_process(job, cmd, cwd, env, limit):
     except subprocess.TimeoutExpired:
         os.killpg(proc.pid, signal.SIGKILL)
         output, _ = proc.communicate()
-        raise RuntimeError("interrotto dopo %d s" % limit)
+        raise RuntimeError("stopped after %d s" % limit)
     return proc.returncode, output or ""
 
 
@@ -311,7 +311,7 @@ def _run_qmean(job):
         out_path = os.path.join(workdir, "out.json")
         if code != 0 or not os.path.exists(out_path):
             tail = "\n".join(output.strip().splitlines()[-15:])
-            raise RuntimeError("run_qmean.py terminato con codice %s\n%s" % (code, tail))
+            raise RuntimeError("run_qmean.py exited with code %s\n%s" % (code, tail))
         with io.open(out_path, encoding="utf-8") as fh:
             result = json.load(fh)
         result["makphi_database"] = uniclust.public(db)
@@ -333,15 +333,15 @@ def _run_convert(job):
     scan = _scan.get(force=True)
     db = next((d for d in scan["databases"] if d["id"] == job["database"]), None)
     if db is None:
-        raise RuntimeError("database %s non trovato" % job["database"])
+        raise RuntimeError("database %s not found" % job["database"])
     if db["state"] == "ready":
-        return {"database": uniclust.public(db), "converted": False}, "già pronto"
+        return {"database": uniclust.public(db), "converted": False}, "already ready"
     plan = uniclust.conversion_plan(db)
     uniclust.prepare_conversion(db, plan)
     code, output = _run_process(job, plan["command"], plan["staging"], dict(os.environ), CONVERT_MAX_SECONDS)
     if code != 0:
         tail = "\n".join(output.strip().splitlines()[-10:])
-        raise RuntimeError("cstranslate terminato con codice %s\n%s" % (code, tail))
+        raise RuntimeError("cstranslate exited with code %s\n%s" % (code, tail))
     uniclust.finish_conversion(plan)
     db = uniclust.describe(db["id"], os.path.join(db["dir"], db["name"]), db["name"])
     _scan.get(force=True)
@@ -352,29 +352,29 @@ def _run_local(job):
     if job["action"] == "remove":
         freed = uniclust.remove_local(job["database"])
         _scan.get(force=True)
-        return {"database": job["database"], "removed": True, "freed": freed}, "copia locale eliminata"
+        return {"database": job["database"], "removed": True, "freed": freed}, "local copy deleted"
     scan = _scan.get(force=True)
     db = next((d for d in scan["databases"] if d["id"] == job["database"]), None)
     if db is None:
-        raise RuntimeError("database %s non trovato" % job["database"])
+        raise RuntimeError("database %s not found" % job["database"])
     if db["state"] == "incomplete":
-        raise RuntimeError("il database è incompleto: " + "; ".join(db["problems"]))
+        raise RuntimeError("the database is incomplete: " + "; ".join(db["problems"]))
     started = time.time()
 
     def report(done, total, name):
         elapsed = max(time.time() - started, 1e-3)
         with _lock:
             job["progress"] = done / float(total or 1)
-            job["stage"] = "Copia di %s: %s di %s GB (%s MB/s)" % (
+            job["stage"] = "Copying %s: %s of %s GB (%s MB/s)" % (
                 name, uniclust.num(done / GB), uniclust.num(total / GB), uniclust.num(done / elapsed / MB, 0))
 
     try:
         state = uniclust.copy_local(db, report=report, cancelled=lambda: job["status"] == "cancelled")
     except uniclust.Cancelled:
-        raise RuntimeError("copia annullata")
+        raise RuntimeError("copy cancelled")
     _scan.get(force=True)
     return ({"database": db["id"], "local": {k: v for k, v in state.items() if k != "files"},
-             "seconds": round(time.time() - started)}, "copia locale pronta")
+             "seconds": round(time.time() - started)}, "local copy ready")
 
 
 RUNNERS = {"qmean": _run_qmean, "convert": _run_convert, "local": _run_local}
@@ -452,12 +452,12 @@ class Handler(BaseHTTPRequestHandler):
     def _body(self):
         length = int(self.headers.get("Content-Length") or 0)
         if length <= 0 or length > MAX_BODY:
-            self._send(413, {"error": "richiesta vuota o troppo grande"})
+            self._send(413, {"error": "empty or too large request"})
             return None
         try:
             return json.loads(self.rfile.read(length).decode("utf-8"))
         except ValueError:
-            self._send(400, {"error": "JSON non valido"})
+            self._send(400, {"error": "invalid JSON"})
             return None
 
     def _job_view(self, job_id):
@@ -491,14 +491,14 @@ class Handler(BaseHTTPRequestHandler):
             return
         if url.path.startswith("/jobs/"):
             view = self._job_view(url.path[6:])
-            self._send(200 if view else 404, view or {"error": "job sconosciuto"})
+            self._send(200 if view else 404, view or {"error": "unknown job"})
             return
-        self._send(404, {"error": "percorso sconosciuto"})
+        self._send(404, {"error": "unknown path"})
 
     def do_POST(self):
         path = urlparse(self.path).path
         if path not in ("/jobs", "/convert", "/local"):
-            self._send(404, {"error": "percorso sconosciuto"})
+            self._send(404, {"error": "unknown path"})
             return
         data = self._body()
         if data is None:
@@ -506,7 +506,7 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/convert":
             db_id = data.get("database") or ""
             if not any(d["id"] == db_id for d in _scan.get(force=True)["databases"]):
-                self._send(404, {"error": "database sconosciuto: %s" % db_id})
+                self._send(404, {"error": "unknown database: %s" % db_id})
                 return
             self._send(202, {"id": _new_job("convert", database=db_id), "status": "queued"})
             return
@@ -517,24 +517,24 @@ class Handler(BaseHTTPRequestHandler):
             known = any(d["id"] == db_id for d in scan["databases"])
             orphan = action == "remove" and any(c["id"] == db_id for c in uniclust.local_copies())
             if action not in ("copy", "remove") or not (known or orphan):
-                self._send(404, {"error": "database o azione sconosciuti: %s %s" % (db_id, action)})
+                self._send(404, {"error": "unknown database or action: %s %s" % (db_id, action)})
                 return
             self._send(202, {"id": _new_job("local", database=db_id, action=action), "status": "queued"})
             return
         pdb = data.get("pdb") or ""
         method = data.get("method") or "auto"
         if "ATOM" not in pdb or method not in ("auto", "QMEAN", "QMEANDisCo"):
-            self._send(400, {"error": "struttura o metodo non validi"})
+            self._send(400, {"error": "invalid structure or method"})
             return
         status = database_status(data.get("database") or None)["uniclust"]  # scansione in cache (30 s)
         if not status["valid"]:
-            self._send(503, {"error": "UniClust30 non disponibile: " + str(status["error"])})
+            self._send(503, {"error": "UniClust30 not available: " + str(status["error"])})
             return
         if status.get("memory") == "insufficient":
             self._send(503, {"error": status["memory_message"]})
             return
         if method == "QMEANDisCo" and not qmtl_status()["present"]:
-            self._send(503, {"error": "QMEANDisCo richiede la QMTL montata su /qmtl"})
+            self._send(503, {"error": "QMEANDisCo requires the QMTL mounted on /qmtl"})
             return
         job_id = _new_job("qmean", pdb=pdb, seqres=data.get("seqres") or "", method=method,
                           database=data.get("database") or "")
@@ -543,13 +543,13 @@ class Handler(BaseHTTPRequestHandler):
     def do_DELETE(self):
         path = urlparse(self.path).path
         if not path.startswith("/jobs/"):
-            self._send(404, {"error": "percorso sconosciuto"})
+            self._send(404, {"error": "unknown path"})
             return
         job_id = path[6:]
         with _lock:
             job = _jobs.get(job_id)
             if job is None:
-                self._send(404, {"error": "job sconosciuto"})
+                self._send(404, {"error": "unknown job"})
                 return
             pid = job.get("pid") if job["status"] == "running" else None
             if job["status"] in ("queued", "running"):
@@ -592,7 +592,7 @@ class Server(HTTPServer):
 
     def handle_error(self, request, client_address):
         if isinstance(sys.exc_info()[1], (BrokenPipeError, ConnectionResetError)):
-            print("[qmean-worker] %s: connessione chiusa dal client prima della risposta" % client_address[0],
+            print("[qmean-worker] %s: connection closed by the client before the response" % client_address[0],
                   flush=True)
             return
         HTTPServer.handle_error(self, request, client_address)
@@ -623,21 +623,21 @@ def main():
     for _ in range(max(PARALLEL, 1)):  # un thread per posto; i posti in più (memoria) aspettano al cancello
         threading.Thread(target=_worker_loop, daemon=True).start()
     for db in status["databases"]:
-        print("[qmean-worker] database %s (%s, %s, %s): %s, copia locale %s"
-              % (db["name"], db["version"] or "versione ?", db["format"], db["filesystem"] or "fs ?", db["state"],
+        print("[qmean-worker] database %s (%s, %s, %s): %s, local copy %s"
+              % (db["name"], db["version"] or "version ?", db["format"], db["filesystem"] or "fs ?", db["state"],
                  db["local"]["state"]), flush=True)
-    print("[qmean-worker] in uso: %s" % (status["uniclust"]["prefix"] or status["uniclust"]["error"]), flush=True)
-    print("[qmean-worker] QMTL: %s" % (qmtl_status()["version"] or "assente (metodo QMEAN)"), flush=True)
+    print("[qmean-worker] in use: %s" % (status["uniclust"]["prefix"] or status["uniclust"]["error"]), flush=True)
+    print("[qmean-worker] QMTL: %s" % (qmtl_status()["version"] or "missing (QMEAN method)"), flush=True)
     mem = status.get("memory") or {}
-    print("[qmean-worker] HHblits: %d processori, memoria %.1f GB + swap %.1f GB" % (
+    print("[qmean-worker] HHblits: %d processors, memory %.1f GB + swap %.1f GB" % (
         hhblits_cpu(status["uniclust"].get("memory"), _gate.slots), mem.get("total", 0) / GB,
         mem.get("swap", 0) / GB), flush=True)
-    print("[qmean-worker] calcoli contemporanei: %d%s; profili riusati: %s" % (
-        _gate.slots, " (QMEAN_PARALLEL=%d, limitati dalla memoria)" % PARALLEL if _gate.slots < PARALLEL else "",
-        "fino a %s GB" % uniclust.num(PROFILE_CACHE_GB) if PROFILE_CACHE_GB > 0 else "no"), flush=True)
+    print("[qmean-worker] simultaneous computations: %d%s; reused profiles: %s" % (
+        _gate.slots, " (QMEAN_PARALLEL=%d, limited by memory)" % PARALLEL if _gate.slots < PARALLEL else "",
+        "up to %s GB" % uniclust.num(PROFILE_CACHE_GB) if PROFILE_CACHE_GB > 0 else "no"), flush=True)
     if status["uniclust"].get("memory_message"):
-        print("[qmean-worker] attenzione: " + status["uniclust"]["memory_message"], flush=True)
-    print("[qmean-worker] richieste HTTP servite insieme: %d" % HTTP_THREADS, flush=True)
+        print("[qmean-worker] warning: " + status["uniclust"]["memory_message"], flush=True)
+    print("[qmean-worker] HTTP requests served together: %d" % HTTP_THREADS, flush=True)
     Server(("0.0.0.0", port), Handler).serve_forever()
 
 

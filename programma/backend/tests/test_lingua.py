@@ -47,6 +47,14 @@ def test_non_segnala_parole_inglesi_simili():
     assert cl.trova_italiano("non installato") == ["non"]
     # le chiavi in snake_case sono identificatori, non testo
     assert cl.trova_italiano("cis_non_proline") == []
+    # le opzioni dei comandi sono identificatori: "id -un", "--no-menu", "ss -ltnp"
+    assert cl.trova_italiano("loginctl show-user $USER -p Linger") == []
+    assert cl.trova_italiano("id -un") == []
+    assert cl.trova_italiano("rilancia il comando") == ["il"]
+    # i collegamenti sono identificatori: il nome del file e l'ancora non sono testo da leggere
+    assert cl.trova_italiano("see [Architecture](programma/docs/ARCHITETTURA.md#aggiornamento-delle-immagini)") == []
+    assert cl.trova_italiano("<https://salilab.org/modeller/della-prova>") == []
+    assert cl.trova_italiano("[Il modello non parte](a.md)") == ["il", "modello", "non"]
 
 
 @REPOSITORY
@@ -139,6 +147,25 @@ def test_i_markdown_si_controllano_interi(tmp_path):
     md = tmp_path / "g.md"
     md.write_text("# Guida\n\nQuesto capitolo non serve.\n", encoding="utf-8")
     assert cl.main([str(md)]) == 1
+
+
+def test_gli_avviatori_del_desktop_hanno_i_loro_commenti(tmp_path):
+    """`Start MakPhi.bat` e `Start MakPhi.command` sono testo che l'utente legge (le righe `echo`), ma i loro commenti
+    restano in italiano come quelli degli altri sorgenti: `rem` e `::` nel .bat, `#` nel .command."""
+    cl = _modulo()
+    bat = tmp_path / "Start MakPhi.bat"
+    bat.write_text("rem avvia MakPhi dalla cartella del file\r\n:: nessuna finestra in più\r\necho Starting MakPhi\r\n",
+                   encoding="utf-8")
+    assert cl.main([str(bat)]) == 0
+
+    sporco = tmp_path / "Stop MakPhi.bat"
+    sporco.write_text("rem commento qualsiasi\r\necho Il modello non parte\r\n", encoding="utf-8")
+    assert cl.main([str(sporco)]) == 1
+
+    command = tmp_path / "Start MakPhi.command"
+    command.write_text('#!/bin/sh\n# apre il terminale e avvia MakPhi\necho "Press Enter to close..."\n',
+                       encoding="utf-8")
+    assert cl.main([str(command)]) == 0
 
 
 def test_stampa_righe_con_caratteri_fuori_dal_cp1252(tmp_path):

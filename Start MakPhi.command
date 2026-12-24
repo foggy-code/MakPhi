@@ -3,5 +3,5 @@
 cd "$(dirname "$0")" || exit 1
 bash programma/launcher/makphi.sh "$@"
 status=$?
-[ $status -ne 0 ] && read -r -p "Premi Invio per chiudere..." _
+[ $status -ne 0 ] && read -r -p "Press Enter to close..." _
 exit $status

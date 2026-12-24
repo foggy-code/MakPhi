@@ -1,138 +1,141 @@
-# Dati e privacy
+# Data and privacy
 
-Guida di MakPhi: [1. Primo avvio](1%20-%20Primo%20avvio.md) · [2. Funzioni](2%20-%20Funzioni.md) · [3. QMEAN e UniClust](3%20-%20QMEAN%20e%20UniClust.md) · **4. Dati e privacy** · [5. Chiavetta e server](5%20-%20Chiavetta%20e%20server.md) · [6. Licenze](6%20-%20Licenze.md)
+MakPhi guide: [1. Getting started](1%20-%20Getting%20started.md) · [2. Features](2%20-%20Features.md) · [3. QMEAN and UniClust](3%20-%20QMEAN%20and%20UniClust.md) · **4. Data and privacy** · [5. USB drive and server](5%20-%20USB%20drive%20and%20server.md) · [6. Licenses](6%20-%20Licenses.md)
 
-## Dove stanno i dati
+## Where the data is
 
-| Cosa | Dove | Viaggia con la chiavetta? |
+| What | Where | Does it travel with the USB drive? |
 |---|---|---|
-| Progetti, risultati dei job, libreria template, impostazioni, pdbaa e database MMseqs2 | `data/`, nella cartella di MakPhi | sì |
-| Chiavi di licenza (MODELLER, ProSA), computer su cui è attiva la licenza ProSA (`licenses/prosa/computer`, [un computer alla volta](6%20-%20Licenze.md#prosa-un-computer-alla-volta)), `posta.env` con la password della posta, chiave d'accesso del server | `data/licenses/`, `data/access_key` | sì se MakPhi gira dalla chiavetta; la [copia portatile](5%20-%20Chiavetta%20e%20server.md#copia-portatile-chiavetta-usb) le include solo con `-ConLicenze` / `--con-licenze` |
-| Risposte dei servizi remoti e cache dei calcoli | `data/cache/` | sì |
-| Calcoli in corso e file temporanei | volume Docker `scratch`, veloce e svuotato a ogni avvio | no |
-| Indice veloce MMseqs2 (≈ 1,5 GB) | volume Docker `cache` di ogni computer | no, si ricrea da Impostazioni → Database |
-| UniClust30/UniRef30 e QMTL | disco esterno, montato in sola lettura | resta sul disco |
-| Copia locale di indici e cs219 di UniClust30; cs219 ricreati per i database HH-suite 2 | volume Docker `qmean_cache` di ogni computer | no |
+| Projects, job results, template library, settings, pdbaa and the MMseqs2 database | `data/`, in the MakPhi folder | yes |
+| License keys (MODELLER, ProSA), the computer the ProSA license is active on (`licenses/prosa/computer`, [one computer at a time](6%20-%20Licenses.md#prosa-one-computer-at-a-time)), `posta.env` with the mail password, the access key of the server | `data/licenses/`, `data/access_key` | yes if MakPhi runs from the USB drive; the [portable copy](5%20-%20USB%20drive%20and%20server.md#portable-copy-usb-drive) holds them only with `-WithLicenses` / `--with-licenses` |
+| Answers from remote services and the computation cache | `data/cache/` | yes |
+| Running computations and temporary files | the Docker volume `scratch`, fast and emptied at every start | no |
+| MMseqs2 fast index (≈ 1.5 GB) | the Docker volume `cache` of each computer | no, it is rebuilt from Settings → Databases |
+| UniClust30/UniRef30 and QMTL | external disk, mounted read-only | it stays on the disk |
+| Local copy of the indexes and cs219 of UniClust30; cs219 rebuilt for HH-suite 2 databases | the Docker volume `qmean_cache` of each computer | no |
 
-- **Risultati:** a fine calcolo in `data/` vengono salvati solo i risultati; i file intermedi di MODELLER restano fuori,
-  salvo l'impostazione che li conserva (Impostazioni → Spazio e file temporanei). Non staccare la chiavetta mentre MakPhi
-  è in funzione.
-- **File caricati:** sequenze e allineamenti caricati da file vengono solo letti, mai salvati; le strutture da
-  analizzare finiscono in `data/uploads/` (pulizia automatica, sotto) e i template nella libreria. Limiti: 200 MB per
-  sequenze e allineamenti (al più 100.000 sequenze), 50 MB per una struttura o un template, 256 MB per un pacchetto di riproducibilità. Un file più
-  grande viene rifiutato («File troppo grande: massimo 50 MB.») e non entra nella cartella dati; una richiesta oltre
-  257 MB viene interrotta appena arriva, e il browser può segnalarla come errore di connessione.
-- **Grafici di PROCHECK:** l'analisi estesa salva i grafici PostScript di PROCHECK (circa 3,7 MB per modello di 420
-  residui, quasi tutto lo spazio dei risultati). In Impostazioni → Esecuzione, **Grafici PostScript di PROCHECK** sceglie
-  se conservarli tutti, solo il Ramachandran complessivo (circa 0,1 MB) o nessuno; le metriche di PROCHECK restano le
-  stesse, perché vengono dal riepilogo. Vale per le analisi fatte dopo il cambio.
-- **Pulizia automatica** (all'avvio, ogni 24 ore e con **Pulisci file temporanei** in Impostazioni → Spazio e file
-  temporanei, che mostra anche lo spazio occupato): file caricati più vecchi dei giorni impostati (predefinito 30), voci
-  di cache oltre i 30 giorni, voci della cache dei calcoli usate meno di recente se la cache supera il suo spazio massimo
-  (sotto), file temporanei rimasti, resti di job che hai già eliminato (file che erano in uso).
-  Risultati dei job, libreria template, database e licenze non vengono mai toccati.
-- **Eliminazione manuale:** i risultati dei job si eliminano solo a mano e con conferma: un job dal suo dettaglio, molti
-  insieme con **Pulisci job…**, un progetto intero dal dialogo **Progetti** ([sopra](2%20-%20Funzioni.md#pipeline-job-e-coda-dei-calcoli)).
-  Non si può annullare: quello che elimini non si recupera. Lo spazio liberato è quello dei file dei job; il file del
-  database non si restringe.
-- **Cache dei calcoli:** ricerche di template e allineamenti multipli e strutturali già calcolati con gli stessi dati e
-  parametri non si rifanno, e il risultato riporta **dalla cache (data)**. Le ricerche su RCSB, NCBI e AlphaFold DB valgono
-  7 giorni (il PDB si aggiorna ogni settimana); le altre finché non cambiano il database locale, il programma o il
-  contenuto delle strutture. In Ricerca, Allineamenti e Pipeline **Ricalcola ignorando la cache** rifà il calcolo; la
-  cache si disattiva in Impostazioni → Spazio e file temporanei.
-- **Spazio massimo della cache dei calcoli (MB)** (Impostazioni → Spazio e file temporanei, accanto alla cache; da 100 a
-  102400, predefinito 2048): oltre il limite MakPhi elimina le voci usate meno di recente (scritte o riusate per ultime
-  da più tempo) finché la cache scende al 90% del limite. Lo fa all'avvio e con la pulizia automatica, dopo un calcolo
-  che aggiunge una voce (il log del job lo dice: «Cache dei calcoli oltre il tetto delle Impostazioni: eliminate 12 voci
-  usate meno di recente (210 MB).») e subito quando abbassi il limite. Le eliminazioni costano solo il ricalcolo, la
-  prossima volta che serve. Un valore fuori intervallo scritto a mano in `settings.json` torna al predefinito senza
-  toccare le altre impostazioni.
-- **Chiavi e password:** la chiave di MODELLER compare sempre mascherata (`MOD••••••A9`): in Impostazioni, nella verifica
-  dell'installazione e nei log dei job, anche quando MODELLER la ripete in un messaggio d'errore. I programmi che MakPhi
-  esegue (MODELLER, PROCHECK, BLAST+…) non ricevono la password della posta né la chiave d'accesso del server.
-- **Aggiornamenti** ([come si aggiorna MakPhi](1%20-%20Primo%20avvio.md#aggiornare-makphi), senza toccare `data/`):
-  quando una nuova versione di MakPhi aggiorna la struttura del database (`data/makphi.db`), lo fa da
-  sola all'avvio dopo averne salvato una copia in `data/backups/` (una per aggiornamento; si può cancellare quando tutto
-  funziona: MakPhi non lo fa da solo, e Impostazioni → Spazio e file temporanei mostra quanto occupano). Se
-  l'aggiornamento non riesce, il database resta com'era e MakPhi lo dice all'avvio.
+- **Results:** at the end of a computation only the results are saved into `data/`; MODELLER's intermediate files stay
+  outside, unless the setting that keeps them is on (Settings → Space and temporary files). Do not unplug the USB
+  drive while MakPhi is running.
+- **Uploaded files:** sequences and alignments loaded from a file are only read, never saved; the structures to be
+  analyzed end up in `data/uploads/` (automatic cleanup, below) and the templates in the library. Limits: 200 MB for
+  sequences and alignments (at most 100,000 sequences), 50 MB for a structure or a template, 256 MB for a
+  reproducibility package. A larger file is refused ("File too large: 50 MB at most.") and does not enter the data
+  folder; a request over 257 MB is interrupted as soon as it arrives, and the browser may report it as a connection
+  error.
+- **PROCHECK plots:** the extended analysis saves PROCHECK's PostScript plots (about 3.7 MB for a 420-residue model,
+  nearly all the space of the results). In Settings → Execution, **PROCHECK PostScript plots** chooses whether to keep
+  them all, only the overall Ramachandran one (about 0.1 MB) or none; PROCHECK's metrics stay the same, because they
+  come from the summary. This applies to the analyses run after the change.
+- **Automatic cleanup** (at startup, every 24 hours and with **Clean up temporary files** in Settings → Space and
+  temporary files, which also shows the space in use): uploaded files older than the number of days that is set (30 by
+  default), cache entries older than 30 days, entries of the computation cache that were least recently used if the
+  cache exceeds its maximum size (below), leftover temporary files, what is left of jobs you have already deleted
+  (files that were in use). Job results, the template library, databases and licenses are never touched.
+- **Deleting by hand:** job results are deleted only by hand and with a confirmation: one job from its own detail,
+  many at once with **Clean up jobs…**, a whole project from the **Projects** dialog
+  ([above](2%20-%20Features.md#pipeline-jobs-and-the-compute-queue)). It cannot be undone: what you delete is not
+  recovered. The space that is freed is the space of the job files; the database file does not shrink.
+- **Computation cache:** template searches and multiple and structural alignments already computed with the same data
+  and parameters are not run again, and the result says **from the cache (date)**. Searches on RCSB, NCBI and
+  AlphaFold DB are valid for 7 days (the PDB is updated every week); the others until the local database, the program
+  or the content of the structures changes. In Template search, Alignments and Pipeline **Recompute the searches
+  ignoring the cache** runs the computation again; the cache is turned off in Settings → Space and temporary files.
+- **Maximum size of the computation cache (MB)** (Settings → Space and temporary files, next to the cache; from 100 to
+  102400, 2048 by default): beyond the limit MakPhi deletes the least recently used entries (those written or reused
+  longest ago) until the cache drops to 90% of the limit. It does so at startup and with the automatic cleanup, after a
+  computation that adds an entry (the job log says so: "Computation cache over the limit of the Settings: 12 least
+  recently used entries deleted (210 MB).") and right away when you lower the limit. The deletions cost nothing but
+  the recomputation, the next time it is needed. A value outside the range written by hand into `settings.json` goes
+  back to the default without touching the other settings.
+- **Keys and passwords:** the MODELLER key always shows up masked (`MOD••••••A9`): in the Settings, in the check of the
+  installation and in the job logs, even when MODELLER repeats it in an error message. The programs MakPhi runs
+  (MODELLER, PROCHECK, BLAST+…) receive neither the mail password nor the access key of the server.
+- **Updates** ([how MakPhi is updated](1%20-%20Getting%20started.md#updating-makphi), without touching `data/`): when a
+  new version of MakPhi updates the structure of the database (`data/makphi.db`), it does so by itself at startup
+  after saving a copy into `data/backups/` (one per update; it can be deleted once everything works: MakPhi does not do
+  it by itself, and Settings → Space and temporary files shows how much they take). If the update does not succeed,
+  the database is left as it was and MakPhi says so at startup.
 
-## Avviso per email
+## Email notice
 
-L'avviso alla fine delle pipeline usa un server di posta (SMTP) che si configura solo da file, mai dall'interfaccia:
-chi usa MakPhi sceglie soltanto se ricevere l'avviso e a quale indirizzo.
+The notice at the end of a pipeline uses a mail server (SMTP) that is configured from a file only, never from the
+interface: whoever uses MakPhi only chooses whether to receive the notice and at which address.
 
-1. Copia `programma/launcher/posta.env.example` nella cartella dati come `licenses/posta.env` (per esempio
+1. Copy `programma/launcher/posta.env.example` into the data folder as `licenses/posta.env` (for instance
    `D:\BIOLum_v4\data\licenses\posta.env`).
-2. Compila le righe: `MAKPHI_SMTP_HOST` (server), `MAKPHI_SMTP_PORT` e `MAKPHI_SMTP_SECURITY` (587 con
-   `starttls`, 465 con `ssl`), `MAKPHI_SMTP_USER` e `MAKPHI_SMTP_PASSWORD` (account di posta), `MAKPHI_SMTP_FROM`
-   (mittente) e, se MakPhi è raggiungibile da altri computer, `MAKPHI_PUBLIC_URL` per il link al job.
-3. In Impostazioni → Generale → **Notifiche email** premi **Rileggi**, poi **Invia email di prova**. Non serve
-   riavviare.
+2. Fill in the lines: `MAKPHI_SMTP_HOST` (server), `MAKPHI_SMTP_PORT` and `MAKPHI_SMTP_SECURITY` (587 with
+   `starttls`, 465 with `ssl`), `MAKPHI_SMTP_USER` and `MAKPHI_SMTP_PASSWORD` (the mail account), `MAKPHI_SMTP_FROM`
+   (sender) and, if MakPhi can be reached from other computers, `MAKPHI_PUBLIC_URL` for the link to the job.
+3. In Settings → General → **Email notices** press **Read again**, then **Send a test email**. No restart is needed.
 
-**Limiti.** Al più un'email di prova ogni 30 secondi e 5 all'ora per tutto MakPhi, anche con più utenti: oltre,
-**Invia email di prova** risponde «È appena stata inviata un'email di prova: riprova tra 25 s.» oppure «Limite di 5 email
-di prova all'ora raggiunto: riprova tra 40 min.». Gli avvisi di fine pipeline sono al più 10 all'ora allo stesso
-indirizzo e 30 all'ora in tutto: oltre, l'avviso non parte e il log del job lo dice («Email di avviso a … non inviata:
-limite di 10 avvisi all'ora allo stesso indirizzo raggiunto.»). Contano anche gli invii non riusciti. Così nessuno può
-usare il server di posta per mandare messaggi a raffica.
+**Limits.** At most one test email every 30 seconds and 5 an hour for the whole of MakPhi, with several users too:
+beyond that, **Send a test email** answers "A test email has just been sent: try again in 25 s." or "Limit of 5 test
+emails an hour reached: try again in 40 min.". The end-of-pipeline notices are at most 10 an hour to the same address
+and 30 an hour in all: beyond that, the notice does not go out and the job log says so ("Notice email to … not sent:
+limit of 10 notices an hour to the same address reached."). Failed sendings count too. That way nobody can use the mail
+server to fire off messages.
 
-Conviene un account dedicato agli avvisi, per esempio un indirizzo Gmail creato apposta con una «password per le app»
-(Account Google → Sicurezza: verifica in due passaggi, poi Password per le app), oppure il server di posta dell'università.
-Il file sta con le chiavi di licenza: non finisce nei pacchetti di riproducibilità, su Git o nella copia portatile (salvo
-`-ConLicenze` / `--con-licenze`), e la password non viene mai mostrata dall'interfaccia. Sul server le stesse variabili
-in `server.env` hanno la precedenza sul file.
+An account dedicated to the notices is a good idea, for instance a Gmail address created on purpose with an "app
+password" (Google Account → Security: two-step verification, then App passwords), or the mail server of the
+university. The file lives with the license keys: it does not end up in reproducibility packages, in Git or in the
+portable copy (unless `-WithLicenses` / `--with-licenses` is used), and the password is never shown by the interface.
+On a server the same variables in `server.env` take precedence over the file.
 
-## Che cosa lascia il computer
+## What leaves the computer
 
-Ricerche locali (BLAST+, MMseqs2), QMEAN locale, analisi di qualità, analisi strutturali, rifinitura e mutagenesi non
-usano la rete. L'interfaccia non carica nulla da internet. Escono dal computer solo queste richieste, e solo quando lanci
-il calcolo indicato:
+Local searches (BLAST+, MMseqs2), local QMEAN, quality analyses, structural analyses, refinement and mutagenesis use
+no network. The interface loads nothing from the internet. Only these requests leave the computer, and only when you
+start the computation that is named:
 
-| Servizio | Che cosa riceve | Quando |
+| Service | What it receives | When |
 |---|---|---|
-| RCSB PDB, ricerca (`search.rcsb.org`) | la **sequenza** bersaglio | ricerca di template con il motore RCSB (il predefinito), anche dalla pipeline e dalla procedura guidata |
-| RCSB PDB, file e metadati (`files.rcsb.org`, `data.rcsb.org`) | codici PDB | download di un template; metodo, risoluzione e titolo degli hit di ogni motore sul PDB |
-| NCBI BLAST (`blast.ncbi.nlm.nih.gov`) | la **sequenza** e, se l'hai impostata, la tua **email** (lo chiedono le linee guida di NCBI) | motore NCBI BLAST; motore AlphaFold DB senza accessione (BLAST su Swiss-Prot) |
-| UniProt (`rest.uniprot.org`) | l'accessione, oppure il testo cercato | importazione da UniProt, annotazioni e domini della pagina Sequenze, varianti per la mutagenesi |
-| InterPro (EBI) | l'accessione UniProt | domini delle sequenze con accessione (pagina Sequenze, avvisi di copertura, controlli prima dell'avvio) |
-| AlphaFold DB (EBI) | l'accessione UniProt | modelli in libreria, motore AlphaFold DB, confronto con AlphaFold DB |
-| SWISS-MODEL (QMEAN) | le **coordinate** del modello e la tua **email** | QMEAN su SWISS-MODEL, scelto o come fallback: solo con il consenso all'invio |
-| ESMFold (ESM Atlas `api.esmatlas.com`, o l'indirizzo impostato) | la **sequenza** di una catena, mai le coordinate | confronto con una predizione ESMFold: solo con il consenso, chiesto dal pulsante la prima volta e revocabile in Impostazioni → Generale |
-| NCBI FTP | nulla (solo download) | aggiornamento di pdbaa da Impostazioni → Database |
-| Il server di posta configurato (SMTP, file `licenses/posta.env` o `server.env`) | un messaggio per l'indirizzo indicato: titolo della pipeline, esito, orari, durata, numero di elementi per stato, eventuale motivo dell'errore e link al job; **mai** risultati, sequenze, nomi delle sequenze o file | fine di una pipeline lanciata con «Avvisami per email alla fine»; email di prova |
+| RCSB PDB, search (`search.rcsb.org`) | the target **sequence** | a template search with the RCSB engine (the default), from the pipeline and the guided procedure as well |
+| RCSB PDB, files and metadata (`files.rcsb.org`, `data.rcsb.org`) | PDB codes | the download of a template; method, resolution and title of the PDB hits of every engine |
+| NCBI BLAST (`blast.ncbi.nlm.nih.gov`) | the **sequence** and, if you have set it, your **email address** (NCBI's guidelines ask for it) | the NCBI BLAST engine; the AlphaFold DB engine without an accession (BLAST on Swiss-Prot) |
+| UniProt (`rest.uniprot.org`) | the accession, or the text that was searched | import from UniProt, annotations and domains of the Sequences page, variants for mutagenesis |
+| InterPro (EBI) | the UniProt accession | domains of the sequences with an accession (the Sequences page, coverage warnings, the checks before starting) |
+| AlphaFold DB (EBI) | the UniProt accession | models in the library, the AlphaFold DB engine, comparison with AlphaFold DB |
+| SWISS-MODEL (QMEAN) | the **coordinates** of the model and your **email address** | QMEAN on SWISS-MODEL, chosen or as a fallback: only with consent to the sending |
+| ESMFold (ESM Atlas `api.esmatlas.com`, or the address that is set) | the **sequence** of one chain, never the coordinates | comparison with an ESMFold prediction: only with consent, asked by the button the first time and revocable in Settings → General |
+| NCBI FTP | nothing (a download only) | the update of pdbaa from Settings → Databases |
+| The mail server that is configured (SMTP, the `licenses/posta.env` or `server.env` file) | one message for the address that was given: title of the pipeline, outcome, times, duration, number of items per state, the reason for a failure and a link to the job; **never** results, sequences, sequence names or files | the end of a pipeline started with "Notify me by email at the end"; a test email |
 
-Le risposte di UniProt, InterPro e AlphaFold DB restano in `data/cache` per 7 giorni, i metadati RCSB e le predizioni di
-ESMFold per 30. Sul server l'indirizzo di ESMFold lo sceglie l'amministratore ([Chiavetta e server](5%20-%20Chiavetta%20e%20server.md#server)).
+The answers of UniProt, InterPro and AlphaFold DB stay in `data/cache` for 7 days, the RCSB metadata and the ESMFold
+predictions for 30. On a server the ESMFold address is chosen by the administrator
+([USB drive and server](5%20-%20USB%20drive%20and%20server.md#server)).
 
-RCSB, il motore predefinito, riceve la sequenza: nelle pagine Ricerca e Pipeline, sotto la scelta del motore, un avviso
-lo ricorda quando il motore scelto è RCSB o NCBI. Per sequenze riservate usa BLAST+ o MMseqs2 locale (Impostazioni →
-Database), e se vuoi rendilo il predefinito in Impostazioni → Generale: la sequenza non esce dal computer.
+RCSB, the default engine, receives the sequence: on the Template search and Pipeline pages, under the choice of the
+engine, a warning recalls this when the chosen engine is RCSB or NCBI. For confidential sequences use local BLAST+ or
+MMseqs2 (Settings → Databases), and make it the default in Settings → General if you like: the sequence does not leave
+the computer.
 
-## Firma dei pacchetti di riproducibilità
+## Signing the reproducibility packages
 
-Ogni pacchetto contiene l'impronta SHA-256 del suo manifest: un pacchetto modificato per sbaglio o di proposito viene
-rifiutato. Chi lo modifica di proposito, però, può ricalcolare l'impronta. Per riconoscere i pacchetti prodotti dal tuo
-gruppo metti una chiave segreta (un testo qualsiasi di almeno 16 caratteri) nel file `data/licenses/firma-manifest.key`,
-lo stesso su tutti i computer del gruppo. Da quel momento i pacchetti esportati sono firmati, e all'apertura di un
-pacchetto MakPhi dice se la firma è valida, se è di un'altra chiave o se manca. Un pacchetto modificato dopo la firma
-viene rifiutato. La chiave non entra mai nei pacchetti; come le altre licenze resta fuori da Git e dalla copia portatile.
+Every package holds the SHA-256 fingerprint of its manifest: a package modified by accident or on purpose is refused.
+Whoever modifies it on purpose, though, can recompute the fingerprint. To recognize the packages produced by your own
+group, put a secret key (any text of at least 16 characters) into the file `data/licenses/firma-manifest.key`, the same
+one on every computer of the group. From then on the exported packages are signed, and when a package is opened MakPhi
+says whether the signature is valid, whether it belongs to another key or whether it is missing. A package modified
+after it was signed is refused. The key never enters the packages; like the other licenses it stays out of Git and out
+of the portable copy.
 
-## Errori interni
+## Internal errors
 
-Un errore imprevisto del server (un difetto di MakPhi, non un dato sbagliato) compare nell'interfaccia come «Errore
-interno (codice 3f9a0c1b): i dettagli sono nel log di MakPhi.». Il messaggio non contiene percorsi, parametri o pezzi
-di file, che restano nel log sul computer (o sul server) che fa girare MakPhi: lì c'è la riga «[MakPhi] Errore interno
-(codice 3f9a0c1b) su POST /api/…:» seguita dalla traccia dell'errore. Subito dopo l'errore apri il log con
-`./avvia-makphi.sh log`, che mostra le ultime 200 righe (Windows:
-`powershell -ExecutionPolicy Bypass -File programma\launcher\makphi.ps1 -Azione log`), e cerca il codice. Il tasto
-**L** della finestra dell'avviatore non basta: mostra solo le ultime 60 righe, e dopo la riga con il codice vengono la
-traccia dell'errore e una sua seconda copia senza codice, stampata dal server web (in tutto più di 100 righe). Se nel
-frattempo il log è andato avanti, cerca il codice del tuo messaggio in tutto il log:
+An unexpected error of the server (a defect of MakPhi, not wrong data) shows up in the interface as "Internal error
+(code 3f9a0c1b): the details are in the MakPhi log.". The message holds no paths, parameters or pieces of files, which
+stay in the log on the computer (or the server) that runs MakPhi: there you find the line "[MakPhi] Internal error
+(code 3f9a0c1b) on POST /api/…:" followed by the traceback. Right after the error, open the log with
+`./start-makphi.sh logs`, which shows the last 200 lines (Windows:
+`powershell -ExecutionPolicy Bypass -File programma\launcher\makphi.ps1 -Action logs`), and look for the code. The
+**L** key of the launcher window is not enough: it shows the last 60 lines only, and after the line with the code come
+the traceback and a second copy of it without the code, printed by the web server (more than 100 lines in all). If the
+log has moved on in the meantime, look for the code of your message in the whole log:
 
 ```bash
-docker logs makphi-makphi-1 2>&1 | grep -A 150 3f9a0c1b       # Linux e macOS
-podman logs makphi 2>&1 | grep -A 150 3f9a0c1b                 # server con Podman
+docker logs makphi-makphi-1 2>&1 | grep -A 150 3f9a0c1b       # Linux and macOS
+podman logs makphi 2>&1 | grep -A 150 3f9a0c1b                 # a server with Podman
 ```
 
-In PowerShell: `docker logs makphi-makphi-1 2>&1 | Select-String 3f9a0c1b -Context 0,150`. Per una segnalazione
-allega quel tratto del log, dopo averlo riletto: può contenere percorsi e nomi di file del tuo computer.
+In PowerShell: `docker logs makphi-makphi-1 2>&1 | Select-String 3f9a0c1b -Context 0,150`. For a bug report attach
+that stretch of the log, after reading it through: it may hold paths and file names from your computer.

@@ -1,100 +1,103 @@
-MakPhi - copia portatile
+MakPhi - portable copy
 =============================
 
-Serve solo Docker (Docker Desktop su Windows e macOS, Docker Engine su Linux). Docker Desktop
-e' gratuito per uso personale, didattico e nelle aziende con meno di 250 dipendenti e meno di
-10 milioni di dollari di fatturato annuo; negli enti pubblici, anche piccoli, e nelle altre
-organizzazioni, se l'uso non e' didattico, verifica la licenza (https://www.docker.com/pricing/).
-Alternative con i comandi docker e docker compose, non provate con MakPhi: Rancher Desktop,
-Podman Desktop (con la compatibilita' Docker), Colima su macOS.
+All you need is Docker (Docker Desktop on Windows and macOS, Docker Engine on Linux). Docker
+Desktop is free for personal use, for education and in companies with fewer than 250 employees
+and less than 10 million dollars in annual revenue; in public bodies, even small ones, and in
+other organizations, if the use is not educational, check the license
+(https://www.docker.com/pricing/). Alternatives providing the docker and docker compose
+commands, not tested with MakPhi: Rancher Desktop, Podman Desktop (with Docker compatibility),
+Colima on macOS.
 
-AVVIO
-  Windows   doppio clic su "Avvia MakPhi.bat"
-  macOS     doppio clic su "Avvia MakPhi.command"
-  Linux     ./avvia-makphi.sh
+STARTING
+  Windows   double-click "Start MakPhi.bat"
+  macOS     double-click "Start MakPhi.command"
+  Linux     ./start-makphi.sh
 
-Si apre il browser su http://127.0.0.1:8765 (se la porta e' occupata, un'altra fino alla 8800;
-per sceglierla tu: Guida, "Primo avvio", Porta occupata). Per chiudere: "Arresta MakPhi" oppure
-il tasto S nella finestra dell'avviatore.
+The browser opens at http://127.0.0.1:8765 (if the port is busy, another one up to 8800;
+to choose it yourself: guide, "Getting started", Port already in use). To close it: "Stop
+MakPhi" or the S key in the launcher window.
 
-Su un computer gira un MakPhi alla volta: se e' gia' acceso quello di un'altra cartella (per
-esempio la copia installata), l'avviatore chiede se arrestarlo prima di partire.
+One MakPhi runs at a time on a computer: if the one of another folder is already running (the
+installed copy, for instance), the launcher asks whether to stop it before starting.
 
-Mac con processore Apple: i container girano in emulazione, piu' lenti. In Docker Desktop
-attiva Settings > General > "Use Rosetta for x86_64/amd64 emulation on Apple Silicon".
-ProSA potrebbe non funzionare.
+Mac with an Apple processor: the containers run under emulation, slower. In Docker Desktop turn
+on Settings > General > "Use Rosetta for x86_64/amd64 emulation on Apple Silicon".
+ProSA may not work.
 
-macOS: se il doppio clic e' bloccato (file scaricati da internet), la prima volta fai clic
-destro > Apri (da macOS 15: Impostazioni di Sistema > Privacy e sicurezza > Apri comunque),
-oppure nel Terminale, dalla cartella di MakPhi:
+macOS: if the double click is blocked (files downloaded from the internet), the first time
+right-click > Open (from macOS 15: System Settings > Privacy & Security > Open Anyway),
+or in Terminal, from the MakPhi folder:
     xattr -dr com.apple.quarantine .
-Se mancano i permessi:
-    chmod +x "Avvia MakPhi.command" "Arresta MakPhi.command" avvia-makphi.sh programma/launcher/makphi.sh
+If permissions are missing:
+    chmod +x "Start MakPhi.command" "Stop MakPhi.command" start-makphi.sh programma/launcher/makphi.sh
 
-CARTELLE
-  Guida       manuale d'uso completo (primo avvio, funzioni, QMEAN, dati e privacy,
-              chiavetta e server, licenze)
-  data        i tuoi dati: progetti, risultati, template, licenze, database
-  immagini    immagini Docker per avviare MakPhi senza internet
-  programma   il codice di MakPhi: non serve aprirla
+FOLDERS
+  Guida       the complete manual (getting started, features, QMEAN, data and privacy,
+              USB drive and server, licenses)
+  data        your data: projects, results, templates, licenses, databases
+  immagini    Docker images, to start MakPhi without internet
+  programma   the MakPhi code: no need to open it
 
-AL PRIMO AVVIO SU UN COMPUTER
-  - le immagini Docker vengono caricate dalla cartella "immagini" (qualche minuto, senza internet);
-  - la copia di solito non contiene le licenze: inserisci la chiave MODELLER (e il file
-    LicenseDB di ProSA, poi R nella finestra dell'avviatore) in Impostazioni > Licenze;
-  - la ricerca MMseqs2 funziona subito; per renderla piu' veloce crea l'indice locale
-    (Impostazioni > Database > Crea indice veloce).
+ON THE FIRST RUN ON A COMPUTER
+  - the Docker images are loaded from the "immagini" folder (a few minutes, no internet needed);
+  - the copy usually holds no licenses: enter the MODELLER key (and the ProSA LicenseDB file,
+    then R in the launcher window) in Settings > Licenses;
+  - the MMseqs2 search works right away; to make it faster, build the local index
+    (Settings > Databases > Build fast index).
 
-QMEAN LOCALE
-  Collega il disco con UniClust30/UniRef30 prima di avviare MakPhi: l'avviatore lo trova
-  da solo, anche se cambia la lettera di unita'. Se lo colleghi dopo, usa R (Riavvia) nella
-  finestra dell'avviatore; con U indichi a mano la cartella.
-  Va bene qualunque versione, anche piu' d'una sullo stesso disco: scegli quale usare in
-  Impostazioni > Database. Le versioni vecchie (uniclust30 2016-2017) si convertono una
-  volta dallo stesso pannello.
-  Su Windows e macOS premi una volta, su ogni computer, "Copia indici" nello stesso pannello:
-  porta sul computer solo indici e cs219 (qualche GB), che dal disco esterno si leggono lentamente.
-  QMEAN locale richiede molta memoria per Docker (circa 12 GB con UniRef30_2020_06): se non
-  basta, MakPhi lo segnala in Impostazioni > Database e spiega come aumentarla.
-  Se il disco non c'e', puoi attivare il fallback su SWISS-MODEL in Impostazioni > Generale
-  (invia il modello al servizio online: serve il tuo consenso e la tua email).
-  Se c'e', il file immagini/makphi-qmean-<versione>.tar e' anche la copia di sicurezza
-  dell'immagine di QMEAN, che non si potrebbe piu' costruire se sparisse dal registro del SIB:
-  conservalo (Guida, "Chiavetta e server").
+LOCAL QMEAN
+  Connect the disk holding UniClust30/UniRef30 before starting MakPhi: the launcher finds it
+  by itself, even when the drive letter changes. If you connect it afterwards, press R
+  (Restart) in the launcher window; with U you give the folder by hand.
+  Any version works, several on the same disk included: choose which one to use in
+  Settings > Databases. Old versions (uniclust30 2016-2017) are converted once from the same
+  panel.
+  On Windows and macOS press "Copy indexes" once, on every computer, in the same panel:
+  it brings only the indexes and cs219 onto the computer (a few GB), which are slow to read
+  from an external disk.
+  Local QMEAN needs a lot of memory for Docker (about 12 GB with UniRef30_2020_06): if there
+  is not enough, MakPhi reports it in Settings > Databases and explains how to raise it.
+  If the disk is not there, you can turn on the SWISS-MODEL fallback in Settings > General
+  (it sends the model to the online service: your consent and your email address are needed).
+  If it is there, the file immagini/makphi-qmean-<version>.tar is also the backup of the QMEAN
+  image, which could no longer be built if it disappeared from the SIB registry: keep it
+  (guide, "USB drive and server").
 
-FILE
-  Sequenze, allineamenti, strutture, vincoli e licenze si possono caricare anche da file
-  (pulsanti "Da file" / "Carica da file"): FASTA, GenBank, UniProt, PIR, Clustal, Stockholm,
-  PDB, mmCIF, anche compressi .gz.
+FILES
+  Sequences, alignments, structures, restraints and licenses can also be loaded from files
+  ("From file" / "Upload file" buttons): FASTA, GenBank, UniProt, PIR, Clustal, Stockholm,
+  PDB, mmCIF, compressed .gz included.
 
-DATI
-  Progetti, risultati, template, licenze e database stanno nella cartella "data" e
-  viaggiano con la chiavetta. Non staccare la chiavetta mentre MakPhi e' in funzione.
-  Per liberare spazio: Job > "Pulisci job..." elimina i job terminati che non servono piu'
-  (con anteprima e conferma); Progetti (in alto) > cestino elimina un progetto con tutti i
-  suoi job. I risultati dei job non si eliminano mai da soli.
+DATA
+  Projects, results, templates, licenses and databases live in the "data" folder and travel
+  with the USB drive. Do not unplug the drive while MakPhi is running.
+  To free space: Jobs > "Clean up jobs…" deletes the finished jobs you no longer need (with a
+  preview and a confirmation); Projects (at the top) > trash deletes a project with all of its
+  jobs. Job results are never deleted on their own.
 
-AGGIORNARE
-  Sostituisci programma, Guida, gli avviatori, README.md, LEGGIMI.txt, LICENSE e
-  THIRD_PARTY_NOTICES.md (e immagini, se la nuova versione ce l'ha); data resta com'e'. Se hai i pacchetti di PROCHECK e ProSA in
-  programma/docker/vendor, mettili da parte e rimettili nella nuova programma prima di avviare
-  (vedi il README in quella cartella): senza, un'immagine ricostruita non ha i due strumenti.
-  All'avvio l'avviatore si accorge se l'immagine Docker non corrisponde piu' al codice e
-  propone di aggiornarla (dalla cartella "immagini" oppure costruendola, con internet).
-  Si puo' anche aggiornare senza avviare, dalla cartella di MakPhi (Prompt dei comandi su
-  Windows, Terminale su macOS e Linux):
-    Windows         "Avvia MakPhi.bat" -Azione aggiorna
-    macOS, Linux    ./avvia-makphi.sh aggiorna
+UPDATING
+  Replace programma, Guida, the launchers, README.md, "READ ME.txt", LICENSE and
+  THIRD_PARTY_NOTICES.md (and immagini, if the new version has it); data stays as it is. If you
+  have the PROCHECK and ProSA packages in programma/docker/vendor, set them aside and put them
+  back into the new programma before starting (see the README in that folder): without them, a
+  rebuilt image does not have the two tools.
+  On startup the launcher notices when the Docker image no longer matches the code and offers
+  to update it (from the "immagini" folder or by building it, with internet).
+  You can also update without starting, from the MakPhi folder (Command Prompt on Windows,
+  Terminal on macOS and Linux):
+    Windows         "Start MakPhi.bat" -Action update
+    macOS, Linux    ./start-makphi.sh update
 
-LICENZE
-  MakPhi e' software libero con licenza MIT (file LICENSE). I programmi di terze parti
-  contenuti nelle immagini Docker e nell'interfaccia hanno le loro licenze, elencate in
+LICENSES
+  MakPhi is free software under the MIT license (the LICENSE file). The third-party programs
+  in the Docker images and in the interface have their own licenses, listed in
   THIRD_PARTY_NOTICES.md.
-  MODELLER, ProSA II e PROCHECK sono concessi con licenza accademica personale a chi li ha
-  registrati: questa copia e' per uso personale e non va distribuita ad altri.
-  La copia portatile non contiene i pacchetti di PROCHECK e ProSA ne' (salvo l'opzione
-  --con-licenze / -ConLicenze) chiavi di licenza, password della posta e chiave d'accesso;
-  le immagini Docker pero' hanno i programmi gia' installati.
-  La licenza ProSA vale per un computer alla volta: l'avviatore la lega al primo computer
-  che la usa; su un altro computer chiede se spostarla (il primo la perde), altrimenti
-  serve una chiave per quel computer.
+  MODELLER, ProSA II and PROCHECK are granted under a personal academic license to whoever
+  registered them: this copy is for personal use and is not to be distributed to anyone else.
+  The portable copy holds neither the PROCHECK and ProSA packages nor (unless the
+  --with-licenses / -WithLicenses option is used) license keys, mail passwords and the access
+  key; the Docker images, however, have the programs already installed.
+  The ProSA license is valid for one computer at a time: the launcher ties it to the first
+  computer that uses it; on another computer it asks whether to move it (the first one loses
+  it), otherwise a key for that computer is needed.

@@ -2,11 +2,11 @@
 # Avvio di MakPhi su un server con Podman ma senza compose (per esempio RHEL 8 con Podman 2.x, senza root).
 # Stessi container, immagini e server.env di compose.yml, avviati con "podman run".
 #
-#   makphi-podman.sh avvia      crea server.env alla prima esecuzione, poi avvia (o riavvia) i container
-#   makphi-podman.sh arresta | stato | log | verifica
-#   makphi-podman.sh aggiorna   porta le immagini al codice in programma/ e, se MakPhi è attivo, lo riavvia
-#   makphi-podman.sh servizio   unità systemd dell'utente: riavvio con il server (serve il linger)
-#   opzioni: --sposta-prosa      sposta su questo server la licenza ProSA attiva su un altro computer
+#   makphi-podman.sh start      crea server.env alla prima esecuzione, poi avvia (o riavvia) i container
+#   makphi-podman.sh stop | status | logs | check
+#   makphi-podman.sh update     porta le immagini al codice in programma/ e, se MakPhi è attivo, lo riavvia
+#   makphi-podman.sh service    unità systemd dell'utente: riavvio con il server (serve il linger)
+#   opzioni: --move-prosa        sposta su questo server la licenza ProSA attiva su un altro computer
 #            --no-menu           senza domande (per script): con MakPhi in esecuzione da un'altra cartella si ferma
 #
 # QMEAN locale (UNICLUST_PATH in server.env) gira in un secondo container che condivide la rete di quello di
@@ -18,10 +18,10 @@ BASE="$(cd "$ROOT/.." && pwd)"                               # cartella di MakPh
 ENV_FILE="$BASE/server.env"
 IMAGES_DIR="$BASE/immagini"
 PODMAN="${PODMAN:-podman}"
-ACTION="avvia"; MOVE_PROSA=0; NO_MENU=0
+ACTION="start"; MOVE_PROSA=0; NO_MENU=0
 while [ $# -gt 0 ]; do
   case "$1" in
-    --sposta-prosa) MOVE_PROSA=1 ;;
+    --move-prosa) MOVE_PROSA=1 ;;
     --no-menu) NO_MENU=1 ;;
     *) ACTION="$1" ;;
   esac
@@ -52,11 +52,11 @@ for _k in $(compgen -e | grep '^BIOLOOM_'); do
 done
 if [ -f "$ENV_FILE" ] && grep -q '^[[:space:]]*BIOLOOM_' "$ENV_FILE"; then
   cp -p "$ENV_FILE" "$ENV_FILE.bioloom" && sed 's/BIOLOOM_/MAKPHI_/g' "$ENV_FILE.bioloom" > "$ENV_FILE" \
-    && say "server.env: variabili di BioLoom rinominate in MAKPHI_* (originale in server.env.bioloom)"
+    && say "server.env: BioLoom variables renamed to MAKPHI_* (the original is in server.env.bioloom)"
 fi
 unset _k _n
 
-command -v "$PODMAN" >/dev/null 2>&1 || fail "$PODMAN non è installato."
+command -v "$PODMAN" >/dev/null 2>&1 || fail "$PODMAN is not installed."
 
 val() {  # valore di una variabile di server.env letto come fa docker compose (ultima riga, senza spazi ai lati,
   # virgolette e commento a fine riga " # ..." fuori dalle virgolette); $2 = predefinito
@@ -71,7 +71,7 @@ val() {  # valore di una variabile di server.env letto come fa docker compose (u
 }
 
 VERSION="$(head -n1 "$ROOT/launcher/VERSION" 2>/dev/null | tr -d '[:space:]')"   # unica fonte: prevale su server.env
-[ -n "$VERSION" ] || fail "Manca il file programma/launcher/VERSION (versione di MakPhi): la cartella programma è incompleta, copiala di nuovo."
+[ -n "$VERSION" ] || fail "The file programma/launcher/VERSION (the MakPhi version) is missing: the programma folder is incomplete, copy it again."
 ROOTLESS=0
 [ "$PODMAN" = podman ] && [ "$(id -u)" != 0 ] && ROOTLESS=1
 
@@ -82,7 +82,7 @@ check_env_version() {  # server.env di una versione precedente: MAKPHI_VERSION n
   ENV_VERSION_CHECKED=1
   v="$(val MAKPHI_VERSION)"
   [ -z "$v" ] || [ "$v" = "$VERSION" ] \
-    || warn "server.env: MAKPHI_VERSION=$v viene ignorata, si usa la versione $VERSION (programma/launcher/VERSION)."
+    || warn "server.env: MAKPHI_VERSION=$v is ignored, version $VERSION is used (programma/launcher/VERSION)."
 }
 
 have_image() { "$PODMAN" image inspect "$1" >/dev/null 2>&1; }
@@ -101,9 +101,9 @@ LOADED_TAR=""   # ultimo file di immagini/ caricato: aggiornare l'immagine non l
 ensure_image() {  # $1 immagine  $2 file tar in immagini/  $3 Dockerfile  $4 contesto
   have_image "$1" && return 0
   if [ -f "$IMAGES_DIR/$2" ]; then
-    warn "Caricamento dell'immagine $1 dalla cartella 'immagini' (qualche minuto)..."
+    warn "Loading image $1 from the 'immagini' folder (a few minutes)..."
     "$PODMAN" load -i "$IMAGES_DIR/$2" >/dev/null && have_image "$1" && { LOADED_TAR="$IMAGES_DIR/$2"; return 0; }
-    warn "Caricamento non riuscito: provo a costruire l'immagine."
+    warn "Loading failed: trying to build the image."
   fi
   [ -f "$3" ] || return 1
   warn "Costruzione dell'immagine $1 (serve internet, 10-20 minuti)."
@@ -158,49 +158,49 @@ image_current() {  # vero se si sa che l'immagine $1 corrisponde al codice in pr
 
 check_image() {  # all'avvio: sul server non si chiede, si avvisa
   image_outdated "makphi:$VERSION" || return 0
-  warn "L'immagine di MakPhi non corrisponde al codice in programma/ (aggiornato senza ricostruire l'immagine):"
+  warn "The MakPhi image does not match the code in programma/ (updated without rebuilding the image):"
   warn "per aggiornarla usa '$0 aggiorna'. Avvio con l'immagine esistente."
 }
 
 update_makphi_image() {  # porta makphi:$VERSION al codice: prima il file in immagini/, poi la costruzione
   local img="makphi:$VERSION" tarfile="$IMAGES_DIR/makphi-$VERSION.tar"
   if [ -f "$tarfile" ] && [ "$LOADED_TAR" != "$tarfile" ]; then
-    warn "Caricamento dell'immagine $img dalla cartella 'immagini' (qualche minuto)..."
+    warn "Loading image $img from the 'immagini' folder (a few minutes)..."
     if "$PODMAN" load -i "$tarfile" >/dev/null && have_image "$img"; then
       LOADED_TAR="$tarfile"
-      if ! image_outdated "$img"; then say "${c_green}Immagine $img aggiornata dalla cartella 'immagini'.${c_off}"; return 0; fi
-      warn "Anche l'immagine nella cartella 'immagini' viene da un codice diverso."
+      if ! image_outdated "$img"; then say "${c_green}Image $img updated from the 'immagini' folder.${c_off}"; return 0; fi
+      warn "The image in the 'immagini' folder comes from different code too."
     else
-      warn "Caricamento non riuscito."
+      warn "Loading failed."
     fi
   fi
   if [ ! -f "$ROOT/docker/Dockerfile" ]; then
-    warn "L'immagine $img non corrisponde al codice in programma/ e non si può ricostruire (manca programma/docker/Dockerfile)."
+    warn "Image $img does not match the code in programma/ and cannot be rebuilt (programma/docker/Dockerfile is missing)."
     return 1
   fi
-  warn "Costruzione dell'immagine $img dal codice in programma/ (serve internet; pochi minuti, 10-20 la prima volta)."
+  warn "Building image $img from the code in programma/ (internet needed; a few minutes, 10-20 the first time)."
   local missing=""   # strumenti con licenza i cui pacchetti mancano in docker/vendor/ (copia portatile, GitHub)
   [ -f "$ROOT/docker/vendor/procheck/procheck.tar.gz" ] || missing="PROCHECK"
   [ -f "$ROOT/docker/vendor/prosa/prosa2003.linux.tar.gz" ] || missing="${missing:+$missing e }ProSA"
-  [ -n "$missing" ] && warn "La nuova immagine non avrà $missing: i pacchetti non sono in programma/docker/vendor/ (vedi il README lì)."
+  [ -n "$missing" ] && warn "The new image will not have $missing: the packages are not in programma/docker/vendor/ (see the README there)."
   build_image "$img" "$ROOT/docker/Dockerfile" "$ROOT" \
-    || { warn "Costruzione dell'immagine $img non riuscita (vedi i messaggi sopra)."; return 1; }
+    || { warn "Building image $img failed (see the messages above)."; return 1; }
   if image_outdated "$img"; then
-    warn "L'immagine $img costruita non corrisponde ancora al codice in programma/."
+    warn "The image $img that was built still does not match the code in programma/."
     return 1
   fi
-  say "${c_green}Immagine $img ricostruita dal codice in programma/.${c_off}"
+  say "${c_green}Image $img rebuilt from the code in programma/.${c_off}"
 }
 
 update_qmean_image() {  # $1 UNICLUST_PATH; QMEAN si aggiorna se è in uso o se c'è il suo file
   local img="makphi-qmean:$VERSION" tarfile="$IMAGES_DIR/makphi-qmean-$VERSION.tar"
   have_image "$img" || [ -f "$tarfile" ] || [ -n "$1" ] || return 0
   if [ -f "$tarfile" ]; then
-    warn "Caricamento dell'immagine $img dalla cartella 'immagini' (qualche minuto)..."
+    warn "Loading image $img from the 'immagini' folder (a few minutes)..."
     if "$PODMAN" load -i "$tarfile" >/dev/null && have_image "$img"; then
-      say "${c_green}Immagine $img aggiornata dalla cartella 'immagini'.${c_off}"; return 0
+      say "${c_green}Image $img updated from the 'immagini' folder.${c_off}"; return 0
     fi
-    warn "Caricamento non riuscito: provo a costruire l'immagine."
+    warn "Loading failed: trying to build the image."
   fi
   if [ -f "$ROOT/docker/qmean/Dockerfile" ]; then
     warn "Costruzione dell'immagine $img (serve internet)..."
@@ -208,7 +208,7 @@ update_qmean_image() {  # $1 UNICLUST_PATH; QMEAN si aggiorna se è in uso o se 
       say "${c_green}Immagine $img aggiornata.${c_off}"; return 0
     fi
   fi
-  warn "Immagine $img non aggiornata: QMEAN locale resta con l'immagine che aveva (se c'era)."
+  warn "Image $img was not updated: local QMEAN keeps the image it had (if it had one)."
 }
 
 # ProSA, un computer alla volta (come in makphi.sh): licenses/prosa/computer nella cartella dati lega il MAC della
@@ -268,23 +268,23 @@ PROSA_STATE=""   # licenza ProSA: vuoto (nessuna), attivata, questo, spostata, a
 prosa_check() {  # $1 MAC della licenza  $2 cartella dati; vero se il MAC si può applicare (sul server non si chiede)
   local file="$2/licenses/prosa/computer" id bound=""
   id="$(computer_id)"
-  if [ -z "$id" ]; then PROSA_STATE=senza-id; return 0; fi
+  if [ -z "$id" ]; then PROSA_STATE=no-id; return 0; fi
   [ -f "$file" ] && bound="$(tr -d '\r' < "$file" \
     | awk -v m="$1" 'BEGIN { gsub(/:/, "", m) } { k = tolower($1); gsub(/[^0-9a-f]/, "", k) } k == m { print tolower($2); exit }')"
-  if [ "$bound" = "$id" ]; then PROSA_STATE=questo; return 0; fi
+  if [ "$bound" = "$id" ]; then PROSA_STATE=this; return 0; fi
   if [ -z "$bound" ]; then
-    prosa_bind "$1" "$id" "$file" || warn "ProSA: impossibile registrare il computer della licenza in $file."
-    PROSA_STATE=attivata; return 0
+    prosa_bind "$1" "$id" "$file" || warn "ProSA: the license computer could not be recorded in $file."
+    PROSA_STATE=activated; return 0
   fi
-  warn "ProSA: la licenza è attiva su un altro computer (vale per un computer alla volta)."
-  warn "Per usarla qui chiedi una chiave per questo computer, oppure spostala qui (l'altro computer la perde)."
+  warn "ProSA: the license is active on another computer (it is valid for one computer at a time)."
+  warn "To use it here ask for a key for this computer, or move it here (the other computer loses it)."
   if [ "$MOVE_PROSA" = 1 ]; then
-    if prosa_bind "$1" "$id" "$file"; then PROSA_STATE=spostata; return 0; fi
-    warn "ProSA: impossibile registrare lo spostamento in $file: licenza non spostata."
+    if prosa_bind "$1" "$id" "$file"; then PROSA_STATE=moved; return 0; fi
+    warn "ProSA: the move could not be recorded in $file: the license was not moved."
   else
     warn "Per spostarla qui rilancia con --sposta-prosa."
   fi
-  PROSA_STATE=altro
+  PROSA_STATE=other
   return 1
 }
 
@@ -299,7 +299,7 @@ create_env() {
   chmod 600 "$ENV_FILE"
   title "Creato $ENV_FILE"
   say "Chiave d'accesso generata: $key"
-  say "MakPhi ascolterà solo su 127.0.0.1 (MAKPHI_BIND): dagli altri computer con un tunnel SSH o un reverse proxy HTTPS."
+  say "MakPhi will listen on 127.0.0.1 only (MAKPHI_BIND): from other computers through an SSH tunnel or an HTTPS reverse proxy."
   say "Controlla cartella dati, UniClust30 e porta, poi rilancia: $0 avvia"
 }
 
@@ -356,8 +356,8 @@ legacy_containers() {  # prima di avviare: i container di BioLoom (bioloom, biol
     container_running "$name" && running=1
   done
   if [ "$running" = 1 ]; then
-    warn "È in esecuzione BioLoom, il nome di MakPhi fino alla 4.4.0: per continuare va arrestato"
-    warn "(i calcoli in corso vengono interrotti; i dati restano nella sua cartella dati)."
+    warn "BioLoom is running, the name of MakPhi up to 4.4.0: it has to be stopped to continue"
+    warn "(the running computations are interrupted; the data stays in its own data folder)."
     if [ "$NO_MENU" = 0 ]; then read -r -p "  Arrestarlo e continuare? [s/N] " answer || answer=""; fi
     case "$answer" in
       [sS]*) ;;
@@ -373,7 +373,7 @@ legacy_containers() {  # prima di avviare: i container di BioLoom (bioloom, biol
   done
   [ "$found" = 1 ] || return 0
   command -v systemctl >/dev/null 2>&1 && systemctl --user daemon-reload >/dev/null 2>&1
-  say "Rimozione dei container di BioLoom (volumi e dati restano)..."
+  say "Removing the BioLoom containers (volumes and data stay)..."
   remove_containers bioloom-qmean bioloom
 }
 
@@ -390,15 +390,15 @@ single_instance() {  # prima di avviare: il MakPhi partito da un'altra cartella 
   legacy_containers "$1"
   find_other
   [ -n "$OTHER_DIR" ] || return 0
-  warn "È già in esecuzione MakPhi da un'altra cartella: $OTHER_DIR"
-  warn "Le copie di MakPhi su questo server usano gli stessi container: per continuare va arrestato"
-  warn "(i calcoli in corso vengono interrotti; i suoi dati restano dove sono)."
+  warn "MakPhi is already running from another folder: $OTHER_DIR"
+  warn "The copies of MakPhi on this server use the same containers: it has to be stopped to continue"
+  warn "(the running computations are interrupted; its data stays where it is)."
   if [ "$NO_MENU" = 0 ]; then read -r -p "  Arrestarlo e continuare? [s/N] " answer || answer=""; fi
   case "$answer" in
     [sS]*) ;;
-    *) fail "$1: resta in esecuzione il MakPhi di $OTHER_DIR. Per usare questa copia arrestalo prima ('$0 arresta') e riprova." ;;
+    *) fail "$1: the MakPhi of $OTHER_DIR is still running. To use this copy stop it first ('$0 stop') and try again." ;;
   esac
-  warn "Arresto del MakPhi partito da $OTHER_DIR..."
+  warn "Stopping the MakPhi started from $OTHER_DIR..."
   # le unità systemd ("servizio") sono dell'utente, non della copia: fermate qui, start() le rigenera per i nuovi container
   have_units && systemctl --user stop container-makphi-qmean.service container-makphi.service >/dev/null 2>&1
   stop_containers
@@ -406,7 +406,7 @@ single_instance() {  # prima di avviare: il MakPhi partito da un'altra cartella 
 
 note_other() {  # arresta, stato, log, verifica: avviso se riguardano il MakPhi di un'altra cartella
   find_other
-  [ -z "$OTHER_DIR" ] || warn "Il MakPhi in esecuzione è partito da un'altra cartella: $OTHER_DIR"
+  [ -z "$OTHER_DIR" ] || warn "The running MakPhi was started from another folder: $OTHER_DIR"
 }
 
 STORAGE_CHECKED=0
@@ -420,8 +420,8 @@ check_storage() {  # avviso, una volta sola, se Podman archivia le immagini con 
   driver="$("$PODMAN" info --format '{{.Store.GraphDriverName}}' 2>/dev/null)" \
     || driver="$("$PODMAN" info 2>/dev/null | awk 'tolower($1) == "graphdrivername:" { print $2; exit }')"
   [ "$driver" = vfs ] || return 0
-  warn "Podman archivia le immagini con il driver vfs: senza fuse-overlayfs quelle di MakPhi (circa 3 GB) occupano"
-  warn "molte volte il loro spazio. Installa fuse-overlayfs e configura storage.conf (Guida/5 - Chiavetta e server.md)."
+  warn "Podman stores the images with the vfs driver: without fuse-overlayfs the MakPhi ones (about 3 GB) take up"
+  warn "many times their size. Install fuse-overlayfs and set up storage.conf ('Guida/5 - USB drive and server.md')."
 }
 
 loopback() { case "$1" in 127.*|localhost|::1|"[::1]") return 0 ;; *) return 1 ;; esac; }   # MAKPHI_BIND locale
@@ -451,9 +451,9 @@ port_free() {  # $1 porta, $2 indirizzo: libera se lì nessun programma accetta 
 check_port() {  # $1 porta  $2 indirizzo di MAKPHI_BIND: porta valida e non usata da un altro programma, prima di caricare
   # o costruire le immagini (podman run fallirebbe dopo, con "address already in use")
   local own="" host="$2"
-  case "$1" in ""|*[!0-9]*) fail "MAKPHI_PORT in server.env non è una porta valida (un numero da 1 a 65535): $1" ;; esac
+  case "$1" in ""|*[!0-9]*) fail "MAKPHI_PORT in server.env is not a valid port (a number from 1 to 65535): $1" ;; esac
   [ "${#1}" -le 5 ] && [ "$1" -ge 1 ] && [ "$1" -le 65535 ] \
-    || fail "MAKPHI_PORT in server.env non è una porta valida (un numero da 1 a 65535): $1"
+    || fail "MAKPHI_PORT in server.env is not a valid port (a number from 1 to 65535): $1"
   case "$host" in ""|0.0.0.0|localhost|::|"[::]") host=127.0.0.1 ;; "[::1]") host=::1 ;; esac
   if container_running makphi; then
     # la porta del MakPhi in esecuzione è libera per lui: start() rimuove il container prima di ricrearlo. Se Podman
@@ -462,7 +462,7 @@ check_port() {  # $1 porta  $2 indirizzo di MAKPHI_BIND: porta valida e non usat
     case "$own" in ""|*[!0-9]*) own="$1" ;; esac
   fi
   [ "$own" = "$1" ] || port_free "$1" "$host" \
-    || fail "La porta $1 (MAKPHI_PORT in server.env) è già usata da un altro programma${2:+ su $2}: chiudilo (per vedere quale: ss -ltnp) oppure cambia MAKPHI_PORT in $ENV_FILE e rilancia '$0 avvia'."
+    || fail "Port $1 (MAKPHI_PORT in server.env) is already used by another program${2:+ on $2}: close it (to see which one: ss -ltnp) or change MAKPHI_PORT in $ENV_FILE and run '$0 start' again."
 }
 
 # Unità systemd di "servizio": "podman generate systemd" senza --new le lega all'ID del container (PIDFile), quindi
@@ -480,10 +480,10 @@ write_units() {  # unità dei container attuali, abilitate; quella di un contain
       continue
     fi
     (cd "$UNIT_DIR" && "$PODMAN" generate systemd --files --name "$name" >/dev/null) \
-      || { warn "generate systemd non riuscito per $name."; return 1; }
+      || { warn "generate systemd failed for $name."; return 1; }
     systemctl --user daemon-reload
     systemctl --user enable "container-$name.service" >/dev/null 2>&1 \
-      || { warn "Abilitazione di container-$name.service non riuscita."; return 1; }
+      || { warn "Enabling container-$name.service failed."; return 1; }
   done
 }
 
@@ -514,10 +514,10 @@ process_madvise process_mrelease mount_setattr futex_waitv cachestat rseq memfd_
 map_shadow_stack quotactl_fd landlock_create_ruleset landlock_add_rule landlock_restrict_self""".split()
 p = json.load(sys.stdin)
 rules = p.get("syscalls") or []
-nominate = {n for r in rules for n in (r.get("names") or [r.get("name")])}
-mancanti = [n for n in NUOVE if n not in nominate]
-if mancanti:
-    rules.insert(0, {"names": mancanti, "action": "SCMP_ACT_ERRNO", "errnoRet": 38})
+named = {n for r in rules for n in (r.get("names") or [r.get("name")])}
+missing = [n for n in NUOVE if n not in named]
+if missing:
+    rules.insert(0, {"names": missing, "action": "SCMP_ACT_ERRNO", "errnoRet": 38})
 p["syscalls"] = rules
 json.dump(p, sys.stdout, indent=1)
 '
@@ -528,14 +528,14 @@ seccomp_profile() {  # 0 e SECCOMP_FILE se serve il profilo su misura, 1 se Podm
   for f in /usr/share/containers/seccomp.json /etc/containers/seccomp.json; do
     [ -f "$f" ] && { src="$f"; break; }
   done
-  [ -n "$src" ] || fail "Podman $pv: manca il profilo seccomp del sistema (/usr/share/containers/seccomp.json), da cui MakPhi ricava quello per i suoi container. Chiedi all'amministratore di installare containers-common."
+  [ -n "$src" ] || fail "Podman $pv: the system seccomp profile is missing (/usr/share/containers/seccomp.json), the one MakPhi derives its containers' profile from. Ask the administrator to install containers-common."
   SECCOMP_FILE="$BASE/seccomp-podman.json"
   if [ ! -s "$SECCOMP_FILE" ] || [ "$src" -nt "$SECCOMP_FILE" ] || [ "$ROOT/launcher/makphi-podman.sh" -nt "$SECCOMP_FILE" ]; then
     # il Python dell'immagine c'è sempre; lo script non apre thread, quindi gira anche con il profilo vecchio
     "$PODMAN" run --rm -i --security-opt label=disable --health-cmd none --entrypoint python3 "makphi:$VERSION" \
         -c "$SECCOMP_PY" < "$src" > "$SECCOMP_FILE.tmp" 2>/dev/null && [ -s "$SECCOMP_FILE.tmp" ] \
       && mv -f "$SECCOMP_FILE.tmp" "$SECCOMP_FILE" \
-      || { rm -f "$SECCOMP_FILE.tmp"; fail "Non riesco a preparare il profilo seccomp per Podman $pv da $src."; }
+      || { rm -f "$SECCOMP_FILE.tmp"; fail "The seccomp profile for Podman $pv could not be prepared from $src."; }
   fi
   return 0
 }
@@ -551,23 +551,23 @@ start() {
   bind="$(val MAKPHI_BIND 127.0.0.1)"
   restart="$(val MAKPHI_RESTART unless-stopped)"
   mac="$(val MAKPHI_MAC)"
-  mkdir -p "$data" || fail "Impossibile creare la cartella dati $data."
-  touch "$data/.scrittura" 2>/dev/null || fail "La cartella dati $data non è scrivibile."
+  mkdir -p "$data" || fail "The data folder $data could not be created."
+  touch "$data/.scrittura" 2>/dev/null || fail "The data folder $data is not writable."
   rm -f "$data/.scrittura"
   if [ -n "$uniclust" ]; then
     find "$uniclust" -maxdepth 4 -type f \( -name '*_a3m.ffindex' -o -name '*_a3m_db.index' \) -size +0 2>/dev/null \
-      | grep -q . || fail "UNICLUST_PATH in server.env non contiene database UniClust30/UniRef30 (entro 3 livelli): $uniclust"
+      | grep -q . || fail "UNICLUST_PATH in server.env holds no UniClust30/UniRef30 database (within 3 levels): $uniclust"
   fi
   single_instance "Avvio annullato"
   check_storage
   check_port "$port" "$bind"
 
   ensure_image "makphi:$VERSION" "makphi-$VERSION.tar" "$ROOT/docker/Dockerfile" "$ROOT" \
-    || fail "Immagine MakPhi non disponibile: copia la cartella 'immagini' della copia portatile."
+    || fail "The MakPhi image is not available: copy the 'immagini' folder of the portable copy."
   check_image
   if [ -n "$uniclust" ]; then
     ensure_image "makphi-qmean:$VERSION" "makphi-qmean-$VERSION.tar" "$ROOT/docker/qmean/Dockerfile" "$ROOT/docker/qmean" \
-      || fail "Immagine QMEAN non disponibile."
+      || fail "The QMEAN image is not available."
   fi
 
   local common=(-d --restart "$restart" --label "makphi.cartella=$BASE")   # etichetta: vedi find_other
@@ -578,7 +578,7 @@ start() {
     common+=(--security-opt label=disable --health-cmd none)
     seccomp_profile && { common+=(--security-opt "seccomp=$SECCOMP_FILE"); old_seccomp=1; }
     if [ -x /usr/libexec/podman/catatonit ] || command -v catatonit >/dev/null 2>&1; then common+=(--init)
-    else warn "catatonit assente: i container partono senza processo init."; fi
+    else warn "catatonit is missing: the containers start without an init process."; fi
   else
     common+=(--init)
   fi
@@ -591,14 +591,14 @@ start() {
     local dispatch="$ROOT/launcher/mmseqs-dispatch.sh"
     [ -x "$dispatch" ] || chmod +x "$dispatch" 2>/dev/null
     if [ -x "$dispatch" ]; then app+=(-v "$dispatch:/usr/lib/mmseqs2/simd-dispatch:ro")
-    else warn "programma/launcher/mmseqs-dispatch.sh manca o non è eseguibile: MMseqs2 potrebbe non funzionare."; fi
+    else warn "programma/launcher/mmseqs-dispatch.sh is missing or not executable: MMseqs2 may not work."; fi
   fi
   PROSA_STATE=""
   if [ "$ROOTLESS" = 1 ]; then
     # il root del container è l'utente del server: i file della cartella dati restano suoi
     app+=(-e MAKPHI_UID=0 -e MAKPHI_GID=0)
     [ -n "$mac" ] && [ "$mac" != "02:42:b1:00:00:01" ] \
-      && warn "Podman senza root non assegna il MAC $mac: ProSA resta senza licenza valida."
+      && warn "Rootless Podman does not assign the MAC $mac: ProSA is left without a valid license."
   elif [ -n "$mac" ]; then
     # MAC della licenza nella cartella dati: un computer alla volta; se è su un altro, il MAC predefinito
     lic_mac="$(prosa_mac "$data")"
@@ -617,7 +617,7 @@ start() {
         -e "MAKPHI_SMTP_PORT=$(val MAKPHI_SMTP_PORT 587)" -e "MAKPHI_SMTP_SECURITY=$(val MAKPHI_SMTP_SECURITY starttls)")
   [ -n "$uniclust" ] && app+=(-e MAKPHI_QMEAN_URL=http://127.0.0.1:8080)
 
-  say "Avvio dei container..."
+  say "Starting the containers..."
   local units=0
   if have_units; then
     # prima di rimuovere i container si fermano le loro unità, che altrimenti li farebbero ripartire
@@ -625,38 +625,38 @@ start() {
     systemctl --user stop container-makphi-qmean.service container-makphi.service >/dev/null 2>&1 || true
   fi
   remove_containers
-  "$PODMAN" run "${app[@]}" "makphi:$VERSION" >/dev/null || fail "$PODMAN non è riuscito ad avviare MakPhi."
+  "$PODMAN" run "${app[@]}" "makphi:$VERSION" >/dev/null || fail "$PODMAN could not start MakPhi."
   if [ -n "$uniclust" ]; then
     local qm=("${common[@]}" --name makphi-qmean --network container:makphi
               -v "$uniclust:/uniclust_src:ro" -v "$(volume qmean_cache):/cache"
               -e "QMEAN_MAX_SECONDS=$(val QMEAN_MAX_SECONDS 14400)" -e "QMEAN_HHBLITS_CPU=$(val QMEAN_HHBLITS_CPU)"
               -e "QMEAN_PARALLEL=$(val QMEAN_PARALLEL 1)" -e "QMEAN_PROFILE_CACHE_GB=$(val QMEAN_PROFILE_CACHE_GB 100)")
     if [ -n "$qmtl" ]; then qm+=(-v "$qmtl:/qmtl:ro"); else qm+=(-v makphi_qmtl_vuota:/qmtl:ro); fi
-    "$PODMAN" run "${qm[@]}" "makphi-qmean:$VERSION" >/dev/null || fail "$PODMAN non è riuscito ad avviare QMEAN."
+    "$PODMAN" run "${qm[@]}" "makphi-qmean:$VERSION" >/dev/null || fail "$PODMAN could not start QMEAN."
   fi
   local host="$bind"
   [ "$host" = 0.0.0.0 ] && host=127.0.0.1
-  wait_healthy "$host" "$port" || fail "MakPhi non risponde: controlla con '$0 log'."
-  title "MakPhi (server) avviato sulla porta $port${uniclust:+, con QMEAN locale}"
+  wait_healthy "$host" "$port" || fail "MakPhi is not answering: check with '$0 logs'."
+  title "MakPhi (server) started on port $port${uniclust:+, with local QMEAN}"
   if [ "$units" = 1 ]; then
-    if write_units; then say "Unità systemd rigenerate per i nuovi container: valgono dal prossimo riavvio del server."
-    else warn "Unità systemd non rigenerate: puntano ai container rimossi. Rilancia '$0 servizio'."; fi
+    if write_units; then say "The systemd units were regenerated for the new containers: they take effect on the next server restart."
+    else warn "The systemd units were not regenerated: they point at the containers that were removed. Run '$0 service' again."; fi
   fi
   if loopback "$bind"; then
-    say "Dal tuo computer: ssh -N -L $port:127.0.0.1:$port ${USER:-utente}@$(hostname -f 2>/dev/null || hostname)"
+    say "From your computer: ssh -N -L $port:127.0.0.1:$port ${USER:-user}@$(hostname -f 2>/dev/null || hostname)"
     say "poi apri http://localhost:$port"
   else
-    warn "MAKPHI_BIND=$bind: MakPhi è raggiungibile dalla rete in HTTP, con chiave d'accesso e cookie in chiaro."
+    warn "MAKPHI_BIND=$bind: MakPhi is reachable from the network over HTTP, with the access key and cookies in the clear."
     # Podman con root (come Docker) pubblica la porta con regole NAT, prima di quelle del firewall; senza root la porta
     # è aperta da un processo dell'utente e il firewall la filtra come le altre
-    [ "$ROOTLESS" = 1 ] || warn "La porta pubblicata da $PODMAN scavalca il firewall (firewalld, ufw)."
-    warn "Meglio MAKPHI_BIND=127.0.0.1 con un tunnel SSH o un reverse proxy HTTPS (Guida/5 - Chiavetta e server.md)."
+    [ "$ROOTLESS" = 1 ] || warn "The port $PODMAN publishes bypasses the firewall (firewalld, ufw)."
+    warn "MAKPHI_BIND=127.0.0.1 with an SSH tunnel or an HTTPS reverse proxy is better ('Guida/5 - USB drive and server.md')."
   fi
   say "Chiave d'accesso: MAKPHI_ACCESS_KEY in $ENV_FILE"
   case "$PROSA_STATE" in
-    attivata) say "ProSA: licenza attivata su questo computer, MAC applicato." ;;
-    spostata) say "ProSA: licenza spostata su questo computer, MAC applicato." ;;
-    altro)    warn "ProSA: licenza attiva su un altro computer, MAC non applicato (per spostarla qui: --sposta-prosa)." ;;
+    activated) say "ProSA: license activated on this computer, MAC applied." ;;
+    moved)     say "ProSA: license moved to this computer, MAC applied." ;;
+    other)     warn "ProSA: license active on another computer, MAC not applied (to move it here: --move-prosa)." ;;
   esac
 }
 
@@ -678,49 +678,49 @@ image_ids() { printf '%s %s' "$("$PODMAN" image inspect --format '{{.Id}}' "makp
 
 update_all() {  # azione aggiorna: immagini al codice in programma/, poi riavvio se MakPhi è attivo
   local running=0 ok=1 before
-  title "Aggiornamento delle immagini di MakPhi $VERSION"
+  title "Updating the MakPhi $VERSION images"
   check_env_version
   check_storage
   container_running makphi && running=1
   before="$(image_ids)"
   if image_current "makphi:$VERSION"; then
-    say "${c_green}L'immagine makphi:$VERSION corrisponde già al codice in programma/.${c_off}"
+    say "${c_green}Image makphi:$VERSION already matches the code in programma/.${c_off}"
   else
     update_makphi_image || ok=0
   fi
   update_qmean_image "$(val UNICLUST_PATH)"
   if [ "$running" = 0 ]; then
-    [ "$(image_ids)" = "$before" ] || say "MakPhi non è in esecuzione: le immagini aggiornate verranno usate al prossimo avvio."
+    [ "$(image_ids)" = "$before" ] || say "MakPhi is not running: the updated images will be used on the next start."
   elif ! stale_running; then
-    if [ "$ok" = 1 ]; then say "MakPhi è in esecuzione e usa già le immagini attuali: nessun riavvio."
-    else say "MakPhi resta in esecuzione con l'immagine che aveva: nessun riavvio."; fi
+    if [ "$ok" = 1 ]; then say "MakPhi is running and already uses the current images: no restart."
+    else say "MakPhi keeps running with the image it had: no restart."; fi
   else
     single_instance "Riavvio annullato"
-    warn "Riavvio di MakPhi con le immagini aggiornate (i calcoli in corso vengono interrotti)..."
+    warn "Restarting MakPhi with the updated images (the running computations are interrupted)..."
     start
   fi
-  [ "$ok" = 1 ] || fail "L'immagine makphi:$VERSION non è stata aggiornata (vedi i messaggi sopra)."
+  [ "$ok" = 1 ] || fail "Image makphi:$VERSION was not updated (see the messages above)."
 }
 
 install_service() {
-  [ "$PODMAN" = podman ] || fail "Solo con Podman."
-  "$PODMAN" container inspect makphi >/dev/null 2>&1 || fail "Avvia prima MakPhi: $0 avvia"
-  write_units || fail "Unità systemd non installate (vedi i messaggi sopra)."
-  title "Unità systemd installate in $UNIT_DIR"
+  [ "$PODMAN" = podman ] || fail "Only with Podman."
+  "$PODMAN" container inspect makphi >/dev/null 2>&1 || fail "Start MakPhi first: $0 start"
+  write_units || fail "The systemd units were not installed (see the messages above)."
+  title "systemd units installed in $UNIT_DIR"
   if [ "$(loginctl show-user "${USER:-$(id -un)}" -p Linger 2>/dev/null)" != "Linger=yes" ]; then
-    warn "Il linger è spento: le unità partono solo quando sei collegato. Chiedi all'amministratore:"
+    warn "Linger is off: the units start only while you are logged in. Ask the administrator for:"
     warn "  loginctl enable-linger ${USER:-$(id -un)}"
   fi
 }
 
 case "$ACTION" in
-  avvia|server) start ;;
-  # arresta: anche il MakPhi partito da un'altra copia (i container sono gli stessi), dicendo quale è
-  arresta) note_other; stop_containers; say "MakPhi è arrestato." ;;
-  stato) note_other; "$PODMAN" ps -a --filter name=makphi ;;
-  log) note_other; "$PODMAN" logs --tail 200 makphi ;;
-  verifica) note_other; "$PODMAN" exec makphi python -m makphi.selftest ;;
-  aggiorna) update_all ;;
-  servizio) install_service ;;
-  *) fail "Azione sconosciuta: $ACTION (avvia, arresta, stato, log, verifica, aggiorna, servizio)" ;;
+  start|server) start ;;
+  # stop: anche il MakPhi partito da un'altra copia (i container sono gli stessi), dicendo quale è
+  stop) note_other; stop_containers; say "MakPhi is stopped." ;;
+  status) note_other; "$PODMAN" ps -a --filter name=makphi ;;
+  logs) note_other; "$PODMAN" logs --tail 200 makphi ;;
+  check) note_other; "$PODMAN" exec makphi python -m makphi.selftest ;;
+  update) update_all ;;
+  service) install_service ;;
+  *) fail "Unknown action: $ACTION (start, stop, status, logs, check, update, service)" ;;
 esac

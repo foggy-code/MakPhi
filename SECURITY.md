@@ -1,52 +1,52 @@
-# Sicurezza
+# Security
 
-## Versioni supportate
+## Supported versions
 
-Le correzioni di sicurezza arrivano solo nell'ultima versione di MakPhi, come nuova versione (tag `vX.Y.Z` e sezione
-nel [CHANGELOG](CHANGELOG.md)). Chi usa una versione precedente, BioLoom compresa, aggiorna all'ultima: dati, volumi e
-configurazione restano validi ([Primo avvio](Guida/1%20-%20Primo%20avvio.md)).
+Security fixes come in the latest version of MakPhi only, as a new version (the `vX.Y.Z` tag and a section in the
+[CHANGELOG](CHANGELOG.md)). Whoever uses an earlier version, BioLoom included, updates to the latest one: data,
+volumes and configuration stay valid ([Getting started](Guida/1%20-%20Getting%20started.md)).
 
-| Versione | Correzioni di sicurezza |
+| Version | Security fixes |
 |---|---|
-| 5.x (ultima) | sì |
-| fino alla 4.4.0 (BioLoom) | no |
+| 5.x (the latest) | yes |
+| up to 4.4.0 (BioLoom) | no |
 
-## Segnalare una vulnerabilità
+## Reporting a vulnerability
 
-Non aprire una issue pubblica e non descrivere il problema in una pull request. Usa la segnalazione privata di GitHub:
-scheda **Security** del repository → **Report a vulnerability**. La vede solo il manutentore, e la correzione si
-prepara in privato prima di renderla pubblica.
+Do not open a public issue and do not describe the problem in a pull request. Use GitHub's private reporting: the
+**Security** tab of the repository → **Report a vulnerability**. Only the maintainer sees it, and the fix is prepared
+privately before it is made public.
 
-Nella segnalazione indica:
+In the report give:
 
-- versione di MakPhi e impronta del codice dell'immagine
-  (`docker run --rm --entrypoint cat makphi:<versione> /app/IMPRONTA`);
-- modalità: locale (avviatore sul PC) o server (`MAKPHI_AUTH=on`, reverse proxy, Podman);
-- i passi per riprodurre il problema e cosa permette di fare (leggere dati, eseguire comandi, fermare MakPhi…).
+- the version of MakPhi and the fingerprint of the code of the image
+  (`docker run --rm --entrypoint cat makphi:<version> /app/IMPRONTA`);
+- the mode: local (the launcher on a PC) or server (`MAKPHI_AUTH=on`, a reverse proxy, Podman);
+- the steps to reproduce the problem and what it allows (reading data, running commands, stopping MakPhi…).
 
-Non mettere nella segnalazione le tue chiavi (MODELLER, `LicenseDB` di ProSA, chiave d'accesso, password SMTP) né dati
-di ricerca riservati: se servono per riprodurre il problema, usa valori di prova.
+Do not put your keys (MODELLER, ProSA's `LicenseDB`, the access key, the SMTP password) or confidential research data
+into the report: if they are needed to reproduce the problem, use test values.
 
-MakPhi è mantenuto da una sola persona: la risposta arriva appena possibile, senza tempi garantiti. Chi segnala viene
-citato nel CHANGELOG insieme alla correzione, se lo desidera.
+MakPhi is maintained by one person: the answer comes as soon as possible, with no guaranteed times. Whoever reports is
+credited in the CHANGELOG together with the fix, if they wish.
 
-## Cosa rientra
+## What is in scope
 
-- Il codice di MakPhi: backend, interfaccia web, avviatori, script, Dockerfile e worker di QMEAN (`programma/`), e la
-  configurazione predefinita che ne deriva.
-- Esempi: accesso alle API senza chiave con `MAKPHI_AUTH=on`, richieste di altri siti (CSRF, DNS rebinding,
-  clickjacking), percorsi che escono dalla cartella dei dati, chiavi di licenza o segreti che compaiono in risposte,
-  log o report, file caricati che fanno eseguire comandi.
+- MakPhi's code: the backend, the web interface, the launchers, the scripts, the Dockerfiles and the QMEAN worker
+  (`programma/`), and the default configuration that follows from them.
+- Examples: access to the API without a key with `MAKPHI_AUTH=on`, requests from other sites (CSRF, DNS rebinding,
+  clickjacking), paths that leave the data folder, license keys or secrets that show up in answers, logs or reports,
+  uploaded files that make commands run.
 
-Non rientrano, ma vanno segnalati ai rispettivi autori: i programmi di terze parti nelle immagini (MODELLER,
-PROCHECK, ProSA, QMEAN, BLAST+, HH-suite… elencati in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)) e i servizi
-esterni (SWISS-MODEL, RCSB PDB, UniProt, ESMFold). Non sono vulnerabilità di MakPhi le configurazioni che la
-documentazione indica come non sicure, per esempio `MAKPHI_BIND=0.0.0.0` senza `MAKPHI_AUTH=on`, né le immagini
-ricevute da altri e non costruite dal repository.
+Out of scope, but to be reported to their own authors: the third-party programs in the images (MODELLER, PROCHECK,
+ProSA, QMEAN, BLAST+, HH-suite… listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)) and the external services
+(SWISS-MODEL, RCSB PDB, UniProt, ESMFold). The configurations the documentation marks as not secure are not
+vulnerabilities of MakPhi, `MAKPHI_BIND=0.0.0.0` without `MAKPHI_AUTH=on` for instance, and neither are images
+received from someone else rather than built from the repository.
 
-## Come è protetto MakPhi
+## How MakPhi is protected
 
-Il modello di sicurezza (porta solo su `127.0.0.1`, chiave d'accesso sul server, controlli contro le richieste di altri
-siti, container senza root, chiavi di licenza mascherate, limiti sui caricamenti) è descritto in
-[Architettura → Sicurezza e privacy](programma/docs/ARCHITETTURA.md#sicurezza-e-privacy); i dati che MakPhi invia ai
-servizi esterni in [Guida → Dati e privacy](Guida/4%20-%20Dati%20e%20privacy.md).
+The security model (the port on `127.0.0.1` only, an access key on a server, checks against requests from other sites,
+containers without root, masked license keys, limits on the uploads) is described in
+[Architecture → Security and privacy](programma/docs/ARCHITETTURA.md#sicurezza-e-privacy) (in Italian); the data MakPhi
+sends to the external services is in [Guide → Data and privacy](Guida/4%20-%20Data%20and%20privacy.md).

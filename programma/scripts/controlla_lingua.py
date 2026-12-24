@@ -42,6 +42,18 @@ PERCORSI: tuple[str, ...] = (
     # Compito 8: servizio QMEAN e avvio del container
     "programma/docker/qmean/*.py",
     "programma/docker/*.sh",
+    # Compito 8: avviatori (quelli che l'utente apre con un doppio clic e quelli che stampano i messaggi)
+    "programma/launcher/*.sh",
+    "programma/launcher/*.ps1",
+    "*.bat",
+    "*.command",
+    "start-makphi.sh",
+    # Compito 8: manuale e documenti che l'utente legge
+    "Guida/*.md",
+    "README.md",
+    "SECURITY.md",
+    "READ ME.txt",
+    "programma/docker/vendor/README.md",
 )
 # File che contengono parole italiane per mestiere: la conversione dei valori salvati prima della 6.0.0.
 ECCEZIONI = frozenset({
@@ -66,6 +78,11 @@ PAROLE = frozenset({
 _PAROLA = re.compile(r"[^\W\d_]+", re.UNICODE)
 # "non-standard", "non-covalent": inglese; le chiavi in snake_case ("cis_non_proline") sono identificatori
 _PREFISSO_NON = re.compile(r"\bnon-(?=\w)|\b\w+_\w+\b", re.IGNORECASE)
+# Opzioni dei comandi ("id -un", "--no-menu", "ss -ltnp", "show-user -p"): identificatori, non testo
+_OPZIONE = re.compile(r"(?<![\w-])--?[A-Za-z][\w-]*")
+# Destinazione di un collegamento e indirizzi: nome del file e ancora sono identificatori, il testo del
+# collegamento no ("[Il modello non parte](a.md)" resta italiano)
+_COLLEGAMENTO = re.compile(r"\]\([^)\s]+\)|<?(?:https?|ftp)://[^\s>)\]]+>?")
 
 _COMMENTO_SQL = re.compile(r"^\s*--.*$", re.MULTILINE)
 
@@ -78,6 +95,8 @@ _BLOCCHI = {
 _RIGA = {
     ".ts": r"//[^\n]*", ".tsx": r"//[^\n]*", ".js": r"//[^\n]*",
     ".sh": r"#[^\n]*", ".ps1": r"#[^\n]*", ".yml": r"#[^\n]*",
+    # avviatori del desktop: `rem` e `::` nei .bat di Windows, `#` nei .command di macOS (sono script di shell)
+    ".bat": r"(?im)^[ \t]*(?:rem\b|::)[^\n]*", ".command": r"#[^\n]*",
 }
 
 
@@ -128,7 +147,8 @@ def righe_python(testo: str) -> list[str]:
 def trova_italiano(testo: str) -> list[str]:
     """Parole italiane trovate nel testo, minuscole, in ordine di comparsa e senza ripetizioni."""
     trovate: list[str] = []
-    for originale in _PAROLA.findall(_PREFISSO_NON.sub("", testo)):
+    pulito = _OPZIONE.sub("", _PREFISSO_NON.sub("", _COLLEGAMENTO.sub("", testo)))
+    for originale in _PAROLA.findall(pulito):
         if len(originale) < 4 and originale.isupper() or originale == "Del":  # sigle: *.IL, UN, DEL; il tasto Del
             continue
         parola = originale.lower()

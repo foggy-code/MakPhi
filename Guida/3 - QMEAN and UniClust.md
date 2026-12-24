@@ -1,55 +1,57 @@
-# QMEAN e UniClust
+# QMEAN and UniClust
 
-Guida di MakPhi: [1. Primo avvio](1%20-%20Primo%20avvio.md) · [2. Funzioni](2%20-%20Funzioni.md) · **3. QMEAN e UniClust** · [4. Dati e privacy](4%20-%20Dati%20e%20privacy.md) · [5. Chiavetta e server](5%20-%20Chiavetta%20e%20server.md) · [6. Licenze](6%20-%20Licenze.md)
+MakPhi guide: [1. Getting started](1%20-%20Getting%20started.md) · [2. Features](2%20-%20Features.md) · **3. QMEAN and UniClust** · [4. Data and privacy](4%20-%20Data%20and%20privacy.md) · [5. USB drive and server](5%20-%20USB%20drive%20and%20server.md) · [6. Licenses](6%20-%20Licenses.md)
 
-QMEAN locale gira in un container a parte e cerca gli omologhi con HHblits su UniClust30/UniRef30, che sta su un disco
-esterno.
+Local QMEAN runs in a container of its own and looks for homologs with HHblits on UniClust30/UniRef30, which lives on
+an external disk.
 
-- **Versioni:** qualunque, anche più d'una sullo stesso disco: UniRef30 2020–2023, uniclust30 2018_08, uniclust30
-  2016–2017 in formato HH-suite 2 (si converte una volta con **Converti** in Impostazioni → Database), database senza i
-  file HMM. MakPhi usa la versione più recente pronta, oppure quella scelta in Impostazioni → Database, e segnala gli
-  archivi `.tar.gz` non estratti, le copie incomplete e i database in formato MMseqs2, che HHblits non può usare.
-- **Copia locale degli indici (Windows e macOS):** Docker Desktop porta il disco nel container con una condivisione di
-  file, veloce a blocchi grandi ma lentissima per le letture piccole con cui HHblits scorre gli indici (solo caricarli
-  richiedeva 15 minuti). **Copia indici**, in Impostazioni → Database, porta su ogni computer solo indici e cs219 (7,3 GB
-  per UniRef30_2020_06, circa 3 minuti): finiscono nel disco di Docker, i file grandi restano sul disco esterno, e gli
-  indici si caricano in pochi secondi. Se il database sul disco cambia, MakPhi torna a leggerlo dal disco finché non
-  aggiorni la copia. Su Linux il disco è montato direttamente e la copia non serve.
-- **Memoria:** HHblits deve tenere in memoria gli indici del database e l'intero cs219: con UniRef30_2020_06 servono
-  circa **12 GB assegnati a Docker**. Con meno rilegge il cs219 di continuo e si ferma a metà per il timeout (con 6 GB,
-  oltre 100 GB letti senza avanzare). Per questo, prima di partire, MakPhi confronta la memoria di Docker con quella
-  richiesta dal database scelto (12 GB per UniRef30_2020_06, per le altre versioni una stima prudente dalla dimensione;
-  Impostazioni → Database mostra entrambe): se non basta il job fallisce subito dicendo quanta memoria serve, oppure passa
-  al fallback su SWISS-MODEL, se attivo. Con la memoria al limite HHblits usa un solo processore, che legge molto meno dal
-  disco.
-  - **Windows:** nel file `%UserProfile%\.wslconfig` metti `[wsl2]` e `memory=...GB`, poi `wsl --shutdown` (il valore
-    predefinito è metà della RAM).
+- **Versions:** any of them, several on the same disk included: UniRef30 2020–2023, uniclust30 2018_08, uniclust30
+  2016–2017 in HH-suite 2 format (converted once with **Convert** in Settings → Databases), databases without the HMM
+  files. MakPhi uses the most recent version that is ready, or the one chosen in Settings → Databases, and reports
+  `.tar.gz` archives that were not extracted, incomplete copies and databases in MMseqs2 format, which HHblits cannot
+  use.
+- **Local copy of the indexes (Windows and macOS):** Docker Desktop brings the disk into the container through a file
+  share, fast with large blocks but extremely slow for the small reads with which HHblits scans the indexes (loading
+  them alone took 15 minutes). **Copy indexes**, in Settings → Databases, brings onto every computer the indexes and
+  cs219 only (7.3 GB for UniRef30_2020_06, about 3 minutes): they end up on the Docker disk, the large files stay on
+  the external disk, and the indexes load in a few seconds. If the database on the disk changes, MakPhi goes back to
+  reading it from the disk until you update the copy. On Linux the disk is mounted directly and the copy is not needed.
+- **Memory:** HHblits has to hold the indexes of the database and the whole cs219 in memory: with UniRef30_2020_06
+  about **12 GB assigned to Docker** are needed. With less it rereads cs219 over and over and stops halfway on the
+  timeout (with 6 GB, more than 100 GB read without making progress). That is why, before starting, MakPhi compares
+  the memory of Docker with the memory the chosen database requires (12 GB for UniRef30_2020_06, for the other
+  versions a cautious estimate from the size; Settings → Databases shows both): if there is not enough, the job fails
+  right away saying how much memory is needed, or it falls back to SWISS-MODEL, if that is turned on. With memory at
+  the limit HHblits uses a single processor, which reads far less from the disk.
+  - **Windows:** in the `%UserProfile%\.wslconfig` file put `[wsl2]` and `memory=...GB`, then `wsl --shutdown` (the
+    default value is half the RAM).
   - **macOS:** Docker Desktop → Settings → Resources.
-- **Un calcolo alla volta:** gli altri QMEAN locali aspettano in coda ("2° in coda") senza fermare gli altri job; un
-  calcolo che ripiega su SWISS-MODEL libera subito il servizio locale. Su un server con molta memoria se ne possono
-  eseguire di più insieme (`QMEAN_PARALLEL`, [Chiavetta e server](5%20-%20Chiavetta%20e%20server.md)).
-- **Profili riusati:** la ricerca HHblits dipende solo dalla sequenza: il suo profilo si conserva e un altro modello
-  della stessa proteina (o lo stesso rivalutato) salta la ricerca, con lo stesso risultato in pochi secondi. Il log del
-  calcolo lo dice.
-- **Fallback facoltativo su SWISS-MODEL:** se QMEAN locale non è disponibile (disco scollegato) o non riesce, il modello
-  può essere inviato a SWISS-MODEL. Si attiva in Impostazioni → Generale oppure per il singolo calcolo, e richiede il
-  consenso all'invio e la tua email. Il risultato dice sempre dove è stato calcolato e perché.
-- **QMEAN automatico:** in Modellazione e in Pipeline la casella «Calcola QMEAN sul modello migliore alla fine» accoda
-  un calcolo QMEAN a lavoro completato: sul modello migliore, oppure, nella pipeline, sul migliore di ogni sequenza (un
-  job per modello). Nella pipeline sequenze × template si può scegliere **Tutte le coppie sequenza × template**: QMEAN
-  su ogni modello, prima i migliori di ogni sequenza (tanti calcoli quante le coppie). Valgono le Impostazioni (locale
-  o SWISS-MODEL, fallback); i controlli prima dell'avvio dicono se QMEAN potrà partire. Se alla fine non può (disco
-  scollegato, invio non consentito) non si accoda nulla e il motivo è nel log del job. La pagina Qualità, il report del
-  modello e i report dentro lo ZIP della pipeline mostrano da soli il QMEAN già calcolato; un modello che ha già QMEAN
-  non ne riceve un secondo, anche riprendendo la pipeline. Con migliaia di sequenze e QMEAN locale conta i tempi: da
-  qualche minuto a oltre mezz'ora per modello, uno alla volta.
-- **Attendere la fine dei QMEAN:** i QMEAN partono solo quando la modellazione o la pipeline è completata. Finché ce
-  ne sono in coda o in corso, sopra i risultati compare «QMEAN automatico in corso: X di Y calcoli finiti»: lo ZIP (o
-  il report) scaricato in quel momento non contiene ancora i QMEAN mancanti. Quando finiscono, il riquadro lo dice e
-  lo ZIP scaricato da allora li contiene. Con l'avviso per email attivo, il messaggio parte dopo l'ultimo QMEAN e ne
-  riporta il numero per esito. Se MakPhi viene riavviato mentre i QMEAN sono in coda, questi vengono interrotti e
-  l'avviso non parte più.
-- **Copia di sicurezza dell'immagine:** l'immagine di QMEAN si costruisce da quella ufficiale, scaricata dal registro
-  del SIB: se sparisse da lì, non si potrebbe più costruire. Conserva il file `makphi-qmean-<versione>.tar` della copia
-  portatile
-  ([Copia di sicurezza dell'immagine QMEAN](5%20-%20Chiavetta%20e%20server.md#copia-di-sicurezza-dellimmagine-qmean)).
+- **One computation at a time:** the other local QMEAN computations wait in the queue ("2nd in the queue") without
+  holding up the other jobs; a computation that falls back to SWISS-MODEL frees the local service right away. On a
+  server with plenty of memory several can run at once (`QMEAN_PARALLEL`,
+  [USB drive and server](5%20-%20USB%20drive%20and%20server.md)).
+- **Profiles reused:** the HHblits search depends on the sequence alone: its profile is kept, and another model of the
+  same protein (or the same one evaluated again) skips the search, with the same result in a few seconds. The log of
+  the computation says so.
+- **Optional fallback to SWISS-MODEL:** if local QMEAN is not available (the disk is unplugged) or does not succeed,
+  the model can be sent to SWISS-MODEL. It is turned on in Settings → General or for the single computation, and it
+  requires consent to the sending and your email address. The result always says where it was computed and why.
+- **Automatic QMEAN:** in Modeling and in Pipeline the box "Compute QMEAN on the best model at the end" queues a QMEAN
+  computation once the work is complete: on the best model or, in a pipeline, on the best one of every sequence (one
+  job per model). In the sequences × templates pipeline you can choose **All the sequence × template pairs**: QMEAN on
+  every model, the best ones of each sequence first (as many computations as there are pairs). The Settings apply
+  (local or SWISS-MODEL, fallback); the checks before starting say whether QMEAN will be able to run. If at the end it
+  cannot (the disk is unplugged, the sending is not allowed) nothing is queued and the reason is in the job log. The
+  Quality page, the report of the model and the reports inside the pipeline ZIP show a QMEAN that was already computed
+  on their own; a model that already has QMEAN does not get a second one, not even when the pipeline is resumed. With
+  thousands of sequences and local QMEAN mind the timing: from a few minutes to more than half an hour per model, one
+  at a time.
+- **Waiting for the QMEAN computations to finish:** the QMEAN computations start only once the modeling or the
+  pipeline is complete. As long as there are some queued or running, above the results you see "Automatic QMEAN in
+  progress: X of Y computations finished": the ZIP (or the report) downloaded at that moment does not hold the missing
+  QMEAN results yet. When they finish, the box says so and the ZIP downloaded from then on holds them. With the email
+  notice turned on, the message goes out after the last QMEAN and gives their number per outcome. If MakPhi is
+  restarted while the QMEAN computations are queued, they are interrupted and the notice no longer goes out.
+- **Backup of the image:** the QMEAN image is built from the official one, downloaded from the SIB registry: if it
+  disappeared from there, it could no longer be built. Keep the `makphi-qmean-<version>.tar` file of the portable copy
+  ([Backup of the QMEAN image](5%20-%20USB%20drive%20and%20server.md#backup-of-the-qmean-image)).

@@ -46,7 +46,7 @@ const STATUS_ORDER: Record<RerunFileStatus, number> = { missing: 0, different: 1
 export const ROLE_LABEL: Record<PackageRole, string> = {
   params: T.parameters, sequences: T.sequences, template: T.libraryTemplates, template_meta: T.templateMetadata,
   template_prepared: T.preparedTemplates, alignment: T.pirAlignment, structure: T.structures, msa: T.conservationAlignment,
-  output: T.results, script: T.modellerScript, log: "log", documentation: "LEGGIMI",
+  output: T.results, script: T.modellerScript, log: "log", documentation: "README",
 };
 const INPUT_ROLES: PackageRole[] = ["params", "sequences", "template", "template_meta", "template_prepared", "alignment", "structure", "msa"];
 

@@ -56,7 +56,7 @@ if [ -z "${IMPRONTA_SENZA_PERL:-}" ] && command -v perl >/dev/null 2>&1 \
     my $m = "";
     while (my $f = <STDIN>) {
       chomp $f;
-      open(my $h, "<:raw", $f) or die "impronta.sh: file non leggibile: $f\n";
+      open(my $h, "<:raw", $f) or die "impronta.sh: file not readable: $f\n";
       my $c = do { local $/; <$h> };
       close $h;
       $c = "" unless defined $c;
@@ -69,7 +69,7 @@ else
   elif command -v shasum >/dev/null 2>&1; then sha="shasum -a 256"
   elif command -v openssl >/dev/null 2>&1; then sha="openssl dgst -sha256"
   else
-    echo "impronta.sh: serve sha256sum, shasum oppure openssl" >&2
+    echo "impronta.sh: sha256sum, shasum, or openssl is needed" >&2
     exit 3
   fi
   # solo le cifre, in $h: primo campo per sha256sum e shasum ("<hash>  -"), ultimo per openssl
@@ -78,9 +78,9 @@ else
   # manifesto: "<hash>  <percorso>" per ogni file
   manifesto() {
     elenco | while IFS= read -r f; do
-      [ -r "$f" ] || { echo "impronta.sh: file non leggibile: $f" >&2; exit 1; }
+      [ -r "$f" ] || { echo "impronta.sh: file not readable: $f" >&2; exit 1; }
       cifre "$(tr -d '\r' < "$f" | $sha)"
-      esadecimale "$h" || { echo "impronta.sh: SHA-256 non valido per $f" >&2; exit 1; }
+      esadecimale "$h" || { echo "impronta.sh: invalid SHA-256 for $f" >&2; exit 1; }
       printf '%s  %s\n' "$h" "$f"
     done
   }
@@ -90,5 +90,5 @@ else
   impronta="$h"
 fi
 
-esadecimale "$impronta" || { echo "impronta.sh: SHA-256 non valido" >&2; exit 1; }
+esadecimale "$impronta" || { echo "impronta.sh: invalid SHA-256" >&2; exit 1; }
 printf '%s\n' "$impronta"

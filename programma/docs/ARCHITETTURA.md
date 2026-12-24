@@ -2,11 +2,11 @@
 
 Questo documento è per
 chi sviluppa: come è fatto il programma e perché, con le misure e i valori di riferimento dei test. L'uso è descritto nella
-[Guida](../../Guida/1%20-%20Primo%20avvio.md), l'evoluzione per fasi (le sigle F0–F9 usate qui) nel [piano di
+[Guida](../../Guida/1%20-%20Getting%20started.md), l'evoluzione per fasi (le sigle F0–F9 usate qui) nel [piano di
 implementazione](PIANO_IMPLEMENTAZIONE.md).
 
 I percorsi di questo documento (`backend/`, `docker/`, `launcher/`, `scripts/`…) sono relativi alla cartella
-`programma/`, e da lì partono anche i comandi; la cartella di MakPhi che la contiene ha gli avviatori, `LEGGIMI.txt`,
+`programma/`, e da lì partono anche i comandi; la cartella di MakPhi che la contiene ha gli avviatori, `READ ME.txt`,
 `Guida/`, `data/` e `immagini/` (vedi [Backend](#backend)).
 
 **Obiettivi:**
@@ -337,7 +337,7 @@ dall'archivio). Le versioni rilevate sono in `THIRD_PARTY_NOTICES.md`.
 - **QMEAN:** l'immagine di base di `makphi-qmean` sta solo nel registro del gruppo Schwede: se sparisse, `makphi-qmean`
   non si potrebbe più costruire. La copia di sicurezza è il tar della copia portatile o un `docker save`, che
   `aggiorna` e l'avvio caricano da `immagini/` ([Guida → Copia di sicurezza dell'immagine
-  QMEAN](../../Guida/5%20-%20Chiavetta%20e%20server.md#copia-di-sicurezza-dellimmagine-qmean)).
+  QMEAN](../../Guida/5%20-%20USB%20drive%20and%20server.md#backup-of-the-qmean-image)).
 
 ### Avviatori: un MakPhi alla volta e controlli all'avvio
 
@@ -518,8 +518,8 @@ aggiornamento delle immagini](#versione-impronta-e-aggiornamento-delle-immagini)
 `scripts/versione.sh`.
 
 Tutto questo sta in `programma/`. La cartella di MakPhi, quella che si copia sulla chiavetta, contiene solo ciò che
-serve all'utente: gli avviatori (`Avvia MakPhi.bat`/`.command`, `Arresta MakPhi.bat`/`.command`, `avvia-makphi.sh`,
-che richiamano `programma/launcher/`), `LEGGIMI.txt`, `LICENSE` (MIT) e `THIRD_PARTY_NOTICES.md`, il manuale `Guida/`,
+serve all'utente: gli avviatori (`Start MakPhi.bat`/`.command`, `Stop MakPhi.bat`/`.command`, `start-makphi.sh`,
+che richiamano `programma/launcher/`), `READ ME.txt`, `LICENSE` (MIT) e `THIRD_PARTY_NOTICES.md`, il manuale `Guida/`,
 `data/` e `immagini/`; più `.env.locale` e `server.env`, scritti dall'avviatore. Gli avviatori calcolano due radici:
 `ROOT`/`$Root` = `programma/` (compose, Dockerfile, versione) e `BASE`/`$Base` = la cartella di MakPhi (dati, immagini,
 configurazione della macchina).

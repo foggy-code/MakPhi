@@ -1,28 +1,28 @@
 ﻿# Avviatore di MakPhi per Windows: avvia i container Docker, trova il disco con UniClust30,
-# applica le licenze e apre il browser. Lo richiamano "Avvia MakPhi.bat" e "Arresta MakPhi.bat".
+# applica le licenze e apre il browser. Lo richiamano "Start MakPhi.bat" e "Stop MakPhi.bat".
 #
 #   makphi.ps1                       avvio con menu
-#   makphi.ps1 -Azione arresta       arresto
-#   makphi.ps1 -Azione prepara -Destinazione E:\MakPhi   copia portatile (chiavetta) con le immagini
-#   makphi.ps1 -Azione aggiorna      porta le immagini al codice in programma\ (file in immagini\ o costruzione) e,
+#   makphi.ps1 -Action stop          arresto
+#   makphi.ps1 -Action prepare -Destination E:\MakPhi   copia portatile (chiavetta) con le immagini
+#   makphi.ps1 -Action update        porta le immagini al codice in programma\ (file in immagini\ o costruzione) e,
 #                                     se MakPhi è attivo, lo riavvia
 #   makphi.ps1 -UniClust E:\database   cartella con UniClust30/UniRef30 (qualunque versione; auto = ricerca automatica)
 #   opzioni: -NoBrowser -NoMenu (avvio senza interazione, per script e test)
-#            -SenzaDati -SenzaQmean (copia portatile senza dati o senza l'immagine di QMEAN)
-#            -ConLicenze  la copia portatile include chiavi di licenza, posta.env e chiave d'accesso (solo per sé)
-#            -SpostaProsa  sposta su questo computer, senza chiedere, la licenza ProSA attiva su un altro
+#            -NoData -NoQmean (copia portatile senza dati o senza l'immagine di QMEAN)
+#            -WithLicenses  la copia portatile include chiavi di licenza, posta.env e chiave d'accesso (solo per sé)
+#            -MoveProsa  sposta su questo computer, senza chiedere, la licenza ProSA attiva su un altro
 #   porta: la prima libera da 8765 a 8800 (si riparte dall'ultima usata); la variabile d'ambiente MAKPHI_PORT ne chiede
 #          una precisa (se è occupata ci si ferma)
 param(
-    [ValidateSet("avvia", "arresta", "stato", "log", "verifica", "prepara", "aggiorna")]
-    [string]$Azione = "avvia",
-    [string]$Destinazione = "",
+    [ValidateSet("start", "stop", "status", "logs", "check", "prepare", "update")]
+    [string]$Action = "start",
+    [string]$Destination = "",
     [switch]$NoBrowser,
     [switch]$NoMenu,
-    [switch]$SenzaDati,
-    [switch]$SenzaQmean,
-    [switch]$ConLicenze,
-    [switch]$SpostaProsa,
+    [switch]$NoData,
+    [switch]$NoQmean,
+    [switch]$WithLicenses,
+    [switch]$MoveProsa,
     [string]$UniClust = $null
 )
 
@@ -38,7 +38,7 @@ $ImagesDir = Join-Path $Base "immagini"
 $Version = (Get-Content -LiteralPath (Join-Path $PSScriptRoot "VERSION") -ErrorAction SilentlyContinue | Select-Object -First 1)   # unica fonte della versione
 if ($Version) { $Version = $Version.Trim() }
 # comando da suggerire nei messaggi: quello della Guida (più -NoProfile, come il .bat), con il percorso completo. Va sia nel
-# Prompt dei comandi sia in PowerShell (la console predefinita di Terminale); "Avvia MakPhi.bat" seguito dagli
+# Prompt dei comandi sia in PowerShell (la console predefinita di Terminale); "Start MakPhi.bat" seguito dagli
 # argomenti funzionerebbe solo nel Prompt dei comandi
 $LaunchCmd = "powershell -NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`""
 $Impronta = Join-Path $PSScriptRoot "impronta.ps1"   # Get-MakPhiImpronta: impronta del codice in programma\
@@ -72,10 +72,10 @@ if ((Test-Path -LiteralPath $EnvFile) -and (Select-String -LiteralPath $EnvFile 
     Copy-Item -LiteralPath $EnvFile -Destination "$EnvFile.bioloom" -Force
     $text = [IO.File]::ReadAllText($EnvFile) -creplace 'BIOLOOM_', 'MAKPHI_'
     [IO.File]::WriteAllText($EnvFile, $text, (New-Object Text.UTF8Encoding $false))
-    Say "  .env.locale: variabili di BioLoom rinominate in MAKPHI_* (originale in .env.locale.bioloom)"
+    Say "  .env.locale: BioLoom variables renamed to MAKPHI_* (the original is in .env.locale.bioloom)"
 }
 
-if (-not $Version) { Fail "Manca il file programma\launcher\VERSION (versione di MakPhi): la cartella programma è incompleta, copiala di nuovo." }
+if (-not $Version) { Fail "The file programma\launcher\VERSION (the MakPhi version) is missing: the programma folder is incomplete, copy it again." }
 # Le variabili d'ambiente prevalgono su --env-file: una MAKPHI_VERSION vecchia in .env.locale non conta
 $env:MAKPHI_VERSION = $Version
 # Porta chiesta con MAKPHI_PORT. Non resta nell'ambiente: docker compose la preferirebbe alla porta che l'avviatore
@@ -134,17 +134,17 @@ function Remove-LegacyContainers([string]$what) {  # prima di avviare: i contain
     $all = Invoke-Docker @("ps", "-aq", "--filter", $filter) -Quiet
     if ($all.Code -ne 0 -or -not "$($all.Output)".Trim()) { return }
     if ("$((Invoke-Docker @("ps", "-q", "--filter", $filter) -Quiet).Output)".Trim()) {
-        Say "  È in esecuzione BioLoom, il nome di MakPhi fino alla 4.4.0: per continuare va arrestato" Yellow
-        Say "  (i calcoli in corso vengono interrotti; i dati restano nella sua cartella dati)." Yellow
+        Say "  BioLoom is running, the name of MakPhi up to 4.4.0: it has to be stopped to continue" Yellow
+        Say "  (the running computations are interrupted; the data stays in its own data folder)." Yellow
         $answer = ""
-        if (-not $NoMenu) { $answer = Read-Host "  Arrestarlo e continuare? [s/N]" }
-        if ("$answer".Trim() -notmatch '^[sS]') {
-            Fail "${what}: resta in esecuzione BioLoom. Arrestalo prima (Arresta BioLoom, oppure docker compose -p bioloom down) e riprova."
+        if (-not $NoMenu) { $answer = Read-Host "  Stop it and continue? [y/N]" }
+        if ("$answer".Trim() -notmatch '^[yY]') {
+            Fail "${what}: BioLoom is still running. Stop it first (Stop BioLoom, or docker compose -p bioloom down) and try again."
         }
     }
-    Say "  Rimozione dei container di BioLoom (volumi e dati restano)..." Yellow
+    Say "  Removing the BioLoom containers (volumes and data stay)..." Yellow
     if ((Invoke-Docker @("compose", "-p", "bioloom", "down", "--remove-orphans") -Quiet).Code -ne 0) {
-        Fail "Container di BioLoom non rimossi: prova docker compose -p bioloom down e riprova."
+        Fail "The BioLoom containers were not removed: try docker compose -p bioloom down and try again."
     }
 }
 
@@ -172,19 +172,19 @@ function Ensure-EnvFile {  # .env.locale minimo, se manca: docker compose --env-
 # ---------------------------------------------------------------------------------------- Docker
 function Ensure-Docker {
     if (-not (Get-Command docker -ErrorAction SilentlyContinue)) {
-        Say "  Docker non è installato su questo computer." Yellow
-        Say "  MakPhi gira dentro Docker: installa Docker Desktop, riavvia il computer se richiesto e poi fai di nuovo" Yellow
-        Say "  doppio clic su 'Avvia MakPhi'." Yellow
+        Say "  Docker is not installed on this computer." Yellow
+        Say "  MakPhi runs inside Docker: install Docker Desktop, restart the computer if asked, then double-click" Yellow
+        Say "  'Start MakPhi' again." Yellow
         # termini di Docker: abbonamento a pagamento per l'uso professionale negli enti pubblici, di qualunque dimensione,
         # e nelle organizzazioni con almeno 250 dipendenti o almeno 10 milioni di dollari di fatturato annuo (gratuito per
         # uso personale, didattico e nelle aziende piccole)
-        Say "  Docker Desktop è gratuito per uso personale, didattico e nelle aziende piccole (meno di 250 dipendenti e meno" Yellow
-        Say "  di 10 milioni di dollari di fatturato annuo); negli enti pubblici, anche piccoli, e nelle altre organizzazioni," Yellow
-        Say "  se l'uso non è didattico, verifica la licenza (https://www.docker.com/pricing/). In alternativa un programma" Yellow
-        Say "  che dia i comandi docker e docker compose (non provati con MakPhi): Rancher Desktop o Podman Desktop con la" Yellow
-        Say "  compatibilità Docker." Yellow
+        Say "  Docker Desktop is free for personal use, for education and in small companies (fewer than 250 employees and" Yellow
+        Say "  less than 10 million dollars in annual revenue); in public bodies, even small ones, and in other organizations," Yellow
+        Say "  if the use is not educational, check the license (https://www.docker.com/pricing/). As an alternative, any" Yellow
+        Say "  program that provides the docker and docker compose commands (not tested with MakPhi): Rancher Desktop or" Yellow
+        Say "  Podman Desktop with Docker compatibility." Yellow
         if (-not $NoMenu) {
-            $answer = Read-Host "  Aprire la pagina di download di Docker Desktop? (S/n)"
+            $answer = Read-Host "  Open the Docker Desktop download page? (Y/n)"
             if ($answer -notmatch '^[nN]') { Start-Process "https://www.docker.com/products/docker-desktop/" }
         }
         exit 1
@@ -195,8 +195,8 @@ function Ensure-Docker {
         (Join-Path $env:ProgramFiles "Docker\Docker\Docker Desktop.exe"),
         (Join-Path $env:LOCALAPPDATA "Docker\Docker Desktop.exe")
     ) | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
-    if (-not $desktop) { Fail "Docker è installato ma non è in esecuzione: avvialo e riprova." }
-    Write-Host "  Avvio di Docker Desktop (può richiedere un minuto)" -ForegroundColor Yellow -NoNewline
+    if (-not $desktop) { Fail "Docker is installed but is not running: start it and try again." }
+    Write-Host "  Starting Docker Desktop (it may take a minute)" -ForegroundColor Yellow -NoNewline
     Start-Process $desktop | Out-Null
     for ($i = 0; $i -lt 90; $i++) {
         Start-Sleep -Seconds 2
@@ -204,7 +204,7 @@ function Ensure-Docker {
         if ((Invoke-Docker @("info", "--format", "{{.ServerVersion}}") -Quiet).Code -eq 0) { Write-Host ""; return }
     }
     Write-Host ""
-    Fail "Docker Desktop non ha risposto entro 3 minuti. Aprilo manualmente, attendi che sia pronto e riprova."
+    Fail "Docker Desktop did not answer within 3 minutes. Open it by hand, wait until it is ready and try again."
 }
 
 function Test-Image([string]$name) {
@@ -217,13 +217,13 @@ function Ensure-Image([string]$name, [string]$tarName, [string]$service) {
     if (Test-Image $name) { return $true }
     $tar = Join-Path $ImagesDir $tarName
     if (Test-Path -LiteralPath $tar) {
-        Say "  Caricamento dell'immagine $name dalla cartella 'immagini' (qualche minuto)..." Yellow
+        Say "  Loading image $name from the 'immagini' folder (a few minutes)..." Yellow
         if ((Invoke-Docker @("load", "-i", $tar)).Code -eq 0 -and (Test-Image $name)) { $script:LoadedTar = $tar; return $true }
-        Say "  Caricamento non riuscito: provo a costruire l'immagine." Yellow
+        Say "  Loading failed: trying to build the image." Yellow
     }
     if (Test-Path -LiteralPath (Join-Path $Root "docker\Dockerfile")) {
-        Say "  Prima installazione: costruzione dell'immagine $name." Yellow
-        Say "  Serve internet e richiede 10-20 minuti; le volte successive l'avvio è immediato." Yellow
+        Say "  First installation: building image $name." Yellow
+        Say "  Internet is needed and it takes 10-20 minutes; after that, starting is immediate." Yellow
         if ((Compose @("build", $service)).Code -eq 0) { return $true }
     }
     return $false
@@ -295,7 +295,7 @@ function Warn-Vendor {  # avviso, una volta sola, prima di una costruzione che p
     if (-not $missing) { return $false }
     if (-not $script:VendorWarned) {
         $script:VendorWarned = $true
-        Say "  La nuova immagine non avrà ${missing}: i pacchetti non sono in programma\docker\vendor\ (vedi il README lì)." Yellow
+        Say "  The new image will not have ${missing}: the packages are not in programma\docker\vendor\ (see the README there)." Yellow
     }
     return $true
 }
@@ -304,24 +304,24 @@ function Update-MakPhiImage {  # porta makphi:<versione> al codice: prima il fil
     $img = "makphi:$Version"
     $tar = Join-Path $ImagesDir "makphi-$Version.tar"
     if ((Test-Path -LiteralPath $tar) -and $script:LoadedTar -ne $tar) {
-        Say "  Caricamento dell'immagine $img dalla cartella 'immagini' (qualche minuto)..." Yellow
+        Say "  Loading image $img from the 'immagini' folder (a few minutes)..." Yellow
         if ((Invoke-Docker @("load", "-i", $tar)).Code -eq 0 -and (Test-Image $img)) {
             $script:LoadedTar = $tar
-            if (-not (Test-ImageOutdated $img)) { Say "  Immagine $img aggiornata dalla cartella 'immagini'." Green; return $true }
-            Say "  Anche l'immagine nella cartella 'immagini' viene da un codice diverso." Yellow
+            if (-not (Test-ImageOutdated $img)) { Say "  Image $img updated from the 'immagini' folder." Green; return $true }
+            Say "  The image in the 'immagini' folder comes from different code too." Yellow
         } else {
-            Say "  Caricamento non riuscito." Yellow
+            Say "  Loading failed." Yellow
         }
     }
     if (-not (Test-Path -LiteralPath (Join-Path $Root "docker\Dockerfile"))) {
-        Say "  L'immagine $img non corrisponde al codice in programma\ e non si può ricostruire (manca programma\docker\Dockerfile)." Yellow
+        Say "  Image $img does not match the code in programma\ and cannot be rebuilt (programma\docker\Dockerfile is missing)." Yellow
         return $false
     }
-    Say "  Costruzione dell'immagine $img dal codice in programma\ (serve internet; pochi minuti, 10-20 la prima volta)." Yellow
+    Say "  Building image $img from the code in programma\ (internet needed; a few minutes, 10-20 the first time)." Yellow
     [void](Warn-Vendor)
-    if ((Compose @("build", "makphi")).Code -ne 0) { Say "  Costruzione dell'immagine $img non riuscita (vedi i messaggi sopra)." Yellow; return $false }
-    if (Test-ImageOutdated $img) { Say "  L'immagine $img costruita non corrisponde ancora al codice in programma\." Yellow; return $false }
-    Say "  Immagine $img ricostruita dal codice in programma\." Green
+    if ((Compose @("build", "makphi")).Code -ne 0) { Say "  Building image $img failed (see the messages above)." Yellow; return $false }
+    if (Test-ImageOutdated $img) { Say "  The image $img that was built still does not match the code in programma\." Yellow; return $false }
+    Say "  Image $img rebuilt from the code in programma\." Green
     return $true
 }
 
@@ -330,38 +330,38 @@ function Update-QmeanImage([string]$uniclust) {  # QMEAN si aggiorna se è in us
     $tar = Join-Path $ImagesDir "makphi-qmean-$Version.tar"
     if (-not ((Test-Image $img) -or (Test-Path -LiteralPath $tar) -or $uniclust)) { return }
     if (Test-Path -LiteralPath $tar) {
-        Say "  Caricamento dell'immagine $img dalla cartella 'immagini' (qualche minuto)..." Yellow
-        if ((Invoke-Docker @("load", "-i", $tar)).Code -eq 0 -and (Test-Image $img)) { Say "  Immagine $img aggiornata dalla cartella 'immagini'." Green; return }
-        Say "  Caricamento non riuscito: provo a costruire l'immagine." Yellow
+        Say "  Loading image $img from the 'immagini' folder (a few minutes)..." Yellow
+        if ((Invoke-Docker @("load", "-i", $tar)).Code -eq 0 -and (Test-Image $img)) { Say "  Image $img updated from the 'immagini' folder." Green; return }
+        Say "  Loading failed: trying to build the image." Yellow
     }
     if (Test-Path -LiteralPath (Join-Path $Root "docker\qmean\Dockerfile")) {
-        Say "  Costruzione dell'immagine $img (serve internet)..." Yellow
-        if ((Compose @("--profile", "qmean", "build", "qmean")).Code -eq 0) { Say "  Immagine $img aggiornata." Green; return }
+        Say "  Building image $img (internet needed)..." Yellow
+        if ((Compose @("--profile", "qmean", "build", "qmean")).Code -eq 0) { Say "  Image $img updated." Green; return }
     }
-    Say "  Immagine $img non aggiornata: QMEAN locale resta con l'immagine che aveva (se c'era)." Yellow
+    Say "  Image $img was not updated: local QMEAN keeps the image it had (if it had one)." Yellow
 }
 
 function Check-Image {  # all'avvio, dopo Ensure-Image: immagine costruita da un codice diverso da quello in programma\
     if (-not (Test-ImageOutdated "makphi:$Version")) { return }
     if (-not $NoMenu) {
-        Say "  L'immagine di MakPhi non corrisponde al codice in programma\ (aggiornato senza ricostruire l'immagine)." Yellow
+        Say "  The MakPhi image does not match the code in programma\ (updated without rebuilding the image)." Yellow
         # senza un file in immagini\ da caricare si ricostruisce: se così si perdono PROCHECK o ProSA, Invio vale "no"
         $tar = Join-Path $ImagesDir "makphi-$Version.tar"
         $default = $true
         if (((-not (Test-Path -LiteralPath $tar -PathType Leaf)) -or $script:LoadedTar -eq $tar) -and (Warn-Vendor)) { $default = $false }
-        $ask = if ($default) { "[S/n]" } else { "[s/N]" }
-        $answer = Read-Host "  Aggiornarla ora? $ask"
+        $ask = if ($default) { "[Y/n]" } else { "[y/N]" }
+        $answer = Read-Host "  Update it now? $ask"
         if ($null -eq $answer) { $answer = "n" }   # fine dell'input (nessuna tastiera): no
         $answer = $answer.Trim()
-        if ($answer -match '^[sS]') { $yes = $true }
+        if ($answer -match '^[yY]') { $yes = $true }
         elseif ($answer -match '^[nN]') { $yes = $false }
         else { $yes = $default }
         if ($yes -and (Update-MakPhiImage)) { return }
-        Say "  Avvio con l'immagine esistente: per aggiornarla usa $LaunchCmd -Azione aggiorna" Yellow
+        Say "  Starting with the existing image: to update it use $LaunchCmd -Action update" Yellow
         return
     }
-    Say "  L'immagine di MakPhi non corrisponde al codice in programma\ (aggiornato senza ricostruire l'immagine):" Yellow
-    Say "  per aggiornarla usa $LaunchCmd -Azione aggiorna. Avvio con l'immagine esistente." Yellow
+    Say "  The MakPhi image does not match the code in programma\ (updated without rebuilding the image):" Yellow
+    Say "  to update it use $LaunchCmd -Action update. Starting with the existing image." Yellow
 }
 
 function Test-StaleRunning {  # vero se un container di MakPhi in esecuzione usa un'immagine diversa da quella attuale
@@ -472,11 +472,11 @@ function Find-Databases($saved) {
         $result.Uniclust = $savedPath
         $result.Names = @($below | ForEach-Object { Get-UniclustNames $_ } | Select-Object -Unique)
     } elseif ($result.Manual -and $savedPath) {
-        Say "  La cartella indicata per UniClust30 ($savedPath) non è raggiungibile: cerco sui dischi." Yellow
+        Say "  The folder given for UniClust30 ($savedPath) cannot be reached: searching the disks." Yellow
     }
     if (Test-Qmtl $saved["QMTL_PATH"]) { $result.Qmtl = $saved["QMTL_PATH"] }
     if ($result.Uniclust -and ($result.Qmtl -or -not $saved["QMTL_PATH"])) { return $result }
-    Say "  Ricerca di UniClust30/UniRef30 sui dischi collegati..." DarkGray
+    Say "  Searching the connected disks for UniClust30/UniRef30..." DarkGray
     $found = @()
     foreach ($dir in Get-CandidateDirs) {
         if (-not $result.Uniclust -and (Test-Uniclust $dir)) { $found += $dir }
@@ -500,13 +500,13 @@ function Find-Databases($saved) {
 }
 
 function Read-UniclustPath {
-    Say "  Indica la cartella che contiene UniClust30/UniRef30 (anche la cartella superiore, se ci sono più versioni)." White
-    $path = Read-Host "  Percorso (invio = ricerca automatica)"
+    Say "  Give the folder that contains UniClust30/UniRef30 (the parent folder too, if there are several versions)." White
+    $path = Read-Host "  Path (enter = automatic search)"
     if ($null -eq $path) { return $null }   # fine dell'input: nessuna scelta
     $path = $path.Trim().Trim('"')
     if (-not $path) { return "" }
     if (-not (Get-UniclustBelow $path).Count) {
-        Say "  Nessun database HH-suite in $path (cerco file *_a3m.ffindex o *_a3m_db.index)." Yellow
+        Say "  No HH-suite database in $path (looking for *_a3m.ffindex or *_a3m_db.index files)." Yellow
         return $null
     }
     return $path
@@ -534,7 +534,7 @@ function New-LocalMac {
 
 # La licenza ProSA vale per un computer alla volta: il primo computer che applica il MAC di LicenseDB la lega a sé
 # in licenses\prosa\computer (una riga "<mac> <computer>" per licenza), che viaggia con la cartella dati; gli altri
-# non applicano quel MAC finché la licenza non viene spostata (domanda o -SpostaProsa). Stessa formula degli
+# non applicano quel MAC finché la licenza non viene spostata (domanda o -MoveProsa). Stessa formula degli
 # avviatori bash e Podman: su questo Windows Git Bash ottiene lo stesso identificativo.
 function Get-ComputerId {  # 16 cifre esadecimali che identificano questo computer ("" se non si ottiene)
     $raw = ""
@@ -592,29 +592,29 @@ function Set-ProsaComputer([string]$file, [string]$mac, [string]$id) {  # lega l
     }
 }
 
-$script:ProsaState = ""   # licenza ProSA: "" (nessuna), attivata, questo, spostata, altro, senza-id
+$script:ProsaState = ""   # licenza ProSA: "" (nessuna), activated, this, moved, other, no-id
 
 function Test-ProsaComputer([string]$mac) {  # vero se il MAC della licenza ProSA si può applicare su questo computer
     $file = Join-Path $DataDir "licenses\prosa\computer"
     $id = Get-ComputerId
-    if (-not $id) { $script:ProsaState = "senza-id"; return $true }
+    if (-not $id) { $script:ProsaState = "no-id"; return $true }
     $bound = Get-ProsaComputer $file $mac
-    if ($bound -eq $id) { $script:ProsaState = "questo"; return $true }
+    if ($bound -eq $id) { $script:ProsaState = "this"; return $true }
     if (-not $bound) {
-        if (-not (Set-ProsaComputer $file $mac $id)) { Say "  ProSA: impossibile registrare il computer della licenza in $file." Yellow }
-        $script:ProsaState = "attivata"; return $true
+        if (-not (Set-ProsaComputer $file $mac $id)) { Say "  ProSA: the license computer could not be recorded in $file." Yellow }
+        $script:ProsaState = "activated"; return $true
     }
-    Say "  ProSA: la licenza è attiva su un altro computer (vale per un computer alla volta)." Yellow
-    Say "  Per usarla qui chiedi una chiave per questo computer, oppure spostala qui (l'altro computer la perde)." Yellow
+    Say "  ProSA: the license is active on another computer (it is valid for one computer at a time)." Yellow
+    Say "  To use it here ask for a key for this computer, or move it here (the other computer loses it)." Yellow
     $answer = ""
-    if ($SpostaProsa) { $answer = "s" }
-    elseif (-not $NoMenu) { $answer = Read-Host "  Spostare la licenza ProSA su questo computer? [s/N]" }
-    else { Say "  Per spostarla qui rilancia con -SpostaProsa." Yellow }
-    if ("$answer".Trim() -match '^[sS]') {
-        if (Set-ProsaComputer $file $mac $id) { $script:ProsaState = "spostata"; return $true }
-        Say "  ProSA: impossibile registrare lo spostamento in ${file}: licenza non spostata." Yellow
+    if ($MoveProsa) { $answer = "y" }
+    elseif (-not $NoMenu) { $answer = Read-Host "  Move the ProSA license to this computer? [y/N]" }
+    else { Say "  To move it here run again with -MoveProsa." Yellow }
+    if ("$answer".Trim() -match '^[yY]') {
+        if (Set-ProsaComputer $file $mac $id) { $script:ProsaState = "moved"; return $true }
+        Say "  ProSA: the move could not be recorded in ${file}: the license was not moved." Yellow
     }
-    $script:ProsaState = "altro"
+    $script:ProsaState = "other"
     return $false
 }
 
@@ -671,7 +671,7 @@ function Find-FreePort([int]$first, [int]$own) {  # prima porta libera: $first (
 }
 
 # come vedere quali programmi usano le porte, per i messaggi
-$PortHint = "netstat -ano | findstr LISTENING; il numero in fondo è il processo, in Gestione attività > Dettagli"
+$PortHint = "netstat -ano | findstr LISTENING; the number at the end is the process, in Task Manager > Details"
 
 function Test-Running {
     $ps = Compose @("ps", "--status", "running", "--services") -Quiet
@@ -732,22 +732,22 @@ function Confirm-SingleInstance([string]$what) {  # prima di avviare: il MakPhi 
     Remove-LegacyContainers $what
     $other = Get-OtherInstance
     if (-not $other) { return }
-    $data = if ($other.Data) { $other.Data } else { "quella cartella" }
-    Say "  È già in esecuzione MakPhi da un'altra cartella: $($other.Dir)" Yellow
-    Say "  Le copie di MakPhi su questo computer usano gli stessi container: per continuare va arrestato" Yellow
-    Say "  (i calcoli in corso vengono interrotti; i suoi dati restano in $data)." Yellow
+    $data = if ($other.Data) { $other.Data } else { "that folder" }
+    Say "  MakPhi is already running from another folder: $($other.Dir)" Yellow
+    Say "  The copies of MakPhi on this computer use the same containers: it has to be stopped to continue" Yellow
+    Say "  (the running computations are interrupted; its data stays in $data)." Yellow
     $answer = ""
-    if (-not $NoMenu) { $answer = Read-Host "  Arrestarlo e continuare? [s/N]" }
-    if ("$answer".Trim() -notmatch '^[sS]') {
-        Fail "${what}: resta in esecuzione il MakPhi di $($other.Dir). Per usare questa copia arrestalo prima ($LaunchCmd -Azione arresta) e riprova."
+    if (-not $NoMenu) { $answer = Read-Host "  Stop it and continue? [y/N]" }
+    if ("$answer".Trim() -notmatch '^[yY]') {
+        Fail "${what}: the MakPhi of $($other.Dir) is still running. To use this copy stop it first ($LaunchCmd -Action stop) and try again."
     }
-    Say "  Arresto del MakPhi partito da $($other.Dir)..." Yellow
-    if ((Compose @("--profile", "qmean", "down", "--remove-orphans")).Code -ne 0) { Fail "Arresto non riuscito (vedi i messaggi sopra)." }
+    Say "  Stopping the MakPhi started from $($other.Dir)..." Yellow
+    if ((Compose @("--profile", "qmean", "down", "--remove-orphans")).Code -ne 0) { Fail "Stopping failed (see the messages above)." }
 }
 
 function Show-OtherInstance {  # stato, log, verifica: avviso se mostrano il MakPhi di un'altra cartella
     $other = Get-OtherInstance
-    if ($other) { Say "  Il MakPhi in esecuzione è partito da un'altra cartella: $($other.Dir)" Yellow }
+    if ($other) { Say "  The running MakPhi was started from another folder: $($other.Dir)" Yellow }
 }
 
 function Wait-Healthy([int]$port) {
@@ -767,9 +767,9 @@ function Start-MakPhi {
     Ensure-Docker
     New-Item -ItemType Directory -Force -Path $DataDir | Out-Null
     $probe = Join-Path $DataDir ".scrittura"
-    try { Set-Content -LiteralPath $probe -Value "ok"; Remove-Item -LiteralPath $probe -Force } catch { Fail "La cartella dati $DataDir non è scrivibile (chiavetta protetta da scrittura?)." }
+    try { Set-Content -LiteralPath $probe -Value "ok"; Remove-Item -LiteralPath $probe -Force } catch { Fail "The data folder $DataDir is not writable (is the USB drive write-protected?)." }
     Ensure-EnvFile
-    Confirm-SingleInstance "Avvio annullato"
+    Confirm-SingleInstance "Startup canceled"
 
     $saved = Read-EnvFile
     if ($script:UniclustChoice -ne $null) {
@@ -783,7 +783,7 @@ function Start-MakPhi {
         $dbs = Find-Databases $saved
     } catch {
         # UniClust è facoltativo: un problema nella ricerca non deve impedire l'avvio di MakPhi
-        Say "  Ricerca di UniClust30 non riuscita ($($_.Exception.Message)): QMEAN locale resta spento." Yellow
+        Say "  The UniClust30 search failed ($($_.Exception.Message)): local QMEAN stays off." Yellow
         $dbs = @{ Uniclust = ""; Qmtl = ""; Names = @(); Archives = @(); Manual = $false }
     }
     # MAC della licenza ProSA se vale su questo computer; altrimenti (nessuna licenza o licenza attiva su un altro
@@ -803,17 +803,17 @@ function Start-MakPhi {
     $own = Get-OwnPort $port
     if ($RequestedPort) {
         $port = Get-ValidPort $RequestedPort
-        if (-not $port) { Fail "MAKPHI_PORT=$RequestedPort non è una porta valida (un numero da 1 a 65535)." }
+        if (-not $port) { Fail "MAKPHI_PORT=$RequestedPort is not a valid port (a number from 1 to 65535)." }
         if ($port -ne $own -and -not (Test-PortFree $port)) {
-            Fail "La porta $port (MAKPHI_PORT) è già usata da un altro programma: chiudilo (per vedere quale: $PortHint) oppure scegli un'altra porta con MAKPHI_PORT."
+            Fail "Port $port (MAKPHI_PORT) is already used by another program: close it (to see which one: $PortHint) or choose another port with MAKPHI_PORT."
         }
     } else {
         $free = Find-FreePort $port $own
         if (-not $free) {
-            $also = if ($port -lt 8765 -or $port -gt 8800) { "la $port e " } else { "" }   # già nell'intervallo: non si ripete
-            Fail ("Nessuna porta libera per MakPhi: ${also}le porte da 8765 a 8800 sono tutte usate da altri programmi. Chiudine uno " +
-                  "(per vedere quali: $PortHint) oppure scegli una porta libera con MAKPHI_PORT, per esempio in PowerShell " +
-                  "`$env:MAKPHI_PORT = 9000 (nel Prompt dei comandi: set MAKPHI_PORT=9000) e poi $LaunchCmd")
+            $also = if ($port -lt 8765 -or $port -gt 8800) { "port $port and " } else { "" }   # già nell'intervallo: non si ripete
+            Fail ("No free port for MakPhi: ${also}ports 8765 to 8800 are all used by other programs. Close one of them " +
+                  "(to see which ones: $PortHint) or choose a free port with MAKPHI_PORT, for instance in PowerShell " +
+                  "`$env:MAKPHI_PORT = 9000 (in the Command Prompt: set MAKPHI_PORT=9000) and then $LaunchCmd")
         }
         $port = $free
     }
@@ -828,51 +828,51 @@ function Start-MakPhi {
     Write-EnvFile $cfg
 
     if (-not (Ensure-Image "makphi:$Version" "makphi-$Version.tar" "makphi")) {
-        Fail "Immagine MakPhi non disponibile: copia la cartella 'immagini' dalla chiavetta originale oppure collegati a internet."
+        Fail "The MakPhi image is not available: copy the 'immagini' folder from the original USB drive or connect to the internet."
     }
     Check-Image
     if ($dbs.Uniclust -and -not (Ensure-Image "makphi-qmean:$Version" "makphi-qmean-$Version.tar" "qmean")) {
-        Say "  Immagine QMEAN non disponibile: QMEAN locale resta spento." Yellow
+        Say "  The QMEAN image is not available: local QMEAN stays off." Yellow
         $cfg.Remove("COMPOSE_PROFILES"); $cfg.Remove("UNICLUST_PATH"); $cfg.Remove("QMTL_PATH"); $cfg.Remove("MAKPHI_QMEAN_URL")
         Write-EnvFile $cfg
         $dbs.Uniclust = ""   # il riepilogo non deve dire "QMEAN: locale" (come UNICLUST="" nell'avviatore bash)
     }
 
-    Say "  Avvio dei container..." DarkGray
+    Say "  Starting the containers..." DarkGray
     if (-not $cfg["COMPOSE_PROFILES"]) { Compose @("--profile", "qmean", "rm", "-sf", "qmean") -Quiet | Out-Null }
-    if ((Compose @("up", "-d", "--remove-orphans")).Code -ne 0) { Fail "Docker non è riuscito ad avviare MakPhi (vedi i messaggi sopra)." }
-    if (-not (Wait-Healthy $port)) { Fail "MakPhi non risponde: controlla con $LaunchCmd -Azione log" }
+    if ((Compose @("up", "-d", "--remove-orphans")).Code -ne 0) { Fail "Docker could not start MakPhi (see the messages above)." }
+    if (-not (Wait-Healthy $port)) { Fail "MakPhi is not answering: check with $LaunchCmd -Action logs" }
 
     $url = "http://127.0.0.1:$port"
-    Title "MakPhi è pronto: $url"
-    Say "  Dati:        $DataDir"
+    Title "MakPhi is ready: $url"
+    Say "  Data:        $DataDir"
     if ($dbs.Uniclust -and $cfg["COMPOSE_PROFILES"]) {
         # Docker Desktop vede solo i dischi collegati quando è partito: se la cartella montata è vuota, va riavviato
         $seen = Compose @("exec", "-T", "qmean", "sh", "-c", "ls -A /uniclust_src | head -n 1") -Quiet
         if ($seen.Code -eq 0 -and -not $seen.Output.Trim()) {
-            Say "  Docker non vede ancora il disco con UniClust30 (collegato dopo l'avvio di Docker Desktop)." Yellow
-            Say "  Chiudi Docker Desktop dal suo menu (Quit), poi di nuovo 'Avvia MakPhi'." Yellow
+            Say "  Docker does not see the UniClust30 disk yet (it was connected after Docker Desktop started)." Yellow
+            Say "  Close Docker Desktop from its own menu (Quit), then 'Start MakPhi' again." Yellow
         }
     }
     if ($dbs.Uniclust) {
         $versions = if ($dbs.Names.Count) { ($dbs.Names -join ", ") } else { "?" }
-        Say "  QMEAN:       locale, $versions in $($dbs.Uniclust)$(if ($dbs.Qmtl) { " + QMTL (QMEANDisCo)" })" Green
-        if ($dbs.Names.Count -gt 1) { Say "               versione da usare: Impostazioni > Database (predefinita la più recente)" DarkGray }
+        Say "  QMEAN:       local, $versions in $($dbs.Uniclust)$(if ($dbs.Qmtl) { " + QMTL (QMEANDisCo)" })" Green
+        if ($dbs.Names.Count -gt 1) { Say "               version to use: Settings > Databases (the most recent one by default)" DarkGray }
     } elseif ($dbs.Archives.Count) {
-        Say "  QMEAN:       trovato l'archivio $($dbs.Archives[0]) ma non è estratto: estrailo sul disco e usa R (Riavvia)" DarkYellow
+        Say "  QMEAN:       found the archive $($dbs.Archives[0]) but it is not extracted: extract it on the disk and press R (Restart)" DarkYellow
     } else {
-        Say "  QMEAN:       locale spento (nessun disco con UniClust30/UniRef30 collegato; U per indicare la cartella)" DarkYellow
+        Say "  QMEAN:       local is off (no disk with UniClust30/UniRef30 connected; press U to give the folder)" DarkYellow
     }
     switch ($script:ProsaState) {
-        "attivata" { Say "  ProSA:       licenza attivata su questo computer, MAC applicato" }
-        "questo" { Say "  ProSA:       licenza di questo computer, MAC applicato" }
-        "spostata" { Say "  ProSA:       licenza spostata su questo computer, MAC applicato" }
-        "senza-id" { Say "  ProSA:       licenza trovata, MAC applicato (computer non identificato: nessun controllo)" }
-        "altro" {
-            $hint = if ($NoMenu) { "per spostarla qui: -SpostaProsa" } else { "R per spostarla qui" }
-            Say "  ProSA:       licenza attiva su un altro computer, MAC non applicato ($hint)" DarkYellow
+        "activated" { Say "  ProSA:       license activated on this computer, MAC applied" }
+        "this" { Say "  ProSA:       license of this computer, MAC applied" }
+        "moved" { Say "  ProSA:       license moved to this computer, MAC applied" }
+        "no-id" { Say "  ProSA:       license found, MAC applied (computer not identified: no check)" }
+        "other" {
+            $hint = if ($NoMenu) { "to move it here: -MoveProsa" } else { "press R to move it here" }
+            Say "  ProSA:       license active on another computer, MAC not applied ($hint)" DarkYellow
         }
-        default { Say "  ProSA:       nessuna licenza (si carica da Impostazioni > Licenze)" }
+        default { Say "  ProSA:       no license (it is uploaded from Settings > Licenses)" }
     }
     if (-not $NoBrowser) { Start-Process $url }
     if (-not $NoMenu) { Show-Menu $url }
@@ -881,10 +881,10 @@ function Start-MakPhi {
 function Show-Menu([string]$url) {
     while ($true) {
         Write-Host ""
-        Say "  [A] Apri nel browser   [V] Verifica strumenti   [L] Log   [R] Riavvia (rileva di nuovo i dischi)" White
-        Say "  [U] Indica la cartella di UniClust30/UniRef30   [S] Arresta MakPhi ed esci" White
-        Say "  [C] Chiudi questa finestra (MakPhi resta attivo)" White
-        $key = Read-Host "  Scelta"
+        Say "  [A] Open in the browser   [V] Check the tools   [L] Logs   [R] Restart (search the disks again)" White
+        Say "  [U] Give the UniClust30/UniRef30 folder   [S] Stop MakPhi and quit" White
+        Say "  [C] Close this window (MakPhi keeps running)" White
+        $key = Read-Host "  Choice"
         if ($null -eq $key) { return }   # fine dell'input: come C
         switch ($key.Trim().ToUpper()) {
             "A" { Start-Process $url }
@@ -904,16 +904,16 @@ function Show-Menu([string]$url) {
 function Stop-MakPhi {
     Ensure-EnvFile
     $data = $DataDir
-    # MakPhi partito da un'altra copia: si arresta lo stesso (i container sono gli stessi, "Arresta MakPhi" non chiede
+    # MakPhi partito da un'altra copia: si arresta lo stesso (i container sono gli stessi, "Stop MakPhi" non chiede
     # e la cartella di quella copia può non esserci più, per esempio una chiavetta tolta), dicendo quale è
     $other = Get-OtherInstance
     if ($other) {
-        Say "  Il MakPhi in esecuzione è partito da un'altra cartella: $($other.Dir)" Yellow
+        Say "  The running MakPhi was started from another folder: $($other.Dir)" Yellow
         $data = if ($other.Data) { $other.Data } else { $other.Dir }
     }
-    Say "  Arresto di MakPhi (i calcoli in corso vengono interrotti)..." Yellow
+    Say "  Stopping MakPhi (the running computations are interrupted)..." Yellow
     Compose @("--profile", "qmean", "down") | Out-Null
-    Say "  MakPhi è arrestato. I dati restano in $data." Green
+    Say "  MakPhi is stopped. The data stays in $data." Green
 }
 
 function Get-ImageIds { return "$(Get-ImageId "makphi:$Version") $(Get-ImageId "makphi-qmean:$Version")" }
@@ -922,36 +922,36 @@ function Update-MakPhi {  # azione aggiorna: immagini al codice in programma\, p
     Ensure-Docker
     Ensure-EnvFile
     $saved = Read-EnvFile
-    Title "Aggiornamento delle immagini di MakPhi $Version"
+    Title "Updating the MakPhi $Version images"
     $running = Test-Running
     $before = Get-ImageIds
     $ok = $true
     if (Test-ImageCurrent "makphi:$Version") {
-        Say "  L'immagine makphi:$Version corrisponde già al codice in programma\." Green
+        Say "  Image makphi:$Version already matches the code in programma\." Green
     } elseif (-not (Update-MakPhiImage)) {
         $ok = $false
     }
     Update-QmeanImage $saved["UNICLUST_PATH"]
     if (-not $running) {
-        if ((Get-ImageIds) -ne $before) { Say "  MakPhi non è in esecuzione: le immagini aggiornate verranno usate al prossimo avvio." }
+        if ((Get-ImageIds) -ne $before) { Say "  MakPhi is not running: the updated images will be used on the next start." }
     } elseif (-not (Test-StaleRunning)) {
-        if ($ok) { Say "  MakPhi è in esecuzione e usa già le immagini attuali: nessun riavvio." }
-        else { Say "  MakPhi resta in esecuzione con l'immagine che aveva: nessun riavvio." }
+        if ($ok) { Say "  MakPhi is running and already uses the current images: no restart." }
+        else { Say "  MakPhi keeps running with the image it had: no restart." }
     } elseif (Get-OtherInstance) {
         # MakPhi di un'altra copia: arrestato (con il consenso) si avvia questa come dal desktop (porta, licenze,
         # UniClust), perché il suo .env.locale può non venire da un avvio
-        Confirm-SingleInstance "Riavvio annullato"
+        Confirm-SingleInstance "Restart canceled"
         Start-MakPhi
     } else {
         # stesse impostazioni dell'ultimo avvio (.env.locale): compose ricrea i container con le immagini nuove
-        Say "  Riavvio di MakPhi con le immagini aggiornate (i calcoli in corso vengono interrotti)..." Yellow
-        if ((Compose @("up", "-d", "--remove-orphans")).Code -ne 0) { Fail "Docker non è riuscito a riavviare MakPhi (vedi i messaggi sopra)." }
+        Say "  Restarting MakPhi with the updated images (the running computations are interrupted)..." Yellow
+        if ((Compose @("up", "-d", "--remove-orphans")).Code -ne 0) { Fail "Docker could not restart MakPhi (see the messages above)." }
         $port = Get-ValidPort $saved["MAKPHI_PORT"]
         if (-not $port) { $port = 8765 }
-        if (-not (Wait-Healthy $port)) { Fail "MakPhi non risponde: controlla con $LaunchCmd -Azione log" }
-        Title "MakPhi è pronto: http://127.0.0.1:$port"
+        if (-not (Wait-Healthy $port)) { Fail "MakPhi is not answering: check with $LaunchCmd -Action logs" }
+        Title "MakPhi is ready: http://127.0.0.1:$port"
     }
-    if (-not $ok) { Fail "L'immagine makphi:$Version non è stata aggiornata (vedi i messaggi sopra)." }
+    if (-not $ok) { Fail "Image makphi:$Version was not updated (see the messages above)." }
 }
 
 function Find-Leftover([string[]]$paths) {  # primo file nei percorsi, esclusi README.md e i file nascosti o di sistema
@@ -962,35 +962,35 @@ function Find-Leftover([string[]]$paths) {  # primo file nei percorsi, esclusi R
 }
 
 function Export-Portable {
-    if (-not $Destinazione) {
-        if ($NoMenu) { Fail "Indica la destinazione con -Destinazione." }
-        $Destinazione = Read-Host "  Cartella di destinazione (es. E:\MakPhi sulla chiavetta)"
+    if (-not $Destination) {
+        if ($NoMenu) { Fail "Give the destination with -Destination." }
+        $Destination = Read-Host "  Destination folder (e.g. E:\MakPhi on the USB drive)"
     }
-    if (-not $Destinazione) { Fail "Nessuna destinazione." }
+    if (-not $Destination) { Fail "No destination." }
     Ensure-Docker
-    New-Item -ItemType Directory -Force -Path $Destinazione | Out-Null
-    $dest = (Resolve-Path -LiteralPath $Destinazione).Path
-    if ($dest.TrimEnd('\') -ieq $Base.TrimEnd('\')) { Fail "La destinazione è la cartella di MakPhi stessa: scegline un'altra." }
-    Title "Preparazione della copia portatile in $dest"
+    New-Item -ItemType Directory -Force -Path $Destination | Out-Null
+    $dest = (Resolve-Path -LiteralPath $Destination).Path
+    if ($dest.TrimEnd('\') -ieq $Base.TrimEnd('\')) { Fail "The destination is the MakPhi folder itself: choose another one." }
+    Title "Preparing the portable copy in $dest"
     Ensure-EnvFile
     # Prima le immagini: se quella di MakPhi non corrisponde al codice in programma\ la si aggiorna, e se non si può
     # la copia si ferma qui (una copia con immagine vecchia e codice nuovo non deve uscire)
     $imgDir = Join-Path $dest "immagini"
     New-Item -ItemType Directory -Force -Path $imgDir | Out-Null
     $images = @(, @("makphi:$Version", "makphi-$Version.tar", "makphi"))
-    if (-not $SenzaQmean) { $images += , @("makphi-qmean:$Version", "makphi-qmean-$Version.tar", "qmean") }
+    if (-not $NoQmean) { $images += , @("makphi-qmean:$Version", "makphi-qmean-$Version.tar", "qmean") }
     foreach ($img in $images) {
-        if (-not (Ensure-Image $img[0] $img[1] $img[2])) { Say "  Immagine $($img[0]) non disponibile: non inclusa." Yellow; continue }
+        if (-not (Ensure-Image $img[0] $img[1] $img[2])) { Say "  Image $($img[0]) is not available: not included." Yellow; continue }
         if ($img[2] -eq "makphi" -and (Test-ImageOutdated $img[0])) {
-            Say "  L'immagine $($img[0]) non corrisponde al codice in programma\: la aggiorno prima di salvarla." Yellow
-            if (-not (Update-MakPhiImage)) { Fail "Immagine $($img[0]) non aggiornata: la copia avrebbe un'immagine diversa dal codice. Copia interrotta." }
+            Say "  Image $($img[0]) does not match the code in programma\: updating it before saving it." Yellow
+            if (-not (Update-MakPhiImage)) { Fail "Image $($img[0]) was not updated: the copy would hold an image different from the code. Copy stopped." }
         }
-        Say "  Salvataggio dell'immagine $($img[0]) (qualche minuto)..." DarkGray
-        if ((Invoke-Docker @("save", "-o", (Join-Path $imgDir $img[1]), $img[0])).Code -ne 0) { Fail "Salvataggio di $($img[0]) non riuscito." }
+        Say "  Saving image $($img[0]) (a few minutes)..." DarkGray
+        if ((Invoke-Docker @("save", "-o", (Join-Path $imgDir $img[1]), $img[0])).Code -ne 0) { Fail "Saving $($img[0]) failed." }
     }
     # LICENSE e THIRD_PARTY_NOTICES.md: licenza di MakPhi e avvisi (con l'offerta del sorgente) del software nelle immagini
-    $files = @("Avvia MakPhi.bat", "Arresta MakPhi.bat", "Avvia MakPhi.command", "Arresta MakPhi.command", "avvia-makphi.sh",
-               "README.md", "LEGGIMI.txt", "LICENSE", "THIRD_PARTY_NOTICES.md", ".gitattributes", ".gitignore")
+    $files = @("Start MakPhi.bat", "Stop MakPhi.bat", "Start MakPhi.command", "Stop MakPhi.command", "start-makphi.sh",
+               "README.md", "READ ME.txt", "LICENSE", "THIRD_PARTY_NOTICES.md", ".gitattributes", ".gitignore")
     foreach ($f in $files) { if (Test-Path -LiteralPath (Join-Path $Base $f)) { Copy-Item -LiteralPath (Join-Path $Base $f) -Destination $dest -Force } }
     # Pacchetti con licenza (PROCHECK, ProSA: vedi docker\vendor\README.md) mai nella copia. vendor\ resta con il
     # README e le sottocartelle vuote perché il Dockerfile la copia (COPY docker/vendor/prosa/ fallisce se manca):
@@ -1002,50 +1002,50 @@ function Export-Portable {
         $rcArgs = @((Join-Path $Base $d), (Join-Path $dest $d), "/E", "/NFL", "/NDL", "/NJH", "/NJS", "/NP")
         if ($dirs[$d].Count) { $rcArgs += "/XD"; $rcArgs += $dirs[$d] }
         robocopy @rcArgs | Out-Null
-        if ($LASTEXITCODE -ge 8) { Fail "Copia di $d non riuscita." }
+        if ($LASTEXITCODE -ge 8) { Fail "Copying $d failed." }
     }
     foreach ($sub in @("procheck", "prosa")) { New-Item -ItemType Directory -Force -Path (Join-Path $destVendor $sub) | Out-Null }
     if (Test-Path -LiteralPath (Join-Path $vendor "README.md")) { Copy-Item -LiteralPath (Join-Path $vendor "README.md") -Destination $destVendor -Force }
-    # Chiavi di licenza, posta.env (password SMTP) e chiave d'accesso del server: solo con -ConLicenze
-    if (-not $SenzaDati -and (Test-Path -LiteralPath $DataDir)) {
+    # Chiavi di licenza, posta.env (password SMTP) e chiave d'accesso del server: solo con -WithLicenses
+    if (-not $NoData -and (Test-Path -LiteralPath $DataDir)) {
         $rcArgs = @($DataDir, (Join-Path $dest "data"), "/E", "/NFL", "/NDL", "/NJH", "/NJS", "/NP", "/XD", ".scratch", ".localcache")
-        if ($ConLicenze) {
-            Say "  Copia dei dati (progetti, risultati, licenze, database)..." DarkGray
+        if ($WithLicenses) {
+            Say "  Copying the data (projects, results, licenses, database)..." DarkGray
         } else {
-            Say "  Copia dei dati (progetti, risultati, database; senza licenze e chiave d'accesso)..." DarkGray
+            Say "  Copying the data (projects, results, database; without licenses and access key)..." DarkGray
             $rcArgs += @((Join-Path $DataDir "licenses"), "/XF", (Join-Path $DataDir "access_key"))
         }
         robocopy @rcArgs | Out-Null
-        if ($LASTEXITCODE -ge 8) { Fail "Copia dei dati non riuscita." }
+        if ($LASTEXITCODE -ge 8) { Fail "Copying the data failed." }
     }
     # resti di una copia fatta con una versione precedente, che copiava pacchetti e chiavi: si segnalano, non si cancellano
     $left = @()
-    if (Find-Leftover @($destVendor)) { $left += "pacchetti con licenza in programma\docker\vendor" }
-    if (-not $ConLicenze -and (Find-Leftover @((Join-Path $dest "data\licenses"), (Join-Path $dest "data\access_key")))) {
-        $left += "licenze o chiave d'accesso in data"
+    if (Find-Leftover @($destVendor)) { $left += "licensed packages in programma\docker\vendor" }
+    if (-not $WithLicenses -and (Find-Leftover @((Join-Path $dest "data\licenses"), (Join-Path $dest "data\access_key")))) {
+        $left += "licenses or access key in data"
     }
-    Title "Copia portatile pronta: $dest"
-    Say "  Sul computer di destinazione serve solo Docker (Docker Desktop o un programma con i comandi docker e docker compose):"
-    Say "  doppio clic su 'Avvia MakPhi'."
-    if ($SenzaDati -or -not (Test-Path -LiteralPath $DataDir)) {
-        Say "  Dati e licenze non copiati: sul computer di destinazione le licenze si inseriscono da Impostazioni > Licenze." Yellow
-    } elseif ($ConLicenze) {
-        Say "  La copia contiene chiavi di licenza e password personali (data\licenses, data\access_key): non darla ad altri." Yellow
+    Title "The portable copy is ready: $dest"
+    Say "  The destination computer only needs Docker (Docker Desktop or a program providing the docker and docker compose commands):"
+    Say "  double-click 'Start MakPhi'."
+    if ($NoData -or -not (Test-Path -LiteralPath $DataDir)) {
+        Say "  Data and licenses not copied: on the destination computer the licenses are entered in Settings > Licenses." Yellow
+    } elseif ($WithLicenses) {
+        Say "  The copy holds license keys and personal passwords (data\licenses, data\access_key): do not give it to anyone." Yellow
     } else {
-        Say "  Licenze non copiate: sul computer di destinazione si inseriscono da Impostazioni > Licenze (MODELLER, ProSA)" Yellow
-        Say "  e posta.env, se serve, va ricreato in data\licenses. Per includerle rifai la copia con -ConLicenze." Yellow
+        Say "  Licenses not copied: on the destination computer they are entered in Settings > Licenses (MODELLER, ProSA)" Yellow
+        Say "  and posta.env, if needed, has to be created again in data\licenses. To include them redo the copy with -WithLicenses." Yellow
     }
-    if ($left.Count) { Say "  Nella destinazione restano file di una copia precedente ($($left -join ', ')): cancellali se la copia va ad altri." Yellow }
-    Say "  Le immagini in 'immagini' contengono MODELLER e, se installati, PROCHECK e ProSA II: la copia è per uso" Yellow
-    Say "  personale (o del gruppo, se le licenze lo consentono) e non va redistribuita." Yellow
+    if ($left.Count) { Say "  Files of an earlier copy are left in the destination ($($left -join ', ')): delete them if the copy goes to someone else." Yellow }
+    Say "  The images in 'immagini' contain MODELLER and, if installed, PROCHECK and ProSA II: the copy is for personal" Yellow
+    Say "  use (or for the group, if the licenses allow it) and is not to be redistributed." Yellow
 }
 
-switch ($Azione) {
-    "avvia" { Start-MakPhi }
-    "arresta" { Stop-MakPhi }
-    "stato" { Ensure-EnvFile; Show-OtherInstance; Compose @("--profile", "qmean", "ps") | Out-Null }
-    "log" { Ensure-EnvFile; Show-OtherInstance; Compose @("logs", "--tail", "200") | Out-Null }
-    "verifica" { Ensure-EnvFile; Show-OtherInstance; Compose @("exec", "makphi", "python", "-m", "makphi.selftest") | Out-Null }
-    "prepara" { Export-Portable }
-    "aggiorna" { Update-MakPhi }
+switch ($Action) {
+    "start" { Start-MakPhi }
+    "stop" { Stop-MakPhi }
+    "status" { Ensure-EnvFile; Show-OtherInstance; Compose @("--profile", "qmean", "ps") | Out-Null }
+    "logs" { Ensure-EnvFile; Show-OtherInstance; Compose @("logs", "--tail", "200") | Out-Null }
+    "check" { Ensure-EnvFile; Show-OtherInstance; Compose @("exec", "makphi", "python", "-m", "makphi.selftest") | Out-Null }
+    "prepare" { Export-Portable }
+    "update" { Update-MakPhi }
 }

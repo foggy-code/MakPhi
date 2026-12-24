@@ -144,8 +144,8 @@ def memory_fit(db, mem):
 
 
 def num(value, decimals=1):
-    """Numero con la virgola decimale, come nell'interfaccia."""
-    return ("%.*f" % (decimals, value)).replace(".", ",")
+    """Numero con i decimali richiesti, come nell'interfaccia."""
+    return "%.*f" % (decimals, value)
 
 
 def memory_message(db, mem):
@@ -153,15 +153,15 @@ def memory_message(db, mem):
     if fit in (None, "ok"):
         return None
     needed = memory_needed(db) / GB
-    have = "Docker dispone di %s GB di memoria e %s GB di swap" % (num(mem["total"] / GB), num(mem["swap"] / GB))
+    have = "Docker has %s GB of memory and %s GB of swap" % (num(mem["total"] / GB), num(mem["swap"] / GB))
     if fit == "swap":
-        return ("memoria al limite per %s: HHblits usa circa %s GB per gli indici e il cs219 (%s GB) non resta "
-                "in memoria, quindi viene riletto di continuo e il calcolo può durare ore; %s. Perché sia veloce "
-                "servono circa %s GB assegnati a Docker."
+        return ("memory at the limit for %s: HHblits uses about %s GB for the indexes and the cs219 (%s GB) does "
+                "not stay in memory, so it is read again continuously and the computation can take hours; %s. For "
+                "a fast run, about %s GB assigned to Docker are needed."
                 % (db["name"], num(needed), num(_size(db["cs219"][0]) / GB if db.get("cs219") else 0), have,
                    num(memory_recommended(db) / GB / 0.9 + 0.5, 0)))
-    return ("memoria insufficiente per %s: HHblits ne richiede circa %s GB e %s. Aumenta la memoria assegnata "
-            "a Docker oppure usa una versione più piccola del database." % (db["name"], num(needed), have))
+    return ("not enough memory for %s: HHblits requires about %s GB and %s. Increase the memory assigned to "
+            "Docker or use a smaller version of the database." % (db["name"], num(needed), have))
 
 
 def _pair(base, pairs):
@@ -188,7 +188,7 @@ def index_problem(data, index):
             fh.seek(max(0, end - 8192))
             tail = fh.read()
     except OSError as exc:
-        return "indice non leggibile: %s" % exc
+        return "index not readable: %s" % exc
     lines = head.decode("ascii", "replace").splitlines()[:-1] + tail.decode("ascii", "replace").splitlines()[1:]
     checked = 0
     for line in lines:
@@ -198,12 +198,12 @@ def index_problem(data, index):
         try:
             offset, length = int(parts[1]), int(parts[2])
         except ValueError:
-            return "indice illeggibile (formato inatteso)"
+            return "unreadable index (unexpected format)"
         checked += 1
         if offset + length > size:
-            return "file dati incompleto (copia interrotta?): %s" % os.path.basename(data)
+            return "incomplete data file (copy interrupted?): %s" % os.path.basename(data)
     if not checked:
-        return "indice vuoto o illeggibile: %s" % os.path.basename(index)
+        return "empty or unreadable index: %s" % os.path.basename(index)
     return None
 
 
@@ -272,8 +272,8 @@ def discover():
                     archives.append({"file": rel, "size": _size(full)})
                     continue
                 if MMSEQS.search(fname):
-                    unsupported.append({"file": rel, "reason": "database in formato MMseqs2 (ColabFold): HHblits "
-                                                              "richiede la versione HH-suite (…_hhsuite.tar.gz)"})
+                    unsupported.append({"file": rel, "reason": "database in MMseqs2 (ColabFold) format: HHblits "
+                                                              "requires the HH-suite version (…_hhsuite.tar.gz)"})
                     continue
                 marker = next((m for m in INDEX_MARKERS if fname.endswith(m)), None)
                 if marker is None:
@@ -297,7 +297,7 @@ def describe(db_id, base, name):
     cs219 = _pair(base, [CS219_PAIR])
     cs219_source = "database" if cs219 else None
     if a3m is None:
-        problems.append("allineamenti (a3m) mancanti o vuoti")
+        problems.append("alignments (a3m) missing or empty")
     else:
         problem = index_problem(*a3m)
         if problem:
@@ -439,7 +439,7 @@ def copy_local(db, report=None, cancelled=None, chunk=16 * 1024 * 1024):
     """Copia indici e cs219 nel volume locale, a blocchi grandi; riprende saltando i file già copiati."""
     plan = local_plan(db)
     if not plan:
-        raise RuntimeError("niente da copiare per %s" % db["name"])
+        raise RuntimeError("nothing to copy for %s" % db["name"])
     folder = _local_folder(db["id"])
     os.makedirs(folder, exist_ok=True)
     current = local_state(db, plan)["files"]
@@ -448,7 +448,7 @@ def copy_local(db, report=None, cancelled=None, chunk=16 * 1024 * 1024):
     reusable = sum(_size(os.path.join(folder, f["name"])) for f in plan if f["name"] not in current)
     free = shutil.disk_usage(folder).free + reusable
     if missing + LOCAL_MARGIN > free:
-        raise RuntimeError("spazio insufficiente nel volume Docker: servono %s GB, liberi %s GB"
+        raise RuntimeError("not enough space in the Docker volume: %s GB needed, %s GB free"
                            % (num(missing / GB), num(max(0, free - LOCAL_MARGIN) / GB)))
     saved = _read_json(os.path.join(folder, "local.json"))
     done = 0
@@ -472,7 +472,7 @@ def copy_local(db, report=None, cancelled=None, chunk=16 * 1024 * 1024):
                     if report:
                         report(done, total, f["name"])
             if _size(tmp) != f["size"] or _mtime(f["src"]) != f["mtime"]:
-                raise RuntimeError("%s è cambiato durante la copia" % os.path.basename(f["src"]))
+                raise RuntimeError("%s changed during the copy" % os.path.basename(f["src"]))
             os.replace(tmp, dest)
         finally:
             if os.path.exists(tmp):
@@ -513,7 +513,7 @@ def local_copies():
 def conversion_plan(db):
     """Comandi per ricreare il cs219 di HH-suite 3 dagli allineamenti (database HH-suite 2)."""
     if not db["a3m"]:
-        raise ValueError("il database non ha allineamenti a3m utilizzabili")
+        raise ValueError("the database has no usable a3m alignments")
     target_dir = os.path.join(CACHE, safe_id(db["id"]))
     staging = os.path.join(VIEWS, safe_id(db["id"]) + "-conversione")
     hhlib = os.environ.get("HHLIB", "/usr/local")

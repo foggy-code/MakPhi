@@ -1,416 +1,427 @@
-# Funzioni
+# Features
 
-Guida di MakPhi: [1. Primo avvio](1%20-%20Primo%20avvio.md) · **2. Funzioni** · [3. QMEAN e UniClust](3%20-%20QMEAN%20e%20UniClust.md) · [4. Dati e privacy](4%20-%20Dati%20e%20privacy.md) · [5. Chiavetta e server](5%20-%20Chiavetta%20e%20server.md) · [6. Licenze](6%20-%20Licenze.md)
+MakPhi guide: [1. Getting started](1%20-%20Getting%20started.md) · **2. Features** · [3. QMEAN and UniClust](3%20-%20QMEAN%20and%20UniClust.md) · [4. Data and privacy](4%20-%20Data%20and%20privacy.md) · [5. USB drive and server](5%20-%20USB%20drive%20and%20server.md) · [6. Licenses](6%20-%20Licenses.md)
 
-Che cosa fa ogni pagina di MakPhi. Per iniziare, vedi prima [Un percorso tipico](1%20-%20Primo%20avvio.md#un-percorso-tipico).
+What every page of MakPhi does. To get started, read [A typical path](1%20-%20Getting%20started.md#a-typical-path) first.
 
-## Sequenze e file
+## Sequences and files
 
-Ogni campo che riceve dati accetta anche un file:
+Every field that takes data takes a file as well:
 
-| Dati | Formati accettati | Dove |
+| Data | Accepted formats | Where |
 |---|---|---|
-| Sequenze | FASTA, GenBank (con le traduzioni delle CDS), EMBL, UniProt, PIR, Clustal, Stockholm, MSF, PDB/mmCIF (una sequenza per catena), testo semplice; anche compressi `.gz`, in UTF-8, UTF-16 o Windows-1252; fino a 200 MB (1 GB decompresso) e 100.000 sequenze | Sequenze, Ricerca, Allineamenti, Modellazione, Pipeline |
-| Allineamenti | PIR, oppure FASTA allineato, Clustal, Stockholm (convertiti in PIR) | Editor PIR e Modellazione |
-| Strutture | `.pdb`, `.ent`, `.cif`, `.mmcif`, fino a 50 MB | Qualità, Confronto, Allineamenti strutturali, loop e rifinitura, Libreria template |
-| Vincoli di modellazione | testo, una riga per vincolo: `helix 10:A 20:A`, `strand 30:A 35:A`, `distance CA:10:A CA:50:A 8.0 0.5`; esportabili nello stesso formato | Modellazione |
-| Chiave MODELLER | file con la chiave, email di registrazione o `config.py` | Impostazioni → Licenze |
-| Licenza ProSA | file `LicenseDB` | Impostazioni → Licenze |
+| Sequences | FASTA, GenBank (with the CDS translations), EMBL, UniProt, PIR, Clustal, Stockholm, MSF, PDB/mmCIF (one sequence per chain), plain text; compressed `.gz` included, in UTF-8, UTF-16 or Windows-1252; up to 200 MB (1 GB uncompressed) and 100,000 sequences | Sequences, Template search, Alignments, Modeling, Pipeline |
+| Alignments | PIR, or aligned FASTA, Clustal, Stockholm (converted to PIR) | PIR editor and Modeling |
+| Structures | `.pdb`, `.ent`, `.cif`, `.mmcif`, up to 50 MB | Quality, Comparison, Structural alignments, loops and refinement, Template library |
+| Modeling restraints | text, one line per restraint: `helix 10:A 20:A`, `strand 30:A 35:A`, `distance CA:10:A CA:50:A 8.0 0.5`; exportable in the same format | Modeling |
+| MODELLER key | a file with the key, the registration email or `config.py` | Settings → Licenses |
+| ProSA license | the `LicenseDB` file | Settings → Licenses |
 
-**Disordine, bassa complessità e domini.** La pagina Sequenze mostra, prima di modellare, dove il modello sarà poco
-affidabile: regioni **disordinate** predette dalla sola sequenza (FoldIndex, almeno 30 residui), tratti a **bassa
-complessità** (SEG), **domini** InterPro (solo per le sequenze con accessione UniProt) e struttura secondaria predetta
-(GOR). Le stesse regioni tornano negli avvisi della Ricerca e della Modellazione (una regione disordinata lunga o un
-dominio fuori dalla copertura dei template, con un suggerimento come "modella per domini"), nel consenso della pagina
-Qualità (come regioni "attese poco affidabili", senza abbassare il punteggio) e nel report. FoldIndex è un metodo
-semplice e documentato, molto meno accurato dei predittori moderni come IUPred2A o quelli basati sul deep learning:
-va letto come un'indicazione.
+**Disorder, low complexity and domains.** The Sequences page shows, before any modeling, where the model will be
+unreliable: **disordered** regions predicted from the sequence alone (FoldIndex, at least 30 residues), **low
+complexity** stretches (SEG), InterPro **domains** (only for sequences with a UniProt accession) and the predicted
+secondary structure (GOR). The same regions come back in the warnings of Template search and Modeling (a long
+disordered region or a domain outside the template coverage, with a hint such as "model by domains"), in the consensus
+of the Quality page (as regions "expected to be unreliable", without lowering the score) and in the report. FoldIndex
+is a simple, well documented method, far less accurate than modern predictors such as IUPred2A or the deep-learning
+ones: read it as an indication.
 
-## Template
+## Templates
 
-- **Motori di ricerca:** **RCSB** (predefinito), **NCBI BLAST**, **AlphaFold DB** (online); **BLAST+** e **MMseqs2** sul
-  database locale pdbaa, che si scarica e si indicizza da Impostazioni → Database. **Scarica/Aggiorna da NCBI**,
-  **Prepara MMseqs2** e **Crea indice veloce** girano uno alla volta, anche se li lancia più di un utente: chi arriva
-  dopo resta in coda («In coda: un altro job sta aggiornando pdbaa o il database MMseqs2»), e ogni database si
-  sostituisce solo a operazione finita.
-- **Punteggio 0–100** di ogni template (colonna **Punteggio**, ordinata per punteggio): media pesata di identità
-  (confrontata con la zona crepuscolare di Rost, che dipende dalla lunghezza allineata), copertura del bersaglio,
-  E-value, risoluzione (o pLDDT per i modelli predetti), R-free, metodo, lacune dell'allineamento e data. Fasce buona
-  ≥ 70, intermedia 40–70, scarsa < 40; un template in zona crepuscolare non arriva mai in fascia buona. Un clic sulla riga
-  mostra la motivazione di ogni componente.
-- **Template consigliati:** il migliore più, se servono, fino a due template **complementari** che coprono almeno 10
-  residui del bersaglio non coperti o migliorano l'identità locale, senza doppioni quasi identici; ogni scelta ed
-  esclusione è motivata. Se due template di strutture diverse hanno meno di 10 residui del bersaglio in comune, la
-  posizione reciproca delle loro regioni non è vincolata: motivazione e risultati lo dicono («Orientamento relativo non
-  vincolato»).
-- **Modelli AlphaFold DB:** per le proteine senza una struttura sperimentale omologa. **Libreria template → Da
-  AlphaFold DB (UniProt)** scarica il modello di un'accessione (resta in libreria come `AF-P69905-F1`); il motore
-  **AlphaFold DB** della Ricerca usa l'accessione (precompilata per le sequenze importate da UniProt) oppure, senza,
-  cerca le proteine più simili con NCBI BLAST su Swiss-Prot (1–5 minuti). Un modello predetto è sempre segnato come
-  tale, con il pLDDT medio. In modellazione i residui con pLDDT sotto la soglia (predefinita 70) e i frammenti rimasti
-  isolati (meno di 5 residui) si tolgono dal template e MODELLER li costruisce senza template; il numero di residui tolti
-  è nel log e nei risultati. Un file conta come modello predetto (pLDDT nella colonna B-factor) solo con l'intestazione
-  di AlphaFold DB o di ESMFold o con il nome `AF-<accessione>-F<n>`, mai per i soli valori.
-- **Libreria template:** download da RCSB e da AlphaFold DB, caricamento di file, catene, residui mancanti, ligandi
-  classificati, struttura secondaria e 3D. Per le strutture del PDB elenca gli **assemblaggi biologici** dichiarati nel
-  file: **Importa come template** crea `<ID>_ASM<n>` con le catene dell'assemblaggio (operatori di simmetria applicati).
-- **Omo- o etero-oligomero:** la card **Catene** dice se le catene del file formano un monomero, un omo-oligomero o un
-  etero-oligomero, con la stechiometria come in RCSB (A2 = due copie della stessa proteina, A2B2 = due proteine, due
-  copie ciascuna) e la colonna **Entità** (stesso numero = stessa proteina). Le entità vengono dal file (COMPND del PDB,
-  `_entity_poly` del mmCIF); se il file non le dichiara, le catene si raggruppano per sequenza (SEQRES se c'è, identità
-  ≥ 95%, così residui mancanti o una mutazione non separano due copie). Sono le catene del file, cioè l'unità
-  asimmetrica dei cristalli: ogni assemblaggio biologico ha il suo badge (per esempio "omo-dimero · A2" per un
-  dimero generato per simmetria da una sola catena).
-- **Sostituire un template:** un file caricato prende l'id dal nome (`1UBQ.pdb` → 1UBQ). Se nella libreria c'è già un
-  template con quell'id, MakPhi non lo sostituisce da solo: chiede conferma, dicendo quanti job lo usano.
-  **Sostituisci** mette al suo posto il nuovo file, anche in un altro formato (.pdb o .cif), e ne rifà l'analisi: i
-  calcoli successivi useranno il nuovo file. **Annulla** lascia la libreria com'è. Se il nuovo file non è una struttura
-  leggibile, il vecchio template resta intatto. Vale per la pagina Libreria template e per **Da file** del selettore dei
-  template (Modellazione, Allineamenti, Pipeline, Editor PIR); i download da RCSB e da AlphaFold DB non sostituiscono mai
-  un template già presente.
-- **Template non in libreria:** nel selettore dei template (Modellazione, Allineamenti, Pipeline, Editor PIR) un codice
-  PDB, o un id `AF-…` dei risultati di AlphaFold DB, che la libreria non ha si scarica da solo da RCSB o da AlphaFold DB
-  se resta scelto per circa 0,6 secondi dopo che la libreria ha risposto di non averlo: un codice tolto subito non
-  scarica nulla.
-- **Ricerche già fatte:** una ricerca con gli stessi dati e parametri non si rifà (nota **dalla cache (data)**). La cache
-  ha uno spazio massimo, oltre il quale si eliminano le voci usate meno di recente (vedi
-  [Dati e privacy](4%20-%20Dati%20e%20privacy.md#dove-stanno-i-dati)).
+- **Search engines:** **RCSB** (the default), **NCBI BLAST**, **AlphaFold DB** (online); **BLAST+** and **MMseqs2** on
+  the local pdbaa database, which is downloaded and indexed from Settings → Databases. **Download/Update from NCBI**,
+  **Prepare MMseqs2** and **Build fast index** run one at a time, even when more than one user starts them: whoever
+  comes later waits in the queue ("Queued: another job is updating pdbaa or the MMseqs2 database"), and each database is
+  replaced only once the operation is finished.
+- **Score 0–100** for every template (the **Score** column, sorted by score): weighted mean of identity (compared with
+  Rost's twilight zone, which depends on the aligned length), target coverage, E-value, resolution (or pLDDT for
+  predicted models), R-free, method, alignment gaps and date. Bands: good ≥ 70, intermediate 40–70, poor < 40; a
+  template in the twilight zone never reaches the good band. A click on the row shows the reasoning behind every
+  component.
+- **Recommended templates:** the best one plus, if needed, up to two **complementary** templates that cover at least 10
+  residues of the target left uncovered or improve the local identity, without nearly identical duplicates; every
+  choice and exclusion is explained. If two templates from different structures share fewer than 10 residues of the
+  target, the relative position of their regions is not restrained: the reasoning and the results say so ("Relative
+  orientation not restrained").
+- **AlphaFold DB models:** for proteins without a homologous experimental structure. **Template library → From
+  AlphaFold DB (UniProt)** downloads the model of an accession (it stays in the library as `AF-P69905-F1`); the
+  **AlphaFold DB** search engine uses the accession (prefilled for sequences imported from UniProt) or, without one,
+  looks for the most similar proteins with NCBI BLAST on Swiss-Prot (1–5 minutes). A predicted model is always marked
+  as such, with its mean pLDDT. In modeling, residues with a pLDDT below the threshold (70 by default) and the
+  fragments left isolated (fewer than 5 residues) are removed from the template and MODELLER builds them without a
+  template; the number of residues removed is in the log and in the results. A file counts as a predicted model (pLDDT
+  in the B-factor column) only with the header of AlphaFold DB or ESMFold or with the name `AF-<accession>-F<n>`, never
+  from the values alone.
+- **Template library:** downloads from RCSB and AlphaFold DB, file upload, chains, missing residues, classified
+  ligands, secondary structure and 3D. For PDB structures it lists the **biological assemblies** declared in the file:
+  **Import as template** creates `<ID>_ASM<n>` with the chains of the assembly (symmetry operators applied).
+- **Homo- or hetero-oligomer:** the **Chains** card says whether the chains of the file form a monomer, a
+  homo-oligomer or a hetero-oligomer, with the stoichiometry as in RCSB (A2 = two copies of the same protein, A2B2 =
+  two proteins, two copies each) and the **Entity** column (same number = same protein). The entities come from the
+  file (PDB COMPND, mmCIF `_entity_poly`); if the file does not declare them, the chains are grouped by sequence
+  (SEQRES when present, identity ≥ 95%, so that missing residues or one mutation do not split two copies). These are
+  the chains of the file, that is the asymmetric unit of the crystal: every biological assembly has its own badge (for
+  instance "homo-dimer · A2" for a dimer generated by symmetry from a single chain).
+- **Replacing a template:** an uploaded file takes its id from the name (`1UBQ.pdb` → 1UBQ). If the library already
+  holds a template with that id, MakPhi does not replace it on its own: it asks for a confirmation, saying how many
+  jobs use it. **Replace** puts the new file in its place, in another format too (.pdb or .cif), and analyzes it again:
+  later computations will use the new file. **Cancel** leaves the library as it is. If the new file is not a readable
+  structure, the old template is left untouched. This holds for the Template library page and for **From file** in the
+  template picker (Modeling, Alignments, Pipeline, PIR editor); downloads from RCSB and AlphaFold DB never replace a
+  template that is already there.
+- **Templates not in the library:** in the template picker (Modeling, Alignments, Pipeline, PIR editor) a PDB code, or
+  an `AF-…` id from the AlphaFold DB results, that the library does not have is downloaded by itself from RCSB or
+  AlphaFold DB if it stays selected for about 0.6 seconds after the library has answered that it does not have it: a
+  code removed right away downloads nothing.
+- **Searches already run:** a search with the same data and parameters is not run again (the note **from the cache
+  (date)**). The cache has a maximum size, beyond which the least recently used entries are deleted (see
+  [Data and privacy](4%20-%20Data%20and%20privacy.md#where-the-data-is)).
 
-## Allineamenti
+## Alignments
 
-Pagina **Allineamenti**: a coppie, multiplo (Clustal Omega, MAFFT, MUSCLE o il motore integrato) e strutturale
-(US-align, TM-align o il motore integrato, con **Apri in Confronto**); esportazione in FASTA, Clustal e PIR e
-salvataggio nel progetto. L'**Editor PIR** gestisce i documenti PIR del progetto, li genera con MODELLER e li valida
-mentre scrivi. In Allineamenti, Modellazione ed Editor PIR la modalità **Confidenza** colora le colonne per identità
-locale rispetto al bersaglio e segnala la zona crepuscolare (sotto il 25%) e i residui non coperti dal template.
+The **Alignments** page: pairwise, multiple (Clustal Omega, MAFFT, MUSCLE or the built-in engine) and structural
+(US-align, TM-align or the built-in engine, with **Open in Comparison**); export to FASTA, Clustal and PIR and saving
+into the project. The **PIR editor** manages the PIR documents of the project, generates them with MODELLER and
+validates them as you type. In Alignments, Modeling and the PIR editor the **Confidence** mode colors the columns by
+local identity with respect to the target and marks the twilight zone (below 25%) and the residues not covered by the
+template.
 
-## Modellazione
+## Modeling
 
-- **Input:** **Allineamento automatico** (bersaglio e template), **Da documento PIR** oppure **Complesso** (sotto).
-- **Raffinamento:**
+- **Input:** **Automatic alignment** (target and templates), **From a PIR document** or **Complex** (below).
+- **Refinement:**
 
-  | Livello | Che cosa fa | Tempo rispetto a Rapido (misurato) |
+  | Level | What it does | Time relative to Fast (measured) |
   |---|---|---|
-  | Rapidissimo | ottimizzazione minima senza dinamica: più modelli sarebbero identici, ne basta uno | circa un quarto |
-  | Rapido (predefinito) | le impostazioni predefinite di MODELLER | 1 |
-  | Standard | dinamica di raffinamento più lunga | circa 1,4 volte |
-  | Accurato | ottimizzazione ripetuta e dinamica lenta, per il modello finale | circa 4 volte |
+  | Very fast | minimal optimization without dynamics: several models would be identical, one is enough | about a quarter |
+  | Fast (the default) | MODELLER's own defaults | 1 |
+  | Standard | longer refinement dynamics | about 1.4 times |
+  | Accurate | repeated optimization and slow dynamics, for the final model | about 4 times |
 
-- **Opzioni:** numero di modelli, seme casuale, vincoli di struttura secondaria e di distanza, raffinamento dei loop
-  (DOPE-loop), analisi di qualità sul modello migliore o **Su tutti i modelli**. Dopo la modellazione **Raffina un loop**
-  ricostruisce un tratto di un modello; il riquadro **Raffinamento dei loop e rifinitura energetica** lo fa per qualunque
-  struttura.
-- **Modelli in parallelo:** con 2 o più modelli MODELLER li costruisce in più processi insieme, uno per modello, fino ai
-  core liberi (**Job di calcolo in parallelo** delle Impostazioni, condivisi con gli altri calcoli e con gli elementi
-  delle pipeline). Su un server a molti core un job da 16 modelli dura quanto uno da un modello solo (misurato: 344 s in
-  serie, 28 s in parallelo); su un portatile il guadagno è piccolo. Con lo stesso seme i modelli sono gli stessi con
-  qualunque numero di processi, ma diversi da quelli della costruzione in serie dei job delle versioni precedenti: la
-  riesecuzione di un pacchetto usa la modalità del job originale. Il risultato dice quanti processi ha usato.
-- **Più template:** MODELLER allinea i template fra loro; se così un template finisce spostato rispetto al bersaglio,
-  MakPhi usa l'allineamento di ciascun template sul bersaglio e lo scrive nel log. Quando non può (template a più
-  catene o con ligandi) lo segnala fra gli avvisi del risultato e del report: l'allineamento si corregge nell'Editor PIR.
-- **Ligandi, cofattori e metalli:** **Trasferisci ligandi, cofattori, metalli e acque dai template** elenca i gruppi delle
-  catene scelte con la classe (metallo, cofattore noto come eme, FAD, NAD, ATP, SAM, PLP, CoA…, additivo, altro ligando).
-  Additivi di cristallizzazione (SO₄, glicerolo, PEG, tamponi…) e ioni Na⁺/K⁺ del tampone sono deselezionati per default,
-  con il motivo. Con più template lo stesso gruppo nello stesso sito (l'eme di due globine) diventa un solo gruppo del
-  modello, vincolato da tutti. Dopo la modellazione MakPhi verifica ogni gruppo (residui entro 4 Å, scontri sotto 2,2 Å,
-  coordinazione dei metalli con le distanze attese e la geometria, sito del template conservato) con l'esito **buono**,
-  **da controllare** o **problematico**; il voto A–D non cambia.
-- **Acque catalitiche e strutturali:** sotto i ligandi di ogni template, **Acque** elenca le acque legate alla struttura
-  (legami idrogeno entro 3,5 Å con la proteina o con un ligando, oppure un metallo coordinato); quelle di solvatazione
-  sono solo contate. Nessuna acqua è scelta per default. Sono **suggerite** quelle che coordinano un metallo (l'acqua
-  dello zinco di un'anidrasi carbonica, quella sul ferro di un eme) o fanno da ponte fra la proteina e un ligando o
-  cofattore; **Scegli le suggerite** le spunta tutte, le altre (anche le **strutturali**, legate a 3 o più residui) si
-  aprono sotto. MODELLER copia ogni acqua scelta nella posizione del template rispetto ai residui vicini, senza
-  ottimizzare la rete di legami idrogeno; la verifica dice se nel modello l'acqua ha ancora i suoi legami H e il suo
-  metallo. Nell'allineamento del risultato le acque sono colonne «.» come i ligandi; il file letto da MODELLER
-  (`alignment_modeller.ali`, fra i file del job) le ha come «w». Il dettaglio di un template in Libreria mostra le acque
-  suggerite. Per provare: in Panoramica **Anidrasi carbonica II bovina** (template 3KS3, zinco e acqua catalitica) o
-  **Mioglobina umana** (template 1A6K, eme con l'acqua sul ferro) aggiungono la sequenza, scaricano il template e aprono
-  la Modellazione con il riquadro dei ligandi attivo.
-- **Complessi e omo-oligomeri** (modalità **Complesso**, anche dal pulsante **Complesso** della Libreria o da **Modella il
-  complesso** di un assemblaggio): per ogni catena del template una sequenza del bersaglio, dal progetto, incollata o
-  **stessa della catena …**. Le catene del modello hanno i nomi del template, con i residui numerati da 1; con catene
-  uguali si possono aggiungere **restrizioni di simmetria** (rendono uguali le catene; la disposizione viene dal
-  template). **Anteprima dell'allineamento per catena** mostra l'allineamento di ogni catena in modalità Confidenza. Da 2 a
-  12 catene e al più 3000 residui in tutto. Per ogni modello MakPhi confronta le interfacce con quelle del template
-  (residui conservati, area sepolta, **DockQ**, esito alta, media, accettabile o non riprodotta): dice quanto il modello
-  riproduce l'interfaccia del template, non se l'interfaccia è quella vera del bersaglio.
-- **Controlli prima dell'avvio** (Modellazione, Pipeline, procedura guidata, mutagenesi, predizioni e riesecuzioni):
-  mentre scegli, MakPhi verifica senza avviare nulla licenza MODELLER, template (presenti, scaricabili, catene),
-  identità sotto la zona crepuscolare e copertura, regioni disordinate e domini scoperti, ritaglio pLDDT che lascia pochi
-  residui, PROCHECK e ProSA per l'analisi estesa, tempo stimato e rischio di timeout, spazio libero, molte ricerche su
-  NCBI (le sue linee guida chiedono di lanciarne più di 50 di sera o nel fine settimana).
-  - **Errori** (rosso): il pulsante di avvio resta disattivato, con il motivo;
-  - **avvisi** (giallo): l'avvio chiede conferma («Avvia comunque»);
-  - **informazioni**: in piccolo, senza conseguenze (tempo stimato, dati inviati ai servizi remoti).
+- **Options:** number of models, random seed, secondary-structure and distance restraints, loop refinement
+  (DOPE-loop), quality analysis on the best model or **On all models**. After modeling, **Refine a loop** rebuilds a
+  stretch of a model; the **Loop refinement and energy refinement** box does it for any structure.
+- **Models in parallel:** with 2 or more models MODELLER builds them in several processes at once, one per model, up to
+  the free cores (**Compute jobs in parallel** in the Settings, shared with the other computations and with the
+  pipeline items). On a many-core server a 16-model job takes as long as a one-model job (measured: 344 s serially,
+  28 s in parallel); on a laptop the gain is small. With the same seed the models are the same with any number of
+  processes, but different from those of the serial builds of earlier versions: rerunning a package uses the mode of
+  the original job. The result says how many processes it used.
+- **Several templates:** MODELLER aligns the templates with each other; if that leaves a template shifted with respect
+  to the target, MakPhi uses the alignment of each template on the target and writes it in the log. When it cannot
+  (templates with several chains or with ligands) it reports this among the warnings of the result and of the report:
+  the alignment can be corrected in the PIR editor.
+- **Ligands, cofactors and metals:** **Transfer ligands, cofactors, metals and waters from the templates** lists the
+  groups of the chosen chains with their class (metal, known cofactor such as heme, FAD, NAD, ATP, SAM, PLP, CoA…,
+  additive, other ligand). Crystallization additives (SO₄, glycerol, PEG, buffers…) and Na⁺/K⁺ ions from the buffer
+  are unselected by default, with the reason. With several templates the same group in the same site (the heme of two
+  globins) becomes a single group of the model, restrained by all of them. After modeling MakPhi checks every group
+  (residues within 4 Å, clashes below 2.2 Å, metal coordination with the expected distances and geometry, template site
+  preserved) with the verdict **good**, **to be checked** or **problematic**; the A–D grade does not change.
+- **Catalytic and structural waters:** under the ligands of each template, **Waters** lists the waters bound to the
+  structure (hydrogen bonds within 3.5 Å to the protein or to a ligand, or a coordinated metal); the solvation ones are
+  only counted. No water is selected by default. The **suggested** ones are those that coordinate a metal (the water
+  on the zinc of a carbonic anhydrase, the one on the iron of a heme) or bridge the protein and a ligand or cofactor;
+  **Select the suggested ones** ticks them all, the others (the **structural** ones too, bound to 3 or more residues)
+  open below. MODELLER copies every selected water at the position it has in the template relative to the nearby
+  residues, without optimizing the hydrogen-bond network; the check says whether the water still has its H bonds and
+  its metal in the model. In the alignment of the result the waters are "." columns like the ligands; the file
+  MODELLER reads (`alignment_modeller.ali`, among the job files) has them as "w". The detail of a template in the
+  library shows the suggested waters. To try it out: in the Overview, **Bovine carbonic anhydrase II** (template 3KS3,
+  zinc and catalytic water) or **Human myoglobin** (template 1A6K, heme with the water on the iron) add the sequence,
+  download the template and open Modeling with the ligand box turned on.
+- **Complexes and homo-oligomers** (the **Complex** mode, also from the **Complex** button of the library or from
+  **Model the complex** of an assembly): for every chain of the template one target sequence, from the project, pasted
+  or **same as chain …**. The chains of the model take the names of the template, with residues numbered from 1; with
+  identical chains you can add **symmetry restraints** (they make the chains identical; the arrangement comes from the
+  template). **Preview of the alignment per chain** shows the alignment of every chain in Confidence mode. From 2 to 12
+  chains and at most 3000 residues in all. For every model MakPhi compares the interfaces with those of the template
+  (conserved residues, buried area, **DockQ**, verdict high, medium, acceptable or not reproduced): it says how well
+  the model reproduces the interface of the template, not whether the interface is the real one of the target.
+- **Checks before starting** (Modeling, Pipeline, guided procedure, mutagenesis, predictions and reruns): while you
+  choose, MakPhi checks, without starting anything, the MODELLER license, the templates (present, downloadable,
+  chains), identity below the twilight zone and coverage, disordered regions and uncovered domains, a pLDDT trim that
+  leaves few residues, PROCHECK and ProSA for the extended analysis, the estimated time and the risk of a timeout, free
+  space, many searches on NCBI (its guidelines ask that more than 50 be run in the evening or at the weekend).
+  - **Errors** (red): the start button stays disabled, with the reason;
+  - **warnings** (yellow): starting asks for a confirmation ("Start anyway");
+  - **information**: in small print, with no consequences (estimated time, data sent to remote services).
 
-  I tempi sono stimati dalle misure su un portatile a 4 CPU logiche e crescono con i residui e i modelli: su un altro
-  computer possono variare di un fattore 2.
-- **Risultati:** tabella dei modelli con DOPE, zDOPE, GA341 e voto, 3D, file PyMOL, archivio ZIP, **Confronta…** (con un
-  template usato o con un altro modello del job), **Report**, **Rifinisci** e **Mutagenesi** per ogni modello.
+  The times are estimated from measurements on a laptop with 4 logical CPUs and grow with the residues and the models:
+  on another computer they may vary by a factor of 2.
+- **Results:** table of the models with DOPE, zDOPE, GA341 and grade, 3D, PyMOL file, ZIP archive, **Compare…** (with a
+  template that was used, or with another model of the job), **Report**, **Refine** and **Mutagenesis** for every model.
 
-## Qualità
+## Quality
 
-- **Metriche:** Ramachandran, clashscore, struttura secondaria (DSSP), superficie accessibile, profilo DOPE,
-  **PROCHECK**, **ProSA II** e, su richiesta o in automatico a fine modellazione e pipeline, **QMEAN**
-  ([locale o SWISS-MODEL](3%20-%20QMEAN%20e%20UniClust.md)). Una
-  struttura qualunque si analizza caricandone il file; dalla Modellazione l'analisi gira sul modello migliore o su tutti.
-- **Voto A–D** da outlier di Ramachandran, clashscore e zDOPE.
-- **Consenso tra i metodi:** voto MakPhi, z-DOPE, GA341, QMEAN, ProSA e PROCHECK, quando disponibili, sono portati su
-  una scala 0–100 dichiarata e combinati in un punteggio con fascia buona / intermedia / scarsa. Il riquadro spiega i
-  metodi che discordano ed elenca le **regioni problematiche** (tratti segnalati da almeno due metodi), cliccabili. Il voto
-  A–D non cambia.
-- **Qualità per residuo nel 3D:** nelle schede **3D** e **Profili per residuo** il menu **Colora per** colora la struttura
-  per struttura secondaria, Ramachandran, clash, DOPE per residuo, RSA, B-factor, **pLDDT** dei modelli predetti (scala
-  ufficiale di AlphaFold DB), QMEAN locale calcolato nella pagina e consenso per residuo, con la legenda. Un clic su
-  grafici o tabelle evidenzia e centra il residuo nel 3D; un clic nel 3D lo seleziona nella tabella e nei grafici.
-- **Ligandi e metalli:** la sezione omonima riporta la verifica di ogni gruppo eteroatomico (vedi
-  [Modellazione](#modellazione)); un clic su un gruppo lo mostra nel 3D con i residui coordinanti.
-- **Confronta con …** il template del modello o un'altra struttura, nella pagina [Confronto](#confronto-strutturale).
-- **Confronta con una predizione (ESMFold)** (anche sotto il modello scelto in Modellazione): un controllo di
-  plausibilità con una predizione indipendente della stessa sequenza, da **ESMFold** (servizio pubblico di ESM Atlas, fino
-  a 400 residui) oppure, con l'accessione UniProt, da **AlphaFold DB**.
-  - **Sequenza:** quella della catena del modello (residui modificati compresi) oppure quella incollata nella finestra.
-    Se alla catena mancano dei residui, MakPhi invia la sequenza completa del file (SEQRES) quando c'è; altrimenti
-    avvisa e non conta come divergenze i residui vicini alle giunzioni: incolla la sequenza completa per un confronto
-    pulito.
-  - **Esito motivato:** TM-score (da 0,5 stesso ripiegamento), lDDT per residuo e regioni in cui il modello diverge dalla
-    predizione, incrociate con la confidenza della predizione (pLDDT) e con le regioni problematiche del consenso, per
-    esempio «divergono in 40-52, dove la predizione è sicura: controlla l'allineamento» oppure «divergono in 70-76, dove
-    anche la predizione è incerta». Sotto, il confronto per residuo.
-  - A confronto eseguito l'accordo con la predizione entra nel consenso con un peso basso (0,25) e il report ha la sua
-    sezione; senza confronto nulla cambia. La predizione si apre in Qualità con il suo pLDDT.
+- **Metrics:** Ramachandran, clashscore, secondary structure (DSSP), accessible surface, DOPE profile, **PROCHECK**,
+  **ProSA II** and, on request or automatically at the end of modeling and pipelines, **QMEAN**
+  ([local or SWISS-MODEL](3%20-%20QMEAN%20and%20UniClust.md)). Any structure can be analyzed by uploading its file;
+  from Modeling the analysis runs on the best model or on all of them.
+- **Grade A–D** from Ramachandran outliers, clashscore and zDOPE.
+- **Consensus among the methods:** the MakPhi grade, z-DOPE, GA341, QMEAN, ProSA and PROCHECK, when available, are
+  brought onto a declared 0–100 scale and combined into one score with a good / intermediate / poor band. The box
+  explains the methods that disagree and lists the **problematic regions** (stretches reported by at least two
+  methods), which are clickable. The A–D grade does not change.
+- **Per-residue quality in the 3D view:** in the **3D** and **Per-residue profiles** tabs the **Color by** menu colors
+  the structure by secondary structure, Ramachandran, clash, per-residue DOPE, RSA, B-factor, **pLDDT** of predicted
+  models (the official AlphaFold DB scale), local QMEAN computed on the page and per-residue consensus, with the
+  legend. A click on a plot or a table highlights the residue and centers it in the 3D view; a click in the 3D view
+  selects it in the table and in the plots.
+- **Ligands and metals:** the section of the same name holds the check of every heteroatom group (see
+  [Modeling](#modeling)); a click on a group shows it in the 3D view with the coordinating residues.
+- **Compare with …** the template of the model or another structure, on the [Comparison](#structural-comparison) page.
+- **Compare with a prediction (ESMFold)** (also under the model chosen in Modeling): a plausibility check against an
+  independent prediction of the same sequence, from **ESMFold** (the public ESM Atlas service, up to 400 residues) or,
+  with the UniProt accession, from **AlphaFold DB**.
+  - **Sequence:** the one of the model's chain (modified residues included) or the one pasted in the dialog. If the
+    chain is missing residues, MakPhi sends the complete sequence of the file (SEQRES) when it is there; otherwise it
+    warns and does not count the residues near the junctions as divergences: paste the complete sequence for a clean
+    comparison.
+  - **Verdict with reasons:** TM-score (from 0.5 the same fold), per-residue lDDT and the regions where the model
+    diverges from the prediction, crossed with the confidence of the prediction (pLDDT) and with the problematic
+    regions of the consensus, for instance "they diverge in 40-52, where the prediction is confident: check the
+    alignment" or "they diverge in 70-76, where the prediction is uncertain too". Below, the per-residue comparison.
+  - Once the comparison has run, the agreement with the prediction enters the consensus with a low weight (0.25) and
+    the report has its own section; without a comparison nothing changes. The prediction opens in Quality with its own
+    pLDDT.
 
-  Una predizione non è una struttura sperimentale: con un template sperimentale vicino il modello per omologia è di
-  solito più affidabile.
+  A prediction is not an experimental structure: with a close experimental template the homology model is usually more
+  reliable.
 
-## Analisi strutturale
+## Structural analysis
 
-Nella pagina Qualità, sulla struttura mostrata (link stabili `/quality?ajob=`, `?pjob=`, `?ejob=`):
+On the Quality page, on the structure that is shown (stable links `/quality?ajob=`, `?pjob=`, `?ejob=`):
 
-- **Interazioni:** legami idrogeno, ponti salini, ponti disolfuro e interazioni aromatiche (π-stacking parallelo o a T,
-  catione-π), filtrabili per catena (anche "solo fra catene diverse") e per residuo (`27`, `K27`, `LYS27`, `A:27`); un clic
-  su una riga evidenzia i due residui nel 3D, un clic nel 3D filtra le tabelle. Acque e ligandi sono esclusi.
-  - **Interfacce** (strutture con più catene): residui d'interfaccia (superficie sepolta > 1 Å²), area, composizione,
-    interazioni fra le catene e un indicatore di plausibilità biologica basato sull'area, con i suoi limiti dichiarati
-    (non sostituisce PISA o EPPIC).
-  - **Conservazione:** da un allineamento multiplo (un job di Allineamenti del progetto, oppure sequenze o un file
-    FASTA/Clustal/Stockholm; le sequenze non allineate si allineano prima) la conservazione di ogni colonna (0–1,
-    entropia di Shannon con la penalità per i gap) colora il 3D con la tavolozza di ConSurf. La riga della struttura si
-    indica con il nome del FASTA (`sp|P0CG47|UBB_HUMAN`) o con quello mostrato da MakPhi (`sp_P0CG47_UBB_HUMAN`).
-- **Tasche** (fpocket): cavità della superficie ordinate per *druggability* (0–1; da 0,5 la tasca è probabilmente adatta a
-  legare una piccola molecola simile a un farmaco), con punteggio, volume, sfere alfa e residui che la rivestono, colorate
-  nel 3D. Ligandi e acque si escludono dal calcolo, quindi i loro siti compaiono come tasche vuote.
-- **Elettrostatica** (PDB2PQR e APBS): cariche e raggi PARSE o AMBER con la protonazione di PROPKA (pH 7, modificabile),
-  equazione di Poisson-Boltzmann con 150 mM di sale, dielettrici 2 e 78,54, 25 °C. Il potenziale sulla superficie colora i
-  residui dal rosso (negativo) al blu (positivo) fino a ±5 kT/e; carica netta, residui più carichi e la mappa `.dx` da
-  aprire in PyMOL, Chimera o VMD.
+- **Interactions:** hydrogen bonds, salt bridges, disulfide bridges and aromatic interactions (parallel or T-shaped
+  π-stacking, cation-π), filterable by chain ("only between different chains" included) and by residue (`27`, `K27`,
+  `LYS27`, `A:27`); a click on a row highlights the two residues in the 3D view, a click in the 3D view filters the
+  tables. Waters and ligands are excluded.
+  - **Interfaces** (structures with several chains): interface residues (buried surface > 1 Å²), area, composition,
+    interactions between the chains and an indicator of biological plausibility based on the area, with its limits
+    stated (it is no replacement for PISA or EPPIC).
+  - **Conservation:** from a multiple alignment (an Alignments job of the project, or sequences or a
+    FASTA/Clustal/Stockholm file; unaligned sequences are aligned first) the conservation of every column (0–1,
+    Shannon entropy with the gap penalty) colors the 3D view with the ConSurf palette. The row of the structure is
+    given by its FASTA name (`sp|P0CG47|UBB_HUMAN`) or by the one MakPhi shows (`sp_P0CG47_UBB_HUMAN`).
+- **Pockets** (fpocket): surface cavities sorted by druggability (0–1; from 0.5 the pocket is probably suited to bind
+  a small drug-like molecule), with score, volume, alpha spheres and the residues that line it, colored in the 3D
+  view. Ligands and waters are excluded from the computation, so their sites show up as empty pockets.
+- **Electrostatics** (PDB2PQR and APBS): PARSE or AMBER charges and radii with PROPKA protonation (pH 7, which can be
+  changed), the Poisson-Boltzmann equation with 150 mM salt, dielectrics 2 and 78.54, 25 °C. The potential on the
+  surface colors the residues from red (negative) to blue (positive) up to ±5 kT/e; net charge, the most charged
+  residues and the `.dx` map to open in PyMOL, Chimera or VMD.
 
-Il report HTML del modello riassume interfacce e ponti disolfuro, se l'analisi della stessa struttura li ha trovati.
+The HTML report of the model summarizes interfaces and disulfide bridges, if the analysis of the same structure found
+any.
 
-## Rifinitura energetica e mutagenesi
+## Energy refinement and mutagenesis
 
-- **Rifinitura energetica** (**Rifinisci** nella tabella dei modelli, o per qualunque struttura nel riquadro dei loop):
-  PDBFixer completa gli atomi e aggiunge gli idrogeni, OpenMM minimizza l'energia con AMBER ff14SB e solvente implicito
-  tenendo ferma la catena principale con restrizioni; facoltativa una breve dinamica a 300 K. Il risultato confronta
-  prima e dopo (voto, Ramachandran, clashscore, DOPE, energia, spostamento della catena principale) e porta alla
-  Qualità del modello rifinito e al Confronto con l'originale. Ligandi e ioni non sono rifiniti (il modello rifinito
-  contiene solo la proteina). Su 1UBQ la minimizzazione richiede da 15 s a circa un minuto.
-- **Mutagenesi in silico** (scheda **Mutagenesi** della Qualità, **Mutagenesi** nella tabella dei modelli, o per qualunque
-  struttura nel riquadro dei loop):
-  - **Mutazioni** nella numerazione della struttura: `A:K48R`, anche `A:LYS48ARG`; più mutazioni separate da virgole (al
-    più 10) formano una variante. Il residuo originale deve corrispondere a quello della struttura, altrimenti MakPhi lo
-    dice prima di partire. MODELLER sostituisce il residuo e riottimizza la sua catena laterale e quelle entro 5 Å; il
-    selvatico passa dallo stesso protocollo, così il confronto misura solo la sostituzione.
-  - **Varianti di UniProt:** con l'accessione, le varianti naturali, associate a malattie e di mutagenesi sperimentale,
-    portate sulla numerazione della struttura con un allineamento (anche quando le numerazioni non coincidono o la
-    proteina ha copie ripetute); «Aggiungi» le porta nel campo.
-  - **Scansione di alanina:** i residui indicati (`A:30, A:43, A:45-48`), quelli dell'interfaccia fra catene o quelli di
-    una tasca trovata da fpocket diventano uno alla volta alanina (al più 50, 20 con l'energia; glicina, prolina e alanina
-    escluse, con il motivo). Tabella dalla sostituzione più destabilizzante, 3D colorato per effetto, hot spot
-    d'interfaccia, CSV.
-  - **Effetto stimato:** *probabilmente destabilizzante*, *incerta* o *probabilmente neutra*, con le motivazioni
-    (differenza di DOPE, prolina o glicina in un'elica o in un filamento, legami idrogeno, ponti salini e disolfuri persi,
-    superficie idrofobica sepolta persa, residuo nel nucleo, contatti sterici, residui d'interfaccia). Facoltativa la
-    differenza di energia con OpenMM (circa un minuto in più). **Non è un ΔΔG** né una previsione calibrata come FoldX o
-    Rosetta (che MakPhi non usa: licenze non ridistribuibili): indica la direzione probabile dell'effetto, da
-    verificare.
-  - Il risultato confronta selvatico e mutante (Qualità di entrambi, pagina Confronto) e ha il suo report HTML.
+- **Energy refinement** (**Refine** in the table of the models, or for any structure in the loop box): PDBFixer
+  completes the atoms and adds the hydrogens, OpenMM minimizes the energy with AMBER ff14SB and implicit solvent while
+  holding the backbone with restraints; a short dynamics run at 300 K is optional. The result compares before and after
+  (grade, Ramachandran, clashscore, DOPE, energy, backbone displacement) and leads to the Quality of the refined model
+  and to the Comparison with the original. Ligands and ions are not refined (the refined model holds the protein
+  only). On 1UBQ the minimization takes from 15 s to about a minute.
+- **In silico mutagenesis** (the **Mutagenesis** tab of Quality, **Mutagenesis** in the table of the models, or for any
+  structure in the loop box):
+  - **Mutations** in the numbering of the structure: `A:K48R`, `A:LYS48ARG` as well; several mutations separated by
+    commas (at most 10) form one variant. The original residue must match the one in the structure, otherwise MakPhi
+    says so before starting. MODELLER replaces the residue and re-optimizes its side chain and those within 5 Å; the
+    wild type goes through the same protocol, so the comparison measures the substitution alone.
+  - **UniProt variants:** with the accession, the natural, disease-associated and experimental-mutagenesis variants,
+    brought onto the numbering of the structure with an alignment (even when the numberings do not match or the protein
+    has repeated copies); "Add" brings them into the field.
+  - **Alanine scan:** the residues given (`A:30, A:43, A:45-48`), those of the interface between chains or those of a
+    pocket found by fpocket become alanine one at a time (at most 50, 20 with the energy; glycine, proline and alanine
+    excluded, with the reason). A table starting from the most destabilizing substitution, a 3D view colored by effect,
+    interface hot spots, CSV.
+  - **Estimated effect:** *probably destabilizing*, *uncertain* or *probably neutral*, with the reasons (DOPE
+    difference, proline or glycine in a helix or a strand, hydrogen bonds, salt bridges and disulfides lost, buried
+    hydrophobic surface lost, residue in the core, steric contacts, interface residues). The energy difference with
+    OpenMM is optional (about a minute more). **It is not a ΔΔG**, nor a calibrated prediction like FoldX or Rosetta
+    (which MakPhi does not use: their licenses are not redistributable): it points at the likely direction of the
+    effect, to be verified.
+  - The result compares wild type and mutant (Quality of both, the Comparison page) and has its own HTML report.
 
-Ogni calcolo è un job con un link stabile (`/modeling?job=<id>`).
+Every computation is a job with a stable link (`/modeling?job=<id>`).
 
-## Confronto strutturale
+## Structural comparison
 
-La pagina **Confronto** sovrappone la struttura B alla struttura A, il riferimento (per esempio il template o una
-struttura sperimentale), con US-align/TM-align o con il motore integrato.
+The **Comparison** page superposes structure B onto structure A, the reference (the template or an experimental
+structure, for instance), with US-align/TM-align or with the built-in engine.
 
-- **Metriche:** TM-score normalizzato su A e su B, RMSD, RMSD delle coppie entro 5 Å, **GDT-TS** e **GDT-HA**
-  (percentuale dei Cα di A entro 1–8 Å e 0,5–4 Å) e **lDDT** sui Cα, che non usa sovrapposizioni.
-- **Per residuo:** nel 3D la struttura B è colorata per distanza dal residuo corrispondente (da 0 a 5 Å e oltre) o per
-  lDDT, A resta grigia (grigio chiaro nel tema scuro, grigio ardesia scuro nel tema chiaro); il grafico mostra distanza e
-  lDDT lungo la sequenza e la tabella elenca ogni coppia. Un clic su grafico, tabella o tratto che devia evidenzia la
-  coppia nel 3D, un clic nel 3D la seleziona.
-- **Da dove si apre:** Modellazione (**Confronta…** di ogni modello), Qualità (**Confronta con …**), Allineamenti (**Apri
-  in Confronto**), rifinitura, mutagenesi e confronto con una predizione. Le due strutture arrivano già scelte e il link
-  resta stabile.
+- **Metrics:** TM-score normalized on A and on B, RMSD, RMSD of the pairs within 5 Å, **GDT-TS** and **GDT-HA**
+  (percentage of the Cα of A within 1–8 Å and 0.5–4 Å) and **lDDT** on the Cα, which uses no superposition.
+- **Per residue:** in the 3D view structure B is colored by the distance from the corresponding residue (from 0 to 5 Å
+  and beyond) or by lDDT, A stays gray (light gray in the dark theme, dark slate gray in the light theme); the plot
+  shows distance and lDDT along the sequence and the table lists every pair. A click on the plot, the table or a
+  deviating stretch highlights the pair in the 3D view, a click in the 3D view selects it.
+- **Where it opens from:** Modeling (**Compare…** of every model), Quality (**Compare with …**), Alignments (**Open in
+  Comparison**), refinement, mutagenesis and the comparison with a prediction. The two structures arrive already
+  chosen and the link stays stable.
 
 ## Report
 
-Il pulsante **Report** (tabella dei modelli in Modellazione, pagina Qualità, righe della pipeline e la sua finestra
-«Visualizza», risultati di rifinitura e mutagenesi) scarica un file HTML autonomo, da aprire con qualunque browser
-anche senza MakPhi e da stampare in PDF (Stampa → Salva come PDF):
+The **Report** button (the table of the models in Modeling, the Quality page, the rows of the pipeline and its
+"View" dialog, the results of refinement and mutagenesis) downloads a self-contained HTML file, to open in any browser
+even without MakPhi and to print to PDF (Print → Save as PDF):
 
-- intestazione con job, progetto, date e versioni (MakPhi, MODELLER, strumenti di validazione usati);
-- bersaglio, template (sorgente, identità e copertura; avviso e ritaglio pLDDT per i modelli predetti), allineamento
-  PIR a blocchi, parametri di MODELLER e tabella dei modelli con il migliore evidenziato;
-- per il modello: voto con le penalità, consenso tra i metodi (discordanze e regioni problematiche), grafici di
-  Ramachandran e profili per residuo (DOPE; QMEAN locale se calcolato nella pagina Qualità; disordine predetto),
-  struttura secondaria, contatti sterici principali, ligandi e metalli, interfacce del complesso, analisi strutturale,
-  confronto con una predizione (quando ci sono), avvisi, legenda delle metriche e riferimenti bibliografici;
-- la **vista 3D corrente**, se il viewer è aperto su quel modello (in Qualità: scheda 3D; in Pipeline: «Visualizza»).
+- a header with job, project, dates and versions (MakPhi, MODELLER, the validation tools that were used);
+- target, templates (source, identity and coverage; warning and pLDDT trim for predicted models), the PIR alignment in
+  blocks, MODELLER parameters and the table of the models with the best one highlighted;
+- for the model: the grade with its penalties, the consensus among the methods (disagreements and problematic
+  regions), Ramachandran plots and per-residue profiles (DOPE; local QMEAN if it was computed on the Quality page;
+  predicted disorder), secondary structure, the main steric contacts, ligands and metals, the interfaces of the
+  complex, structural analysis, the comparison with a prediction (where they are there), warnings, a legend of the
+  metrics and the references;
+- the **current 3D view**, if the viewer is open on that model (in Quality: the 3D tab; in Pipeline: "View").
 
-Per un'analisi di qualità di una struttura qualsiasi il report è ridotto (niente template, allineamento e parametri);
-rifinitura, mutagenesi e scansione di alanina hanno le loro sezioni. L'archivio ZIP della pipeline contiene un report
-per ogni sequenza completata (cartella `report/`, senza vista 3D).
+For a quality analysis of an arbitrary structure the report is shorter (no templates, alignment or parameters);
+refinement, mutagenesis and the alanine scan have their own sections. The ZIP archive of a pipeline holds one report
+per completed sequence (the `report/` folder, without the 3D view).
 
-## Pipeline, job e coda dei calcoli
+## Pipeline, jobs and the compute queue
 
-- **Pipeline batch:** da un multi-FASTA (o **Usa le sequenze del progetto**) ai modelli validati: per ogni sequenza
-  ricerca del template, modellazione e qualità, con template da ricerca automatica, **Più template complementari** (da 2
-  a 5, predefinito 3, scelti con la regola dei consigliati) oppure fissi. Filtro della zona crepuscolare, tabella dei
-  risultati, CSV e ZIP; avanzamento, log e tabella si aggiornano in tempo reale con la stima del tempo residuo («circa 3
-  min rimanenti»). Fino a 100.000 sequenze per pipeline, anche da un solo file con **Carica da file** (un FASTA così
-  grande non si mostra nel campo di testo: la pagina indica numero di sequenze e dimensione, con **Svuota**). Nella
-  pipeline sequenze × template, oltre 1000 sequenze il filtro per sequenza lascia il posto alla ricerca per nome e la
-  matrice si sfoglia a pagine di 50 sequenze; **In parallelo** arriva fino ai **Job di calcolo in parallelo**
-  delle Impostazioni (al massimo 256). L'output dei programmi (MODELLER, PROCHECK…) di ogni elemento è nel file
-  `programmi.log` della sua cartella, tra i file del job; il log del job riporta i passi di MakPhi.
-- **Preparare lo ZIP:** **Prepara ZIP modelli** prepara l'archivio in background, e il pulsante ne mostra
-  l'avanzamento. Si può chiudere il browser: il lavoro prosegue, e lo ZIP compare anche nella pagina Job. Quando è
-  pronto, **Scarica ZIP** riporta la dimensione dell'archivio. Un secondo clic mentre lo ZIP si prepara non ne avvia
-  un altro. Una pipeline di 139.296 coppie richiede circa 40 minuti e circa 14 GB.
-- **Archivio ZIP:** nella pipeline sequenze × template i file stanno in `template/<template>/<sequenza>/` (modello,
-  report e rapporto di qualità di ogni coppia), con `metriche.csv` (una riga per coppia) e `migliori.csv` (una per
-  sequenza); nelle altre pipeline in `modelli/`, `qualita/` e `report/`, con `riepilogo.csv`. Tutti i CSV hanno anche
-  QMEAN: QMEAN4 (Z-score e punteggio), QMEAN6, media locale e Z-score delle componenti (interazioni, C-beta,
-  impaccamento, torsioni, accordo con struttura secondaria e accessibilità), metodo e servizio. Le colonne sono piene per
-  i modelli valutati con QMEAN (automatico o dalla pagina Qualità) e vuote per gli altri; un QMEAN calcolato su un
-  modello poi rifatto da una ripresa non viene riportato.
-- **Avviso per email:** con **Avvisami per email alla fine** (pagina Pipeline, sotto l'analisi di qualità) arriva un
-  messaggio quando la pipeline finisce, completata, fallita o annullata: titolo, esito, durata e numero di elementi per
-  stato, senza risultati né sequenze. Con QMEAN automatico, una pipeline completata manda il messaggio quando sono
-  finiti anche i QMEAN, con il loro numero per esito: ZIP e report sono già completi. L'indirizzo predefinito è l'email di contatto delle Impostazioni. Serve un server
-  di posta, che non si imposta dall'interfaccia: lo configura chi gestisce MakPhi nel file `licenses/posta.env` della
-  cartella dati ([Dati e privacy](4%20-%20Dati%20e%20privacy.md#avviso-per-email)) o, sul server, in `server.env`.
-  Impostazioni → Generale → **Notifiche email** ne mostra lo stato (mai la password) e ha **Invia email di prova** (al
-  più una ogni 30 secondi e 5 all'ora); una ripresa della pipeline avvisa di nuovo alla sua fine. L'esito dell'invio è
-  nel log del job, anche quando un limite lo ferma ([Dati e privacy](4%20-%20Dati%20e%20privacy.md#avviso-per-email)).
-- **Ripresa:** una pipeline annullata, fallita o interrotta da un riavvio si riprende senza rifare le sequenze già
-  modellate (**Riprendi**, oppure **Riprova solo i falliti**); una completata con sequenze fallite mostra **Riprova i
-  falliti**.
-- **Job:** ogni calcolo è un job, con log e file nella pagina **Job**, aggiornati in tempo reale, e un link stabile.
-  Rilanciando una pipeline con le stesse sequenze e altre opzioni di modellazione, le ricerche già fatte vengono dalla
-  [cache dei calcoli](4%20-%20Dati%20e%20privacy.md#dove-stanno-i-dati). Un job terminato si elimina dal suo dettaglio (cestino), con tutti i suoi
-  file.
-- **Pulisci job…** (pagina **Job**, oppure **Elimina job…** in Impostazioni → Spazio e file temporanei): elimina in
-  blocco i job terminati che non servono più. Scegli l'ambito (il progetto attivo quando apri il dialogo, oppure tutti
-  i progetti), gli stati (falliti e annullati già scelti; i completati solo spuntando **Ho capito**, perché i loro
-  risultati possono servire ad altri job), l'età (predefinita: oltre 7 giorni) e il tipo. I job con la stella o con
-  etichette e le pipeline che si possono ancora riprendere restano, salvo che tu lo chieda con le caselle del dialogo.
-  Un'anteprima dice quanti job e quanto spazio vanno via e quali sono i più vecchi; dopo la conferma la pulizia procede
-  a blocchi di pochi secondi, con l'avanzamento e **Interrompi**, e non elimina i job terminati dopo l'anteprima. I job
-  in coda o in esecuzione non si toccano mai; il riepilogo dice anche quanti job sono stati saltati (in uso, ripresi o
-  cambiati nel frattempo, per esempio con una stella aggiunta).
-- **Eliminare un progetto:** nel dialogo **Progetti** (in alto), il cestino della riga. La conferma mostra che cosa va
-  via per sempre (sequenze, documenti, job con i loro file e lo spazio che occupano, compresi quelli con la stella o con
-  etichette) e, se il progetto non è vuoto, chiede di scriverne il nome. Con job in coda o in esecuzione non si può:
-  prima vanno annullati (**Vai ai job**). I job si eliminano a blocchi, con l'avanzamento e **Interrompi**: se
-  interrompi, il progetto, le sue sequenze e i suoi documenti restano (i job già eliminati no). Eliminando l'ultimo
-  progetto MakPhi ne crea uno vuoto, «Nuovo progetto», perché ne serve sempre almeno uno.
-- **File in uso:** se un file di un job è aperto in un altro programma (antivirus, Esplora risorse), il job non si
-  elimina e MakPhi chiede di chiuderlo; i resti di un job già eliminato li toglie **Pulisci file temporanei**.
-- **Priorità:** ricerche, allineamenti, analisi di qualità e strutturali, tasche, elettrostatica, QMEAN, mutagenesi e
-  predizioni partono prima di modellazioni, loop, rifiniture, scansioni di alanina e riesecuzioni, e questi prima di
-  pipeline e aggiornamenti dei database; a parità, in ordine di creazione. Un job che aspetta da molto sale di priorità,
-  così nessuno resta in coda per sempre. I job in coda mostrano la posizione ("2° in coda") nella pagina Job e nel
-  riquadro del job.
-- **CPU condivisa:** i programmi di calcolo di tutti i job insieme (MODELLER, PROCHECK, ProSA, BLAST+, MMseqs2,
-  allineatori, OpenMM…) non superano i **Job di calcolo in parallelo** delle Impostazioni (predefinito: core − 1; vale
-  subito, senza riavviare). Chi aspetta mostra "In attesa di CPU libera"; l'attesa non conta nel timeout e l'annullamento
-  la interrompe. La Panoramica mostra gli slot di calcolo in uso.
-- **Verifica dell'installazione:** Impostazioni → Strumenti (o **V** nella finestra dell'avviatore).
+- **Batch pipeline:** from a multi-FASTA (or **Use the sequences of the project**) to validated models: for every
+  sequence a template search, modeling and quality, with templates from an automatic search, **Several complementary
+  templates** (from 2 to 5, 3 by default, chosen with the rule of the recommended ones) or fixed ones. A twilight-zone
+  filter, a table of results, CSV and ZIP; progress, log and table update live with an estimate of the time left
+  ("about 3 min left"). Up to 100,000 sequences per pipeline, from a single file too with **Upload file** (a FASTA that
+  large is not shown in the text field: the page gives the number of sequences and the size, with **Clear**). In the
+  sequences × templates pipeline, beyond 1000 sequences the per-sequence filter gives way to a search by name and the
+  matrix is paged 50 sequences at a time; **In parallel** goes up to the **Compute jobs in parallel** of the Settings
+  (at most 256). The output of the programs (MODELLER, PROCHECK…) of every item is in the `programs.log` file of its
+  folder, among the job files; the job log holds the steps MakPhi took.
+- **Preparing the ZIP:** **Prepare model ZIP** builds the archive in the background, and the button shows its progress.
+  You can close the browser: the work goes on, and the ZIP shows up on the Jobs page as well. When it is ready,
+  **Download ZIP** gives the size of the archive. A second click while the ZIP is being prepared does not start
+  another one. A pipeline of 139,296 pairs takes about 40 minutes and about 14 GB.
+- **ZIP archive:** in the sequences × templates pipeline the files live in `template/<template>/<sequence>/` (model,
+  report and quality report of every pair), with `metrics.csv` (one row per pair) and `best.csv` (one per sequence);
+  in the other pipelines in `models/`, `quality/` and `report/`, with `summary.csv`. All the CSV files hold QMEAN as
+  well: QMEAN4 (Z-score and score), QMEAN6, local mean and Z-scores of the components (interactions, C-beta, packing,
+  torsions, agreement with secondary structure and accessibility), method and service. The columns are filled in for
+  the models evaluated with QMEAN (automatic or from the Quality page) and empty for the others; a QMEAN computed on a
+  model that was then rebuilt by a resume is not reported.
+- **Email notice:** with **Notify me by email at the end** (the Pipeline page, under the quality analysis) a message
+  arrives when the pipeline finishes, completed, failed or canceled: title, outcome, duration and the number of items
+  per state, with no results and no sequences. With automatic QMEAN, a completed pipeline sends the message once the
+  QMEAN computations are finished too, with their number per outcome: the ZIP and the reports are already complete.
+  The default address is the contact email of the Settings. A mail server is needed, and it is not set from the
+  interface: whoever runs MakPhi configures it in the `licenses/posta.env` file of the data folder
+  ([Data and privacy](4%20-%20Data%20and%20privacy.md#email-notice)) or, on a server, in `server.env`.
+  Settings → General → **Email notices** shows its state (never the password) and has **Send a test email** (at
+  most one every 30 seconds and 5 an hour); a resumed pipeline notifies again at its own end. The outcome of the
+  sending is in the job log, even when a limit stops it ([Data and privacy](4%20-%20Data%20and%20privacy.md#email-notice)).
+- **Resuming:** a pipeline that was canceled, failed or interrupted by a restart resumes without redoing the sequences
+  that are already modeled (**Resume**, or **Retry the failed ones only**); a completed one with failed sequences shows
+  **Retry the failed ones**.
+- **Jobs:** every computation is a job, with its log and files on the **Jobs** page, updated live, and a stable link.
+  When a pipeline is run again with the same sequences and other modeling options, the searches that were already run
+  come from the [computation cache](4%20-%20Data%20and%20privacy.md#where-the-data-is). A finished job is deleted from
+  its own detail (the trash icon), with all of its files.
+- **Clean up jobs…** (the **Jobs** page, or **Delete jobs…** in Settings → Space and temporary files): deletes in bulk
+  the finished jobs that are no longer needed. You choose the scope (the project that is active when you open the
+  dialog, or all the projects), the states (failed and canceled are already chosen; the completed ones only by ticking
+  **I understand**, because their results may be needed by other jobs), the age (by default: older than 7 days) and the
+  type. Jobs with a star or with labels and pipelines that can still be resumed are kept, unless you ask otherwise with
+  the checkboxes of the dialog. A preview says how many jobs and how much space will go and which are the oldest ones;
+  after the confirmation the cleanup goes on in blocks of a few seconds, with progress and **Stop**, and it does not
+  delete the jobs that finished after the preview. Queued or running jobs are never touched; the summary also says how
+  many jobs were skipped (in use, resumed or changed in the meantime, for instance with a star added).
+- **Deleting a project:** in the **Projects** dialog (at the top), the trash icon of the row. The confirmation shows
+  what will be gone for good (sequences, documents, jobs with their files and the space they take, those with a star or
+  with labels included) and, if the project is not empty, asks you to type its name. With queued or running jobs it
+  cannot be done: they have to be canceled first (**Go to the jobs**). The jobs are deleted in blocks, with progress
+  and **Stop**: if you stop, the project, its sequences and its documents stay (the jobs already deleted do not).
+  Deleting the last project makes MakPhi create an empty one, "New project", because there always has to be at least
+  one.
+- **Files in use:** if a file of a job is open in another program (antivirus, File Explorer), the job is not deleted and
+  MakPhi asks you to close it; what is left of a job that was already deleted is removed by **Clean up temporary
+  files**.
+- **Priority:** searches, alignments, quality and structural analyses, pockets, electrostatics, QMEAN, mutagenesis and
+  predictions start before modeling, loops, refinements, alanine scans and reruns, and those before pipelines and
+  database updates; among equals, in order of creation. A job that has been waiting for a long time rises in priority,
+  so none stays in the queue forever. Queued jobs show their position ("2nd in the queue") on the Jobs page and in the
+  job box.
+- **Shared CPU:** the compute programs of all the jobs together (MODELLER, PROCHECK, ProSA, BLAST+, MMseqs2, aligners,
+  OpenMM…) do not exceed the **Compute jobs in parallel** of the Settings (by default: cores − 1; it takes effect right
+  away, with no restart). Whoever waits shows "Waiting for a free CPU"; the wait does not count toward the timeout and
+  canceling interrupts it. The Overview shows the compute slots in use.
+- **Checking the installation:** Settings → Tools (or **V** in the launcher window).
 
-## Riproducibilità
+## Reproducibility
 
-- **Pacchetto riproducibile** (dettaglio del job nella pagina Job e riquadro del job nelle pagine dei risultati): un ZIP
-  con il manifest (versioni di MakPhi, dell'immagine, di MODELLER e degli altri strumenti usati, parametri completi,
-  semi casuali, impostazioni che contano, input scaricati da servizi remoti con la data, checksum SHA-256 di ogni file),
-  gli input (sequenze, template e copie preparate, allineamento PIR, strutture analizzate), i risultati, gli script
-  MODELLER eseguiti e un LEGGIMI. Non contiene mai la chiave di MODELLER, i codici di ProSA, la tua email, la chiave
-  d'accesso del server né percorsi del tuo computer. Per modellazione, loop, allineamenti, qualità, analisi strutturale,
-  rifinitura, tasche, elettrostatica, mutagenesi e scansione di alanina; anche per ricerca di template, QMEAN e confronto
-  con una predizione, che però dipendono da servizi remoti e non si possono rieseguire (la predizione ricevuta è nel
-  pacchetto, con la data).
-- **Riesegui da pacchetto** (pulsante nella pagina Job, `/rerun`): MakPhi verifica manifest e checksum, mostra
-  l'anteprima (versioni nel pacchetto e qui, parametri, input remoti) con i controlli prima dell'avvio, ripete il calcolo
-  con gli stessi parametri e gli input del pacchetto (nessun download, cache ignorata) e confronta i risultati:
-  **identico**, **equivalente** (entro le tolleranze numeriche), **compatibile** (entro le tolleranze scientifiche
-  dichiarate: il rumore di OpenMM su più thread nella rifinitura e nell'energia della mutagenesi) o **diverso**, con RMSD
-  delle coordinate e differenze delle metriche. Versioni diverse di MakPhi o degli strumenti sono avvisi, non errori. Il
-  rapporto (`RAPPORTO_RIESECUZIONE.txt`) resta nel job.
-- **Da riga di comando:** `python programma/makphi.py rerun <pacchetto.zip> --data <cartella>`, oppure nel container
-  `docker compose -p makphi exec makphi python3 -m makphi rerun /data/<pacchetto.zip> --data /scratch/riesecuzione`.
-  Con il server attivo la cartella dati è in uso: serve un'altra cartella. Codice d'uscita 0 se identico, equivalente o
-  compatibile, 1 se diverso, 2 se il pacchetto non è valido o il calcolo non riesce.
+- **Reproducibility package** (the job detail on the Jobs page and the job box on the result pages): a ZIP with the
+  manifest (versions of MakPhi, of the image, of MODELLER and of the other tools that were used, the complete
+  parameters, random seeds, the settings that matter, the inputs downloaded from remote services with their date, the
+  SHA-256 checksum of every file), the inputs (sequences, templates and prepared copies, the PIR alignment, the
+  structures that were analyzed), the results, the MODELLER scripts that were run and a README. It never holds the
+  MODELLER key, the ProSA codes, your email address, the access key of the server or paths from your computer. For
+  modeling, loops, alignments, quality, structural analysis, refinement, pockets, electrostatics, mutagenesis and the
+  alanine scan; for template search, QMEAN and the comparison with a prediction as well, which however depend on remote
+  services and cannot be rerun (the prediction that was received is in the package, with its date).
+- **Rerun from a package** (the button on the Jobs page, `/rerun`): MakPhi checks the manifest and the checksums, shows
+  the preview (the versions in the package and here, the parameters, the remote inputs) with the checks before
+  starting, repeats the computation with the same parameters and the inputs of the package (no downloads, the cache
+  ignored) and compares the results: **identical**, **equivalent** (within the numerical tolerances), **compatible**
+  (within the stated scientific tolerances: the noise of OpenMM over several threads in refinement and in the energy of
+  a mutagenesis) or **different**, with the RMSD of the coordinates and the differences of the metrics. Different
+  versions of MakPhi or of the tools are warnings, not errors. The report (`RERUN_REPORT.txt`) stays in the job.
+- **From the command line:** `python programma/makphi.py rerun <package.zip> --data <folder>`, or inside the container
+  `docker compose -p makphi exec makphi python3 -m makphi rerun /data/<package.zip> --data /scratch/rerun`.
+  With the server running the data folder is in use: another folder is needed. Exit code 0 if identical, equivalent or
+  compatible, 1 if different, 2 if the package is not valid or the computation fails.
 
-## Ricerca, etichette e interfaccia
+## Search, labels and interface
 
-- **Ricerca globale:** il campo **Cerca…** in alto (oppure **Ctrl K**, **⌘K** sul Mac, o `/`) trova progetti, sequenze
-  (anche per accessione UniProt), documenti, job (anche per tipo: «modellazione»), template (id, titolo, organismo) ed
-  etichette. Ogni parola vale come inizio di una parola («p6990» trova «sp|P69905|HBA_HUMAN»), maiuscole e accenti non
-  contano. Frecce per scegliere, Invio per aprire (anche in un altro progetto), Esc per chiudere. `#etichetta` cerca solo
-  fra gli elementi con quell'etichetta, `tipo:job` (o `tipo:template`, `tipo:sequenze`…) solo un tipo; a campo vuoto
-  mostra i preferiti.
-- **Etichette e stella:** progetti, job, sequenze e template hanno la stella dei preferiti e fino a 20 etichette
-  (minuscole, al più 32 caratteri; «Da Rivedere» diventa «da-rivedere»). Si aggiungono nel dettaglio dell'elemento (per il
-  progetto attivo nella Panoramica); negli elenchi di job e template e nel dialogo **Progetti** si filtra per etichetta o
-  per preferiti.
-- **Tema:** Scuro, Chiaro o **Sistema** (segue il sistema operativo), in fondo alla barra laterale. Anche lo sfondo del
-  visualizzatore 3D segue il tema, senza ricaricare la struttura, e con lui il PNG della vista e l'immagine nel report.
-  Nel tema chiaro il 3D usa colori più scuri dove quelli pensati per il fondo scuro sparirebbero:
-  - i residui di contesto, in grigio nelle colorazioni per consenso, clash, interfaccia, tasche e scansione di alanina;
-  - la struttura A, il riferimento del Confronto, in grigio ardesia scuro;
-  - i centri delle tasche, sfere scure invece che bianche;
-  - «1 metodo» del consenso, in giallo oliva nel 3D, nelle legende, nella striscia per residuo e nel grafico del
-    consenso.
+- **Global search:** the **Search…** field at the top (or **Ctrl K**, **⌘K** on a Mac, or `/`) finds projects,
+  sequences (by UniProt accession too), documents, jobs (by type as well: "modeling"), templates (id, title, organism)
+  and labels. Every word counts as the beginning of a word ("p6990" finds "sp|P69905|HBA_HUMAN"), case and accents do
+  not matter. Arrows to choose, Enter to open (in another project too), Esc to close. `#label` searches only among the
+  items carrying that label, `type:job` (or `type:template`, `type:sequences`…) only one type; with an empty field it
+  shows the favorites.
+- **Labels and star:** projects, jobs, sequences and templates have the favorites star and up to 20 labels (lowercase,
+  at most 32 characters; "To Review" becomes "to-review"). They are added in the detail of the item (for the active
+  project, in the Overview); in the lists of jobs and templates and in the **Projects** dialog you can filter by label
+  or by favorites.
+- **Theme:** Dark, Light or **System** (it follows the operating system), at the bottom of the sidebar. The background
+  of the 3D viewer follows the theme too, without reloading the structure, and with it the PNG of the view and the
+  image in the report. In the light theme the 3D view uses darker colors where the ones meant for a dark background
+  would disappear:
+  - the context residues, gray in the colorings by consensus, clash, interface, pockets and alanine scan;
+  - structure A, the reference of the Comparison, in dark slate gray;
+  - the centers of the pockets, dark spheres instead of white ones;
+  - "1 method" of the consensus, in olive yellow in the 3D view, in the legends, in the per-residue strip and in the
+    consensus plot.
 
-  Sempre nel tema chiaro nastri, bastoncini e sfere hanno un contorno scuro sottile, che compare anche nel PNG e
-  nell'immagine del report, e i campioni e la barra della legenda del 3D hanno un bordo. Le scale continue (il bianco al
-  centro della scala blu-bianco-rosso, il giallo di viridis) e gli altri colori chiari, come l'arancio di «2 metodi» o
-  il giallo dei filamenti β, restano quelli di sempre, perché scurirli ne cambierebbe la lettura: li stacca dal fondo il
-  contorno. Se una vista resta poco leggibile, il tema scuro ha i colori pensati per il 3D, senza contorno.
-- **Tasti:** `?` (o **Tasti** nella barra laterale) elenca le scorciatoie: `g` e poi una lettera per le pagine principali
-  (`g s` Sequenze, `g j` Job, `g q` Qualità…). Mentre scrivi in un campo valgono solo Ctrl K ed Esc.
-- **Tastiera senza mouse:** Tab raggiunge anche le righe delle tabelle che si scelgono con un clic (job, modelli,
-  documenti PIR, sequenze e risultati di UniProt, template della libreria…) e i riquadri in cui trascinare un file;
-  Invio o Spazio li attivano come il clic (in un riquadro aprono la scelta del file). Le notifiche hanno il pulsante
-  **×** (per i lettori di schermo «Chiudi la notifica»), raggiungibile con Tab.
-- **Notifiche:** si chiudono da sole dopo 4 secondi, 8 quelle d'errore, ma non mentre ci passi sopra con il mouse o
-  hanno il focus (per esempio sul pulsante **×**): quando li perdono si chiudono dopo il tempo che restava, almeno 2
-  secondi. Un clic sulla notifica o sul **×** la chiude subito.
-- **Copia negli appunti:** i pulsanti di copia (log del job, **Copia FASTA**, **Copia elenco** delle mutazioni, **Copia i
-  dettagli** di un errore) funzionano anche dove il browser non dà accesso diretto agli appunti, per esempio su un server
-  raggiunto in HTTP senza HTTPS. Se il browser non lo consente proprio, il pulsante mostra «Non copiato» e un avviso dice
-  «Copia negli appunti non riuscita: il browser non lo consente su questa pagina. Seleziona il testo e copialo con
-  Ctrl+C.»
-- **Scheda nascosta:** il contatore dei job attivi e le risorse della Panoramica (CPU, memoria, job) non si aggiornano
-  mentre la scheda del browser è nascosta, e si aggiornano subito quando torni.
-- **Schermi stretti:** la barra laterale si apre dal pulsante del menu (☰) in alto a sinistra.
-- **Errori dell'interfaccia:** se una pagina non si riesce a disegnare compare il messaggio d'errore, con **Ricarica la
-  pagina**, **Riprova** e **Copia i dettagli** (da allegare a una segnalazione), invece di una pagina bianca; i calcoli
-  in corso continuano sul server. Dopo un aggiornamento di MakPhi una scheda rimasta aperta con l'interfaccia vecchia si
-  ricarica da sola, al più una volta al minuto; se il browser blocca i dati dei siti non lo fa, e resta il pulsante.
-  Un errore interno del server mostra un codice al posto dei dettagli, che sono nel log
-  ([Errori interni](4%20-%20Dati%20e%20privacy.md#errori-interni)); in modalità server una sessione scaduta riporta alla
-  schermata della chiave d'accesso, anche dal visualizzatore 3D.
+  Still in the light theme, ribbons, sticks and spheres have a thin dark outline, which shows up in the PNG and in the
+  image of the report as well, and the swatches and the legend bar of the 3D view have a border. The continuous scales
+  (the white at the center of the blue-white-red scale, the yellow of viridis) and the other light colors, such as the
+  orange of "2 methods" or the yellow of β strands, are the usual ones, because darkening them would change how they
+  read: the outline is what sets them off from the background. If a view is still hard to read, the dark theme has the
+  colors that were designed for the 3D view, with no outline.
+- **Keys:** `?` (or **Keys** in the sidebar) lists the shortcuts: `g` and then a letter for the main pages (`g s`
+  Sequences, `g j` Jobs, `g q` Quality…). While you type in a field only Ctrl K and Esc are active.
+- **Keyboard without a mouse:** Tab also reaches the rows of the tables that are chosen with a click (jobs, models, PIR
+  documents, sequences and UniProt results, templates of the library…) and the boxes a file can be dropped into; Enter
+  or Space activate them like a click (in a box they open the file picker). The notifications have a **×** button (for
+  screen readers "Close the notification"), reachable with Tab.
+- **Notifications:** they close by themselves after 4 seconds, 8 for the error ones, but not while the mouse is over
+  them or they have the focus (on the **×** button, for instance): when they lose it they close after the time that was
+  left, at least 2 seconds. A click on the notification or on the **×** closes it right away.
+- **Copy to the clipboard:** the copy buttons (the job log, **Copy FASTA**, **Copy the list** of the mutations, **Copy
+  the details** of an error) work even where the browser gives no direct access to the clipboard, for instance on a
+  server reached over HTTP without HTTPS. If the browser does not allow it at all, the button shows "Not copied" and a
+  warning says "Copy to the clipboard failed: the browser does not allow it on this page. Select the text and copy it
+  with Ctrl+C."
+- **Hidden tab:** the counter of active jobs and the resources of the Overview (CPU, memory, jobs) do not update while
+  the browser tab is hidden, and update right away when you come back.
+- **Narrow screens:** the sidebar opens from the menu button (☰) at the top left.
+- **Interface errors:** if a page cannot be drawn, the error message shows up, with **Reload the page**, **Try again**
+  and **Copy the details** (to attach to a report), instead of a blank page; the running computations go on on the
+  server. After a MakPhi update, a tab left open with the old interface reloads by itself, at most once a minute; if
+  the browser blocks site data it does not, and the button is still there. An internal server error shows a code
+  instead of the details, which are in the log ([Internal errors](4%20-%20Data%20and%20privacy.md#internal-errors)); in
+  server mode an expired session goes back to the access-key screen, from the 3D viewer too.
