@@ -19,6 +19,7 @@ non la vede, e non è il suo compito.
 
 from __future__ import annotations
 
+import ast
 import re
 import sys
 from pathlib import Path
@@ -27,31 +28,56 @@ RADICE = Path(__file__).resolve().parents[2]
 
 # Percorsi coperti dal controllo: ogni area convertita in inglese aggiunge qui i suoi glob, così non può regredire.
 PERCORSI: tuple[str, ...] = (
-    # Compito 6: testi del frontend raccolti per area, e il Layout che li usa
-    "programma/frontend/src/text/*.ts",
-    "programma/frontend/src/components/Layout.tsx",
+    # Compiti 6 e 7: testi del frontend raccolti per area, e il resto dell'interfaccia che li usa
+    "programma/frontend/src/**/*.ts",
+    "programma/frontend/src/**/*.tsx",
+    # Compito 3: nucleo, servizi, motori e comandi del backend
+    "programma/backend/makphi/*.py",
+    "programma/backend/makphi/core/*.py",
+    "programma/backend/makphi/services/*.py",
+    "programma/backend/makphi/engines/*.py",
+    # Compiti 4 e 5: logica scientifica, report e rotte
+    "programma/backend/makphi/domain/*.py",
+    "programma/backend/makphi/api/*.py",
+    # Compito 8: servizio QMEAN e avvio del container
+    "programma/docker/qmean/*.py",
+    "programma/docker/*.sh",
 )
+# File che contengono parole italiane per mestiere: la conversione dei valori salvati prima della 6.0.0.
+ECCEZIONI = frozenset({
+    "programma/backend/makphi/domain/legacy.py",
+})
 
 # Parole funzionali italiane assenti dall'inglese (vedi il criterio nella docstring).
 PAROLE = frozenset({
     "il", "la", "gli", "della", "dello", "delle", "dei", "degli", "che", "non", "più", "perché",
     "senza", "sono", "viene", "vengono", "questo", "questa", "quello", "nessun", "nessuna",
     "ogni", "già", "anche", "oppure", "quindi", "fra", "tra", "quando",
+    "di", "del", "un", "una", "nel", "nella", "nei", "nelle", "dal", "dalla", "dalle", "alla", "allo", "alle",
+    "sul", "sulla", "sulle", "è", "cui", "dopo", "almeno", "troppo", "troppi",
+    # Termini di MakPhi: riconoscono anche le etichette brevi, che spesso non hanno parole funzionali
+    "modello", "modelli", "sequenza", "sequenze", "catena", "catene", "struttura", "strutture", "allineamento",
+    "allineamenti", "errore", "errori", "valido", "valida", "validi", "trovato", "trovata", "trovati", "trovate",
+    "massimo", "mancante", "mancanti", "riuscito", "riuscita", "qualità", "copertura", "identità", "residuo",
+    "residui", "lunghezza", "punteggio", "progetto", "progetti", "ligando", "ligandi",
 })
 
 # Sequenze di lettere (accentate comprese), senza cifre né trattini bassi
 _PAROLA = re.compile(r"[^\W\d_]+", re.UNICODE)
+# "non-standard", "non-covalent": inglese; le chiavi in snake_case ("cis_non_proline") sono identificatori
+_PREFISSO_NON = re.compile(r"\bnon-(?=\w)|\b\w+_\w+\b", re.IGNORECASE)
+
+_COMMENTO_SQL = re.compile(r"^\s*--.*$", re.MULTILINE)
 
 # Commenti da togliere prima di cercare: restano in italiano per decisione di progetto (sono per chi sviluppa, non
 # per chi usa). I .md non hanno commenti e si controllano interi: sono tutti testo rivolto all'utente.
 _BLOCCHI = {
     ".ts": (r"/\*.*?\*/",), ".tsx": (r"/\*.*?\*/",), ".js": (r"/\*.*?\*/",),
-    ".py": (r'"""(?s:.*?)"""', r"'''(?s:.*?)'''"),
     ".ps1": (r"<#.*?#>",),
 }
 _RIGA = {
     ".ts": r"//[^\n]*", ".tsx": r"//[^\n]*", ".js": r"//[^\n]*",
-    ".py": r"#[^\n]*", ".sh": r"#[^\n]*", ".ps1": r"#[^\n]*", ".yml": r"#[^\n]*",
+    ".sh": r"#[^\n]*", ".ps1": r"#[^\n]*", ".yml": r"#[^\n]*",
 }
 
 
@@ -70,10 +96,42 @@ def senza_commenti(testo: str, suffisso: str) -> str:
     return testo
 
 
+def _docstring_interna(nodo: ast.AST) -> ast.AST | None:
+    """La docstring del nodo se resta in italiano; None se non c'è o se FastAPI la pubblica in /docs (rotte e modelli
+    Pydantic), e quindi la legge chi usa il programma."""
+    if not isinstance(nodo, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)) or not nodo.body:
+        return None
+    primo = nodo.body[0]
+    if not (isinstance(primo, ast.Expr) and isinstance(primo.value, ast.Constant)):
+        return None
+    if isinstance(nodo, ast.ClassDef) and any(getattr(b, "id", "") == "BaseModel" for b in nodo.bases):
+        return None
+    for decoratore in getattr(nodo, "decorator_list", []):
+        chiamata = decoratore.func if isinstance(decoratore, ast.Call) else decoratore
+        if isinstance(chiamata, ast.Attribute) and getattr(chiamata.value, "id", "") in ("router", "app"):
+            return None
+    return primo.value
+
+
+def righe_python(testo: str) -> list[str]:
+    """Una riga per ogni riga del sorgente, con il solo testo delle stringhe che vi cominciano: niente commenti,
+    niente docstring interne. Dall'albero sintattico, perché un `#` in una stringa non è un commento."""
+    albero = ast.parse(testo)
+    interne = {id(d) for nodo in ast.walk(albero) if (d := _docstring_interna(nodo)) is not None}
+    righe = [""] * (testo.count("\n") + 1)
+    for nodo in ast.walk(albero):
+        if isinstance(nodo, ast.Constant) and isinstance(nodo.value, str) and id(nodo) not in interne:
+            righe[nodo.lineno - 1] += " " + " ".join(_COMMENTO_SQL.sub("", nodo.value).split())
+    return righe
+
+
 def trova_italiano(testo: str) -> list[str]:
     """Parole italiane trovate nel testo, minuscole, in ordine di comparsa e senza ripetizioni."""
     trovate: list[str] = []
-    for parola in _PAROLA.findall(testo.lower()):
+    for originale in _PAROLA.findall(_PREFISSO_NON.sub("", testo)):
+        if len(originale) < 4 and originale.isupper() or originale == "Del":  # sigle: *.IL, UN, DEL; il tasto Del
+            continue
+        parola = originale.lower()
         if parola in PAROLE and parola not in trovate:
             trovate.append(parola)
     return trovate
@@ -81,12 +139,14 @@ def trova_italiano(testo: str) -> list[str]:
 
 def _e_un_test(percorso: Path) -> bool:
     """I test sono per chi sviluppa: nel progetto le loro descrizioni sono in italiano, e restano tali."""
-    return ".test." in percorso.name or percorso.name.startswith("test_") or "tests" in percorso.parts
+    return (".test." in percorso.name or percorso.name.startswith("test_") or "tests" in percorso.parts
+            or percorso.parent.name == "test")
 
 
 def _file_da_controllare(argv: list[str]) -> list[Path]:
     file = [Path(a) for a in argv] if argv else [
         p for schema in PERCORSI for p in sorted(RADICE.glob(schema))
+        if p.relative_to(RADICE).as_posix() not in ECCEZIONI
     ]
     return [p for p in file if not _e_un_test(p)]
 
@@ -101,7 +161,8 @@ def main(argv: list[str]) -> int:
             print(f"{percorso}: non leggibile ({errore})", file=sys.stderr)
             sporchi += 1
             continue
-        righe = senza_commenti(testo, percorso.suffix.lower()).splitlines()
+        suffisso = percorso.suffix.lower()
+        righe = righe_python(testo) if suffisso == ".py" else senza_commenti(testo, suffisso).splitlines()
         for numero, riga in enumerate(righe, 1):
             parole = trova_italiano(riga)
             if parole:
