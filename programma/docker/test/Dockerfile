@@ -4,4 +4,4 @@
 # pytest-cov (versione fissata) misura la copertura con `test.sh backend --cov`.
 ARG BASE=makphi:6.0.0
 FROM ${BASE}
-RUN /opt/venv/bin/pip install --no-cache-dir --disable-pip-version-check "pytest>=7" "pytest-timeout==2.4.0" "pytest-cov==7.0.0" "ruff>=0.6"
+RUN /opt/venv/bin/pip install --no-cache-dir --disable-pip-version-check "pytest>=7" "pytest-timeout==2.4.0" "pytest-cov==7.1.0" "ruff>=0.6"

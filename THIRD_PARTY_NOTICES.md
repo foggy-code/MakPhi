@@ -188,7 +188,7 @@ Another 80 source packages, grouped by main license (exceptions and parts under 
   @types/react 19.3.4 and @types/react-dom 19.3.0 (`MIT`). Only the compiled interface stays in the image, where Vite may add
   small helper functions (`MIT`).
 - Stage `impronta` (computes the fingerprint of the sources) and the test image `makphi-test` of
-  `programma/scripts/test.sh` (adds pytest, pytest-timeout and ruff).
+  `programma/scripts/test.sh` (adds pytest, pytest-timeout, pytest-cov and ruff).
 
 ## 3. makphi-qmean image
 
