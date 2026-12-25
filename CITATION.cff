@@ -24,11 +24,14 @@ identifiers:
     value: "10.5281/zenodo.23729820"
     description: "Concept DOI: all the versions of MakPhi (resolves to the latest)"
   - type: doi
+    value: "10.5281/zenodo.25635973"
+    description: "DOI of version 6.0.0"
+  - type: doi
     value: "10.5281/zenodo.23729821"
     description: "DOI of version 5.0.1"
   - type: url
-    value: "https://zenodo.org/records/23729821"
-    description: "Archive of version 5.0.1 on Zenodo"
+    value: "https://zenodo.org/records/25635973"
+    description: "Archive of version 6.0.0 on Zenodo"
 repository-code: "https://github.com/foggy-code/MakPhi"
 keywords:
   - homology modelling
