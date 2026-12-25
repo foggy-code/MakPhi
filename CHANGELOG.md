@@ -66,6 +66,8 @@ programma è pensato per ricercatori e studenti anche fuori dall'Italia.
 - Avviatori (Windows, macOS, Linux, Podman) con messaggi, menu e domande in inglese.
 - `Guida/` riscritta in inglese nei sei capitoli, con i collegamenti e le ancore rifatti.
 - Come a ogni versione, la cache dei calcoli riparte (la versione è nella chiave).
+- React 19.3.1 e font Inter 5.3.2, senza differenze visibili; fra gli strumenti di sviluppo vitest 5.1.2, Playwright
+  1.66.1 e il plugin React di Vite 6.3.1.
 
 ### Corretto
 - **Un codice esplicito a tutte le chiamate `AppError`:** 101 errori uscivano con il generico `bad_request`, che

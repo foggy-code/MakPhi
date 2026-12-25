@@ -184,8 +184,8 @@ Another 80 source packages, grouped by main license (exceptions and parts under 
   fpocket and PROCHECK. The final image keeps the compiled programs and the GCC runtime libraries of §2.1.
 - Stage `frontend` (`node:22-slim` pinned by digest,
   `node@sha256:c3de60bf2f9dd0ac6370e6117950ff62d6e339527e7472301c9c78a017978392`, with Node.js 22.23.3 and npm) with the
-  development dependencies typescript 5.9.3 (`Apache-2.0`), vite 8.4.4, @vitejs/plugin-react 6.1.2, vitest 5.0.4,
-  @types/react and @types/react-dom 19.3.0 (`MIT`). Only the compiled interface stays in the image, where Vite may add
+  development dependencies typescript 5.9.3 (`Apache-2.0`), vite 8.4.4, @vitejs/plugin-react 6.3.1, vitest 5.1.2,
+  @types/react 19.3.4 and @types/react-dom 19.3.0 (`MIT`). Only the compiled interface stays in the image, where Vite may add
   small helper functions (`MIT`).
 - Stage `impronta` (computes the fingerprint of the sources) and the test image `makphi-test` of
   `programma/scripts/test.sh` (adds pytest, pytest-timeout and ruff).
@@ -228,7 +228,7 @@ Production dependencies of `programma/frontend/package.json` and the ones they r
 
 | Package | Version | License | Copyright | Site |
 |---|---|---|---|---|
-| react, react-dom | 19.3.0 | `MIT` | Meta Platforms, Inc. and affiliates | <https://react.dev> |
+| react, react-dom | 19.3.1 | `MIT` | Meta Platforms, Inc. and affiliates | <https://react.dev> |
 | scheduler (from react-dom) | 0.28.0 | `MIT` | Meta Platforms, Inc. and affiliates | <https://react.dev> |
 | react-router-dom, react-router | 7.18.8 | `MIT` | React Training LLC 2015-2019, Remix Software Inc. 2020-2021 | <https://reactrouter.com> |
 | cookie (from react-router) | 1.1.1 | `MIT` | 2012-2014 Roman Shtylman, 2015 Douglas Christopher Wilson | <https://github.com/jshttp/cookie> |
@@ -240,7 +240,7 @@ Production dependencies of `programma/frontend/package.json` and the ones they r
 | upng-js (from 3dmol) | 2.1.0 | `MIT` | 2017 Photopea | <https://github.com/photopea/UPNG.js> |
 | pako (from upng-js) | 1.0.11 | `MIT AND Zlib` | 2014-2017 Vitaly Puzrin and Andrei Tuputcyn | <https://github.com/nodeca/pako> |
 | html-to-image | 1.11.13 | `MIT` | 2017-2025 W.Y. | <https://github.com/bubkoo/html-to-image> |
-| @fontsource-variable/inter (Inter font, .woff2 files) | 5.3.0 | `OFL-1.1` | 2016 The Inter Project Authors | <https://github.com/rsms/inter>, <https://fontsource.org/fonts/inter> |
+| @fontsource-variable/inter (Inter font, .woff2 files) | 5.3.2 | `OFL-1.1` | 2016 The Inter Project Authors | <https://github.com/rsms/inter>, <https://fontsource.org/fonts/inter> |
 
 The `favicon.svg` icon and the styles are MakPhi's.
 
@@ -388,7 +388,7 @@ is licensed under a BSD-3-Clause license.
 </details>
 
 <details>
-<summary>Font Inter, @fontsource-variable/inter 5.3.0 (<code>node_modules/@fontsource-variable/inter/LICENSE</code>)</summary>
+<summary>Font Inter, @fontsource-variable/inter 5.3.2 (<code>node_modules/@fontsource-variable/inter/LICENSE</code>)</summary>
 
 ```text
 Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter) Inter-Italic[opsz,wght].ttf: Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter)
