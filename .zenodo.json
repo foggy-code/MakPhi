@@ -1,7 +1,7 @@
 {
   "title": "MakPhi",
   "upload_type": "software",
-  "description": "Suite per la modellazione di proteine per omologia: ricerca e punteggio dei template, allineamento, costruzione con MODELLER, validazione e voto dei modelli, rifinitura, mutagenesi, ligandi e complessi, pacchetti di riproducibilità. Distribuita come immagine Docker (o Podman) con interfaccia web.",
+  "description": "Suite for homology protein modeling: template search and scoring, alignment, building with MODELLER, validation and grading of the models, refinement, mutagenesis, ligands and complexes, reproducibility packages. Distributed as a Docker (or Podman) image with a web interface.",
   "version": "6.0.0",
   "license": "MIT",
   "creators": [

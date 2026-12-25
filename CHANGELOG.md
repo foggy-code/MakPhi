@@ -14,7 +14,7 @@ della cache.
 
 Le versioni fino a 4.2.0 sono ricostruite dalla storia git (21 ottobre 2026): prima non c'era un registro.
 
-## [6.0.0] - 2026-12-24
+## [6.0.0] - 2026-12-25
 
 **MakPhi è un programma a lingua unica inglese.** Tutto ciò che l'utente legge — interfaccia, messaggi d'errore,
 report, log dei job, CSV, avviatori, manuale — è in inglese americano. Non c'è una scelta della lingua e non c'è una
@@ -65,6 +65,7 @@ programma è pensato per ricercatori e studenti anche fuori dall'Italia.
   CSV e archivi ZIP in inglese; numeri con il punto decimale, date in formato ISO, virgolette `"…"` al posto di «…».
 - Avviatori (Windows, macOS, Linux, Podman) con messaggi, menu e domande in inglese.
 - `Guida/` riscritta in inglese nei sei capitoli, con i collegamenti e le ancore rifatti.
+- Metadati di citazione (`CITATION.cff`, `.zenodo.json`) in inglese.
 - Come a ogni versione, la cache dei calcoli riparte (la versione è nella chiave).
 - React 19.3.1 e font Inter 5.3.2, senza differenze visibili; fra gli strumenti di sviluppo vitest 5.1.2, Playwright
   1.66.1 e il plugin React di Vite 6.3.1.
