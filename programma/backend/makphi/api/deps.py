@@ -24,7 +24,7 @@ async def read_upload(file: UploadFile, limit: int = MAX_UPLOAD_BYTES) -> bytes:
             break
         size += len(chunk)
         if size > limit:
-            raise AppError(f"File troppo grande: massimo {limit // (1024 * 1024)} MB.", code="too_large", status=413)
+            raise AppError(f"File too large: maximum {limit // (1024 * 1024)} MB.", code="too_large", status=413)
         chunks.append(chunk)
     return b"".join(chunks)
 

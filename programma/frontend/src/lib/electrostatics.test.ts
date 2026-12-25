@@ -36,11 +36,11 @@ describe("elettrostatica", () => {
 
   it("kT/e in millivolt a 298,15 K", () => {
     expect(toMillivolt(1)).toBeCloseTo(MV_PER_KT_E);
-    expect(potentialText(2.418)).toBe("+2,42 kT/e (+62 mV)");
-    expect(potentialText(-2.091)).toBe("-2,09 kT/e (-54 mV)");
-    expect(potentialText(null)).toBe("sepolto (nessun atomo esposto)");
+    expect(potentialText(2.418)).toBe("+2.42 kT/e (+62 mV)");
+    expect(potentialText(-2.091)).toBe("-2.09 kT/e (-54 mV)");
+    expect(potentialText(null)).toBe("buried (no exposed atom)");
     expect(chargeText(1)).toBe("+1");
-    expect(chargeText(-0.5)).toBe("-0,5");
+    expect(chargeText(-0.5)).toBe("-0.5");
     expect(chargeText(0)).toBe("0");
   });
 
@@ -53,8 +53,8 @@ describe("elettrostatica", () => {
     expect(map.get("A:42")).toBe("#2166ac");
     expect(map.get("A:60")).toBe("#f7f7f7");
     expect(hasMissing(c)).toBe(true);
-    expect(describeResidue(c, { chain: "A", resnum: "6" })).toBe("+2,42 kT/e (+62 mV) (carica +1)");
-    expect(describeResidue(c, { chain: "A", resnum: "60" })).toBe("0,00 kT/e (0 mV)");
+    expect(describeResidue(c, { chain: "A", resnum: "6" })).toBe("+2.42 kT/e (+62 mV) (charge +1)");
+    expect(describeResidue(c, { chain: "A", resnum: "60" })).toBe("0.00 kT/e (0 mV)");
     expect(potentialColoring(null)).toBeNull();
   });
 
@@ -66,7 +66,7 @@ describe("elettrostatica", () => {
     const noisy = { ...RESULT, residues: [...RESULT.residues, { chain: "A", resnum: "13", resname: "ILE", potential: 3.84, exposed_atoms: 1, points: 1, charge: 0 }] };
     expect(extremeResidues(noisy, 2).positive.map((r) => r.resnum)).toEqual(["42", "6"]);
     expect(chargeBreakdown(RESULT)).toBe("7 LYS+, 4 ARG+, 1 N-term+ · 6 GLU−, 5 ASP−, 1 C-term−");
-    expect(chargeBreakdown(null)).toBe("nessun residuo carico");
+    expect(chargeBreakdown(null)).toBe("no charged residues");
     expect(potentialStripRows(RESULT).map((r) => `${r.chain}${r.resnum}`)).toEqual(["A3", "A6", "A24", "A42", "A58", "A60"]);
   });
 });

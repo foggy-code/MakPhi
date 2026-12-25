@@ -94,10 +94,10 @@ ANIONIC = {"ASP": ("OD1", "OD2"), "GLU": ("OE1", "OE2")}
 CATIONIC = {"LYS": ("NZ",), "ARG": ("NE", "NH1", "NH2"), "HIS": ("ND1", "NE2")}
 # Anelli aromatici; il triptofano ha due anelli (pirrolico e benzenico), valutati separatamente come in PLIP
 RINGS: dict[str, tuple[tuple[str, tuple[str, ...]], ...]] = {
-    "PHE": (("anello", ("CG", "CD1", "CD2", "CE1", "CE2", "CZ")),),
-    "TYR": (("anello", ("CG", "CD1", "CD2", "CE1", "CE2", "CZ")),),
-    "HIS": (("anello", ("CG", "ND1", "CD2", "CE1", "NE2")),),
-    "TRP": (("anello a 5", ("CG", "CD1", "NE1", "CE2", "CD2")), ("anello a 6", ("CD2", "CE2", "CE3", "CZ2", "CZ3", "CH2"))),
+    "PHE": (("ring", ("CG", "CD1", "CD2", "CE1", "CE2", "CZ")),),
+    "TYR": (("ring", ("CG", "CD1", "CD2", "CE1", "CE2", "CZ")),),
+    "HIS": (("ring", ("CG", "ND1", "CD2", "CE1", "NE2")),),
+    "TRP": (("5-membered ring", ("CG", "CD1", "NE1", "CE2", "CD2")), ("6-membered ring", ("CD2", "CE2", "CE3", "CZ2", "CZ3", "CH2"))),
 }
 CATION_PI = {"LYS": "NZ", "ARG": "CZ"}
 

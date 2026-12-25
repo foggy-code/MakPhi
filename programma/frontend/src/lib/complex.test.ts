@@ -46,7 +46,7 @@ describe("richiesta del complesso", () => {
     const state = dimer([{ sequence: YEAST_UB, name: " ub1 " }]);
     const check = complexRequest(state);
     expect(check.errors).toEqual([]);
-    expect(check.request).toEqual({ name: "complesso", chains: [
+    expect(check.request).toEqual({ name: "complex", chains: [
       { template_chain: "A", sequence: YEAST_UB, name: "ub1" }, { template_chain: "B", same_as: "A" }] });
     expect(check.residues).toBe(152);
     expect(check.symmetric).toEqual([["A", "B"]]);
@@ -63,25 +63,25 @@ describe("richiesta del complesso", () => {
   });
 
   it("errori chiari se la corrispondenza è incompleta", () => {
-    expect(complexRequest(dimer()).errors).toEqual(["Manca la sequenza del bersaglio per la catena A."]);
+    expect(complexRequest(dimer()).errors).toEqual(["The target sequence for chain A is missing."]);
     const one = dimer([{ sequence: YEAST_UB }, { included: false }]);
-    expect(complexRequest(one).errors[0]).toMatch(/almeno due catene/);
+    expect(complexRequest(one).errors[0]).toMatch(/at least two template chains/);
     const orphan = dimer([{ sequence: YEAST_UB, included: false }]);
-    expect(complexRequest(orphan).errors.join(" ")).toMatch(/non è fra quelle scelte/);
+    expect(complexRequest(orphan).errors.join(" ")).toMatch(/is not among the chosen ones/);
     const chainOfRefs = dimer([{ source: "same", sameAs: "B" }, { source: "same", sameAs: "A" }]);
-    expect(complexRequest(chainOfRefs).errors.join(" ")).toMatch(/non ha una sequenza propria/);
-    expect(complexRequest({ ...dimer([{ sequence: YEAST_UB }]), templateId: "" }).errors[0]).toMatch(/Scegli il template/);
+    expect(complexRequest(chainOfRefs).errors.join(" ")).toMatch(/has no sequence of its own/);
+    expect(complexRequest({ ...dimer([{ sequence: YEAST_UB }]), templateId: "" }).errors[0]).toMatch(/Choose the template/);
     expect(complexRequest(dimer()).request).toBeNull();
   });
 
   it("limiti del backend: 12 catene e 3000 residui (compresi)", () => {
     const rows = rowsForChains("ABCDEFGHIJKLM".split("").map((c) => chain(c)));
     rows[0] = { ...rows[0], sequence: "M".repeat(10) };
-    expect(complexRequest({ ...emptyComplex("X"), rows }).errors.join(" ")).toMatch(/massimo 12/);
+    expect(complexRequest({ ...emptyComplex("X"), rows }).errors.join(" ")).toMatch(/maximum 12/);
     const big = dimer([{ sequence: "M".repeat(MAX_COMPLEX_RESIDUES / 2) }]);
     expect(complexRequest(big).errors).toEqual([]);
     const over = dimer([{ sequence: "M".repeat(MAX_COMPLEX_RESIDUES / 2 + 1) }]);
-    expect(complexRequest(over).errors[0]).toMatch(/3002 residui in tutto/);
+    expect(complexRequest(over).errors[0]).toMatch(/3002 residues in all/);
   });
 });
 
@@ -109,22 +109,22 @@ const MODEL_PAIR: InterfacePair = {
     B: [{ chain: "B", resnum: "60", resname: "ASN", aa: "N", delta: 64.8, apolar_delta: 20 }],
   },
   counts: { A: 2, B: 1 },
-  composition: { counts: { apolari: 1, polari: 2, carichi: 0, altri: 0 }, percent: { apolari: 33, polari: 67, carichi: 0, altri: 0 } },
+  composition: { counts: { apolar: 1, polar: 2, charged: 0, other: 0 }, percent: { apolar: 33, polar: 67, charged: 0, other: 0 } },
   interactions: { hbonds: 0, salt_bridges: 0, disulfides: 0, pi_stacking: 0, cation_pi: 0 },
-  plausibility: { level: "bassa", text: "area sotto 400 Å²", limits: "…", thresholds: { low: 400, high: 600 } },
+  plausibility: { level: "low", text: "area sotto 400 Å²", limits: "…", thresholds: { low: 400, high: 600 } },
 };
 
 const COMPARISON: InterfaceComparison = {
-  template_chains: ["A", "B"], model_chains: ["A", "B"], status: "media", tone: "ok", area_template: 122.9, area_model: 211.9,
+  template_chains: ["A", "B"], model_chains: ["A", "B"], status: "medium", tone: "ok", area_template: 122.9, area_model: 211.9,
   area_ratio: 172.4, template_residues: 8, conserved: 2, conserved_percent: 25, unaligned: 0, conserved_residues: ["A57", "B60"],
-  lost_residues: ["A58", "B62"], fnat: 0.8, irms: 1.37, lrms: 3, dockq: 0.745, dockq_class: "media", native_contacts: 5,
+  lost_residues: ["A58", "B62"], fnat: 0.8, irms: 1.37, lrms: 3, dockq: 0.745, dockq_class: "medium", native_contacts: 5,
   reproduced_contacts: 4, receptor: "A", ligand: "B", text: "Interfaccia del template in gran parte riprodotta: DockQ 0,74 …",
 };
 
 const ASSESSMENT: ComplexAssessment = {
   version: 1, template: "UBQD_AB", chains: [{ template: "A", model: "A" }, { template: "B", model: "B" }],
   interfaces: { version: 1, method: "Shrake-Rupley", chains: ["A", "B"], min_delta: 1, pairs: [MODEL_PAIR], interface_residues: 3 },
-  template_interfaces: null, comparison: [COMPARISON], status: "media", tone: "ok", summary: "…", notes: [], limits: "…",
+  template_interfaces: null, comparison: [COMPARISON], status: "medium", tone: "ok", summary: "…", notes: [], limits: "…",
 };
 
 describe("3D del complesso", () => {
@@ -133,15 +133,15 @@ describe("3D del complesso", () => {
     expect(coloring.chainColors).toEqual({ A: CHAIN_COLORS[0], B: CHAIN_COLORS[1] });
     const byKey = Object.fromEntries(coloring.values.map((v) => [`${v.chain}${v.resnum}`, v.value]));
     expect(byKey).toEqual({ A57: "conserved", A8: "new", B60: "conserved", A58: "lost", B62: "lost" });
-    expect(coloring.describe("lost")).toBe("Interfaccia del template persa");
-    expect(coloring.legendExtra?.map((x) => x.label)).toEqual(["catena A", "catena B"]);
+    expect(coloring.describe("lost")).toBe("Template interface lost");
+    expect(coloring.legendExtra?.map((x) => x.label)).toEqual(["chain A", "chain B"]);
     expect(coloringMap(coloring).get("A:57")).toBe("#15803d");
     expect(complexColoring(null)).toBeNull();
   });
 
   it("una sola interfaccia: solo i suoi residui, evidenziati e centrati", () => {
     const coloring = complexColoring(ASSESSMENT, 0)!;
-    expect(coloring.title).toBe("Interfaccia A–B");
+    expect(coloring.title).toBe("Interface A–B");
     expect(comparisonHighlight(ASSESSMENT, COMPARISON)).toEqual([
       { chain: "A", resi: 57 }, { chain: "A", resi: 8 }, { chain: "B", resi: 60 }, { chain: "A", resi: 58 }, { chain: "B", resi: 62 }]);
     expect(complexColoring(ASSESSMENT, 3)!.values).toEqual([]);  // indice fuori dal confronto: nessun residuo
@@ -161,22 +161,22 @@ describe("assemblaggi", () => {
   };
 
   it("descrizione con lo stato oligomerico in italiano e l'origine delle copie", () => {
-    expect(assemblyLabel(dimerAssembly)).toBe("Assemblaggio 1 · dimero · catene A, B (B = A con l'operatore 2) · dall'autore");
+    expect(assemblyLabel(dimerAssembly)).toBe("Assembly 1 · dimer · chains A, B (B = A with operator 2) · from the author");
     // anche la prima copia trasformata (prodotto con una traslazione): l'operatore si vede
     const moved = { chain: "A", source: "A", operator: "1×3", identity: false, protein: true };
-    expect(assemblyChainLabel(moved)).toBe("A = A con l'operatore 1×3");
+    expect(assemblyChainLabel(moved)).toBe("A = A with operator 1×3");
     expect(assemblyChainLabel(moved, true)).toBe("A=A·1×3");
     expect(assemblyChainLabel(dimerAssembly.chains[0], true)).toBe("A");
-    expect(oligomerLabel("", 3)).toBe("3 catene proteiche");
-    expect(oligomerLabel("MONOMERIC", 1)).toBe("monomero");
-    expect(assemblyLabel({ ...dimerAssembly, details: "software_defined_assembly", method: "PISA" })).toMatch(/dal programma \(PISA\)$/);
+    expect(oligomerLabel("", 3)).toBe("3 protein chains");
+    expect(oligomerLabel("MONOMERIC", 1)).toBe("monomer");
+    expect(assemblyLabel({ ...dimerAssembly, details: "software_defined_assembly", method: "PISA" })).toMatch(/from the program \(PISA\)$/);
   });
 
   it("composizione: omo/etero, stechiometria e assemblaggi dalle entità del file", () => {
-    expect(compositionLabel("monomer", 1)).toBe("monomero");
-    expect(compositionLabel("homo", 2)).toBe("omo-dimero");
-    expect(compositionLabel("hetero", 4)).toBe("etero-tetramero");
-    expect(compositionLabel("homo", 24)).toBe("omo-oligomero di 24 catene");
+    expect(compositionLabel("monomer", 1)).toBe("monomer");
+    expect(compositionLabel("homo", 2)).toBe("homo-dimer");
+    expect(compositionLabel("hetero", 4)).toBe("hetero-tetramer");
+    expect(compositionLabel("homo", 24)).toBe("homo-oligomer with 24 chains");
     expect(stoichiometry([1, 2])).toBe("A2B");
     expect(stoichiometry([1])).toBe("A");
     const homo = { kind: "monomer" as const, chains: 1, stoichiometry: "A", source: "file" as const, entities: [{ name: "UBQ", chains: ["A"], length: 76 }] };

@@ -132,7 +132,7 @@ def test_similarity_rost_curve_and_baker_sali():
     assert ubq == []
     low = rules.similarity_checks([{"label": "X:A", "identity": 25.0, "aligned": 76}], 100.0)
     assert [(c["code"], c["level"]) for c in low] == [("twilight_zone", "warning")]
-    assert "33,2%" in low[0]["message"] and low[0]["template"] == "X:A"
+    assert "33.2%" in low[0]["message"] and low[0]["template"] == "X:A"
     long = rules.similarity_checks([{"label": "Y:A", "identity": 25.0, "aligned": 300}], 100.0)
     assert [(c["code"], c["level"]) for c in long] == [("low_identity", "info")]
     assert rules.similarity_checks([{"label": "Z:A", "identity": 31.0, "aligned": 300}], 100.0) == []
@@ -152,12 +152,12 @@ def test_low_coverage_threshold():
 
 def test_rank_checks():
     hit = {"template_id": "2ABC_A", "rank_score": 35.2, "rank_reasons": [
-        {"key": "identity", "label": "Identità", "score": 20.0, "weight": 30},
-        {"key": "coverage", "label": "Copertura del bersaglio", "score": 45.0, "weight": 30},
-        {"key": "ligands", "label": "Ligandi", "score": None, "weight": 0}]}
+        {"key": "identity", "label": "Identity", "score": 20.0, "weight": 30},
+        {"key": "coverage", "label": "Target coverage", "score": 45.0, "weight": 30},
+        {"key": "ligands", "label": "Ligands", "score": None, "weight": 0}]}
     [c] = rules.rank_checks([hit])
     assert c["code"] == "template_score_poor" and c["level"] == "warning"
-    assert "Identità 20/100" in c["message"] and "Copertura del bersaglio 45/100" in c["message"]
+    assert "Identity 20/100" in c["message"] and "Target coverage 45/100" in c["message"]
     assert rules.rank_checks([{**hit, "rank_score": 64.0}]) == []
     assert rules.rank_checks([{"template_id": "old"}]) == []  # ricerca di una versione precedente, senza punteggio
 
@@ -179,14 +179,14 @@ def test_plddt_checks():
 def test_coverage_checks_group_and_suggestion():
     assessment = {"warnings": [
         {"kind": "disorder_uncovered", "tone": "warn", "start": 77, "end": 166, "text": "scoperta"},
-        {"kind": "domain_partial", "tone": "warn", "start": 1, "end": 90, "text": "in parte"},
+        {"kind": "domain_partial", "tone": "warn", "start": 1, "end": 90, "text": "partly"},
         {"kind": "disorder_covered", "tone": "info", "start": 10, "end": 50, "text": "coperta"}],
-        "suggestion": "Modella per domini"}
+        "suggestion": "Model by domains"}
     out = rules.coverage_checks(assessment)
     assert [(c["code"], c["level"], c["group"]) for c in out] == [
         ("disorder_uncovered", "warning", "coverage"), ("domain_partial", "warning", "coverage"),
         ("disorder_covered", "info", "coverage")]
-    assert out[0]["suggestion"] == "Modella per domini" and out[1]["suggestion"] is None
+    assert out[0]["suggestion"] == "Model by domains" and out[1]["suggestion"] is None
     assert rules.coverage_checks(None) == [] and rules.coverage_checks({"warnings": []}) == []
 
 
@@ -230,7 +230,7 @@ def test_runtime_checks_and_timeout():
     est = rules.estimate(14.0, detail="76 residui")
     assert est["low"] == 7.0 and est["high"] == 28.0
     out = rules.runtime_checks(est, process_seconds=3000, timeout_seconds=7200)
-    assert [c["code"] for c in out] == ["estimated_time"] and "circa 14 s (da 7 s a 28 s)" in out[0]["message"]
+    assert [c["code"] for c in out] == ["estimated_time"] and "about 14 s (7 s to 28 s)" in out[0]["message"]
     risky = rules.runtime_checks(est, process_seconds=3700, timeout_seconds=7200)
     assert [c["code"] for c in risky] == ["estimated_time", "timeout_risk"]
     # un job lungo arriva all'avviso con il timeout predefinito (120 minuti): 5 modelli di 5000 residui sono più di 2 ore
@@ -239,7 +239,7 @@ def test_runtime_checks_and_timeout():
     assert long > 2 * 3600
     assert "timeout_risk" in [c["code"] for c in rules.runtime_checks(est, process_seconds=long, timeout_seconds=7200)]
     assert rules.fmt_seconds(45) == "45 s" and rules.fmt_seconds(3 * 60) == "3 min"
-    assert rules.fmt_seconds(80 * 60) == "1 h 20 min" and rules.fmt_seconds(5 * 86400) == "5 giorni"
+    assert rules.fmt_seconds(80 * 60) == "1 h 20 min" and rules.fmt_seconds(5 * 86400) == "5 days"
 
 
 def test_disk_estimates_match_the_measurements():
@@ -267,7 +267,7 @@ def test_disk_checks():
     # stesso disco: una sola voce con la somma
     same = rules.disk_checks(data_free=5 * 1024 ** 2, data_need=need, scratch_free=5 * 1024 ** 2, scratch_need=need,
                              same_disk=True)
-    assert [c["code"] for c in same] == ["disk_full_data"] and "stesso disco" in same[0]["message"]
+    assert [c["code"] for c in same] == ["disk_full_data"] and "same disk" in same[0]["message"]
 
 
 def test_qmean_checks():
@@ -277,16 +277,16 @@ def test_qmean_checks():
         ["qmean_local"]
     busy = rules.qmean_checks(mode="local", status={**ok, "busy": True}, memory_problem=None, **common)
     assert [c["code"] for c in busy] == ["qmean_local", "qmean_busy"]
-    memory = rules.qmean_checks(mode="local", status=ok, memory_problem="memoria insufficiente", **common)
+    memory = rules.qmean_checks(mode="local", status=ok, memory_problem="not enough memory", **common)
     assert [(c["code"], c["level"]) for c in memory] == [("qmean_memory", "error")]
-    fallback = rules.qmean_checks(mode="local", status=ok, memory_problem="memoria insufficiente", fallback=True,
+    fallback = rules.qmean_checks(mode="local", status=ok, memory_problem="not enough memory", fallback=True,
                                   remote_consent=True, email=True)
     assert [(c["code"], c["level"]) for c in fallback] == [("qmean_memory", "warning")]
-    no_consent = rules.qmean_checks(mode="local", status={"available": False, "message": "non attivo"},
+    no_consent = rules.qmean_checks(mode="local", status={"available": False, "message": "not running"},
                                     memory_problem=None, fallback=True, remote_consent=False, email=True)
     assert [(c["code"], c["level"]) for c in no_consent] == [("qmean_unavailable", "error")]
-    assert "consenso" in no_consent[0]["message"]
-    down = rules.qmean_checks(mode="local", status={"available": False, "message": "non attivo"},
+    assert "consent" in no_consent[0]["message"]
+    down = rules.qmean_checks(mode="local", status={"available": False, "message": "not running"},
                               memory_problem=None, **common)
     assert [(c["code"], c["level"]) for c in down] == [("qmean_unavailable", "error")]
     assert [c["code"] for c in rules.qmean_checks(mode="remote", status=None, memory_problem=None, **common)] == \
@@ -333,7 +333,7 @@ def test_pipeline_remote_checks():
     assert rules.pipeline_remote_checks(engine="rcsb", items=500, ncbi_searches=500, parallel=4) == []
     assert rules.pipeline_remote_checks(engine="alphafold", items=60, ncbi_searches=0, parallel=2) == []
     [af] = rules.pipeline_alphafold_checks(3, 1)
-    assert af["code"] == "pipeline_alphafold" and "2 con l'accessione" in af["message"] and af["suggestion"]
+    assert af["code"] == "pipeline_alphafold" and "2 with the UniProt accession" in af["message"] and af["suggestion"]
     assert rules.pipeline_alphafold_checks(3, 0)[0]["suggestion"] is None
 
 
@@ -344,7 +344,7 @@ def test_pipeline_estimate():
     four = rules.pipeline_estimate(4, residues=76, models=3, refinement="fast", quality=True, extended=False,
                                    search=(2.0, 15.0), parallel=2)
     assert four["seconds"] == pytest.approx(2 * (rules.modeling_seconds(76, 3, "fast", "best", False) + 8.5), abs=0.05)
-    assert "4 sequenze" in four["detail"] and "2 in parallelo" in four["detail"]
+    assert "4 sequences" in four["detail"] and "2 in parallel" in four["detail"]
     assert "NCBI" in four["basis"]
 
 
@@ -355,7 +355,8 @@ def test_other_rules():
     assert rules.single_model_checks(5) == []
     # a.very_fast() non perturba le coordinate iniziali: più modelli sono identici (misurato: stesso DOPE, RMSD 0)
     (same,) = rules.identical_models_checks(5, "very_fast")
-    assert same["code"] == "identical_models" and same["level"] == "info" and "i 5 modelli sono identici" in same["message"]
+    assert same["code"] == "identical_models" and same["level"] == "info" and ("the 5 models are "
+                                                                               "identical") in same["message"]
     assert rules.identical_models_checks(1, "very_fast") == [] and rules.identical_models_checks(5, "fast") == []
     assert rules.template_availability("1UBQ", in_library=True, downloadable="RCSB") == []
     assert [c["code"] for c in rules.template_availability("9ZZZ", in_library=False, downloadable="RCSB")] == \
@@ -379,7 +380,7 @@ def test_model_yeast_ubiquitin_on_1ubq_is_clean(client_with_ubq, env):
     client_with_ubq.put("/api/settings", json={"max_workers": 4})
     par = run(client_with_ubq, "model", model_params())
     assert par["estimate"]["seconds"] == pytest.approx(rules.modeling_seconds(76, 5, "fast", "best", True, 4, 4), abs=0.05)
-    assert "costruiti da 4 processi in parallelo" in par["estimate"]["detail"]
+    assert "built by 4 processes in parallel" in par["estimate"]["detail"]
     out = par
     cov = out["coverage"]
     assert cov["combined"]["coverage"] == 100.0
@@ -392,7 +393,7 @@ def test_model_modeller_license(client_with_ubq, env):
     env["modeller"] = {"configured": False, "available": False, "message": "Invalid license key: XXXX"}
     out = run(client_with_ubq, "model", model_params())
     assert out["ok"] is False and codes(out, "error") == ["modeller_license_missing"]
-    assert "Impostazioni → Licenze" in by_code(out, "modeller_license_missing")["suggestion"]
+    assert "Settings → Licenses" in by_code(out, "modeller_license_missing")["suggestion"]
     env["modeller"] = {"configured": True, "available": False, "message": "check_lice_E> Invalid license key"}
     assert codes(run(client_with_ubq, "model", model_params()), "error") == ["modeller_license_invalid"]
 
@@ -403,7 +404,7 @@ def test_model_twilight_zone(client_with_ubq, env):
     assert sum(a == b for a, b in zip(target, HUMAN_UB)) == 19
     out = run(client_with_ubq, "model", model_params(target))
     [c] = [c for c in out["checks"] if c["code"] == "twilight_zone"]
-    assert c["level"] == "warning" and c["template"] == "1UBQ:A" and "curva della zona crepuscolare" in c["message"]
+    assert c["level"] == "warning" and c["template"] == "1UBQ:A" and "twilight zone curve" in c["message"]
     assert out["ok"] is True  # un avviso chiede conferma, non blocca
 
 
@@ -446,9 +447,9 @@ def test_model_two_chain_pir_uses_the_pir_columns(client, env):
         sequences.target_entry("t", target + "/" + target)])
     out = run(client, "model", {"alignment": pir, "templates": [{"id": "DIMR", "chains": ["A", "B"]}],
                                 "options": {"models": 1}})
-    assert out["coverage"]["note"].startswith("Bersaglio con più catene")
+    assert out["coverage"]["note"].startswith("Target with several chains")
     tw = by_code(out, "twilight_zone")
-    assert "21,1%" in tw["message"] and "152 residui allineati" in tw["message"] and tw["level"] == "warning"
+    assert "21.1%" in tw["message"] and "152 aligned residues" in tw["message"] and tw["level"] == "warning"
 
 
 def test_model_complex_mode_is_checked_like_the_launch_route(client, env):
@@ -463,7 +464,7 @@ def test_model_complex_mode_is_checked_like_the_launch_route(client, env):
                                                     {"template_chain": "B", "same_as": "A"}]}}
     out = run(client, "model", params)
     assert out["ok"], out["checks"]
-    assert "152 residui" in out["estimate"]["detail"]
+    assert "152 residues" in out["estimate"]["detail"]
     incomplete = {**params, "complex": {"name": "ubd", "chains": [{"template_chain": "A", "sequence": YEAST_UB}]}}
     bad = run(client, "model", incomplete)
     assert not bad["ok"] and by_code(bad, "invalid_complex")["level"] == "error"
@@ -482,7 +483,7 @@ def test_model_templates_missing_or_downloadable(client_with_ubq, env, monkeypat
     missing = run(client_with_ubq, "model", model_params(templates=[{"id": "NONESISTE", "chains": ["A"]}]))
     assert codes(missing, "error") == ["template_missing"]
     chain = run(client_with_ubq, "model", model_params(templates=[{"id": "1UBQ", "chains": ["Q"]}]))
-    assert codes(chain, "error") == ["template_chain_missing"] and "disponibili: A" in chain["checks"][0]["message"]
+    assert codes(chain, "error") == ["template_chain_missing"] and "available: A" in chain["checks"][0]["message"]
     none = run(client_with_ubq, "model", {**model_params(), "templates": []})
     assert codes(none, "error") == ["bad_request"]
 
@@ -523,14 +524,14 @@ def test_model_alphafold_trim(client, env):
     params = model_params(HUMAN_UB, templates=[{"id": "AF-P0CG48-F1", "chains": ["A"]}])
     trimmed = run(client, "model", params)
     info = by_code(trimmed, "plddt_trim")
-    assert info["level"] == "info" and "11 residui" in info["message"] and "1–5:A, 71–76:A" in info["message"]
+    assert info["level"] == "info" and "11 residues" in info["message"] and "1–5:A, 71–76:A" in info["message"]
     assert trimmed["coverage"]["combined"]["covered"] == [[6, 70]]
     off = run(client, "model", model_params(HUMAN_UB, templates=[{"id": "AF-P0CG48-F1", "chains": ["A"]}],
                                             plddt_trim=False))
     assert by_code(off, "plddt_untrimmed")["level"] == "warning" and "plddt_trim" not in codes(off)
     upload("AF-P0CG47-F1", lambda r: 90.0 if r <= 25 else 30.0)
     few = run(client, "model", model_params(HUMAN_UB, templates=[{"id": "AF-P0CG47-F1", "chains": ["A"]}]))
-    assert "plddt_too_few" in codes(few, "error") and "ne restano 25 su 76" in by_code(few, "plddt_too_few")["message"]
+    assert "plddt_too_few" in codes(few, "error") and "leaves 25 out of 76" in by_code(few, "plddt_too_few")["message"]
     upload("AF-P62987-F1", lambda r: 90.0 if r <= 35 else 30.0)
     most = run(client, "model", model_params(HUMAN_UB, templates=[{"id": "AF-P62987-F1", "chains": ["A"]}]))
     assert by_code(most, "plddt_trim_most")["level"] == "warning"
@@ -581,7 +582,7 @@ def test_model_template_score_from_the_search(client_with_ubq, env, monkeypatch)
     sequenza non conta."""
     hit = {"template_id": "1UBQ_A", "pdb_id": "1UBQ", "chain": "A", "identity": 96.1, "coverage": 100.0,
            "evalue": 1e-40, "resolution": 1.8, "query_start": 1, "query_end": 76, "rank_score": 30.0,
-           "rank_reasons": [{"key": "identity", "label": "Identità", "score": 10.0, "weight": 30}]}
+           "rank_reasons": [{"key": "identity", "label": "Identity", "score": 10.0, "weight": 30}]}
     monkeypatch.setattr(search, "search", lambda ctx, sequence, **_k: {"engine": "rcsb", "hits": [dict(hit)],
                                                                        "query_length": 76})
     job = client_with_ubq.post("/api/search", json={"query": {"name": "y", "sequence": YEAST_UB}}).json()
@@ -690,13 +691,13 @@ def qmean_worker(monkeypatch):
 
 
 def test_qmean_kind_memory(client_with_ubq, env, qmean_worker):
-    """UniRef30_2020_06 con 8 GiB per Docker: memoria insufficiente (servono circa 12 GB), come il controllo del job;
+    """UniRef30_2020_06 con 8 GiB per Docker: memoria insufficiente (about 12 GB assigned to Docker are needed), come il controllo del job;
     con 11,7 GiB parte (tolleranza del 95%)."""
     body = {"source": {"type": "template", "id": "1UBQ"}, "mode": "local"}
     qmean_worker(MemoryWorker(8 * GIB))
     out = run(client_with_ubq, "qmean", body)
     assert [(c["code"], c["level"]) for c in out["checks"]] == [("qmean_memory", "error")]
-    assert "servono circa 12 GB" in out["checks"][0]["message"]
+    assert "about 12 GB assigned to Docker are needed" in out["checks"][0]["message"]
     client_with_ubq.put("/api/settings", json={"qmean_fallback_remote": True, "qmean_remote": True,
                                                 "contact_email": "a@b.it"})
     qmean_worker(MemoryWorker(8 * GIB))
@@ -741,7 +742,7 @@ def pipeline_params(fasta: str, **extra) -> dict:
 def test_pipeline_basic(client, env):
     out = run(client, "pipeline", pipeline_params(f">a\n{YEAST_UB}\n>b\n{HUMAN_UB}\n"))
     assert out["ok"] and codes(out) == ["estimated_time"]
-    assert "2 sequenze" in out["estimate"]["detail"]
+    assert "2 sequences" in out["estimate"]["detail"]
     for body, code in ((pipeline_params(""), "bad_request"),
                        (pipeline_params(f">a\n{YEAST_UB}\n", template_mode="fixed"), "bad_request"),
                        (pipeline_params(f">a\n{YEAST_UB}\n", options={"models": 0}), "bad_request")):
@@ -754,7 +755,7 @@ def test_pipeline_basic(client, env):
 def test_pipeline_ncbi_many_sequences(client, env):
     fasta = "".join(f">s{i}\n{YEAST_UB}\n" for i in range(51))
     out = run(client, "pipeline", pipeline_params(fasta, engine="ncbi", parallel=1))
-    assert codes(out, "warning") == ["ncbi_many_searches"] and "51 ricerche" in out["checks"][0]["message"]
+    assert codes(out, "warning") == ["ncbi_many_searches"] and "51 searches" in out["checks"][0]["message"]
     assert "remote_ncbi" in codes(out, "info")
     # tempi: almeno un minuto per ricerca NCBI
     assert out["estimate"]["low"] >= 51 * 60
@@ -766,7 +767,7 @@ def test_pipeline_alphafold_accessions(client, env):
     fasta = f">sp|P0CG48|UBC_HUMAN\n{HUMAN_UB}\n>senza\n{YEAST_UB}\n"
     out = run(client, "pipeline", pipeline_params(fasta, engine="alphafold", parallel=1))
     af = by_code(out, "pipeline_alphafold")
-    assert "1 con l'accessione" in af["message"] and "1 senza" in af["message"]
+    assert "1 with the UniProt accession" in af["message"] and "1 without" in af["message"]
 
 
 def test_pipeline_long_and_disordered_sequences(client, env):
@@ -792,8 +793,8 @@ def test_pipeline_pairs_estimate(client_with_ubq, env):
     params = pipeline_params(f">a\n{YEAST_UB}\n>b\n{HUMAN_UB}\n", template_mode="fixed", fixed_combination="each",
                              templates=[{"id": "1UBQ", "chains": ["A"]}, {"id": "1UBQ", "chains": []}])
     out = run(client_with_ubq, "pipeline", params)
-    assert "2 sequenze × 2 template = 4 modelli" in by_code(out, "pipeline_pairs")["message"]
-    assert "4 modelli" in out["estimate"]["detail"]
+    assert "2 sequences × 2 templates = 4 models" in by_code(out, "pipeline_pairs")["message"]
+    assert "4 models" in out["estimate"]["detail"]
     combined = run(client_with_ubq, "pipeline", {**params, "fixed_combination": "combined"})
     assert not [c for c in combined["checks"] if c["code"] == "pipeline_pairs"]
 

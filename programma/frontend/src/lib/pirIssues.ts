@@ -9,6 +9,7 @@
 import type { PirSecondaryEntry } from "../api/types";
 import { columnOfResidue } from "./pirMutations";
 import { conflictText, type GapConflict } from "./pirSecondary";
+import { PIR_ISSUES as T } from "../text/lib/pirIssues";
 
 export type IssueSeverity = "err" | "warn" | "info";
 
@@ -43,14 +44,14 @@ export function chainBreakIssues(rows: string[]): PirIssue[] {
   return spans(width, (c) => {
     const n = rows.filter((s) => s[c] === "/").length;
     return n > 0 && n < rows.length;
-  }).map((s) => ({ row: null, ...s, severity: "err", text: "Separatore di catena «/» non nella stessa colonna in tutte le voci" }));
+  }).map((s) => ({ row: null, ...s, severity: "err", text: T.chainSeparatorNotInThe }));
 }
 
 /** Colonne fatte solo di gap (si tolgono con "Togli colonne di soli gap"). */
 export function emptyColumnIssues(rows: string[]): PirIssue[] {
   const width = Math.max(0, ...rows.map((s) => s.length));
   return spans(width, (c) => rows.every((s) => !isLetter(s[c]) && s[c] !== "/" && s[c] !== "."))
-    .map((s) => ({ row: null, ...s, severity: "info", text: "Colonna fatta solo di gap: si può togliere" }));
+    .map((s) => ({ row: null, ...s, severity: "info", text: T.columnMadeOnlyOfGaps }));
 }
 
 /** Residui del bersaglio con soli gap (o niente) di fronte in tutti i template. */
@@ -60,7 +61,7 @@ export function uncoveredIssues(rows: string[], kinds: string[]): PirIssue[] {
   if (target < 0 || !templates.length) return [];
   const t = rows[target];
   return spans(t.length, (c) => isLetter(t[c]) && templates.every((r) => !isLetter(rows[r][c])))
-    .map((s) => ({ row: target, ...s, severity: "info", text: `Residui del bersaglio senza template di fronte (${s.to - s.from + 1}): MODELLER li costruisce senza stampo` }));
+    .map((s) => ({ row: target, ...s, severity: "info", text: T.targetResiduesWithNoTemplate(s.to - s.from + 1) }));
 }
 
 /** Lettere dei template diverse dal residuo del file della struttura (dalla risposta della struttura secondaria). */
@@ -69,7 +70,7 @@ export function mismatchIssues(rows: string[], entries: (PirSecondaryEntry | nul
   entries.forEach((e, row) => {
     for (const m of e?.mismatches ?? []) {
       const c = columnOfResidue(rows[row] ?? "", m.index);
-      if (c !== null) out.push({ row, from: c, to: c, severity: "err", text: `${m.letter} nel PIR, ${m.residue} nel file: MODELLER si fermerà` });
+      if (c !== null) out.push({ row, from: c, to: c, severity: "err", text: T.inThePirInThe(m.letter, m.residue) });
     }
   });
   return out;
@@ -121,8 +122,8 @@ export function issueSummary(list: PirIssue[]): string {
   const err = n("err");
   const warn = n("warn");
   const info = n("info");
-  if (err) parts.push(err === 1 ? "1 errore" : `${err} errori`);
-  if (warn) parts.push(warn === 1 ? "1 avviso" : `${warn} avvisi`);
-  if (info) parts.push(info === 1 ? "1 nota" : `${info} note`);
+  if (err) parts.push(err === 1 ? T.n1Error : T.errors(err));
+  if (warn) parts.push(warn === 1 ? T.n1Warning : T.warnings(warn));
+  if (info) parts.push(info === 1 ? T.n1Note : T.notes(info));
   return parts.join(" · ");
 }

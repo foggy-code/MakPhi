@@ -39,7 +39,7 @@ from ..core.db import Database, now_iso
 from ..core.errors import AppError, Conflict, NotFound
 from ..core.jobs import JobManager
 from ..core.storage import read_json
-from ..domain import consensus, report, sequences, structure
+from ..domain import consensus, legacy, report, sequences, structure
 from ..engines import modeller
 from .analysis import AnalysisService, report_summary
 from .compute import ComputeService, describe_source, load_quality_report
@@ -51,10 +51,10 @@ ITEM_MODEL = re.compile(r"^items/(\d+)_([^/]+)/([^/]+)$")
 HEAD_BYTES = 20_000  # intestazione dei PDB: EXPDTA di MODELLER e righe REMARK 999 MAKPHI
 ITEM_COLUMNS = ("idx, name, sequence, status, template, template_source, identity, coverage, evalue, twilight, "
                 "best_model, grade, grade_score, metrics")
-SOURCE_LABEL = {"alphafold": "AlphaFold DB (EBI)", "RCSB PDB": "RCSB PDB", "caricamento utente": "file caricato"}
-ENGINE_LABEL = {"rcsb": "RCSB", "ncbi": "NCBI BLAST", "local": "BLAST+ locale", "mmseqs": "MMseqs2 locale",
+SOURCE_LABEL = {"alphafold": "AlphaFold DB (EBI)", "RCSB PDB": "RCSB PDB", "user upload": "uploaded file"}
+ENGINE_LABEL = {"rcsb": "RCSB", "ncbi": "NCBI BLAST", "local": "local BLAST+", "mmseqs": "local MMseqs2",
                 "alphafold": "AlphaFold DB"}
-USER_TEMPLATE = "scelto dall'utente"
+USER_TEMPLATE = "chosen by the user"
 _ASK = object()  # `_base`: nome del progetto da leggere nel database
 
 
@@ -154,7 +154,7 @@ class ReportService:
             data, stem = self._alascan_data(job)
         elif not model:
             if kind != "quality":
-                raise AppError("Indica il file del modello di cui generare il report.", code="report_model_required")
+                raise AppError("Specify the model file to generate the report for.", code="report_model_required")
             data, stem = self._quality_data(job, qmean_job)
         elif kind == "mutate":  # mutagenesi (F9.2): mutante o selvatico riottimizzato
             data, stem = self._mutate_data(job, _rel(model), qmean_job)
@@ -165,12 +165,12 @@ class ReportService:
         elif kind == "refine":
             data, stem = self._refine_data(job, _rel(model), qmean_job)
         elif kind == "quality":
-            raise AppError("Il report di un'analisi di qualità riguarda la struttura analizzata: non indicare un file.",
+            raise AppError("The report of a quality analysis refers to the analyzed structure: do not specify a file.",
                            code="report_unsupported")
         else:
-            raise AppError(f"Il report è disponibile per i modelli dei job di modellazione, loop, pipeline, "
-                           f"rifinitura e mutagenesi, per le analisi di qualità e le scansioni di alanina, non per i job "
-                           f"di tipo '{kind}'.", code="report_unsupported")
+            raise AppError("The report is available for the models of modeling, loop, pipeline, refinement and "
+                           "mutagenesis jobs, for quality analyses and for alanine scans, not for jobs of type "
+                           f"'{kind}'.", code="report_unsupported")
         data["image_png"] = image_png
         self._structure_tools(data, job, _rel(model) if model else None)
         found = self._prediction(job, _rel(model) if model else None, predict_job)
@@ -272,7 +272,7 @@ class ReportService:
     @staticmethod
     def _completed(job: dict) -> dict:
         if job["status"] != "completed" or not isinstance(job.get("result"), dict):
-            raise Conflict("Il job non è completato: il report non è ancora disponibile.")
+            raise Conflict("The job is not completed: the report is not available yet.")
         return job["result"]
 
     def _quality(self, job_id: str, model: str, quality: Optional[dict], metrics: Optional[dict],
@@ -280,8 +280,7 @@ class ReportService:
         """(consenso, informazioni su QMEAN) del rapporto di qualità di un modello."""
         if qmean_job:
             if quality is None:
-                raise NotFound("Rapporto di qualità non disponibile per questo modello: il report non può includere "
-                               "QMEAN.")
+                raise NotFound("Quality report not available for this model: the report cannot include QMEAN.")
             # stessi controlli della rotta del consenso: QMEAN completato e sulla stessa struttura
             return self.compute.consensus(job_id, model, qmean_job), self._qmean_info(qmean_job)
         if quality is None:
@@ -297,7 +296,7 @@ class ReportService:
             return None
         try:
             if model:
-                quality = read_json(self.jobs.file_path(job["id"], f"{model}.quality.json"))
+                quality = legacy.read_json(self.jobs.file_path(job["id"], f"{model}.quality.json"))
             else:
                 quality = job.get("result") if job["status"] == "completed" else None
             if not isinstance(quality, dict):
@@ -335,7 +334,7 @@ class ReportService:
             if quality.get("prosa"):
                 tools.append(("ProSA II", "2003"))
         if qmean:
-            where = "locale" if qmean.get("source") == "local" else "SWISS-MODEL"
+            where = "local" if qmean.get("source") == "local" else "SWISS-MODEL"
             tools.append(("QMEAN", " ".join(str(x) for x in (qmean.get("version"), qmean.get("method")) if x)
                           + f" ({where})"))
         return tools
@@ -373,8 +372,8 @@ class ReportService:
     @staticmethod
     def _source(meta: dict) -> str:
         if not meta:
-            return "non più nella libreria"
-        source = str(meta.get("source") or "sconosciuta")
+            return "no longer in the library"
+        source = str(meta.get("source") or "unknown")
         return SOURCE_LABEL.get(source, source)
 
     @staticmethod
@@ -400,7 +399,7 @@ class ReportService:
         entries = [m for m in res.get("models") or [] if isinstance(m, dict)]
         entry = next((m for m in entries if m.get("file") == rel), None)
         if entry is None or entry.get("failure"):
-            raise NotFound(f"Il modello {rel} non è tra i modelli riusciti del job {job['id']}.")
+            raise NotFound(f"The model {rel} is not among the successful models of job {job['id']}.")
         path = self.jobs.file_path(job["id"], rel)
         quality = load_quality_report(self.jobs, job["id"], rel)
         metrics = {"ga341": entry.get("ga341"), "zdope": entry.get("zdope")}
@@ -470,22 +469,22 @@ class ReportService:
                        row: Optional[dict] = None, context: Optional[ItemContext] = None) -> tuple[dict, str]:
         match = ITEM_MODEL.match(rel)
         if not match:
-            raise NotFound(f"{rel} non è il modello di un elemento della pipeline.")
+            raise NotFound(f"{rel} is not the model of a pipeline item.")
         idx = int(match.group(1))
         if row is None:
             row = self.db.query_one(f"SELECT {ITEM_COLUMNS} FROM pipeline_items WHERE job_id=? AND idx=?",
                                     (job["id"], idx))
         if row is None or f"{match.group(1)}_{match.group(2)}" != f"{int(row['idx']):04d}_{row['name']}":
-            raise NotFound(f"{rel} non è il modello di un elemento della pipeline.")
+            raise NotFound(f"{rel} is not the model of a pipeline item.")
         if row["status"] != "completed":
-            raise Conflict("L'elemento della pipeline non è completato: il report non è ancora disponibile.")
+            raise Conflict("The pipeline item is not completed: the report is not available yet.")
         folder, name = f"items/{match.group(1)}_{match.group(2)}", match.group(3)
         summary = self._item_json(job["id"], f"{folder}/models.json") or {}
         entries = [{**m, "kind": "model"} for m in summary.get("models") or [] if isinstance(m, dict)]
         entries += [{**m, "kind": "loop"} for m in summary.get("loop_models") or [] if isinstance(m, dict)]
         entry = next((m for m in entries if m.get("file") == name and not m.get("failure")), None)
         if entry is None:
-            raise NotFound(f"Il modello {name} non è tra i modelli riusciti dell'elemento {row['name']}.")
+            raise NotFound(f"The model {name} is not among the successful models of the item {row['name']}.")
         path = self.jobs.file_path(job["id"], rel)
         quality = load_quality_report(self.jobs, job["id"], rel)
         modeller_metrics = {"ga341": entry.get("ga341"), "zdope": entry.get("zdope")}
@@ -590,15 +589,15 @@ class ReportService:
     def _item_warnings(alignment: str, row: dict) -> list[str]:
         warnings = list(sequences.validate_pir(alignment)["warnings"]) if alignment else []
         if row.get("twilight"):
-            warnings.append("Template in zona crepuscolare (identità o copertura sotto le soglie della pipeline): il "
-                            "modello va verificato con attenzione.")
+            warnings.append("Template in the twilight zone (identity or coverage below the pipeline thresholds): the "
+                            "model must be checked carefully.")
         return warnings
 
     # ------------------------------------------------------------------------------ job refine (F9.1)
     def _refine_data(self, job: dict, rel: str, qmean_job: Optional[str]) -> tuple[dict, str]:
         res = self._completed(job)
         if rel != res.get("refined_file"):
-            raise NotFound(f"{rel} non è il modello rifinito del job {job['id']} ({res.get('refined_file')}).")
+            raise NotFound(f"{rel} is not the refined model of job {job['id']} ({res.get('refined_file')}).")
         path = self.jobs.file_path(job["id"], rel)
         quality = load_quality_report(self.jobs, job["id"], rel)
         cons, qmean = self._quality(job["id"], rel, quality, None, qmean_job)
@@ -610,7 +609,7 @@ class ReportService:
         data = self._base(job, "refine")
         data.update({
             "model": rel, "quality": quality, "consensus": cons, "tools": tools,
-            "target": {"name": f"{label} (rifinito)", "sequence": seq, "chains": chains},
+            "target": {"name": f"{label} (refined)", "sequence": seq, "chains": chains},
             "source": describe_source(res.get("source")),
             "refine": {k: res.get(k) for k in ("label", "protocol", "openmm", "added", "input", "energy", "rmsd",
                                                "quality", "comparison", "input_file")},
@@ -628,7 +627,7 @@ class ReportService:
         res = self._completed(job)
         files = res.get("files") if isinstance(res.get("files"), dict) else {}
         if rel not in (files.get("mutant"), files.get("wild_type")):
-            raise NotFound(f"{rel} non è un modello del job {job['id']} ({files.get('mutant')}, "
+            raise NotFound(f"{rel} is not a model of job {job['id']} ({files.get('mutant')}, "
                            f"{files.get('wild_type')}).")
         path = self.jobs.file_path(job["id"], rel)
         quality = load_quality_report(self.jobs, job["id"], rel)
@@ -641,8 +640,8 @@ class ReportService:
             tools.insert(2, ("OpenMM", str(energy["openmm"])))
         seq, chains = self._structure_sequence(path, quality)
         label = res.get("label") or describe_source(res.get("source"))
-        role = "mutante " + str(res.get("notation") or "") if rel == files.get("mutant") else \
-            "selvatico riottimizzato con lo stesso protocollo"
+        role = "mutant " + str(res.get("notation") or "") if rel == files.get("mutant") else \
+            "wild type reoptimized with the same protocol"
         data = self._base(job, "mutate")
         data.update({
             "model": rel, "quality": quality, "consensus": cons, "tools": tools,
@@ -661,7 +660,7 @@ class ReportService:
             path, _label = self.compute.resolve_structure(source)
         except AppError:  # struttura eliminata dopo la scansione: la tabella basta
             path = None
-        label = str(res.get("label") or "struttura")
+        label = str(res.get("label") or "structure")
         seq, chains = self._structure_sequence(path or Path(label), None) if path else ("", [])
         data = self._base(job, "alascan")
         data.update({
@@ -688,10 +687,10 @@ class ReportService:
         except AppError:  # file eliminato dopo l'analisi: il rapporto basta
             path = None
         struct = quality.get("structure") if isinstance(quality.get("structure"), dict) else {}
-        label = quality.get("label") or struct.get("file") or "struttura"
+        label = quality.get("label") or struct.get("file") or "structure"
         seq, chains = self._structure_sequence(path or Path(str(label)), quality)
         data = self._base(job, "quality")
         data.update({"quality": quality, "consensus": cons, "tools": self._tools(_head(path), quality, qmean),
                      "target": {"name": label, "sequence": seq, "chains": chains}, "structure": struct,
                      "source": describe_source(source)})
-        return data, f"report_qualita_{_label_stem(label)}"
+        return data, f"report_quality_{_label_stem(label)}"

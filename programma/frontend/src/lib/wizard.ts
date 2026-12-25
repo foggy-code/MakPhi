@@ -7,16 +7,17 @@ import type {
 } from "../api/types";
 import { accessionFromName, isUniProtAccession, normalizeAccession, PLDDT_DEFAULT } from "./alphafold";
 import { suggestedRoles, suggestionTemplates } from "./templateRank";
+import { WIZARD as T } from "../text/lib/wizard";
 
 export type WizardStep = 1 | 2 | 3 | 4 | 5 | 6;
 
 export const STEPS: { step: WizardStep; title: string; hint: string }[] = [
-  { step: 1, title: "Sequenza", hint: "Il bersaglio: incollato, dal progetto o da UniProt" },
-  { step: 2, title: "Template", hint: "Ricerca delle strutture omologhe e scelta" },
-  { step: 3, title: "Allineamento", hint: "Bersaglio sui template con MODELLER" },
-  { step: 4, title: "Opzioni", hint: "Modelli, raffinamento, ligandi e controlli" },
-  { step: 5, title: "Avvio", hint: "Costruzione dei modelli in tempo reale" },
-  { step: 6, title: "Risultati", hint: "Modello migliore, voto e consenso" },
+  { step: 1, title: T.sequence, hint: T.theTargetPastedFromThe },
+  { step: 2, title: "Template", hint: T.searchForHomologousStructuresAnd },
+  { step: 3, title: T.alignment, hint: T.targetOnTheTemplatesWith },
+  { step: 4, title: T.options, hint: T.modelsRefinementLigandsAndChecks },
+  { step: 5, title: T.start, hint: T.buildingTheModelsInReal },
+  { step: 6, title: T.results, hint: T.bestModelGradeAndConsensus },
 ];
 
 /** Lunghezza massima predefinita della sequenza (config.SEQUENCE_MAX_DEFAULT): vale finché non arrivano le Impostazioni,
@@ -86,10 +87,10 @@ export function looksNucleic(sequence: string): boolean {
 /** Perché la sequenza non si può usare (nessun motivo = pronta). */
 export function sequenceIssues(target: { sequence: string }, maxLength = MAX_LENGTH): string[] {
   const seq = cleanSequence(target.sequence);
-  if (!seq) return ["Inserisci la sequenza bersaglio."];
+  if (!seq) return [T.enterTheTargetSequence];
   const out: string[] = [];
-  if (seq.length > maxLength) out.push(`Sequenza troppo lunga (${seq.length} residui, massimo ${maxLength}): modella un dominio alla volta, oppure alza il limite nelle Impostazioni.`);
-  if (looksNucleic(seq)) out.push("La sequenza sembra di un acido nucleico: serve la sequenza della proteina.");
+  if (seq.length > maxLength) out.push(T.sequenceTooLongResiduesMaximum(seq.length, maxLength));
+  if (looksNucleic(seq)) out.push(T.theSequenceLooksLikeA);
   return out;
 }
 
@@ -113,11 +114,11 @@ export function rankedHits(result: Pick<SearchResult, "hits">): SearchHit[] {
   return [...result.hits].sort((a, b) => (b.rank_score ?? -1) - (a.rank_score ?? -1) || a.evalue - b.evalue);
 }
 
-/** Ruolo di un hit fra i consigliati ("principale", "complementare") o null. */
+/** Ruolo di un hit fra i consigliati ("primary", "complementary") o null. */
 export function hitRole(result: Pick<SearchResult, "suggested" | "best" | "hits">, hit: SearchHit): SuggestedTemplate["role"] | null {
   const roles = suggestedRoles(result);
   if (!roles.has(hit.template_id)) return null;
-  return roles.get(hit.template_id)?.role ?? "principale";
+  return roles.get(hit.template_id)?.role ?? "primary";
 }
 
 /** Template preselezionati: i consigliati della ricerca, una volta sola per ricerca (poi decide l'utente). */
@@ -127,20 +128,20 @@ export function preselect(state: WizardState, searchJob: string, result: Pick<Se
 }
 
 export function templatesIssues(templates: TemplateRef[]): string[] {
-  if (!templates.length) return ["Scegli almeno un template."];
-  if (templates.some((t) => !t.chains.length)) return ["Ogni template deve avere una catena."];
+  if (!templates.length) return [T.chooseAtLeastOneTemplate];
+  if (templates.some((t) => !t.chains.length)) return [T.eachTemplateMustHaveA];
   return [];
 }
 
 /** Suggerimento dopo la ricerca: nessun template, oppure il migliore in zona crepuscolare o in fascia scarsa. */
 export function nextEngineHint(result: Pick<SearchResult, "hits" | "engine">, accession: string): string | null {
-  const other = result.engine === "ncbi" ? "" : "NCBI BLAST (più sensibile per le omologie lontane, 1–5 min)";
-  const af = result.engine === "alphafold" ? "" : `AlphaFold DB (modelli predetti${accession ? `, accessione ${accession}` : ""})`;
-  const alternatives = [other, af].filter(Boolean).join(" oppure ");
-  if (!result.hits.length) return alternatives ? `Nessun template: prova ${alternatives}.` : "Nessun template trovato.";
+  const other = result.engine === "ncbi" ? "" : T.ncbiBlastMoreSensitiveFor;
+  const af = result.engine === "alphafold" ? "" : T.alphaFoldDbPredictedModels(accession ? T.accession(accession) : "");
+  const alternatives = [other, af].filter(Boolean).join(T.or);
+  if (!result.hits.length) return alternatives ? T.noTemplateTry(alternatives) : T.noTemplateFound;
   const best = rankedHits(result)[0];
   if (best.rank_twilight || (best.rank_score !== undefined && best.rank_score < 40)) {
-    return `Il template migliore (${best.template_id}) è ${best.rank_twilight ? "in zona crepuscolare" : "in fascia scarsa"}: il modello sarà poco affidabile.${alternatives ? ` Prova anche ${alternatives}.` : ""}`;
+    return T.theBestTemplateIsIn(best.template_id, best.rank_twilight ? T.twilightZone : T.poorBand, alternatives ? T.alsoTry(alternatives) : "");
   }
   return null;
 }
@@ -163,15 +164,15 @@ export function engineChoices(o: { databases: DatabaseStatus | null; defaultEngi
   const localOk = !!db?.pdbaa.usable && !!db.pdbaa.blast;
   const mmseqsOk = !!db?.mmseqs.usable && !!db.mmseqs.tool;
   const choices: EngineChoice[] = [
-    { engine: "rcsb", label: "RCSB PDB", available: true, note: "Ricerca MMseqs2 sul server di RCSB in tutto il PDB aggiornato ogni settimana: di solito pochi secondi. Serve internet; la sequenza va a RCSB." },
-    { engine: "ncbi", label: "NCBI BLAST", available: true, note: "Più sensibile per le omologie lontane (identità sotto il 30%), da 1 a 5 minuti; la sequenza va a NCBI." },
-    { engine: "mmseqs", label: "MMseqs2 locale", available: mmseqsOk, note: mmseqsOk ? `Senza internet, sul database pdbaa del computer${db?.mmseqs.indexed_here ? " (indice veloce: circa 2 s)" : " (senza indice: circa 12 s)"}.` : "Non pronto: Impostazioni → Database → Prepara MMseqs2." },
-    { engine: "local", label: "BLAST+ locale", available: localOk, note: localOk ? "Senza internet, BLAST sul database pdbaa del computer." : "Non pronto: serve il database pdbaa (Impostazioni → Database)." },
-    { engine: "alphafold", label: "AlphaFold DB", available: true, note: o.accession ? `Modelli predetti per l'accessione ${o.accession} (a EBI va solo l'accessione): per le proteine senza strutture sperimentali omologhe.` : "Modelli predetti, per le proteine senza strutture sperimentali omologhe; senza accessione UniProt la sequenza va a NCBI BLAST (1–5 min)." },
+    { engine: "rcsb", label: "RCSB PDB", available: true, note: T.mMseqs2SearchOnTheRcsb },
+    { engine: "ncbi", label: "NCBI BLAST", available: true, note: T.moreSensitiveForDistantHomologies },
+    { engine: "mmseqs", label: T.localMMseqs2, available: mmseqsOk, note: mmseqsOk ? T.withoutTheInternetOnThe(db?.mmseqs.indexed_here ? T.fastIndexAbout2S : T.withoutAnIndexAbout12) : T.notReadySettingsDatabasesPrepare },
+    { engine: "local", label: T.localBlast, available: localOk, note: localOk ? T.withoutTheInternetBlastOn : T.notReadyThePdbaaDatabase },
+    { engine: "alphafold", label: "AlphaFold DB", available: true, note: o.accession ? T.modelsPredictedForTheAccession(o.accession) : T.predictedModelsForProteinsWithout },
   ];
   const preferred = o.defaultEngine && o.defaultEngine !== "rcsb" ? choices.find((c) => c.engine === o.defaultEngine && c.available) : undefined;
-  if (preferred) return { recommended: preferred.engine, reason: `${preferred.label}: il motore scelto nelle Impostazioni, pronto su questo computer.`, choices };
-  return { recommended: "rcsb", reason: "RCSB: rapido e sempre aggiornato; per le omologie lontane prova poi NCBI BLAST, per le proteine senza strutture AlphaFold DB.", choices };
+  if (preferred) return { recommended: preferred.engine, reason: T.theEngineChosenInSettings(preferred.label), choices };
+  return { recommended: "rcsb", reason: T.rcsbFastAndAlwaysUp, choices };
 }
 
 // ---------------------------------------------------------------------------------- opzioni predefinite motivate
@@ -192,33 +193,33 @@ export function reasonedOptions(ctx: OptionContext, base: WizardOptions = defaul
 /** Spiegazione di ogni opzione, per i valori correnti. */
 export function optionNotes(o: WizardOptions, ctx: OptionContext): Record<"models" | "refinement" | "quality" | "ligands" | "plddt", string> {
   const models = o.models === DEFAULT_MODELS
-    ? "5 modelli, come l'esempio di base del tutorial di MODELLER: MODELLER ne costruisce diversi dallo stesso allineamento e il migliore si sceglie per DOPE."
+    ? T.n5ModelsAsInThe
     : o.models < DEFAULT_MODELS
-      ? "Pochi modelli: meno scelta per DOPE, ma più rapido (ogni modello circa 2,3 s per 76 residui, misurato)."
-      : "Più modelli: più scelta per DOPE, il tempo cresce in proporzione (circa 2,3 s a modello per 76 residui, misurato).";
+      ? T.fewModelsLessChoiceBy
+      : T.moreModelsMoreChoiceBy;
   // livelli di engines/modeller.REFINEMENT_SCRIPT, rapporti di tempo di domain/preflight.REFINEMENT_FACTOR (misurati)
   const refinement = {
-    very_fast: `Rapidissimo: ottimizzazione minima senza dinamica (circa un quarto del tempo di Rapido, misurato), per prove. MODELLER non perturba le coordinate iniziali: ${o.models > 1 ? `i ${o.models} modelli saranno identici, ne basta uno` : "più modelli sarebbero identici"}.`,
-    fast: "Rapido: il predefinito, con le impostazioni predefinite di MODELLER (ricottura breve, refine.very_fast).",
-    normal: "Standard: come Rapido con una dinamica di raffinamento più lunga (refine.fast), circa 1,4 volte il tempo di Rapido (misurato).",
-    thorough: "Accurato: ottimizzazione ripetuta e dinamica lenta, circa 4 volte il tempo di Rapido (misurato): per il modello finale.",
+    very_fast: T.veryFastMinimalOptimizationWithout(o.models > 1 ? T.theModelsWillBeIdentical(o.models) : T.severalModelsWouldBeIdentical),
+    fast: T.fastTheDefaultWithThe,
+    normal: T.standardLikeFastWithA,
+    thorough: T.thoroughRepeatedOptimizationAndSlow,
   }[o.refinement];
-  const tools = [ctx.procheck && "PROCHECK", ctx.prosa && "ProSA"].filter(Boolean).join(" e ");
-  const quality = o.quality === "none" ? "Nessuna analisi: niente voto né consenso nei risultati."
-    : `${o.quality === "all" ? "Su tutti i modelli" : "Sul modello migliore"}: Ramachandran, clash, DOPE e consenso${o.extended ? (tools ? `, più ${tools}` : ", più PROCHECK e ProSA (non disponibili qui: i controlli lo dicono)") : ""}.${!tools ? " PROCHECK e ProSA non sono utilizzabili su questo computer." : ""}`;
+  const tools = [ctx.procheck && "PROCHECK", ctx.prosa && "ProSA"].filter(Boolean).join(T.and);
+  const quality = o.quality === "none" ? T.noAnalysisNoGradeOr
+    : T.ramachandranClashesDopeAndConsensus(o.quality === "all" ? T.onAllTheModels : T.onTheBestModel, o.extended ? (tools ? T.plus(tools) : T.plusProcheckAndProSANot) : "", !tools ? T.procheckAndProSACannotBe : "");
   const ligands = ctx.ligandNames.length
-    ? `I template contengono ${ctx.ligandNames.join(", ")} (metalli, cofattori o ligandi): trasferirli mantiene il sito nel modello; MakPhi verifica contatti e coordinazione.`
-    : "Nessun ligando, cofattore o metallo trasferibile nei template scelti (additivi e ioni del tampone esclusi).";
+    ? T.theTemplatesContainMetalsCofactors(ctx.ligandNames.join(", "))
+    : T.noTransferableLigandCofactorOr;
   const plddt = ctx.predicted
-    ? `Template AlphaFold: tolti i residui con pLDDT < ${o.plddtMin} (fasce di AlphaFold DB: sotto 70 lo scheletro non è affidabile).`
-    : "Nessun template AlphaFold: il ritaglio pLDDT non si applica.";
+    ? T.alphaFoldTemplateResiduesWithPLDDT(o.plddtMin)
+    : T.noAlphaFoldTemplatePLDDTTrimming;
   return { models, refinement, quality, ligands, plddt };
 }
 
 export function optionsIssues(o: WizardOptions): string[] {
   const out: string[] = [];
-  if (!Number.isInteger(o.models) || o.models < 1 || o.models > 100) out.push("Il numero di modelli deve essere un intero fra 1 e 100.");
-  if (!Number.isFinite(o.plddtMin) || o.plddtMin < 0 || o.plddtMin > 100) out.push("La soglia pLDDT deve essere fra 0 e 100.");
+  if (!Number.isInteger(o.models) || o.models < 1 || o.models > 100) out.push(T.theNumberOfModelsMust);
+  if (!Number.isFinite(o.plddtMin) || o.plddtMin < 0 || o.plddtMin > 100) out.push(T.thePLDDTThresholdMustBe);
   return out;
 }
 
@@ -296,8 +297,8 @@ export interface JobsDone {
 export function missingModelJob(hasSummary: boolean, error: string | null | undefined, gone: boolean): string | null {
   if (hasSummary || !error) return null;
   return gone
-    ? `Il job di modellazione non è più disponibile (eliminato o ripulito): ${error}`
-    : `Lo stato del job di modellazione non si legge: ${error}`;
+    ? T.theModelingJobIsNo(error)
+    : T.theStatusOfTheModeling(error);
 }
 
 /** Il passo più avanzato che si può aprire con lo stato attuale. */

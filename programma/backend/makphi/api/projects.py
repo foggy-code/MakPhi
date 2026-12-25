@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field
 from ..core.container import Core
 from .deps import get_core
 
-router = APIRouter(prefix="/api/projects", tags=["Progetti"])
+router = APIRouter(prefix="/api/projects", tags=["Projects"])
 
 
 class ProjectIn(BaseModel):
@@ -36,21 +36,21 @@ class FastaIn(BaseModel):
 
 
 class DocumentIn(BaseModel):
-    name: str = "Senza titolo"
+    name: str = "Untitled"
     kind: str = "pir"
     content: str
     meta: dict = {}
 
 
-TAG_HELP = "Solo gli elementi con questa etichetta"
-FAVORITE_HELP = "true = solo con la stella, false = solo senza"
+TAG_HELP = "Only the items with this tag"
+FAVORITE_HELP = "true = only starred, false = only not starred"
 
 
 @router.get("")
 def list_projects(tag: Optional[str] = Query(None, max_length=200, description=TAG_HELP),
                   favorite: Optional[bool] = Query(None, description=FAVORITE_HELP),
                   core: Core = Depends(get_core)) -> list[dict]:
-    """Progetti con `tags` e `favorite` (F8b)."""
+    """Projects with `tags` and `favorite` (F8b)."""
     return core.labels.filter("project", core.projects.list(), tag=tag, favorite=favorite)
 
 
@@ -71,19 +71,19 @@ def update_project(project_id: str, body: ProjectPatch, core: Core = Depends(get
 
 @router.get("/{project_id}/usage")
 def project_usage(project_id: str, core: Core = Depends(get_core)) -> dict:
-    """Cosa va via eliminando il progetto (sola lettura): sequenze, documenti, job per stato, attivi, con stella, con
-    etichette, pipeline riprendibili e byte dei loro file (`bytes_complete` false = "almeno")."""
+    """What goes away when the project is deleted (read only): sequences, documents, jobs by status, active, starred, with
+    tags, pipelines that can be resumed and bytes of their files (`bytes_complete` false = "at least")."""
     return core.cleanup.project_usage(project_id)
 
 
 @router.delete("/{project_id}")
 def delete_project(project_id: str, core: Core = Depends(get_core)) -> dict:
-    """Elimina il progetto con tutti i suoi job, sequenze e documenti: `jobs_deleted`, `freed_bytes`, `leftover`
-    (cartelle rimosse solo in parte) e `replacement` (il progetto vuoto creato se era l'ultimo, altrimenti null).
-    409 `project_active_jobs` se ha job attivi, con `details` {"active", "jobs_deleted"} (job già eliminati da questa
-    richiesta: 0 se i job attivi c'erano dall'inizio, quando nulla viene eliminato; più di 0 se un job è partito
-    durante l'eliminazione); `project_busy` se un job è in uso o ripreso nel frattempo (alcuni job già eliminati, il
-    progetto resta); `delete_in_progress` se un'altra eliminazione è in corso."""
+    """Deletes the project with all its jobs, sequences and documents: `jobs_deleted`, `freed_bytes`, `leftover`
+    (folders removed only in part) and `replacement` (the empty project created if it was the last one, otherwise null).
+    409 `project_active_jobs` if it has active jobs, with `details` {"active", "jobs_deleted"} (jobs already deleted by
+    this request: 0 if the active jobs were there from the start, when nothing is deleted; more than 0 if a job started
+    during the deletion); `project_busy` if a job is in use or was resumed in the meantime (some jobs already deleted,
+    the project stays); `delete_in_progress` if another deletion is in progress."""
     return core.delete_project(project_id)
 
 
@@ -91,7 +91,7 @@ def delete_project(project_id: str, core: Core = Depends(get_core)) -> dict:
 def list_sequences(project_id: str, tag: Optional[str] = Query(None, max_length=200, description=TAG_HELP),
                    favorite: Optional[bool] = Query(None, description=FAVORITE_HELP),
                    core: Core = Depends(get_core)) -> list[dict]:
-    """Sequenze del progetto con `tags` e `favorite` (F8b)."""
+    """Sequences of the project with `tags` and `favorite` (F8b)."""
     return core.labels.filter("sequence", core.projects.list_sequences(project_id), tag=tag, favorite=favorite)
 
 

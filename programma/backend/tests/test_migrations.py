@@ -109,7 +109,7 @@ def test_migration_v1_to_v2_keeps_data_and_backs_up(v1):
     path, before = v1
     db = Database(path)
     try:
-        assert db.migrated == [(2, "etichette e preferiti")]
+        assert db.migrated == [(2, "tags and favorites")]
         assert db.schema_version() == db_module.SCHEMA_VERSION == 2
         # nuove tabelle e trigger di pulizia
         names = {r["name"] for r in db.query("SELECT name FROM sqlite_master")}
@@ -183,7 +183,7 @@ def test_migration_reapplied_after_old_version_reset_schema_version(v1):
     conn.close()
     db = Database(path)
     try:
-        assert db.migrated == [(2, "etichette e preferiti")] and db.schema_version() == 2
+        assert db.migrated == [(2, "tags and favorites")] and db.schema_version() == 2
         assert db.query("SELECT entity_id, tag FROM tags") == [{"entity_id": "p1", "tag": "urgente"}]
         assert db.scalar("SELECT COUNT(*) FROM favorites") == 1
     finally:
@@ -194,12 +194,12 @@ def test_migration_reapplied_after_old_version_reset_schema_version(v1):
 def test_failed_migration_leaves_database_unchanged(v1, monkeypatch):
     path, before = v1
     real = db_module.MIGRATIONS[0]
-    broken = Migration(2, "etichette e preferiti", real.statements[:3] + ("CREATE TABLE rotta (",))
+    broken = Migration(2, "tags and favorites", real.statements[:3] + ("CREATE TABLE rotta (",))
     monkeypatch.setattr(db_module, "MIGRATIONS", (broken,))
     with pytest.raises(MigrationError) as err:
         Database(path)
-    assert "schema 2" in str(err.value) and "rimasto allo schema 1" in str(err.value)
-    assert "copia di sicurezza" in str(err.value)
+    assert "schema 2" in str(err.value) and "still at schema 1" in str(err.value)
+    assert "backup copy" in str(err.value)
     # tutto annullato: versione, tabelle create prima dell'errore, dati
     assert stored_version(path) == "1"
     objects = schema_objects(path)
@@ -236,7 +236,7 @@ def test_no_migration_without_backup(v1):
     (path.parent / BACKUP_DIR).write_text("non una cartella")
     with pytest.raises(MigrationError) as err:
         Database(path)
-    assert "Copia di sicurezza" in str(err.value)
+    assert "backup failed" in str(err.value)
     assert stored_version(path) == "1" and ("table", "tags") not in schema_objects(path)
     assert dump(path) == before
 
@@ -245,7 +245,7 @@ def test_new_database_needs_no_backup(tmp_path):
     db = Database(tmp_path / "data" / "makphi.db")
     try:
         assert db.schema_version() == 2 and db.backup is None
-        assert db.migrated == [(2, "etichette e preferiti")]
+        assert db.migrated == [(2, "tags and favorites")]
     finally:
         db.close()
     assert not (tmp_path / "data" / BACKUP_DIR).exists()
@@ -259,7 +259,7 @@ def test_newer_schema_is_refused(v1):
     conn.close()
     with pytest.raises(MigrationError) as err:
         Database(path)
-    assert "più recente" in str(err.value)
+    assert "newer version" in str(err.value)
     assert stored_version(path) == "99" and dump(path) == before
 
 

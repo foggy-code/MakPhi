@@ -138,7 +138,7 @@ class CpuBudget:
         wanted = max(1, int(slots))
         with self._cond:
             if self._closed:
-                raise AppError("MakPhi si sta arrestando: il processo non viene avviato.", code="shutting_down")
+                raise AppError("MakPhi is shutting down: the process was not started.", code="shutting_down")
             request = _Request(int(priority), next(self._seq), self._clock(), wanted,
                                wanted if minimum is None else max(1, min(int(minimum), wanted)))
             self._waiting.append(request)
@@ -152,7 +152,7 @@ class CpuBudget:
                     if check is not None:
                         check()
                     if self._closed:
-                        raise AppError("MakPhi si sta arrestando: il processo non viene avviato.",
+                        raise AppError("MakPhi is shutting down: the process was not started.",
                                        code="shutting_down")
                     grant = self._try_take(request)
                     if grant is not None:

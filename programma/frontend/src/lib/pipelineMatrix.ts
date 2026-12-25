@@ -2,6 +2,7 @@
 // testo delle celle. Logica pura, usata da components/PipelineMatrix.tsx; pagine e riepilogo li calcola il server.
 import type { PipelineMatrix, PipelineMatrixCell } from "../api/types";
 import { colorFor, mixColors, type ContinuousScale } from "./colorscale";
+import { PIPELINE_MATRIX as T } from "../text/lib/pipelineMatrix";
 
 export type MatrixMetric = "zdope" | "dope" | "ga341" | "molpdf" | "identity" | "coverage" | "grade_score";
 
@@ -24,25 +25,25 @@ export const BAD = "#d73027";
 export const MATRIX_METRICS: Record<MatrixMetric, MatrixMetricDef> = {
   zdope: {
     key: "zdope", label: "zDOPE", digits: 2,
-    note: "DOPE normalizzato: più basso è migliore, sotto −1 simile a una struttura nativa; è il criterio del migliore della sequenza",
+    note: T.normalizedDopeLowerIsBetter,
     scale: { kind: "continuous", stops: [{ value: -2, color: GOOD }, { value: -1, color: "#91cf60" }, { value: 0, color: MID }, { value: 1, color: BAD }] },
   },
-  dope: { key: "dope", label: "DOPE", digits: 0, perRow: "low", note: "energia DOPE: più bassa è migliore; colori relativi alla sequenza (confrontabile solo fra i suoi template)" },
+  dope: { key: "dope", label: "DOPE", digits: 0, perRow: "low", note: T.dopeEnergyLowerIsBetter },
   ga341: {
-    key: "ga341", label: "GA341", digits: 2, note: "affidabilità del ripiegamento: sopra 0,7 affidabile",
+    key: "ga341", label: "GA341", digits: 2, note: T.foldReliabilityReliableAbove0,
     scale: { kind: "continuous", stops: [{ value: 0, color: BAD }, { value: 0.7, color: MID }, { value: 1, color: GOOD }] },
   },
-  molpdf: { key: "molpdf", label: "molpdf", digits: 0, perRow: "low", note: "funzione obiettivo di MODELLER: più bassa è migliore; colori relativi alla sequenza" },
+  molpdf: { key: "molpdf", label: "molpdf", digits: 0, perRow: "low", note: T.modellerObjectiveFunctionLowerIs },
   identity: {
-    key: "identity", label: "Identità %", digits: 1, note: "identità del template sulla sequenza nell'allineamento: sotto il 25–30% zona crepuscolare",
+    key: "identity", label: T.identityPercent, digits: 1, note: T.identityOfTheTemplateTo,
     scale: { kind: "continuous", stops: [{ value: 0, color: BAD }, { value: 30, color: MID }, { value: 60, color: GOOD }, { value: 100, color: GOOD }] },
   },
   coverage: {
-    key: "coverage", label: "Copertura %", digits: 1, note: "residui della sequenza coperti dal template",
+    key: "coverage", label: T.coveragePercent, digits: 1, note: T.residuesOfTheSequenceCovered,
     scale: { kind: "continuous", stops: [{ value: 0, color: BAD }, { value: 40, color: MID }, { value: 100, color: GOOD }] },
   },
   grade_score: {
-    key: "grade_score", label: "Voto", digits: 0, note: "punteggio del voto MakPhi (Ramachandran, clash, zDOPE): più alto è migliore",
+    key: "grade_score", label: T.grade, digits: 0, note: T.makPhiScoreRamachandranClashesZDOPE,
     scale: { kind: "continuous", stops: [{ value: 40, color: BAD }, { value: 55, color: BAD }, { value: 70, color: MID }, { value: 85, color: GOOD }, { value: 100, color: GOOD }] },
   },
 };
@@ -83,9 +84,9 @@ const OPEN_STATUSES = new Set(["pending", "running", "searching", "modeling"]);
 /** Testo di una cella senza valore: stato della coppia (in attesa, in corso, fallita…). */
 export function cellStatusText(cell: PipelineMatrixCell | null): string {
   if (!cell) return "—";
-  if (cell.status === "failed") return "fallita";
-  if (cell.status === "cancelled") return "annullata";
-  if (cell.status === "pending") return "in attesa";
-  if (OPEN_STATUSES.has(cell.status)) return "in corso";
+  if (cell.status === "failed") return T.failed;
+  if (cell.status === "cancelled") return T.cancelled;
+  if (cell.status === "pending") return T.pending;
+  if (OPEN_STATUSES.has(cell.status)) return T.running;
   return "—";
 }

@@ -25,13 +25,14 @@ import { DetailPanel, ExpandAll, useRevealRow } from "./ToolParts";
 import { ValueBars } from "./ValueBars";
 import { Viewer3D } from "./Viewer3D";
 import { Alert, Badge, BarCell, Card, DetailGrid, Disclosure, Empty, ExpandButton, Field, rowActivate, Segmented, Stat, useExpanded } from "./ui";
+import { STRUCTURE_TOOLS as T } from "../text/components/structureTools";
 
 type ToolKind = "pockets" | "electrostatics";
 type Focus = { chain: string; resi: number }[];
 
 const TOOLS: Record<ToolKind, { keys: string[]; purpose: string }> = {
-  pockets: { keys: ["fpocket"], purpose: "Ricerca delle tasche" },
-  electrostatics: { keys: ["pdb2pqr", "apbs"], purpose: "Calcolo elettrostatico" },
+  pockets: { keys: ["fpocket"], purpose: T.pocketSearch },
+  electrostatics: { keys: ["pdb2pqr", "apbs"], purpose: T.electrostaticComputation },
 };
 
 /** Job seguito da una scheda: quello del link o conservato dalla pagina, poi quello in corso o il più recente. */
@@ -72,10 +73,10 @@ function PocketDetail({ pocket, onResidue }: { pocket: Pocket; onResidue: (r: Po
   return (
     <div className="stack-sm">
       <DetailGrid items={pocketDetail(pocket)} />
-      <h4>Residui che la rivestono ({pocket.residues.length})</h4>
+      <h4>{T.liningResidues(pocket.residues.length)}</h4>
       <div className="tools-chips">
         {pocket.residues.map((r) => (
-          <button key={`${r.chain}${r.resnum}`} type="button" className="chip" title="Evidenzia il residuo nel 3D" onClick={() => onResidue(r)}>
+          <button key={`${r.chain}${r.resnum}`} type="button" className="chip" title={T.highlightTheResidueIn3d} onClick={() => onResidue(r)}>
             {r.resname} {r.chain}{r.resnum}
           </button>
         ))}
@@ -98,18 +99,18 @@ function PocketTable({ pockets, selected, open, onPick, onResidue, allOpen, onEx
   return (
     <div className="stack-sm">
       <div className="tools-bar">
-        <span className="small text-2">{pockets.length} tasche per druggability · clic su una riga: la tasca nel 3D e tutti i descrittori</span>
+        <span className="small text-2">{T.pocketsByDruggabilityClickA(pockets.length)}</span>
         {pockets.length > 1 && <div className="right"><ExpandAll allOpen={allOpen} onExpand={onExpandAll} onCollapse={onCollapseAll} /></div>}
       </div>
       <div ref={ref} className="table-wrap" style={{ maxHeight: 420, overflowY: "auto" }}>
         <table className="table">
           <thead>
             <tr>
-              <th style={{ width: 34 }} aria-label="Dettagli" />
-              <th>#</th><th>Tasca</th><th title={`Schmidtke & Barril 2010: ≥ ${DRUGGABLE} probabilmente druggabile`}>Druggability</th>
-              <th className="num" title="Punteggio di fpocket (ordine delle tasche del programma)">Punteggio</th>
-              <th className="num">Volume (Å³)</th><th className="num">Sfere α</th><th className="num" title="Punteggio di idrofobicità di fpocket">Idrofob.</th>
-              <th>Residui</th>
+              <th style={{ width: 34 }} aria-label={T.details} />
+              <th>#</th><th>{T.pocket}</th><th title={T.schmidtkeBarril2010ProbablyDruggable(DRUGGABLE)}>Druggability</th>
+              <th className="num" title={T.fpocketScoreOrderOfThe}>{T.score}</th>
+              <th className="num">Volume (Å³)</th><th className="num">{T.spheres}</th><th className="num" title={T.fpocketHydrophobicityScore}>{T.hydroph}</th>
+              <th>{T.residues}</th>
             </tr>
           </thead>
           <tbody>
@@ -118,10 +119,10 @@ function PocketTable({ pockets, selected, open, onPick, onResidue, allOpen, onEx
               return (
                 <Fragment key={p.id}>
                   <tr data-row-key={String(p.id)} className={`clickable${p.id === selected ? " selected" : isOpen ? " row-open" : ""}`}
-                    aria-selected={p.id === selected} {...rowActivate(() => onPick(p))} title="Evidenzia la tasca nel 3D">
-                    <td><ExpandButton open={isOpen} onClick={() => open.toggle(p.id)} label={`descrittori della tasca ${p.id}`} /></td>
+                    aria-selected={p.id === selected} {...rowActivate(() => onPick(p))} title={T.highlightThePocketIn3d}>
+                    <td><ExpandButton open={isOpen} onClick={() => open.toggle(p.id)} label={T.descriptorsOfPocket(p.id)} /></td>
                     <td className="nowrap"><i style={{ display: "inline-block", width: 10, height: 10, borderRadius: 2, background: pocketColor(p.rank), marginRight: 6 }} />{p.rank}</td>
-                    <td className="nowrap">Tasca {p.id} {isDruggable(p) && <Badge tone="ok">druggabile</Badge>}</td>
+                    <td className="nowrap">{T.pocket2(p.id)} {isDruggable(p) && <Badge tone="ok">{T.druggable}</Badge>}</td>
                     <td style={{ minWidth: 140 }}><BarCell value={(p.druggability ?? 0) * 100} tone={isDruggable(p) ? "var(--ok)" : "var(--text-2)"} label={fmtNum(p.druggability ?? null, 3)} /></td>
                     <td className="num">{fmtNum(p.score ?? null, 3)}</td>
                     <td className="num">{fmtNum(p.volume ?? null, 0)}</td>
@@ -184,37 +185,36 @@ export function PocketsView({ result, jobId, url }: { result: PocketsResult; job
     <div className="stack">
       {result.warnings.map((w, k) => <Alert key={k} tone="warn">{w}</Alert>)}
       <div className="grid grid-4">
-        <Stat label="Tasche" value={s.count} note={`fpocket, ${result.params.options}`}
-          detail={<span>{result.params.program}; tasche di almeno 15 sfere alfa sulla sola proteina ({result.structure.residues} residui, {result.structure.chains} catene).</span>} />
-        <Stat label="Probabilmente druggabili" value={s.druggable} note={`druggability ≥ ${fmtNum(s.threshold, 1)} (Schmidtke & Barril 2010)`} tone={s.druggable ? "ok" : undefined} />
-        <Stat label="Druggability migliore" value={s.best ? fmtNum(s.best.druggability, 3) : "—"} note={s.best ? `tasca ${s.best.id} · ${s.best.residues} residui` : undefined} />
-        <Stat label="Volume della migliore" value={s.best?.volume != null ? <>{fmtNum(s.best.volume, 0)}<small> Å³</small></> : "—"} note="stima Monte Carlo di fpocket" />
+        <Stat label={T.pockets} value={s.count} note={`fpocket, ${result.params.options}`}
+          detail={<span>{T.pocketsOfAtLeast15(result.params.program, result.structure.residues, result.structure.chains)}</span>} />
+        <Stat label={T.probablyDruggable} value={s.druggable} note={`druggability ≥ ${fmtNum(s.threshold, 1)} (Schmidtke & Barril 2010)`} tone={s.druggable ? "ok" : undefined} />
+        <Stat label={T.bestDruggability} value={s.best ? fmtNum(s.best.druggability, 3) : "—"} note={s.best ? T.pocketResidues(s.best.id, s.best.residues) : undefined} />
+        <Stat label={T.volumeOfTheBest} value={s.best?.volume != null ? <>{fmtNum(s.best.volume, 0)}<small> Å³</small></> : "—"} note={T.monteCarloEstimateByFpocket} />
       </div>
-      {!result.pockets.length ? <Alert tone="info">fpocket non ha trovato tasche con almeno 15 sfere alfa.</Alert> : (
+      {!result.pockets.length ? <Alert tone="info">{T.fpocketFoundNoPocketsWith}</Alert> : (
         <>
           {url ? (
             <div className="stack-sm">
               <div className="tools-bar small">
                 {selected != null && (
                   <button type="button" className="btn btn-sm" onClick={() => { setSelected(null); setFocus([]); }}>
-                    <Icon name="layers" size={13} /> Mostra tutte le tasche
+                    <Icon name="layers" size={13} /> {T.showAllThePockets}
                   </button>
                 )}
                 <span className="text-2">
-                  {chosen ? `Tasca ${chosen.id}: ${druggabilityLabel(chosen)}, residui a bastoncini arancioni.` : `Le prime ${Math.min(8, result.pockets.length)} tasche colorate per druggability.`}
-                  {" "}Sferette: centri delle sfere alfa; sfera bianca: centro della tasca. Clic su un residuo: la sua tasca.
+                  {T.smallSpheresCentersOfThe(chosen ? T.pocketResiduesAsOrangeSticks(chosen.id, druggabilityLabel(chosen)) : T.theFirstPocketsColoredBy(Math.min(8, result.pockets.length)))}
                 </span>
               </div>
               <Viewer3D url={url} format={url.endsWith(".cif") ? "cif" : "pdb"} coloring={coloring} spheres={spheres} highlight={focus} centerKey={centerKey} onPickResidue={pick3d} height={400} />
             </div>
-          ) : <p className="small text-2">Struttura non disponibile per la visualizzazione 3D.</p>}
+          ) : <p className="small text-2">{T.structureNotAvailableForThe}</p>}
           <ValueBars
-            title="Descrittori delle tasche"
-            subtitle={`${series.label}${series.unit ? ` (${series.unit})` : ""} per tasca, nell'ordine della tabella; colori come nel 3D · clic su una barra per la tasca`}
-            filename={`tasche_${result.label}_${metric}`}
+            title={T.pocketDescriptors}
+            subtitle={T.perPocketInTheOrder(series.label, series.unit ? ` (${series.unit})` : "")}
+            filename={`pockets_${result.label}_${metric}`}
             series={series}
             data={() => pocketsData(result.pockets)}
-            noun="tasche"
+            noun={T.pockets2}
             selected={selected == null ? null : String(selected)}
             onSelect={(i) => reveal(result.pockets[i])}
             describe={(i) => {
@@ -222,25 +222,25 @@ export function PocketsView({ result, jobId, url }: { result: PocketsResult; job
               return (
                 <>
                   <div>Druggability {fmtNum(p.druggability ?? null, 3)} · volume {fmtNum(p.volume ?? null, 0)} Å³</div>
-                  <div className="text-2">{p.residues.length} residui: {residueList(p, 6)}</div>
+                  <div className="text-2">{T.residueCount(p.residues.length, residueList(p, 6))}</div>
                 </>
               );
             }}
-            controls={<Segmented label="Metrica" value={metric} onChange={setMetric} options={POCKET_METRICS} />}
+            controls={<Segmented label={T.metric} value={metric} onChange={setMetric} options={POCKET_METRICS} />}
           />
           <PocketTable pockets={result.pockets} selected={selected} open={open} onPick={reveal} onResidue={showResidue}
             allOpen={open.size === result.pockets.length} onExpandAll={() => open.expandAll(result.pockets.map((p) => p.id))} onCollapseAll={open.collapseAll} />
         </>
       )}
       <div className="row small" style={{ gap: 8 }}>
-        <a className="btn btn-sm" href={api.jobFileUrl(jobId, result.pdb, true)} title="PDB di fpocket: proteina e sfere alfa (residui STP)"><Icon name="download" size={13} /> PDB con le sfere</a>
-        <a className="btn btn-sm" href={api.jobFileUrl(jobId, "structure_out/structure_info.txt", true)}><Icon name="download" size={13} /> Descrittori (info.txt)</a>
+        <a className="btn btn-sm" href={api.jobFileUrl(jobId, result.pdb, true)} title={T.fpocketPdbProteinAndAlpha}><Icon name="download" size={13} /> {T.pdbWithTheSpheres}</a>
+        <a className="btn btn-sm" href={api.jobFileUrl(jobId, "structure_out/structure_info.txt", true)}><Icon name="download" size={13} /> {T.descriptorsInfoTxt}</a>
       </div>
-      <Disclosure title="Metodo e fonti">
+      <Disclosure title={T.methodAndSources}>
         <ul className="tools-list">
-          <li><b>fpocket 4</b> (Le Guilloux, Schmidtke & Tufféry, BMC Bioinformatics 10:168, 2009): sfere alfa (vuote, tangenti a 4 atomi) con raggio 3,4–6,2 Å raggruppate in tasche di almeno 15 sfere; parametri predefiniti. Volume stimato con Monte Carlo (piccole differenze fra esecuzioni).</li>
-          <li><b>Druggability</b> 0–1 (Schmidtke & Barril, J. Med. Chem. 53:5858, 2010): regressione logistica sui descrittori della tasca; ≥ 0,5 probabilmente in grado di legare una piccola molecola simile a un farmaco. È un indicatore statistico, non una previsione di affinità.</li>
-          <li>Il calcolo usa una copia della struttura con la sola proteina: ligandi, ioni e acque sono esclusi, quindi i siti che occupano compaiono come tasche vuote.</li>
+          <li><b>fpocket 4</b> {T.leGuillouxSchmidtkeTuffRy}</li>
+          <li><b>Druggability</b> {T.n01SchmidtkeBarrilJ}</li>
+          <li>{T.theComputationUsesACopy}</li>
         </ul>
       </Disclosure>
     </div>
@@ -258,14 +258,14 @@ export function PocketsPanel({ source, url, initialJob, memory, onMemory }: { so
       {t.missing && <Alert tone="warn">{t.missing}</Alert>}
       <div className="tools-bar small">
         <button type="button" className="btn btn-primary btn-sm" disabled={t.running || !!t.missing} onClick={run}>
-          <Icon name="play" size={13} /> {t.result ? "Ricalcola le tasche" : "Cerca le tasche (fpocket)"}
+          <Icon name="play" size={13} /> {t.result ? T.recomputeThePockets : T.findThePocketsFpocket}
         </button>
-        {t.result && t.job && <span className="text-2">Calcolate {relTime(t.job.finished_at)}.</span>}
+        {t.result && t.job && <span className="text-2">{T.computed(relTime(t.job.finished_at))}</span>}
       </div>
       {t.jobId && !t.result && <JobPanel summary={t.summary} onCancel={t.cancel} compact />}
       {t.result && t.jobId ? <PocketsView result={t.result} jobId={t.jobId} url={url} /> : !t.jobId && (
-        <Empty icon="search" title="Tasche non ancora calcolate">
-          fpocket cerca le cavità della superficie, le ordina per druggability e indica i residui che le rivestono.
+        <Empty icon="search" title={T.pocketsNotComputedYet}>
+          {T.fpocketSearchesForTheCavities}
         </Empty>
       )}
     </div>
@@ -277,7 +277,7 @@ function ExtremeList({ title, rows, onPick }: { title: string; rows: Electrostat
   return (
     <div className="stack-sm">
       <h4>{title}</h4>
-      {!rows.length ? <p className="small text-2">Nessuno.</p> : (
+      {!rows.length ? <p className="small text-2">{T.none}</p> : (
         <div className="tools-chips">
           {rows.map((r) => (
             <button key={`${r.chain}${r.resnum}`} type="button" className="chip" onClick={() => onPick(r)} title={potentialText(r.potential)}>
@@ -317,38 +317,38 @@ export function ElectrostaticsView({ result, jobId, url }: { result: Electrostat
     <div className="stack">
       {result.warnings.map((w, k) => <Alert key={k} tone="warn">{w}</Alert>)}
       <div className="grid grid-4">
-        <Stat label={`Carica netta a pH ${result.ph.toLocaleString("it-IT")}`} value={chargeText(result.net_charge)} note={chargeBreakdown(result)}
-          detail={<span>Residui carichi (|carica| ≥ 0,5 nel PQR, estremità comprese nel primo e nell'ultimo residuo): {result.charges.positive} positivi e {result.charges.negative} negativi.</span>} />
-        <Stat label="Potenziale di superficie" value={<span style={{ fontSize: 18 }}>{fmtNum(s.min, 1)} … {fmtNum(s.max, 1)}<small> kT/e</small></span>} note={`media ${fmtNum(s.mean, 2)} · ${s.residues} residui esposti`}
-          detail={<span>Mappa: da {fmtNum(result.map.min, 1)} a {fmtNum(result.map.max, 1)} kT/e su {result.map.points.toLocaleString("it-IT")} punti; 1 kT/e = {fmtNum(mv, 2)} mV.</span>} />
-        <Stat label="Residui marcati" value={<>{s.positive}<small> +</small> / {s.negative}<small> −</small></>} note={`|potenziale| > ${fmtNum(s.threshold, 0)} kT/e`} />
-        <Stat label="Griglia di APBS" value={<span style={{ fontSize: 18 }}>{g.dime.join(" × ")}</span>} note={`passo ${g.spacing.map((v) => fmtNum(v, 2)).join("/")} Å · ${fmtNum(g.memory_mb, 0)} MB stimati`}
+        <Stat label={T.netChargeAtPH(result.ph.toLocaleString("en-US"))} value={chargeText(result.net_charge)} note={chargeBreakdown(result)}
+          detail={<span>{T.chargedResiduesCharge05(result.charges.positive, result.charges.negative)}</span>} />
+        <Stat label={T.surfacePotential} value={<span style={{ fontSize: 18 }}>{fmtNum(s.min, 1)} … {fmtNum(s.max, 1)}<small> kT/e</small></span>} note={T.meanExposedResidues(fmtNum(s.mean, 2), s.residues)}
+          detail={<span>{T.mapFromToKTE(fmtNum(result.map.min, 1), fmtNum(result.map.max, 1), result.map.points.toLocaleString("en-US"), fmtNum(mv, 2))}</span>} />
+        <Stat label={T.markedResidues} value={<>{s.positive}<small> +</small> / {s.negative}<small> −</small></>} note={T.potentialKTE(fmtNum(s.threshold, 0))} />
+        <Stat label={T.apbsGrid} value={<span style={{ fontSize: 18 }}>{g.dime.join(" × ")}</span>} note={T.spacingMbEstimated(g.spacing.map((v) => fmtNum(v, 2)).join("/"), fmtNum(g.memory_mb, 0))}
           detail={
             <DetailGrid items={[
-              { label: "Griglia grossolana", value: `${g.cglen.map((v) => fmtNum(v, 1)).join(" × ")} Å` },
-              { label: "Griglia fine", value: `${g.fglen.map((v) => fmtNum(v, 1)).join(" × ")} Å` },
-              { label: "Centro", value: `${g.center.map((v) => fmtNum(v, 1)).join(", ")} Å` },
-              { label: "Memoria", value: `${fmtNum(g.memory_mb, 0)} di ${fmtNum(g.ceiling_mb, 0)} MB${g.coarsened ? " · griglia diradata per stare nel limite" : ""}` },
+              { label: T.coarseGrid, value: `${g.cglen.map((v) => fmtNum(v, 1)).join(" × ")} Å` },
+              { label: T.fineGrid, value: `${g.fglen.map((v) => fmtNum(v, 1)).join(" × ")} Å` },
+              { label: T.center, value: `${g.center.map((v) => fmtNum(v, 1)).join(", ")} Å` },
+              { label: T.memory, value: T.ofMb(fmtNum(g.memory_mb, 0), fmtNum(g.ceiling_mb, 0), g.coarsened ? T.gridCoarsenedToStayWithin : "") },
             ]} />
           } />
       </div>
       {url && coloring ? (
         <div className="stack-sm">
           <div className="tools-bar small">
-            <button type="button" className="btn btn-sm btn-ghost" onClick={() => { setFocus([]); setSelected(null); }}>Nessuna evidenza</button>
-            <span className="text-2">Rosso negativo, blu positivo, saturato a ±5 kT/e; grigio: residui sepolti. Clic su un residuo per evidenziarlo.</span>
+            <button type="button" className="btn btn-sm btn-ghost" onClick={() => { setFocus([]); setSelected(null); }}>{T.noHighlight}</button>
+            <span className="text-2">{T.redNegativeBluePositiveSaturated}</span>
           </div>
           <Viewer3D url={url} format={url.endsWith(".cif") ? "cif" : "pdb"} coloring={coloring} highlight={focus} centerKey={centerKey} onPickResidue={(r) => pick(r, false)} height={400} />
           <ResidueStrip residues={rows} coloring={coloring} selected={selected} onSelect={(r) => pick(r)} />
         </div>
-      ) : <p className="small text-2">Struttura non disponibile per la visualizzazione 3D.</p>}
+      ) : <p className="small text-2">{T.structureNotAvailableForThe}</p>}
       <ValueBars
-        title="Potenziale per residuo"
-        subtitle={`Media sugli atomi esposti (kT/e, ${result.forcefield}, pH ${result.ph.toLocaleString("it-IT")}) · clic su una barra per il residuo`}
-        filename={`potenziale_${result.label}`}
+        title={T.potentialPerResidue}
+        subtitle={T.meanOverTheExposedAtoms(result.forcefield, result.ph.toLocaleString("en-US"))}
+        filename={`potential_${result.label}`}
         series={series}
         data={() => potentialData(result)}
-        noun="residui"
+        noun={T.residues2}
         selected={selected ? residueId(selected) : null}
         onSelect={(i) => pick(result.residues[i])}
         describe={(i) => {
@@ -356,27 +356,27 @@ export function ElectrostaticsView({ result, jobId, url }: { result: Electrostat
           return (
             <>
               <div>{potentialText(r.potential, mv)}</div>
-              {r.charge != null && Math.abs(r.charge) >= 0.5 && <div>Carica {chargeText(r.charge)}</div>}
-              <div className="text-2">{r.exposed_atoms} atomi esposti · {r.points} punti</div>
+              {r.charge != null && Math.abs(r.charge) >= 0.5 && <div>{T.charge(chargeText(r.charge))}</div>}
+              <div className="text-2">{T.exposedAtomsPoints(r.exposed_atoms, r.points)}</div>
             </>
           );
         }}
         legend={
           <div className="legend">
-            <span><i style={{ background: "var(--err)" }} />Negativo</span>
-            <span><i style={{ background: "var(--info)" }} />Positivo</span>
-            <span><i style={{ background: "var(--err)", opacity: 0.45, marginRight: 2 }} /><i style={{ background: "var(--info)", opacity: 0.45 }} />Entro ±{fmtNum(s.threshold, 0)} kT/e (non marcato)</span>
-            <span><i style={{ background: "var(--coil)", height: 3, verticalAlign: 3 }} />Sepolto (nessun valore)</span>
+            <span><i style={{ background: "var(--err)" }} />{T.negative}</span>
+            <span><i style={{ background: "var(--info)" }} />{T.positive}</span>
+            <span><i style={{ background: "var(--err)", opacity: 0.45, marginRight: 2 }} /><i style={{ background: "var(--info)", opacity: 0.45 }} />{T.withinKTENotMarked(fmtNum(s.threshold, 0))}</span>
+            <span><i style={{ background: "var(--coil)", height: 3, verticalAlign: 3 }} />{T.buriedNoValue}</span>
           </div>
         }
       />
       {current && (
-        <DetailPanel title={`${current.resname} ${current.chain}${current.resnum}`} label={`Potenziale di ${current.resname} ${current.chain}${current.resnum}`}
+        <DetailPanel title={`${current.resname} ${current.chain}${current.resnum}`} label={T.potentialOf(current.resname, current.chain, current.resnum)}
           badges={current.potential != null && Math.abs(current.potential) > s.threshold
-            ? <Badge tone={current.potential < 0 ? "err" : "info"}>{current.potential < 0 ? "negativo marcato" : "positivo marcato"}</Badge> : undefined}
+            ? <Badge tone={current.potential < 0 ? "err" : "info"}>{current.potential < 0 ? T.markedNegative : T.markedPositive}</Badge> : undefined}
           actions={
-            <button type="button" className="btn btn-sm" onClick={() => pick(current)} title="Evidenzia e centra il residuo nella vista 3D">
-              <Icon name="cube" size={13} /> Mostra nel 3D
+            <button type="button" className="btn btn-sm" onClick={() => pick(current)} title={T.highlightAndCenterTheResidue}>
+              <Icon name="cube" size={13} /> {T.showIn3d}
             </button>
           }
           onClose={() => { setSelected(null); setFocus([]); }}>
@@ -384,21 +384,21 @@ export function ElectrostaticsView({ result, jobId, url }: { result: Electrostat
         </DetailPanel>
       )}
       <div className="grid grid-2">
-        <ExtremeList title="Più positivi" rows={extremes.positive} onPick={pick} />
-        <ExtremeList title="Più negativi" rows={extremes.negative} onPick={pick} />
+        <ExtremeList title={T.mostPositive} rows={extremes.positive} onPick={pick} />
+        <ExtremeList title={T.mostNegative} rows={extremes.negative} onPick={pick} />
       </div>
-      <p className="small text-2">Fra i residui più carichi solo quelli con almeno {EXTREME_MIN_POINTS} punti di superficie: il valore di un residuo quasi sepolto è poco stabile (resta comunque nel 3D, nella striscia e nel grafico).</p>
+      <p className="small text-2">{T.amongTheMostChargedResidues(EXTREME_MIN_POINTS)}</p>
       {result.charges.charged.length > 0 && (
-        <Disclosure title="Residui carichi" extra={`${result.charges.charged.length} residui`}>
+        <Disclosure title={T.chargedResidues} extra={T.residues3(result.charges.charged.length)}>
           <div className="table-wrap" style={{ maxHeight: 320, overflowY: "auto" }}>
             <table className="table">
-              <thead><tr><th>Residuo</th><th className="num">Carica</th><th className="num">Potenziale (kT/e)</th><th className="num">mV</th><th className="num">Atomi esposti</th></tr></thead>
+              <thead><tr><th>{T.residue}</th><th className="num">{T.charge2}</th><th className="num">{T.potentialKTE2}</th><th className="num">mV</th><th className="num">{T.exposedAtoms}</th></tr></thead>
               <tbody>
                 {result.charges.charged.map((c) => {
                   const r = byId.get(residueId(c));
                   const sel = !!selected && residueId(selected) === residueId(c);
                   return (
-                    <tr key={residueId(c)} className={`clickable${sel ? " selected" : ""}`} aria-selected={sel} {...rowActivate(() => pick(c))} title="Evidenzia il residuo nel 3D">
+                    <tr key={residueId(c)} className={`clickable${sel ? " selected" : ""}`} aria-selected={sel} {...rowActivate(() => pick(c))} title={T.highlightTheResidueIn3d}>
                       <td className="nowrap"><b>{c.resname}</b> {c.chain}{c.resnum}</td>
                       <td className="num">{chargeText(c.charge)}</td>
                       <td className="num">{fmtNum(r?.potential ?? null, 2)}</td>
@@ -413,16 +413,16 @@ export function ElectrostaticsView({ result, jobId, url }: { result: Electrostat
         </Disclosure>
       )}
       <div className="row small" style={{ gap: 8 }}>
-        <a className="btn btn-sm" href={api.jobFileUrl(jobId, result.map.file, true)} title="Mappa OpenDX del potenziale (kT/e): PyMOL, Chimera, VMD"><Icon name="download" size={13} /> Mappa del potenziale (.dx)</a>
-        <a className="btn btn-sm" href={api.jobFileUrl(jobId, "structure.pqr", true)} title="Cariche e raggi di PDB2PQR"><Icon name="download" size={13} /> PQR</a>
-        <a className="btn btn-sm" href={api.jobFileUrl(jobId, "apbs.in", true)} title="Input di APBS per ripetere il calcolo"><Icon name="download" size={13} /> Input APBS</a>
+        <a className="btn btn-sm" href={api.jobFileUrl(jobId, result.map.file, true)} title={T.openDXMapOfThePotential}><Icon name="download" size={13} /> {T.potentialMapDx}</a>
+        <a className="btn btn-sm" href={api.jobFileUrl(jobId, "structure.pqr", true)} title={T.chargesAndRadiiFromPdb2pqr}><Icon name="download" size={13} /> PQR</a>
+        <a className="btn btn-sm" href={api.jobFileUrl(jobId, "apbs.in", true)} title={T.apbsInputToRepeatThe}><Icon name="download" size={13} /> {T.apbsInput}</a>
       </div>
-      <Disclosure title="Parametri e fonti">
+      <Disclosure title={T.parametersAndSources}>
         <ul className="tools-list">
-          <li><b>PDB2PQR 3</b> (Jurrus et al., Protein Sci. 27:112, 2018) con campo di forza <b>{result.forcefield}</b>{result.forcefield === "PARSE" ? " (Sitkoff, Sharp & Honig 1994: parametrizzato per Poisson-Boltzmann)" : " (AMBER ff99 di PDB2PQR)"}; protonazione a pH {result.ph.toLocaleString("it-IT")} con <b>PROPKA 3</b> (Olsson et al. 2011). Carica dei residui: somma delle cariche atomiche, estremità della catena comprese nel primo e nell'ultimo residuo.</li>
-          <li><b>APBS</b> (Baker et al., PNAS 98:10037, 2001): Poisson-Boltzmann linearizzata, mg-auto con griglie dimensionate come psize.py; dielettrico {String(p.pdie)} (proteina) e {String(p.sdie)} (solvente), forza ionica {fmtNum(Number(p.ionic_strength) * 1000, 0)} mM (ioni ±1 di raggio {String(p.ion_radius)} Å), {String(p.temperature)} K, superficie molecolare liscia con sonda {String(p.srad)} Å.</li>
-          <li><b>Potenziale per residuo</b>: interpolazione della mappa sui punti della superficie accessibile al solvente (sonda {fmtNum(result.sampling.probe, 1)} Å, {result.sampling.points_per_atom} punti per atomo, Shrake & Rupley 1973), media per atomo e poi sugli atomi esposti del residuo. 1 kT/e = {fmtNum(mv, 2)} mV a 298,15 K.</li>
-          {Object.keys(result.timings ?? {}).length > 0 && <li>Tempi: {Object.entries(result.timings).map(([k, v]) => `${k} ${fmtNum(v, 1)} s`).join(", ")}.</li>}
+          <li><b>PDB2PQR 3</b> {T.jurrusEtAlProteinSci} <b>{result.forcefield}</b>{T.protonationAtPHWith(result.forcefield === "PARSE" ? T.sitkoffSharpHonig1994Parameterized : T.amberFf99FromPdb2pqr, result.ph.toLocaleString("en-US"))} <b>PROPKA 3</b> {T.olssonEtAl2011Residue}</li>
+          <li><b>APBS</b> {T.bakerEtAlPnas98(String(p.pdie), String(p.sdie), fmtNum(Number(p.ionic_strength) * 1000, 0), String(p.ion_radius), String(p.temperature), String(p.srad))}</li>
+          <li><b>{T.potentialPerResidue}</b>{T.interpolationOfTheMapOn(fmtNum(result.sampling.probe, 1), result.sampling.points_per_atom, fmtNum(mv, 2))}</li>
+          {Object.keys(result.timings ?? {}).length > 0 && <li>{T.times(Object.entries(result.timings).map(([k, v]) => `${k} ${fmtNum(v, 1)} s`).join(", "))}</li>}
         </ul>
       </Disclosure>
     </div>
@@ -436,15 +436,15 @@ export function ElectrostaticsPanel({ source, url, initialJob, memory, onMemory 
   const t = useToolJob<ElectrostaticsResult>("electrostatics", source, initialJob, memory, onMemory);
   const [forcefield, setForcefield] = useState<"PARSE" | "AMBER">("PARSE");
   const [ph, setPh] = useState(7);
-  const phError = !Number.isFinite(ph) || ph < 0 || ph > 14 ? "pH fra 0 e 14" : null;
+  const phError = !Number.isFinite(ph) || ph < 0 || ph > 14 ? T.pHBetween0And14 : null;
   const run = () => api.electrostatics({ project_id: projectId ?? undefined, source, forcefield, ph }).then((j) => t.setJobId(j.id)).catch(toast.error);
   return (
     <div className="stack">
       {t.missing && <Alert tone="warn">{t.missing}</Alert>}
       <div className="tools-bar small" style={{ alignItems: "end" }}>
-        <Field label="Campo di forza">
+        <Field label={T.forceField}>
           <select className="input" style={{ width: 230 }} value={forcefield} onChange={(e) => setForcefield(e.target.value as "PARSE" | "AMBER")}>
-            <option value="PARSE">PARSE (per Poisson-Boltzmann)</option>
+            <option value="PARSE">{T.parseForPoissonBoltzmann}</option>
             <option value="AMBER">AMBER</option>
           </select>
         </Field>
@@ -452,15 +452,15 @@ export function ElectrostaticsPanel({ source, url, initialJob, memory, onMemory 
           <input className="input" style={{ width: 90 }} type="number" min={0} max={14} step={0.1} value={ph} onChange={(e) => setPh(Number(e.target.value))} />
         </Field>
         <button type="button" className="btn btn-primary btn-sm" disabled={t.running || !!t.missing || !!phError} onClick={run}>
-          <Icon name="play" size={13} /> {t.result ? "Ricalcola" : "Calcola il potenziale (APBS)"}
+          <Icon name="play" size={13} /> {t.result ? T.recompute : T.computeThePotentialApbs}
         </button>
         {phError && <span style={{ color: "var(--warn)" }}>{phError}</span>}
-        {t.result && t.job && <span className="text-2">Calcolato {relTime(t.job.finished_at)} ({t.result.forcefield}, pH {t.result.ph.toLocaleString("it-IT")}).</span>}
+        {t.result && t.job && <span className="text-2">{T.computedPH(relTime(t.job.finished_at), t.result.forcefield, t.result.ph.toLocaleString("en-US"))}</span>}
       </div>
       {t.jobId && !t.result && <JobPanel summary={t.summary} onCancel={t.cancel} compact />}
       {t.result && t.jobId ? <ElectrostaticsView result={t.result} jobId={t.jobId} url={url} /> : !t.jobId && (
-        <Empty icon="activity" title="Potenziale elettrostatico non ancora calcolato">
-          PDB2PQR assegna cariche e raggi a pH 7 (PROPKA), APBS risolve l'equazione di Poisson-Boltzmann; il potenziale sulla superficie colora i residui.
+        <Empty icon="activity" title={T.electrostaticPotentialNotComputedYet}>
+          {T.pdb2pqrAssignsChargesAndRadii}
         </Empty>
       )}
     </div>
@@ -471,14 +471,14 @@ export function ElectrostaticsPanel({ source, url, initialJob, memory, onMemory 
 export function ToolJobCard({ kind, jobId }: { kind: ToolKind; jobId: string }) {
   const { data: job, error } = useAsync(() => api.job(jobId), [jobId]);
   const source = job?.kind === kind ? ((job.params?.source ?? null) as StructureSource | null) : null;
-  const title = kind === "pockets" ? "Tasche" : "Elettrostatica";
+  const title = kind === "pockets" ? T.pockets : T.electrostatics;
   return (
     <Card icon={kind === "pockets" ? "search" : "activity"} title={`${title}${job ? ` · ${job.title.replace(/^[^·]+· /, "")}` : ""}`}>
-      {error ? <Alert tone="err">Calcolo non trovato: {error.message}</Alert>
+      {error ? <Alert tone="err">{T.computationNotFound(error.message)}</Alert>
         : source ? (kind === "pockets"
           ? <PocketsPanel source={source} url={sourceFileUrl(source)} initialJob={jobId} />
           : <ElectrostaticsPanel source={source} url={sourceFileUrl(source)} initialJob={jobId} />)
-          : job ? <Alert tone="warn">Il job {jobId} non è di questo tipo.</Alert> : null}
+          : job ? <Alert tone="warn">{T.jobIsNotOfThis(jobId)}</Alert> : null}
     </Card>
   );
 }

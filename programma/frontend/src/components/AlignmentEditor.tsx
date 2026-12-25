@@ -6,6 +6,7 @@ import { emptyHistory, record, redo, undo, type History } from "../lib/pirEdit";
 import { chainBreakIssues, emptyColumnIssues } from "../lib/pirIssues";
 import { columnCodes, columnStates } from "../lib/pirSecondary";
 import { PirGrid, type GridFocus, type GridSecondary } from "./PirGrid";
+import { ALIGNMENT_EDITOR as T } from "../text/components/common";
 
 /** Tipo di allineamento della sezione Allineamenti (il PIR sequenza → struttura usa il banco dell'Editor PIR). */
 export type EditableKind = "pairwise" | "multiple" | "structural";
@@ -118,7 +119,7 @@ export function AlignmentEditor({ kind, ids, rows, onRows, structures = [] }: {
         onTemplatesEditable={() => undefined}
         lockToggle={false}
         markers={false}
-        rowLabels={rows.map(() => (structural ? "struttura" : "sequenza"))}
+        rowLabels={rows.map(() => (structural ? T.structure : T.sequence))}
         secondary={secondary}
         issues={issues}
         focus={focus}
@@ -127,14 +128,14 @@ export function AlignmentEditor({ kind, ids, rows, onRows, structures = [] }: {
       <div className="row small">
         <label className="check">
           <input type="checkbox" checked={ssOn} onChange={(e) => setSsOn(e.target.checked)} />
-          Struttura secondaria
+          {T.secondaryStructure}
         </label>
         <span className="text-2">
           {structural
-            ? "DSSP sui file delle strutture della libreria; i residui delle strutture non si sostituiscono."
-            : "Predizione GOR dalla sola sequenza (euristica, non è un dato); le sostituzioni valgono per ogni sequenza."}
+            ? T.dsspOnTheStructureFiles
+            : T.gorPredictionFromTheSequence}
         </span>
-        {noDssp && <span style={{ color: "var(--warn)" }}>DSSP non disponibile per le strutture che non sono nella libreria (file caricati, modelli).</span>}
+        {noDssp && <span style={{ color: "var(--warn)" }}>{T.dsspNotAvailableForStructures}</span>}
       </div>
     </div>
   );

@@ -3,6 +3,7 @@ import { COPY_FAILED, copyText } from "../lib/clipboard";
 import { useOptionalToast } from "../lib/context";
 import { fmtNum, gradeTone, JOB_STATUS_TONE, STATUS_LABEL } from "../lib/format";
 import { Icon } from "./Icon";
+import { UI as T } from "../text/components/ui";
 
 /** Stato aperto/chiuso ricordato nel browser (sezioni a scomparsa); senza chiave resta solo in memoria. */
 function useOpenState(storageKey: string | undefined, defaultOpen: boolean): [boolean, () => void] {
@@ -123,10 +124,10 @@ export function Disclosure({ title, extra, children, defaultOpen = false, classN
 }
 
 /** Pulsante a freccia per le righe di tabella espandibili (non propaga il clic alla riga). */
-export function ExpandButton({ open, onClick, label = "dettagli" }: { open: boolean; onClick: () => void; label?: string }) {
+export function ExpandButton({ open, onClick, label = T.details }: { open: boolean; onClick: () => void; label?: string }) {
   return (
-    <button type="button" className="expand-btn" aria-expanded={open} aria-label={open ? `Nascondi ${label}` : `Mostra ${label}`}
-      title={open ? `Nascondi ${label}` : `Mostra ${label}`}
+    <button type="button" className="expand-btn" aria-expanded={open} aria-label={open ? T.hide(label) : T.show(label)}
+      title={open ? T.hide(label) : T.show(label)}
       onClick={(e) => {
         e.stopPropagation();
         onClick();
@@ -137,23 +138,19 @@ export function ExpandButton({ open, onClick, label = "dettagli" }: { open: bool
 }
 
 /**
- * "Apri tutte" / "Chiudi tutte" per le tabelle con righe espandibili ("tutti" con `masculine`: contatti, metodi,
- * template). `noun` completa il nome accessibile ("Apri tutte le righe"); `label` sostituisce il testo di apertura
- * (es. "Apri i primi 20"). "Espandi" resta riservato alla vista grande (grafici, log, allineamento, 3D).
+ * "Expand all" / "Collapse all" per le tabelle con righe espandibili. `noun` completa il nome accessibile ("Expand
+ * all rows"); `label` sostituisce il testo di apertura (es. "Expand the first 20").
  */
-export function ExpandAll({ allOpen, onExpand, onCollapse, noun = "righe", masculine = false, label, className = "" }: {
+export function ExpandAll({ allOpen, onExpand, onCollapse, noun = T.rows, label, className = "" }: {
   allOpen: boolean;
   onExpand: () => void;
   onCollapse: () => void;
   noun?: string;
-  masculine?: boolean;
   label?: string;
   className?: string;
 }) {
-  const all = masculine ? "tutti" : "tutte";
-  const art = masculine ? "i" : "le";
-  const text = allOpen ? `Chiudi ${all}` : label ?? `Apri ${all}`;
-  const name = allOpen ? `Chiudi ${all} ${art} ${noun}` : label ? `${label} ${noun}` : `Apri ${all} ${art} ${noun}`;
+  const text = allOpen ? T.collapseAll : label ?? T.expandAll;
+  const name = `${text} ${noun}`;
   return (
     <button type="button" className={`btn btn-sm btn-ghost ${className}`.trim()} onClick={allOpen ? onCollapse : onExpand} aria-label={name}>
       <span className={`chev${allOpen ? " up" : ""}`} aria-hidden="true"><Icon name="chevronDown" size={13} /></span> {text}
@@ -223,7 +220,7 @@ export function DetailGrid({ items }: { items: { label: ReactNode; value: ReactN
  * Pannello di dettaglio dell'elemento selezionato (residuo, interazione, tratto, coppia): titolo, stato, comandi a
  * destra, "Chiudi" (`closeLabel` lo descrive) e i campi, di solito una DetailGrid. Stile comune `.detail-panel`.
  */
-export function DetailPanel({ title, label, badges, actions, onClose, closeLabel = "Chiudi il dettaglio", children }: {
+export function DetailPanel({ title, label, badges, actions, onClose, closeLabel = T.closeTheDetails, children }: {
   title: ReactNode;
   /** nome accessibile della sezione */
   label: string;
@@ -241,7 +238,7 @@ export function DetailPanel({ title, label, badges, actions, onClose, closeLabel
         <div className="right">
           {actions}
           {onClose && (
-            <button type="button" className="btn btn-sm btn-ghost btn-icon" onClick={onClose} aria-label={closeLabel} title="Chiudi">
+            <button type="button" className="btn btn-sm btn-ghost btn-icon" onClick={onClose} aria-label={closeLabel} title={T.close}>
               <Icon name="x" size={14} />
             </button>
           )}
@@ -285,7 +282,7 @@ export function Badge({ tone, children, title }: { tone?: "ok" | "info" | "warn"
 
 export function Grade({ grade, large = false, title }: { grade?: string | null; large?: boolean; title?: string }) {
   return (
-    <span className={`grade grade-${gradeTone(grade)} ${large ? "grade-lg" : ""}`} title={title ?? "Voto MakPhi (A–D)"}>
+    <span className={`grade grade-${gradeTone(grade)} ${large ? "grade-lg" : ""}`} title={title ?? T.makPhiGradeAD}>
       {grade ?? "–"}
     </span>
   );
@@ -305,7 +302,7 @@ export function Progress({ value, indeterminate = false, label }: { value: numbe
 }
 
 /** Indicatore di attesa, annunciato ai lettori di schermo (`label`: cosa si sta caricando). */
-export function Spinner({ label = "Caricamento" }: { label?: string }) {
+export function Spinner({ label = T.loading }: { label?: string }) {
   return <span className="spinner" role="status" aria-label={label} />;
 }
 
@@ -329,7 +326,7 @@ export function Empty({ icon = "info", title, children }: { icon?: string; title
   );
 }
 
-const STAT_VERDICT: Record<"ok" | "warn" | "err", string> = { ok: "buono", warn: "da controllare", err: "problematico" };
+const STAT_VERDICT: Record<"ok" | "warn" | "err", string> = { ok: T.good, warn: T.toBeChecked, err: T.problematic };
 
 /**
  * Valore riassuntivo. `detail` aggiunge "Dettagli" sotto il valore: spiegazione, soglie, valori grezzi.
@@ -353,7 +350,7 @@ export function Stat({ label, value, note, detail, tone, verdict }: {
         {v && (
           <span className="stat-verdict">
             <Icon name={tone === "ok" ? "check" : tone === "warn" || tone === "err" ? "alert" : "info"} size={12} />
-            <span className="sr-only">esito: </span>
+            <span className="sr-only">{T.outcome}</span>
             {v}
           </span>
         )}
@@ -361,8 +358,8 @@ export function Stat({ label, value, note, detail, tone, verdict }: {
       <div className="value">{value}</div>
       {note && <div className="note">{note}</div>}
       {detail && (
-        <button type="button" className="stat-more" aria-expanded={open} aria-label={`${open ? "Meno dettagli" : "Dettagli"}: ${label}`} onClick={() => setOpen((o) => !o)}>
-          {open ? "Meno dettagli" : "Dettagli"} <Chevron open={open} size={12} />
+        <button type="button" className="stat-more" aria-expanded={open} aria-label={`${open ? T.fewerDetails : T.details2}: ${label}`} onClick={() => setOpen((o) => !o)}>
+          {open ? T.fewerDetails : T.details2} <Chevron open={open} size={12} />
         </button>
       )}
       {detail && open && <div className="stat-detail">{detail}</div>}
@@ -505,7 +502,7 @@ export function Modal({ title, onClose, children, footer, size = "default", tool
         <div className="modal-head">
           <h2 id={titleId}>{title}</h2>
           {tools && <div className="modal-tools">{tools}</div>}
-          <button className={`btn btn-ghost btn-icon${tools ? "" : " right"}`} onClick={onClose} aria-label="Chiudi" title="Chiudi (Esc)">
+          <button className={`btn btn-ghost btn-icon${tools ? "" : " right"}`} onClick={onClose} aria-label={T.close} title={T.closeEsc}>
             <Icon name="x" />
           </button>
         </div>
@@ -516,14 +513,14 @@ export function Modal({ title, onClose, children, footer, size = "default", tool
   );
 }
 
-export function Confirm({ text, onConfirm, onCancel, danger = true, confirmLabel = "Conferma" }: { text: ReactNode; onConfirm: () => void; onCancel: () => void; danger?: boolean; confirmLabel?: string }) {
+export function Confirm({ text, onConfirm, onCancel, danger = true, confirmLabel = T.confirm }: { text: ReactNode; onConfirm: () => void; onCancel: () => void; danger?: boolean; confirmLabel?: string }) {
   return (
     <Modal
-      title="Conferma"
+      title={T.confirm}
       onClose={onCancel}
       footer={
         <>
-          <button className="btn" onClick={onCancel}>Annulla</button>
+          <button className="btn" onClick={onCancel}>{T.cancel}</button>
           <button className={`btn ${danger ? "btn-danger" : "btn-primary"}`} onClick={onConfirm}>{confirmLabel}</button>
         </>
       }
@@ -588,7 +585,7 @@ export function BarCell({ value, max = 100, tone, label }: { value: number | nul
  * Copia `text` negli appunti (lib/clipboard: Clipboard API o, senza HTTPS, il ripiego con una textarea). Riuscita:
  * «Copiato» per un momento; non riuscita: «Non copiato» sul pulsante e, dentro l'app, una notifica d'errore.
  */
-export function CopyButton({ text, label = "Copia", disabled = false }: { text: string; label?: string; disabled?: boolean }) {
+export function CopyButton({ text, label = T.copy, disabled = false }: { text: string; label?: string; disabled?: boolean }) {
   const [state, setState] = useState<"idle" | "done" | "failed">("idle");
   const toast = useOptionalToast();
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -623,7 +620,7 @@ export function CopyButton({ text, label = "Copia", disabled = false }: { text: 
       }}
     >
       <Icon name={state === "done" ? "check" : state === "failed" ? "alert" : "copy"} size={14} />{" "}
-      {state === "done" ? "Copiato" : state === "failed" ? "Non copiato" : label}
+      {state === "done" ? T.copied : state === "failed" ? T.notCopied : label}
     </button>
   );
 }

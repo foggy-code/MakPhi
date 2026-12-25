@@ -2,11 +2,11 @@
 
 Questo documento è per
 chi sviluppa: come è fatto il programma e perché, con le misure e i valori di riferimento dei test. L'uso è descritto nella
-[Guida](../../Guida/1%20-%20Primo%20avvio.md), l'evoluzione per fasi (le sigle F0–F9 usate qui) nel [piano di
+[Guida](../../Guida/1%20-%20Getting%20started.md), l'evoluzione per fasi (le sigle F0–F9 usate qui) nel [piano di
 implementazione](PIANO_IMPLEMENTAZIONE.md).
 
 I percorsi di questo documento (`backend/`, `docker/`, `launcher/`, `scripts/`…) sono relativi alla cartella
-`programma/`, e da lì partono anche i comandi; la cartella di MakPhi che la contiene ha gli avviatori, `LEGGIMI.txt`,
+`programma/`, e da lì partono anche i comandi; la cartella di MakPhi che la contiene ha gli avviatori, `READ ME.txt`,
 `Guida/`, `data/` e `immagini/` (vedi [Backend](#backend)).
 
 **Obiettivi:**
@@ -54,6 +54,7 @@ I percorsi di questo documento (`backend/`, `docker/`, `launcher/`, `scripts/`�
   [eliminazione di progetti e pulizia dei job](#eliminazione-di-progetti-e-pulizia-dei-job)
 - [Prestazioni](#prestazioni): [misure per i controlli preventivi](#misure-per-i-controlli-preventivi)
 - [Frontend](#frontend)
+- [Lingua unica: inglese](#lingua-unica-inglese)
 - [Sicurezza e privacy](#sicurezza-e-privacy)
 - [Test](#test)
 - [Fuori perimetro](#fuori-perimetro)
@@ -64,7 +65,7 @@ I percorsi di questo documento (`backend/`, `docker/`, `launcher/`, `scripts/`�
 
 ```
 Computer ospite (Windows, macOS, Linux; Apple Silicon in emulazione x86)
-  Avvia MakPhi.bat/.command, avvia-makphi.sh ─▶ programma/launcher/makphi.ps1 | makphi.sh ─▶ docker compose (progetto "makphi")
+  Start MakPhi.bat/.command, start-makphi.sh ─▶ programma/launcher/makphi.ps1 | makphi.sh ─▶ docker compose (progetto "makphi")
     · trova UniClust30/QMTL sui dischi · legge il MAC da LicenseDB · porta libera · carica immagini/ o le costruisce
     · versione da launcher/VERSION · impronta del codice confrontata con /app/IMPRONTA · ProSA un computer alla volta
     · un MakPhi alla volta per computer (le copie hanno gli stessi container)
@@ -256,11 +257,11 @@ dell'avviatore; se non si può calcolare (strumenti assenti) i controlli si salt
 **Controllo all'avvio** (desktop, `makphi.sh server`, `makphi-podman.sh avvia`), dopo aver assicurato
 `makphi:<versione>`: con impronte diverse, sul desktop in modo interattivo l'avviatore chiede «Aggiornarla ora? [S/n]»
 (Invio = sì; «[s/N]», Invio = no, con un avviso prima, quando ricostruirebbe senza i pacchetti di PROCHECK o ProSA:
-nessun tar da caricare e pacchetti assenti in `docker/vendor/`) ed esegue il passo 1 di `aggiorna`; con no o se l'aggiornamento non riesce, con `--no-menu` / `-NoMenu` e
+nessun tar da caricare e pacchetti assenti in `docker/vendor/`) ed esegue il passo 1 di `update`; con no o se l'aggiornamento non riesce, con `--no-menu` / `-NoMenu` e
 sul server avvisa con il comando da usare e parte con l'immagine esistente.
 
-**Azione `aggiorna`**: `makphi.sh aggiorna` (anche da `avvia-makphi.sh`), `makphi.ps1 -Azione aggiorna`,
-`makphi-podman.sh aggiorna`. `makphi.sh` la inoltra a `makphi-podman.sh` (con `--sposta-prosa`, se c'è) quando c'è
+**Azione `update`**: `makphi.sh update` (anche da `start-makphi.sh`), `makphi.ps1 -Action update`,
+`makphi-podman.sh update`. `makphi.sh` la inoltra a `makphi-podman.sh` (con `--move-prosa`, se c'è) quando c'è
 `podman` senza `docker compose` e la cartella di MakPhi ha `server.env`. Con Docker il riavvio usa il file con cui
 MakPhi è partito (etichetta `com.docker.compose.project.environment_file` del container; un `.env.locale` minimo
 senza porta vale come server; senza etichetta e con entrambi i file nessun riavvio automatico, con un messaggio).
@@ -276,11 +277,11 @@ non li avrà. L'avviatore PowerShell ha solo il desktop.
    altrimenti (o se il caricamento fallisce) `compose --profile qmean build qmean`. Un fallimento è solo un avviso.
 3. Riavvio solo se un container in esecuzione usa un'immagine diversa da quella che ora ha il nome (`{{.Image}}` del
    container contro `{{.Id}}` dell'immagine), così i calcoli non si interrompono se non è cambiato nulla: desktop
-   `compose up -d` con `.env.locale`, server come `makphi.sh server`, Podman come `avvia`; prima, il controllo del
+   `compose up -d` con `.env.locale`, server come `makphi.sh server`, Podman come `start`; prima, il controllo del
    MakPhi partito da un'altra cartella (vedi [Avviatori](#avviatori-un-makphi-alla-volta-e-controlli-allavvio)). Con
    MakPhi fermo e un'immagine cambiata dice che verrà usata al prossimo avvio.
 
-**`prepara`** salva le immagini prima di copiare i file: se `makphi:<versione>` non corrisponde al codice la aggiorna
+**`prepare`** salva le immagini prima di copiare i file: se `makphi:<versione>` non corrisponde al codice la aggiorna
 come al passo 1 (senza riavvio) e, se non ci riesce, si ferma prima di copiare, perché una copia portatile con immagine
 vecchia e codice nuovo non deve uscire. Crea `.env.locale` se manca, che serve alla costruzione con compose.
 
@@ -336,8 +337,8 @@ dall'archivio). Le versioni rilevate sono in `THIRD_PARTY_NOTICES.md`.
   nuove in `THIRD_PARTY_NOTICES.md`.
 - **QMEAN:** l'immagine di base di `makphi-qmean` sta solo nel registro del gruppo Schwede: se sparisse, `makphi-qmean`
   non si potrebbe più costruire. La copia di sicurezza è il tar della copia portatile o un `docker save`, che
-  `aggiorna` e l'avvio caricano da `immagini/` ([Guida → Copia di sicurezza dell'immagine
-  QMEAN](../../Guida/5%20-%20Chiavetta%20e%20server.md#copia-di-sicurezza-dellimmagine-qmean)).
+  `update` e l'avvio caricano da `immagini/` ([Guida → Copia di sicurezza dell'immagine
+  QMEAN](../../Guida/5%20-%20USB%20drive%20and%20server.md#backup-of-the-qmean-image)).
 
 ### Avviatori: un MakPhi alla volta e controlli all'avvio
 
@@ -358,19 +359,19 @@ orfano; gli avviatori guardano invece da dove è partito il MakPhi in esecuzione
   cartella montata su `/data` con `MAKPHI_DATA_PATH` (nei messaggi: `<cartella dati> (cartella dati)`).
 
 Il controllo si fa prima di avviare: dal desktop subito dopo la verifica della cartella dati (prima di ProSA e della
-ricerca dei dischi), con `server` e, in `aggiorna`, solo quando c'è un riavvio. Il MakPhi di un'altra cartella si
+ricerca dei dischi), con `server` e, in `update`, solo quando c'è un riavvio. Il MakPhi di un'altra cartella si
 arresta solo con il consenso: «Arrestarlo e continuare? [s/N]», chiesto come gli altri prompt se non c'è `--no-menu` /
 `-NoMenu`. Invio, input chiuso o la modalità senza domande escono con 1 («[!] Avvio annullato: resta in esecuzione il
-MakPhi di <cartella>. Per usare questa copia arrestalo prima (<comando> arresta) e riprova.», in `aggiorna` «Riavvio
+MakPhi di <cartella>. Per usare questa copia arrestalo prima (<comando> stop) e riprova.», in `update` «Riavvio
 annullato»), così la finestra del `.bat`/`.command` resta aperta. Con «sì» `compose --profile qmean down
---remove-orphans`; con Podman lo stop delle unità systemd di `servizio` (dell'utente, non della copia: l'avvio le
-rigenera) e la rimozione dei container. In `aggiorna` dal desktop, arrestata l'altra copia, questa parte come un avvio
+--remove-orphans`; con Podman lo stop delle unità systemd di `service` (dell'utente, non della copia: l'avvio le
+rigenera) e la rimozione dei container. In `update` dal desktop, arrestata l'altra copia, questa parte come un avvio
 normale (porta, licenze, UniClust), perché il suo `.env.locale` può non venire da un avvio.
 
-`arresta` ferma invece comunque il MakPhi in esecuzione e dice da quale cartella era partito («Il MakPhi in esecuzione
+`stop` ferma invece comunque il MakPhi in esecuzione e dice da quale cartella era partito («Il MakPhi in esecuzione
 è partito da un'altra cartella: …», poi la cartella dati di quella copia): i container sono gli stessi, «Arresta
 MakPhi» non fa domande, la cartella dell'altra copia può non esserci più (chiavetta tolta) e arrestare non cancella
-nulla. `stato`, `log` e `verifica` danno lo stesso avviso. Limite noto: un MakPhi avviato da WSL (`/mnt/c/…`) e
+nulla. `status`, `logs` e `check` danno lo stesso avviso. Limite noto: un MakPhi avviato da WSL (`/mnt/c/…`) e
 controllato da Git Bash o PowerShell risulta di un'altra cartella anche se è la stessa; il contrario funziona.
 
 **Rete del server (`MAKPHI_BIND`).** `server.env.example` ha `MAKPHI_BIND=127.0.0.1` (prima `0.0.0.0`), quindi anche
@@ -397,7 +398,7 @@ usata e non tornava più alle porte libere più basse. La porta del MakPhi in es
   programma…»; non un numero da 1 a 65535 → «MAKPHI_PORT=x non è una porta valida…». Finisce in `.env.locale` come
   porta dell'ultimo avvio, e l'avviatore la toglie poi dall'ambiente: compose preferirebbe la variabile della shell alla
   porta scritta in `.env.locale`, e prima MakPhi partiva su una porta mentre l'avviatore lo aspettava su un'altra, e
-  `aggiorna` non lo riavviava com'era.
+  `update` non lo riavviava com'era.
 - **Server** (`makphi.sh server`, `makphi-podman.sh`): la porta fissa di `server.env` (o di `MAKPHI_PORT`
   nell'ambiente, che per compose prevale, come prima) si controlla prima di caricare o costruire le immagini, con lo
   stesso messaggio («… (MAKPHI_PORT in server.env) è già usata da un altro programma su <bind>…») e il valore
@@ -424,7 +425,7 @@ usata e non tornava più alle porte libere più basse. La porta del MakPhi in es
   precedente «tutte occupate», «`MAKPHI_PORT` occupata», server e Podman arrivavano a compose, e in PowerShell non si
   vedeva il listener su 0.0.0.0.
 
-**Attesa dell'avvio da server** (`start_server` di `makphi.sh`, anche da `aggiorna` quando riavvia da server).
+**Attesa dell'avvio da server** (`start_server` di `makphi.sh`, anche da `update` quando riavvia da server).
 `compose up -d` non aspetta MakPhi: prima l'avviatore stampava subito «MakPhi (server) avviato…» anche con un backend
 che usciva all'avvio (chiave troppo corta, `MAKPHI_TRUSTED_PROXIES` non valida) e che `MAKPHI_RESTART=unless-stopped`
 faceva ripartire di continuo. Ora, dopo `compose up`, «Attesa della risposta di MakPhi su http://<host>:<porta> ...» e
@@ -442,7 +443,7 @@ In tutti e tre i casi `compose logs --tail 30 makphi` e `fail` (uscita 1) con «
 http://<host>:<porta> dopo 2 minuti…» oppure «MakPhi si è fermato durante l'avvio: il motivo è nelle righe qui sopra
 (spesso un valore di server.env, per esempio MAKPHI_ACCESS_KEY più corta di 16 caratteri)…», e per l'uscita 3 in più
 «intanto Docker continua a riavviarlo (MAKPHI_RESTART), per fermarlo: … arresta»: l'avviatore non ferma il container da
-sé. Dal desktop (`start_local`, ramo desktop di `aggiorna`) `wait_healthy "$port"` resta com'era: 127.0.0.1, senza
+sé. Dal desktop (`start_local`, ramo desktop di `update`) `wait_healthy "$port"` resta com'era: 127.0.0.1, senza
 controllo del container.
 
 - **Con curl** (`health_ok`, e `wait_healthy` di `makphi-podman.sh`): `curl -fsS --noproxy '*' --max-time 5`. curl
@@ -480,13 +481,13 @@ Rosetta `uname -m` dice `x86_64`. ProSA con Rosetta non è verificato su un Mac 
 
 **Podman.**
 
-- **Driver di archiviazione:** all'avvio e in `aggiorna`, una volta per esecuzione, `podman info --format
+- **Driver di archiviazione:** all'avvio e in `update`, una volta per esecuzione, `podman info --format
   '{{.Store.GraphDriverName}}'` (provato con la 2.2.1; se il formato non va, `graphDriverName:` dall'uscita YAML). Con
   `vfs` (senza root e senza fuse-overlayfs ogni strato è una copia intera) un avviso che rimanda alla Guida
   (fuse-overlayfs e `storage.conf`); non blocca mai.
-- **Senza compose:** `makphi.sh` passa sempre a `makphi-podman.sh` (con `--sposta-prosa` e `--no-menu`) `server`,
-  `arresta`, `stato`, `log` e `verifica`, anche senza `server.env` (bastano i predefiniti; `arresta` ferma il MakPhi
-  acceso da qualunque cartella); `aggiorna` solo con `server.env`, perché senza il riavvio creerebbe il file e
+- **Senza compose:** `makphi.sh` passa sempre a `makphi-podman.sh` (con `--move-prosa` e `--no-menu`) `server`,
+  `stop`, `status`, `logs` e `check`, anche senza `server.env` (bastano i predefiniti; `stop` ferma il MakPhi
+  acceso da qualunque cartella); `update` solo con `server.env`, perché senza il riavvio creerebbe il file e
   uscirebbe. L'avvio dal desktop finisce con un messaggio che dà le due strade (Docker con compose sul PC, `server` su
   un server con solo Podman). Prima queste azioni arrivavano a `docker compose` con «Docker non è installato», «unknown
   command: docker compose», un falso «MakPhi è arrestato» o l'uscita 127.
@@ -518,8 +519,8 @@ aggiornamento delle immagini](#versione-impronta-e-aggiornamento-delle-immagini)
 `scripts/versione.sh`.
 
 Tutto questo sta in `programma/`. La cartella di MakPhi, quella che si copia sulla chiavetta, contiene solo ciò che
-serve all'utente: gli avviatori (`Avvia MakPhi.bat`/`.command`, `Arresta MakPhi.bat`/`.command`, `avvia-makphi.sh`,
-che richiamano `programma/launcher/`), `LEGGIMI.txt`, `LICENSE` (MIT) e `THIRD_PARTY_NOTICES.md`, il manuale `Guida/`,
+serve all'utente: gli avviatori (`Start MakPhi.bat`/`.command`, `Stop MakPhi.bat`/`.command`, `start-makphi.sh`,
+che richiamano `programma/launcher/`), `READ ME.txt`, `LICENSE` (MIT) e `THIRD_PARTY_NOTICES.md`, il manuale `Guida/`,
 `data/` e `immagini/`; più `.env.locale` e `server.env`, scritti dall'avviatore. Gli avviatori calcolano due radici:
 `ROOT`/`$Root` = `programma/` (compose, Dockerfile, versione) e `BASE`/`$Base` = la cartella di MakPhi (dati, immagini,
 configurazione della macchina).
@@ -894,7 +895,7 @@ stato finale; `NotifyService.on_finish` legge i parametri del job e, se c'è l'i
   in qualunque modalità le variabili `MAKPHI_SMTP_*` e `MAKPHI_PUBLIC_URL` dell'ambiente (server.env), se c'è
   `MAKPHI_SMTP_HOST`, altrimenti le stesse righe `NOME=valore` nel file `licenses/posta.env` della cartella dati
   (`read_env_file`: commenti `#`, virgolette esterne tolte; modello in `programma/launcher/posta.env.example`), riletto a
-  ogni uso. Lo stato dice la fonte (`env`, `file`, `none`) e, per valori non validi, il motivo in italiano (`error`:
+  ogni uso. Lo stato dice la fonte (`env`, `file`, `none`) e, per valori non validi, il motivo (in inglese, come ogni testo per l'utente) (`error`:
   l'avviso resta spento). La password non torna mai (`password_set`) ed è fra i segreti oscurati nei pacchetti di
   riproducibilità (`LicenseService.extra_secrets`). Chi usa MakPhi non può né cambiare il server di posta né far
   contattare al server un host della sua rete; sceglie solo se ricevere l'avviso e a quale indirizzo.
@@ -1233,12 +1234,12 @@ Servizio `services/licenses.py`.
     (stato `attivata`); legato a questo computer → lo applica (`questo`); legato a un altro → non lo applica, e il
     container prende il MAC che avrebbe senza licenza (quello locale salvato in `.env.locale` o uno nuovo `02:…`), con
     il messaggio «ProSA: la licenza è attiva su un altro computer…». In modo interattivo chiede «Spostare la licenza
-    ProSA su questo computer? [s/N]»; `--sposta-prosa` / `-SpostaProsa` sposta senza chiedere; con sì riscrive il
+    ProSA su questo computer? [s/N]»; `--move-prosa` / `-SpostaProsa` sposta senza chiedere; con sì riscrive il
     legame e applica il MAC (`spostata`), altrimenti stato `altro`. La riga «ProSA:» del menu dice quale caso vale.
   - **Server:** il MAC viene da `MAKPHI_MAC` di `server.env`, e il controllo vale solo se coincide con quello del
     `LicenseDB` nella cartella dati (`MAKPHI_DATA_PATH`, relativa a `compose.yml` come per compose); con la licenza su
     un altro computer il container prende `02:42:b1:00:00:01`, il predefinito di `compose.yml`. Sul server non si chiede
-    mai: serve `--sposta-prosa`. Con Podman senza root il MAC non si assegna, e non si controlla né registra nulla.
+    mai: serve `--move-prosa`. Con Podman senza root il MAC non si assegna, e non si controlla né registra nulla.
 - **PROCHECK:** licenza accademica senza chiave.
 
 Il codice di MakPhi ha licenza MIT (`LICENSE` nella cartella di MakPhi; `license = "MIT"` in `backend/pyproject.toml`,
@@ -1381,7 +1382,7 @@ ricerche.
 quella "problematica" a 40 (fasce buona ≥ 70, intermedia 40–70, scarsa < 40). Il punteggio è la media pesata delle
 componenti disponibili: un dato assente (motore locale senza metadati, R-free non depositato) non penalizza. Ogni hit
 ha `rank_score`, `rank_band`, `rank_twilight` e `rank_reasons` (per componente `key`, `label`, `score` 0–100 o null,
-`weight`, `text` in italiano).
+`weight`, `text` in inglese).
 
 | Componente | Peso | Scala (valore → punteggio) | Fonte |
 |---|---|---|---|
@@ -1480,7 +1481,7 @@ M sequenze e N template danno M × N elementi; nessun limite su N (resta quello 
 
 - **Pipeline grandi** (decine di migliaia di elementi, su un server):
   - l'output dei programmi esterni di ogni elemento (MODELLER, DOPE, PROCHECK, ProSA, mkdssp: ~1500 righe, ~100 KB per
-    coppia) va in `items/<elemento>/programmi.log`, un blocco per processo con orario, programma e codice di uscita
+    coppia) va in `items/<elemento>/programs.log`, un blocco per processo con orario, programma e codice di uscita
     (`JobContext.sub(output_log=...)`); nel `job.log` restano i messaggi di MakPhi;
   - i parametri del job (con il FASTA: ~8 MB per 20.000 sequenze) si leggono una volta e restano in una cache di 32
     pipeline (`PipelineService._params`; non cambiano dopo la sottomissione): tempo residuo, pagine e matrice non li
@@ -1501,7 +1502,7 @@ M sequenze e N template danno M × N elementi; nessun limite su N (resta quello 
     1000 elementi conclusi (`ETA_SAMPLES`), senza leggere le righe con le sequenze;
   - `GET /api/jobs/{id}`, l'avvio e la ripresa restituiscono i parametri di una pipeline grande con i primi 20.000
     caratteri del FASTA (`fasta_truncated`, `fasta_bytes`) e il numero di sequenze (`sequence_count`) al posto del loro
-    elenco (`pipeline.public_job`); database, `parametri.json` dello ZIP e pacchetti hanno i parametri interi;
+    elenco (`pipeline.public_job`); database, `parameters.json` dello ZIP e pacchetti hanno i parametri interi;
   - le pagine degli elementi M × N elencano i nomi delle sequenze (filtro) solo fino a 1000 (`PAIRS_LISTED`), sempre
     con `sequence_count`; oltre, si cerca per nome;
   - `GET /api/pipeline/{id}/matrix?page=&size=` dà una pagina di sequenze, con il riepilogo di tutta la matrice
@@ -1528,11 +1529,11 @@ M sequenze e N template danno M × N elementi; nessun limite su N (resta quello 
   `GET /api/pipeline/{id}/matrix`: matrice sequenze × template con stato, zDOPE, DOPE, GA341, molpdf, identità,
   copertura, voto e migliore di ogni coppia (400 `matrix_unsupported` per le altre pipeline).
 - **ZIP:** una cartella per template, `template/<template>/<sequenza>__<template>.{pdb,html,quality.json}` (rapporto
-  di qualità di ogni coppia, se l'analisi era richiesta); `metriche.csv`, un'unica tabella con una riga per coppia
+  di qualità di ogni coppia, se l'analisi era richiesta); `metrics.csv`, un'unica tabella con una riga per coppia
   (`CROSS_FIELDS`: sequenza, template, `best_in_sequence`, percorso del modello nell'archivio, identità, copertura,
   zona crepuscolare, DOPE, zDOPE, GA341, molpdf, voto, Ramachandran favorite e outlier, clashscore, elica, filamento,
-  residui, consenso e fascia dal rapporto di qualità, ProSA e PROCHECK con l'analisi estesa); `migliori.csv` (una riga
-  per sequenza con le stesse metriche del migliore); `parametri.json`, `LEGGIMI.txt`. Niente matrici separate: la
+  residui, consenso e fascia dal rapporto di qualità, ProSA e PROCHECK con l'analisi estesa); `best.csv` (una riga
+  per sequenza con le stesse metriche del migliore); `parameters.json`, `README.txt`. Niente matrici separate: la
   tabella si riassume per sequenza o per template con una tabella pivot. `GET /api/pipeline/{id}/export.csv` restituisce
   la stessa tabella (percorsi nei risultati del job). Il report della coppia ha il titolo "sequenza × template".
 - **Controlli preventivi:** nota `pipeline_pairs` con il numero di coppie; stima su M × N modellazioni, ognuna con la
@@ -2172,7 +2173,7 @@ QMEAN in `run_qmean_wrapper.py`); client in `engines/qmean_local.py`, job `qmean
     - **Controllo di MakPhi prima di partire** (`qmean_local.memory_problem`, nello stato: `available`, `message`,
       `memory_required`): con `swap` il calcolo partiva e, come nella misura sopra, di solito si fermava a metà per il
       timeout. Ora la memoria del container (`memory.total` del worker, senza lo swap: il cs219 va tenuto nella cache)
-      si confronta con il requisito del database scelto; se non basta, il job fallisce subito con il motivo in italiano
+      si confronta con il requisito del database scelto; se non basta, il job fallisce subito con il motivo in inglese
       (quanta memoria serve, quanta ce n'è, come aumentarla) oppure passa al fallback su SWISS-MODEL, se attivo.
 
       | Caso | Requisito | Fonte |
@@ -2854,7 +2855,7 @@ volta; senza OpenMM l'energia manca con un avviso e la stima resta. I minimizzat
 **Stima dell'effetto** (`site_indicators`, `site_signals`, `classify`): indicatori dichiarati, ognuno con un peso
 qualitativo; *probabilmente destabilizzante* con un segnale forte o almeno due moderati, *incerta* con uno moderato (o
 residuo sepolto senza segnali, o soli segnali di possibile stabilizzazione), *probabilmente neutra* senza segnali su un
-residuo esposto. Ogni risultato porta le motivazioni in italiano e l'avvertenza (`CAVEAT`): non è un ΔΔG.
+residuo esposto. Ogni risultato porta le motivazioni in inglese e l'avvertenza (`CAVEAT`): non è un ΔΔG.
 
 | Indicatore | Segnale | Fonte o motivo |
 |---|---|---|
@@ -2940,7 +2941,7 @@ solo). Job `mutate` su 1UBQ: 10–15 s, 80 s con l'energia.
   interfaccia o tasca dell'ultimo calcolo di fpocket), varianti di UniProt (accessione → tabella con filtri Applicabili,
   Malattia, Mutagenesi, Tutte, ricerca, «Aggiungi» porta la notazione nel campo senza doppioni), energia facoltativa
   (disattivata senza OpenMM), `PreflightPanel` e `LaunchButton`; cronologia dei calcoli sulla struttura (stato in
-  italiano, riletta a ogni cambio di stato del job seguito; un job eliminato altrove mostra «Job non trovato» e sparisce
+  inglese, riletta a ogni cambio di stato del job seguito; un job eliminato altrove mostra «Job non trovato» e sparisce
   dal menu); il job seguito si conserva cambiando scheda. Per la tasca il modulo segue anche un calcolo di fpocket in
   corso («Calcolo delle tasche in corso…», poi la tendina compare da sola), e un errore di lettura è un avviso con
   «Riprova», non «nessun calcolo».
@@ -3216,7 +3217,7 @@ stampabile in PDF dal browser, generato al volo dai file già salvati del job, s
     anche aperto da disco) sia nella risposta, con `X-Content-Type-Options: nosniff` e `Cache-Control: no-store`.
 - **Pipeline:** `export_zip` aggiunge `report/<nome>.html` per ogni elemento completato (senza immagine), generati e
   scritti uno alla volta: in memoria c'è al più un report. Un report che non si può generare finisce in
-  `report/non_generati.txt` e non ferma l'esportazione. Il LEGGIMI dello ZIP descrive la cartella.
+  `report/not_generated.txt` e non ferma l'esportazione. Il README dello ZIP descrive la cartella.
   - **ZIP in background (`services/pipeline_export.py`):** il pulsante della pagina avvia un job `pipeline_export`
     (`POST /api/pipeline/{id}/export`, uno alla volta per pipeline: un secondo clic restituisce quello in corso),
     con l'avanzamento; a job completato l'archivio è il file `result.file` del job. `GET /export.zip` costruisce lo
@@ -3233,7 +3234,7 @@ stampabile in PDF dal browser, generato al volo dai file già salvati del job, s
     (indice sulle espressioni JSON `idx_jobs_source`, più `idx_jobs_kind`); per le altre sorgenti per tipo. Gli
     indici si creano dopo le migrazioni e sono facoltativi (`OPTIONAL_INDEXES`): senza le funzioni JSON di SQLite
     l'avvio non si ferma.
-  - **Nomi:** `modelli/<nome>.pdb`, `qualita/<nome>.quality.json` e `report/<nome>.html` usano lo stesso nome
+  - **Nomi:** `models/<nome>.pdb`, `quality/<nome>.quality.json` e `report/<nome>.html` usano lo stesso nome
     dell'elemento, unico nell'archivio: il report sta sempre accanto al suo modello. I nomi vengono da
     `sequences.sanitize_code` (solo `[A-Za-z0-9_-]`); la deduplicazione registra anche i nomi generati ("x", "x",
     "x_2" → "x", "x_2", "x_2_2"). Un nome ripetuto in un job di una versione precedente diventa nello ZIP quello della
@@ -3457,9 +3458,9 @@ l'id normalizzato della libreria, maiuscolo); un vincolo CHECK ammette solo i qu
   regola del backend); ↑/↓ (Ctrl+Home/End, PagSu/PagGiù) scelgono, Invio apre, Esc chiude. Finché la risposta per il
   testo attuale non arriva (150 ms di attesa più la richiesta) le voci di prima restano attenuate e Invio aspetta la
   risposta giusta per aprirne la prima voce (`enterAction`), invece di aprire una voce della ricerca precedente.
-  `#etichetta` cerca solo fra gli elementi con quell'etichetta, `tipo:job` (o `in:`, nomi italiani e inglesi, anche più
-  tipi) limita i gruppi, mostrati con il nome italiano (`TYPE_LABEL`: «sequenze», «progetti»…); scelta un'etichetta, la
-  ricerca diventa `#etichetta` (con `tipo:` in italiano). Senza testo mostra i preferiti. Aprire un risultato di un altro progetto
+  `#etichetta` cerca solo fra gli elementi con quell'etichetta, `type:job` (o `in:`, singolare e plurale, anche più
+  tipi) limita i gruppi, mostrati con il nome inglese (`TYPE_LABEL`: "sequences", "projects"…); scelta un'etichetta, la
+  ricerca diventa `#etichetta`. Dalla 6.0.0 `tipo:` non è più un operatore: è testo da cercare. Senza testo mostra i preferiti. Aprire un risultato di un altro progetto
   lo rende prima il progetto attivo (`resultTarget`); `/sequences?id=` e `/templates?id=&tag=` scelgono l'elemento.
 - **Etichette e stella** (`components/Labels.tsx`, `lib/tags.ts`): stella e chip negli elenchi di job, template e
   sequenze e nel dialogo «Progetti» della barra in alto (preferiti in cima, filtro); `LabelEditor` (stella, chip con la ×,
@@ -3484,7 +3485,7 @@ temporaneo dello scratch e inviato con `FileResponse` come gli altri archivi; ne
 | Percorso | Ruolo | Contenuto |
 |---|---|---|
 | `manifest.json` | — | formato e versione del formato; versione di MakPhi, dell'immagine (`MAKPHI_IMAGE_VERSION`) e impronta del codice (`/app/IMPRONTA`, 4.3.0); Python, sistema, architettura, Biopython e NumPy; versioni degli strumenti usati dal calcolo; job (tipo, titolo, date, durata); **parametri completi**; semi casuali; impostazioni che influiscono sul risultato; provenienza dalla cache dei calcoli; input remoti con la data; timbro dei database locali (ricerca); possibilità di riesecuzione con il motivo; note; elenco dei file con ruolo, SHA-256, dimensione e percorso nel job; `manifest_sha256`; firma HMAC facoltativa (`signature`, 4.3.0) |
-| `LEGGIMI.txt` | `documentation` | contenuto e istruzioni per rieseguire (interfaccia, comando, API), tolleranze, input remoti, note |
+| `README.txt` | `documentation` | contenuto e istruzioni per rieseguire (interfaccia, comando, API), tolleranze, input remoti, note |
 | `inputs/params.json`, `inputs/sequences.fasta` | `params`, `sequences` | parametri e sequenze (bersaglio, catene del complesso, sequenze dell'allineamento, query) |
 | `inputs/library/<ID>.pdb\|cif`, `<ID>.meta.json` | `template`, `template_meta` | file originale del template nella libreria e metadati (sorgente, data, modello predetto); se il template non è più in libreria, la copia preparata del job, con una nota |
 | `inputs/templates/<file>` | `template_prepared` | copie preparate del job (catene, ligandi, ritaglio pLDDT), con il percorso nel job per il confronto |
@@ -3570,7 +3571,7 @@ yeast_ub su 1UBQ con 5 modelli e la qualità estesa 36 file, 3,3 MB e 0,5 MB, es
 
 | Controllo | Errore |
 |---|---|
-| nome: percorso assoluto, unità di Windows, barra rovesciata, componenti vuote, `.` o `..`, nascoste o riservate (CON, NUL…), caratteri di controllo, oltre 240 caratteri o 12 livelli, fuori da `inputs/ outputs/ scripts/ log/` (salvo manifest e LEGGIMI) | `package_unsafe_path` |
+| nome: percorso assoluto, unità di Windows, barra rovesciata, componenti vuote, `.` o `..`, nascoste o riservate (CON, NUL…), caratteri di controllo, oltre 240 caratteri o 12 livelli, fuori da `inputs/ outputs/ scripts/ log/` (salvo manifest e README) | `package_unsafe_path` |
 | collegamento simbolico o file speciale (modo Unix negli attributi esterni) | `package_symlink`, `package_special_file` |
 | stesso nome due volte, anche solo per maiuscole o forma Unicode (all'estrazione su Windows o macOS uno coprirebbe l'altro) | `package_duplicate` |
 | cifratura, metodo diverso da stored e deflate | `package_encrypted`, `package_compression` |
@@ -3610,13 +3611,13 @@ yeast_ub su 1UBQ con 5 modelli e la qualità estesa 36 file, 3,3 MB e 0,5 MB, es
    un errore, mai un download); l'analisi strutturale legge l'allineamento dal pacchetto (`PackagedAnalysis`). Parametri
    validati, `use_cache` False (anche nell'allineamento della conservazione), nessun progetto. I file si scrivono in
    `riesecuzione/`, con gli stessi percorsi del job originale, e il risultato in `riesecuzione/result.json`.
-5. Confronto e rapporto: `confronto.json` e `RAPPORTO_RIESECUZIONE.txt` nella cartella del job; il risultato del job
+5. Confronto e rapporto: `confronto.json` e `RERUN_REPORT.txt` nella cartella del job; il risultato del job
    ha esito, conteggi, strutture, metriche, avvisi, tolleranze e i file non identici.
 
 **Comando** `python makphi.py rerun <pacchetto.zip> [--data <cartella>]` (anche `python -m makphi rerun`): crea il job
 nella cartella dati indicata (predefinita: quella di MakPhi), ne mostra le fasi, stampa il rapporto ed esce con 0
 (identico, equivalente o compatibile), 1 (diverso) o 2 (pacchetto non valido, calcolo non rieseguibile, job fallito o
-annullato, con il messaggio in italiano «Riesecuzione non riuscita: …», cartella dati in uso da un server:
+annullato, con il messaggio «Rerun failed: …», cartella dati in uso da un server:
 `DatabaseInUse`). Con `--data` scratch e cache locale stanno dentro quella cartella: il comando non
 tocca lo scratch di un server, che il `recover` all'avvio svuoterebbe. Senza chiave MODELLER nella cartella indicata si
 usa quella della cartella dati predefinita o di `MODELLER_KEY`.
@@ -3694,7 +3695,7 @@ sostitutivo in `services/projects.py` (`delete_if_unused`), rotte in `api/jobs.p
 migrazione: tabelle, cascate e trigger esistenti.
 
 **Rotte** (dietro la chiave d'accesso come le altre; risposte 200 con un oggetto, errori `{"error": {code, message,
-details?}}` in italiano):
+details?}}` in inglese):
 
 | Rotta | Risposta |
 |---|---|
@@ -3722,7 +3723,7 @@ valori predefiniti per ambito e stati**:
 
 Tutti i campi di `CleanupIn` sono tipizzati largo (`Any`) e li valida `JobCleanup.criteria` (`max_seconds` lo valida
 `run`): ogni valore non valido, anche null o di un altro tipo JSON (`scope` null, `statuses` come testo, `"no"` al
-posto di `false`), è un 400 `invalid_cleanup` con il motivo in italiano, mai un 422 di Pydantic in inglese. Solo un
+posto di `false`), è un 400 `invalid_cleanup` con il motivo di MakPhi, mai un 422 di Pydantic. Solo un
 corpo che non è un oggetto JSON, o che manca, ha il 422 `validation_error` generico.
 
 **Selezione.** Frammenti SQL sulle colonne di `jobs`, senza alias, così lo stesso testo vale per la selezione, i
@@ -4229,6 +4230,7 @@ interfaccia delle singole funzioni sono descritte nelle loro sezioni (paragrafi 
 | `pages/` | una pagina per rotta (tabella sotto), caricata su richiesta |
 | `components/` | componenti condivisi (`ui`, `charts`, `Viewer3D`, `JobPanel`, `Pickers`, `AlignmentView`, `Layout`, `GlobalSearch`, `Labels`, `Preflight`, `ReportButton`, `ReproButton`, `FileLoad`, `ErrorBoundary`, `ProjectsDialog`, `JobCleanupDialog`, `TemplateUpload`…) e riquadri delle funzioni (`StructuralAnalysis`, `StructureTools`, `Refinement`, `Mutagenesis`, `Predictor`, `ComplexInput`, `ComplexResults`, `AssembliesCard`, `LigandPicker`, `LigandsPanel`, `CoverageAlerts`…) |
 | `lib/` | logica pura con i test accanto (`*.test.ts`, per esempio `cleanup.ts` per la pulizia dei job e l'eliminazione dei progetti, `projectSelection.ts` per il progetto attivo, `templateUpload.ts` per la conferma della sostituzione dei template), `safeStorage.ts` (sessionStorage senza eccezioni), `clipboard.ts` (copia negli appunti con ripiego), `links.ts` (link esterni solo https), più gli hook (`hooks.ts`: `useJob`, `useVisibleInterval`) e i contesti di progetto e notifiche (`context.tsx`, con `useOptionalToast`) |
+| `text/` | testi rivolti all'utente, uno per area (`pages/`, `components/`, `lib/`, `layout.ts`): nessuna stringa che l'utente legge sta dentro un componente (vedi [Lingua unica](#lingua-unica-inglese)) |
 | `test/` | strumenti dei test di interfaccia (`dom.ts`: risposte finte del server al posto di `fetch`, visibilità della scheda); nessun componente lo importa |
 
 **Qualità per residuo nel 3D e confidenza degli allineamenti:**
@@ -4441,6 +4443,52 @@ Lo stato di navigazione (job aperto, sequenza, template) vive nell'URL: ogni ris
 | Riesegui da pacchetto (`/rerun`) | caricamento e verifica di un pacchetto, anteprima del manifest con le versioni, controlli preventivi, avvio, rapporto del confronto; `?job=` apre una riesecuzione (vedi [Riproducibilità](#riproducibilità-pacchetti-e-riesecuzione)) |
 | Impostazioni (`/settings`) | schede Generale (esecuzione, QMEAN, email, consenso e indirizzo di ESMFold), Licenze (MODELLER, ProSA, PROCHECK), Database (pdbaa, MMseqs2, UniClust30), Strumenti (verifica dell'installazione), Spazio e file temporanei (spazio occupato con le copie di sicurezza del database, «Pulisci file temporanei», cache dei calcoli con il suo spazio massimo, file intermedi di MODELLER, riquadro «Job e progetti» con «Elimina job…») |
 | Login (`Login.tsx`, senza rotta) | solo in modalità server, quando l'API risponde 401 (anche dal visualizzatore 3D e dopo «Esci da tutti i dispositivi»); un 429 del login mostra il messaggio del server con l'attesa |
+
+## Lingua unica: inglese
+
+Dalla 6.0.0 tutto ciò che l'utente legge è in inglese americano: interfaccia, messaggi d'errore, avvisi dei controlli
+preventivi, report HTML, log dei job, email di avviso, CSV e ZIP, avviatori, `Guida/`, `README.md`, `SECURITY.md`,
+`READ ME.txt`. Non c'è una scelta della lingua, né una libreria di traduzione: un programma a lingua unica non ha
+cataloghi da tenere allineati né chiavi da cercare per capire che cosa vede l'utente.
+
+**Resta in italiano** ciò che legge solo chi sviluppa: commenti del codice, docstring interne (non quelle delle rotte
+e dei modelli Pydantic, che FastAPI pubblica in `/docs`), descrizioni dei test, questo documento,
+`PIANO_IMPLEMENTAZIONE.md`, `CHANGELOG.md` e i messaggi di commit.
+
+**Dove stanno i testi.**
+
+- *Frontend:* in `frontend/src/text/`, un modulo per area (`text/pages/<pagina>.ts`, `text/components/<componente>.ts`,
+  `text/lib/<modulo>.ts`, `text/layout.ts`), importato come `import { NOME as T } from "../text/pages/nome"`. Un
+  componente non contiene stringhe rivolte all'utente: le frasi con valori sono funzioni (`(n: number) => …`).
+- *Backend:* nel codice che le produce, perché un messaggio d'errore è scelto con il suo `code`. I **codici** di
+  `core/errors.py` sono la parte pubblica dell'API e non cambiano mai: si traduce `message`, mai `code`.
+
+**Controllo automatico** (`scripts/controlla_lingua.py`, in `test.sh lint` e nella CI): cerca parole funzionali
+italiane che l'inglese non usa (`il`, `della`, `non`, `è`…) più i termini di MakPhi (`modello`, `sequenza`…) nel testo
+rivolto all'utente dei percorsi di `PERCORSI`; esce 1 con percorso, riga e parole trovate. Non guarda i commenti (li
+toglie per linguaggio: `//`, `#`, `rem`, `::`), le docstring interne, i test e la destinazione dei collegamenti
+(`](...)`, le URL), e salta `domain/legacy.py`, che contiene per mestiere le parole dei risultati vecchi. Il criterio
+riconosce le *frasi* italiane, non le singole parole tradotte male: un falso positivo bloccherebbe la build, quindi
+dalla lista sono escluse tutte le parole che esistono anche in inglese (`come`, `con`, `solo`, `dove`, `lo`, `a`, `e`,
+`i`, `o`, `in`, `me`, `no`). Ogni area convertita aggiunge i suoi glob a `PERCORSI`, così non può regredire.
+
+**Risultati salvati prima della 6.0.0.** I valori enumerati che pilotano colori, conteggi e ordinamenti erano parole
+italiane (`buona`, `alta`, `da controllare`…). `domain/legacy.py` li converte alla lettura, in un solo posto e sul
+testo JSON prima di interpretarlo, per le sole chiavi enumerate (un progetto chiamato "media" resta "media"); i file
+non si riscrivono. Le **frasi** salvate (avvisi e log dei job vecchi) restano in italiano: sono il testo di quel
+calcolo.
+
+**Nomi dei file nei risultati** (6.0.0): `modelli/`→`models/`, `qualita/`→`quality/`, `riepilogo.csv`→`summary.csv`,
+`metriche.csv`→`metrics.csv`, `migliori.csv`→`best.csv`, `parametri.json`→`parameters.json`,
+`LEGGIMI.txt`→`README.txt` (nei pacchetti di riproducibilità il nome vecchio resta accettato in lettura,
+`reproducibility.LEGACY_README`), `programmi.log`→`programs.log`,
+`report/non_generati.txt`→`report/not_generated.txt`, `report_non_generati.txt`→`reports_not_generated.txt`,
+`RAPPORTO_RIESECUZIONE.txt`→`RERUN_REPORT.txt`. Le intestazioni dei CSV erano già in inglese tranne quelle di
+`alascan.csv` (`services/mutations.py`, `SCAN_COLUMNS`), rinominate anch'esse: `mutazione`→`mutation`,
+`classe`→`class`, `punteggio`→`score`, `delta_dope_residui_equivalenti`→`delta_dope_residue_equivalents`,
+`delta_dope_locale`→`delta_dope_local`, `delta_dope_fra_catene`→`delta_dope_interchain`,
+`rsa_selvatico`→`rsa_wild_type`, `struttura_secondaria`→`secondary_structure`, `interfaccia`→`interface`,
+`motivi`→`reasons`.
 
 ## Sicurezza e privacy
 
@@ -4746,14 +4794,14 @@ sintetiche generate da `make_synthetic.py`: `ubq_dimer.pdb` (omodimero C2 con in
     stesso valore su `programma/`), poi ruff e pytest in Python puro senza strumenti esterni, con pytest-timeout;
   - **frontend:** eslint, typecheck, vitest, build;
   - **avviatori:** shellcheck con `-S warning` (il livello che oggi passa; restano due note SC2015 di livello info, in
-    `makphi.sh` e `makphi-podman.sh`) su `launcher/*.sh`, `avvia-makphi.sh`, `docker/*.sh`, `scripts/*.sh`, gli
+    `makphi.sh` e `makphi-podman.sh`) su `launcher/*.sh`, `start-makphi.sh`, `docker/*.sh`, `scripts/*.sh`, gli
     script dei test di QMEAN e i due `.command`; PSScriptAnalyzer con `-Severity Error, ParseError` sugli script
     PowerShell di `launcher/`; bit di esecuzione 100755 di ogni `.sh` e `.command` tracciato, altrimenti «Script senza
     il bit di esecuzione nel repository (git update-index --chmod=+x <file>):» con l'elenco;
   - **docker** (dopo backend e frontend): immagine completa con `MAKPHI_VERSION` come build arg e i test al suo
     interno; nel passo «Impronta nell'immagine» `/app/IMPRONTA` deve essere l'impronta del codice da cui l'immagine è
-    costruita. Poi un controllo che i test non abbiano cambiato l'impronta (altrimenti `prepara` ricostruirebbe
-    l'immagine), l'avviatore vero (`--no-menu --no-browser`, `/api/health`, `arresta`) e la copia portatile:
+    costruita. Poi un controllo che i test non abbiano cambiato l'impronta (altrimenti `prepare` ricostruirebbe
+    l'immagine), l'avviatore vero (`--no-menu --no-browser`, `/api/health`, `stop`) e la copia portatile:
     `prepara "$RUNNER_TEMP/copia MakPhi" --no-menu --senza-qmean --senza-dati`, `makphi:<versione>` tolta da Docker,
     avvio dalla copia, che la carica da `immagini/`, salute e arresto. Se un passo fallisce, l'ultimo mostra container e
     log;
@@ -4797,7 +4845,7 @@ sintetiche generate da `make_synthetic.py`: `ubq_dimer.pdb` (omodimero C2 con in
 **Backend** (numero di test fra parentesi):
 
 - **API, dominio e MODELLER:** `test_api.py` (11: salute, progetti, sequenze e documenti, path traversal, libreria,
-  allineamenti e qualità come job, errori di validazione leggibili e in italiano, paginazione degli elementi di
+  allineamenti e qualità come job, errori di validazione leggibili, paginazione degli elementi di
   pipeline); `test_sequences.py` (8: FASTA, validazione, PIR, zona crepuscolare, Clustal, proprietà);
   `test_structure_quality.py` (10: catene e header, Ramachandran di riferimento, clashscore senza falsi positivi
   covalenti, DSSP integrato, GOR, voto, Kabsch e TM-score, center-star, rapporto senza DOPE); `test_modeller.py` (14:
@@ -5161,7 +5209,7 @@ sintetiche generate da `make_synthetic.py`: `ubq_dimer.pdb` (omodimero C2 con in
   tolleranza; acque mancanti), data di MODELLER ignorata, JSON e testi con la tolleranza, esito (anche «compatibile» con
   risultati simulati entro e oltre le tolleranze scientifiche: catena principale, energia, file mancante, classe della
   mutagenesi cambiata), avvisi sulle versioni, versioni lette dai programmi; pacchetto di un'analisi di qualità
-  (manifest, checksum di ogni file, input, LEGGIMI), nessun segreto in nessun file con chiave MODELLER, email e chiave
+  (manifest, checksum di ogni file, input, README), nessun segreto in nessun file con chiave MODELLER, email e chiave
   d'accesso del test scritte anche nel log (controllo programmatico che elenca solo i file), file grande comprimibile
   salvato senza compressione, errori (job in esecuzione 409, tipo non supportato, inesistente); ricerca RCSB simulata:
   input remoti con la data e riesecuzione rifiutata; manifest alterato, checksum errato, file non dichiarati o mancanti,
@@ -5184,7 +5232,7 @@ sintetiche generate da `make_synthetic.py`: `ubq_dimer.pdb` (omodimero C2 con in
   pulizia delle sequenze, annullamento, matrice a pagine, risposte senza il FASTA intero): fino a 100.000 sequenze, parallelismo dalle Impostazioni oltre 8
   (fino a 256), processi di appoggio dell'analisi (`core/offload` e `domain/qa_steps`: stesso rapporto della versione nel
   processo principale, ripiego sul processo principale se il pool fallisce, risultati parziali completati), output dei
-  programmi in `programmi.log` dell'elemento e non nel log del job, parametri letti una volta, elenco dei file limitato.
+  programmi in `programs.log` dell'elemento e non nel log del job, parametri letti una volta, elenco dei file limitato.
 - **Avviso per email** (`test_notify.py`, 15; server SMTP finto in locale): configurazione solo da file o variabili
   d'ambiente e password mai restituita, file non valido spiegato, email di prova, autenticazione e destinatario
   rifiutati, nuovi tentativi, un solo avviso a fine pipeline senza risultati, nessun avviso se non chiesto, invio fallito
@@ -5282,7 +5330,7 @@ sintetiche generate da `make_synthetic.py`: `ubq_dimer.pdb` (omodimero C2 con in
 - **Mutagenesi** (`mutations.test.ts` 11, `Mutagenesis.test.tsx` 2): notazione come il backend, aggiunta delle varianti
   senza doppioni, richieste di mutagenesi e scansione con i controlli preventivi, testi di DOPE, energia e sito, link a
   Qualità e Confronto (selvatico riottimizzato e originale come A), filtri e colorazione della scansione per classe con
-  gli esclusi, varianti di UniProt (applicabili prima, filtri, ricerca) e cronologia (stato in italiano); stato della
+  gli esclusi, varianti di UniProt (applicabili prima, filtri, ricerca) e cronologia (stato in inglese); stato della
   scelta delle tasche (in lettura, errore, nessun calcolo, in corso, non riuscito, pronto); siti nel 3D con la catena
   dei modelli; markup dei risultati del mutante (classe, segnali pesati, siti, link, avvertenza) e della scansione
   (ordine, esclusi, CSV).

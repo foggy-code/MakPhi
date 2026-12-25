@@ -6,6 +6,7 @@ import { CONTEXT_COLOR, MARKER_COLOR, type CategoricalScale } from "./colorscale
 import { fmtNum } from "./format";
 import type { ResidueColoring, ResidueRef, ResidueValue } from "./residueColoring";
 import { resiNumber, residueKey } from "./residueColoring";
+import { POCKETS as T } from "../text/lib/common";
 
 /** Druggability ≥ 0,5: tasca probabilmente in grado di legare una piccola molecola simile a un farmaco
  *  (Schmidtke & Barril, J. Med. Chem. 53:5858, 2010; soglia della documentazione di fpocket). */
@@ -35,7 +36,7 @@ export function isDruggable(p: Pick<Pocket, "druggability">): boolean {
 
 export function druggabilityLabel(p: Pick<Pocket, "druggability">): string {
   if (p.druggability == null) return "—";
-  return isDruggable(p) ? "probabilmente druggabile" : "poco druggabile";
+  return isDruggable(p) ? T.probablyDruggable : T.poorlyDruggable;
 }
 
 /** Prima tasca (per druggability) che contiene il residuo, oppure null. */
@@ -62,16 +63,16 @@ export function pocketColoring(result: PocketsResult | null | undefined, selecte
   }
   const scale: CategoricalScale = {
     kind: "categorical",
-    categories: shown.map((p) => ({ key: String(p.id), color: pocketColor(p.rank), label: `Tasca ${p.id} · ${fmtNum(p.druggability ?? null, 2)}` })),
+    categories: shown.map((p) => ({ key: String(p.id), color: pocketColor(p.rank), label: T.pocket(p.id, fmtNum(p.druggability ?? null, 2)) })),
   };
   const chains = new Set<string>(result.structure.chains_detail.map((c) => c.chain));
   return {
     key: "pocket",
-    title: selected != null ? `Tasca ${selected} (residui che la rivestono)` : "Tasche di fpocket (druggability)",
+    title: selected != null ? T.pocketLiningResidues(selected) : T.fpocketPocketsDruggability,
     values, scale,
-    describe: (v) => (v == null ? "fuori dalle tasche" : `tasca ${v}`),
+    describe: (v) => (v == null ? T.outsideThePockets : T.pocket2(v)),
     chainColors: Object.fromEntries([...chains].map((c) => [c, OUTSIDE_COLOR])),
-    legendExtra: [{ color: OUTSIDE_COLOR, label: "fuori dalle tasche" }],
+    legendExtra: [{ color: OUTSIDE_COLOR, label: T.outsideThePockets }],
   };
 }
 

@@ -115,7 +115,7 @@ def _more_cpu(cpu):
 def main():
     prefix = os.environ.get("MAKPHI_UNICLUST_PREFIX", "")
     if not prefix or not os.path.exists(prefix + "_a3m.ffindex"):
-        sys.stderr.write("MAKPHI_UNICLUST_PREFIX non indica un database valido: %r\n" % prefix)
+        sys.stderr.write("MAKPHI_UNICLUST_PREFIX does not point to a valid database: %r\n" % prefix)
         sys.exit(2)
     cpu = int(os.environ.get("MAKPHI_HHBLITS_CPU") or 1)
     if cpu > 1:

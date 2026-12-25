@@ -1,0 +1,43 @@
+/** Testi rivolti all'utente di src/components/AlignmentView.tsx. */
+export const ALIGNMENT_VIEW = {
+  chemicalClass: "Chemical class",
+  confidence: "Confidence",
+  noColor: "No color",
+  alignment: "alignment",
+  coloring: "Coloring",
+  target: "target",
+  comparedTo: (ids: string | number) => `Compared to ${ids}`,
+  identicalColumnsInFullColor: "Identical columns in full color",
+  noColors: "No colors",
+  sequencesColumns: (note: string, alignedCount: number, length: number) =>
+    `${note} · ${alignedCount} sequences · ${length} columns`,
+  blockWidth: "Block width",
+  downloadTheAlignmentInFasta: "Download the alignment in FASTA format (with gaps)",
+  openTheAlignmentInFull: "Open the alignment in full screen",
+  expand: "Expand",
+  alignment2: "Alignment",
+  consensus: "consensus",
+  sequencesTheBoxOnlyDraws: (alignedCount: number) =>
+    `${alignedCount} sequences: the box only draws the visible rows (scroll for the others).`,
+  hoverOverTheAlignmentFor: "Hover over the alignment for the details of a position.",
+  columnNotConserved: "column not conserved",
+  column: "Column",
+  bestTemplate: " (best template)",
+  localIdentity: (note: string, note2: string) => `· local identity ${note}${note2}`,
+  fullColorColumnIdenticalIn: "full color: column identical in all the sequences · light: the others",
+  localIdentityOverColumnsWith: (confidenceWindow: number) =>
+    `Local identity over ${confidenceWindow} columns with respect to`,
+  meanPercentOverTheCovered: (meanIdentity: string, covered: number, twilightIdentity: number) =>
+    `: mean ${meanIdentity}% over the ${covered} covered residues. Twilight zone (< ${twilightIdentity}%):`,
+  residues: (twilight: number, twilight2: string) => `${twilight} residues (${twilight2})`,
+  noResidues: "no residues",
+  notCoveredByTheTemplate: ". Not covered by the template:",
+  residues2: (uncovered: number, uncovered2: string) => `${uncovered} residues (${uncovered2})`,
+  none: "none",
+  localIdentity2: "Local identity",
+  templateGap: "template gap",
+  targetNotCovered: "target not covered",
+  twilightZoneUnderlined: "twilight zone (underlined)",
+  alignmentTooLargeToColor: "alignment too large to color the cells: only the summary track remains",
+  bestLocalIdentityPerColumn: (window: number) => `Best local identity per column (window ${window})`,
+};

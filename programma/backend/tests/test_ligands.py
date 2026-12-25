@@ -104,18 +104,18 @@ def test_classification_of_groups(tmp_path):
     # HOH esclusa, ordine del file
     assert list(found) == ["MSE", "SEP", "ZN", "GOL", "SO4", "HEM", "NA", "SAM", "GLU", "LIG"]
     assert found["ZN"]["class"] == "metal" and found["ZN"]["element"] == "ZN" and found["ZN"]["default"]
-    assert found["ZN"]["label"] == "metallo" and found["ZN"]["transferable"]
+    assert found["ZN"]["label"] == "metal" and found["ZN"]["transferable"]
     for name in ("GOL", "SO4"):
         assert found[name]["class"] == "additive" and not found[name]["default"]
-        assert "cristallizzazione" in found[name]["reason"] and found[name]["additive"] is True
+        assert "crystallization" in found[name]["reason"] and found[name]["additive"] is True
     assert found["HEM"]["class"] == "cofactor" and found["HEM"]["default"] and "eme" in found["HEM"]["description"]
-    assert found["NA"]["class"] == "metal" and not found["NA"]["default"] and "monovalente" in found["NA"]["reason"]
+    assert found["NA"]["class"] == "metal" and not found["NA"]["default"] and "monovalent ion" in found["NA"]["reason"]
     # residui modificati: N, CA, C e un legame peptidico con la catena
     for name in ("MSE", "SEP"):
         assert found[name]["class"] == "modified" and not found[name]["transferable"] and not found[name]["default"]
     # SAM ha N, CA e C (parte metioninica) ma nessun legame peptidico: cofattore, scelto per default
     assert found["SAM"]["class"] == "cofactor" and found["SAM"]["default"] and found["SAM"]["transferable"]
-    assert found["SAM"]["description"] == "S-adenosilmetionina"
+    assert found["SAM"]["description"] == "S-adenosylmethionine"
     # un amminoacido libero (substrato) è un ligando
     assert found["GLU"]["class"] == "ligand" and found["GLU"]["default"]
     assert found["LIG"]["class"] == "ligand" and found["LIG"]["default"]
@@ -124,10 +124,10 @@ def test_classification_of_groups(tmp_path):
     assert [ligands.group_key(r)[2] for r in ligands.select(model, ["A"], [("A", "601", "SAM")])] == ["SAM"]
     chosen = ligands.select(model, ["A"], [("A", "701", "LIG"), ("A", "301", "GOL")])
     assert [ligands.group_key(r)[2] for r in chosen] == ["GOL", "LIG"]
-    with pytest.raises(AppError, match="HEM A999 non è tra gli eteroatomi") as err:
+    with pytest.raises(AppError, match="HEM A999 is not among the heteroatoms") as err:
         ligands.select(model, ["A"], [("A", "999", "HEM")])
     assert err.value.code == "ligand_not_found"
-    with pytest.raises(AppError, match="residuo modificato") as err:
+    with pytest.raises(AppError, match="modified residue") as err:
         ligands.select(model, ["A"], [("A", "20", "SEP")])
     assert err.value.code == "ligand_not_transferable"
     assert ligands.select(model, ["B"], None) == []  # nessun gruppo nelle catene non scelte
@@ -188,8 +188,8 @@ def test_geometry_of_ideal_and_incomplete_sites():
 def test_zinc_site_of_ubq_zn_reference_values():
     """Zn con His68 e due acque a 2,10 Å: coordinazione 3, geometria distorta, esito motivato."""
     result = ligands.evaluate(_model(ZN_PDB))
-    assert result["counts"] == {"buono": 0, "da controllare": 1, "problematico": 0}
-    assert result["template_compared"] is False and result["status"] == "da controllare"
+    assert result["counts"] == {"good": 0, "to be checked": 1, "problematic": 0}
+    assert result["template_compared"] is False and result["status"] == "to be checked"
     (group,) = result["groups"]
     assert (group["resname"], group["chain"], group["resnum"], group["class"]) == ("ZN", "A", "101", "metal")
     assert group["contacts"] == [{"chain": "A", "resnum": "68", "resname": "HIS", "distance": 2.1}]
@@ -199,19 +199,19 @@ def test_zinc_site_of_ubq_zn_reference_values():
     donors = {(d["resname"], d["resnum"], d["atom"]): d for d in zn["donors"]}
     assert set(donors) == {("HIS", "68", "NE2"), ("HOH", "201", "O"), ("HOH", "202", "O")}
     his = donors[("HIS", "68", "NE2")]
-    assert (his["category"], his["distance"], his["expected"], his["status"]) == ("N_his", 2.1, 2.03, "nella norma")
+    assert (his["category"], his["distance"], his["expected"], his["status"]) == ("N_his", 2.1, 2.03, "normal")
     water = donors[("HOH", "201", "O")]
     assert (water["category"], water["expected"], water["water"], water["status"]) == ("O_water", 2.09, True,
-                                                                                         "nella norma")
+                                                                                         "normal")
     vectors = np.array([np.array(d["coord"]) - np.array(zn["coord"]) for d in zn["donors"]])
     angles = sorted(ligands._angles(vectors)[np.triu_indices(3, 1)])
     assert angles == pytest.approx([67.2, 81.1, 90.0], abs=0.1)
-    assert zn["geometry"] == {"key": "square_pyramidal", "name": "piramide a base quadrata", "positions": 5,
+    assert zn["geometry"] == {"key": "square_pyramidal", "name": "square pyramidal", "positions": 5,
                               "grmsd": 14.1, "vacancy": 0.4}
     assert group["reasons"] == [
-        "Numero di coordinazione 3, tipico per Zn 4–6.",
-        "Geometria piramide a base quadrata distorta: gRMSD 14,1° (oltre 13,5°).",
-        "Geometria piramide a base quadrata con 2 posizioni vacanti su 5 (40%, oltre il 25%).",
+        "Coordination number 3, typical for Zn 4–6.",
+        "Distorted square pyramidal geometry: gRMSD 14.1° (over 13.5°).",
+        "Square pyramidal geometry with 2 vacant positions out of 5 (40%, over 25%).",
     ]
     assert group["summary"] == " ".join(group["reasons"])
 
@@ -264,10 +264,10 @@ def test_clash_detected_when_zinc_is_moved_inside_the_protein(tmp_path):
     cb = model["A"][43]["CB"].coord  # Leu43, nel nucleo idrofobico
     path = _moved(tmp_path, {("ZN", 101): tuple(float(v) for v in cb + np.array([0.9, 0.0, 0.0]))})
     (group,) = ligands.evaluate(_model(path))["groups"]
-    assert group["status"] == "problematico"
+    assert group["status"] == "problematic"
     assert group["clashes"] and group["clashes"][0]["distance"] < 1.0
     assert any(c["partner"] == "Leu A43 CB" for c in group["clashes"])
-    assert group["reasons"][0].startswith("Scontro: ZN di ZN a ")
+    assert group["reasons"][0].startswith("Clash: ZN of ZN at ")
     assert any(c["resnum"] == "43" for c in group["contacts"])
 
 
@@ -278,10 +278,10 @@ def test_distance_statuses_long_and_too_short(tmp_path):
                              ("HOH", 202): tuple(float(v) for v in zn + np.array([0.0, 1.45, 0.0]))})
     (group,) = ligands.evaluate(_model(path))["groups"]
     donors = {d["resnum"]: d for d in group["metals"][0]["donors"]}
-    assert (donors["201"]["status"], donors["201"]["deviation"]) == ("lunga", 0.36)
-    assert donors["202"]["status"] == "troppo corta" and group["status"] == "problematico"
-    assert "Distanza lunga: Zn–O (acqua) di HOH A201 O 2,45 Å, attesa 2,09 ± 0,25 Å." in group["reasons"]
-    assert any("troppo vicino" in r for r in group["reasons"])
+    assert (donors["201"]["status"], donors["201"]["deviation"]) == ("long", 0.36)
+    assert donors["202"]["status"] == "too short" and group["status"] == "problematic"
+    assert "Long distance: Zn–O (water) of HOH A201 O 2.45 Å, expected 2.09 ± 0.25 Å." in group["reasons"]
+    assert any("too close" in r for r in group["reasons"])
 
 
 def test_structure_without_ligands_has_no_ligand_report(ubq_path):
@@ -300,7 +300,7 @@ def test_prepare_template_writes_only_the_chosen_groups(tmp_path):
     assert info["ligands"] == 1 and [g["resname"] for g in info["ligand_groups"]] == ["ZN"]
     assert " ZN " in text and "SO4" not in text and "GOL" not in text and "HOH" not in text
     excluded = {g["resname"]: g for g in info["ligands_excluded"]}
-    assert set(excluded) == {"SO4", "GOL"} and "cristallizzazione" in excluded["GOL"]["reason"]
+    assert set(excluded) == {"SO4", "GOL"} and "crystallization" in excluded["GOL"]["reason"]
     # sito del template dal file originale, acque comprese (la copia non le ha)
     (zn,) = info["ligand_groups"][0]["metals"]
     assert sorted((d["resname"], d["atom"], d["water"]) for d in zn["donors"]) == [
@@ -374,10 +374,10 @@ def test_ligand_options_choose_templates_and_groups():
     _apply_ligand_options(specs, modeller.parse_options({"hetatm": True}))
     assert (specs[0].hetatm, specs[0].ligands) == (True, None)  # scelta predefinita
     two = [modeller.TemplateSpec("1ABC", ["A"]), modeller.TemplateSpec("2XYZ", ["A"])]
-    with pytest.raises(AppError, match="indica da quale template"):
+    with pytest.raises(AppError, match="specify which template"):
         _apply_ligand_options(two, modeller.parse_options({"ligands": [{"chain": "A", "resnum": "1",
                                                                          "resname": "ZN"}]}))
-    with pytest.raises(AppError, match="non è tra quelli scelti"):
+    with pytest.raises(AppError, match="is not among those selected"):
         _apply_ligand_options(two, modeller.parse_options({"ligands": [{"template": "3QQQ", "chain": "A",
                                                                          "resnum": "1", "resname": "ZN"}]}))
 
@@ -434,8 +434,8 @@ def test_pir_ligands_removed_when_not_chosen():
     entries, notes = ligands.pir_with_ligands(user, [_zn_template(ligand_groups=[])])
     assert [e.sequence for e in entries] == [HUMAN_UB, YEAST_UB]
     assert entries[0].fields[:4] == ["1", "A", "76", "A"]  # la fine indicava lo Zn tolto
-    assert notes == ["Il PIR indicava 1 ligando ('.') per ZN_A: nessuno è trasferito nelle opzioni di modellazione "
-                     "(Ligandi, cofattori e metalli)."]
+    assert notes == ["The PIR specified 1 ligand ('.') for ZN_A: none is transferred according to the modeling options "
+                     "(Ligands, cofactors and metals)."]
     # un '.' del bersaglio davanti a un gap del template sparisce con la sua colonna
     odd = _entries(HUMAN_UB + "-", YEAST_UB + ".")
     entries, _ = ligands.pir_with_ligands(odd, [_zn_template(ligand_groups=[])])
@@ -457,11 +457,11 @@ def test_pir_ligand_columns_with_chains_and_several_templates():
     # '/' in colonne diverse fra template e bersaglio
     shifted = [PirEntry("D_AB", "structureX", ["1", "A", "76", "B"], f"{HUMAN_UB}-/{HUMAN_UB}"),
                PirEntry("t", "sequence", [], f"{YEAST_UB}/-{YEAST_UB}")]
-    with pytest.raises(AppError, match="interruzioni di catena"):
+    with pytest.raises(AppError, match="chain breaks"):
         ligands.pir_with_ligands(shifted, [dimer])
     # voce del template che non arriva all'ultimo residuo della catena con il ligando
     partial = _entries(HUMAN_UB[:70] + "------", YEAST_UB, ("1", "A", "70", "A"))
-    with pytest.raises(AppError, match=r"catena A di ZN_A .* tutti i 76 residui della catena \(ne ha 70\)"):
+    with pytest.raises(AppError, match=r"chain A of ZN_A.* all the 76 residues of the chain \(it has 70\)"):
         ligands.pir_with_ligands(partial, [_zn_template()])
 
 
@@ -493,8 +493,8 @@ def test_same_group_of_two_templates_shares_the_column():
     zn = _site_group("ZN", "101", donors=[68])
     out, notes = _two_templates([zn], [dict(zn)])
     assert [e.sequence for e in out] == [HUMAN_UB + ".", HUMAN_UB + ".", YEAST_UB + "."]
-    assert notes == ["ZN A101 di ZNA_A e ZN A101 di ZNB_A: stesso gruppo nello stesso sito, un solo ZN nel modello con "
-                     "i vincoli di entrambi i template."]
+    assert notes == ["ZN A101 of ZNA_A and ZN A101 of ZNB_A: same group in the same site, a single ZN in the model with "
+                     "the restraints of both templates."]
     groups = ligands.model_groups(out, [_site_template("ZNA_A", [zn]), _site_template("ZNB_A", [zn])])
     assert [[code for code, _g in members] for members in groups] == [["ZNA_A", "ZNB_A"]]
     # altro sito (His10) o altro nome: colonne distinte, come prima
@@ -517,7 +517,7 @@ def test_shared_columns_keep_the_file_order_of_each_template():
     out, notes = _two_templates([zn, hem], [lig, dict(zn)])
     rows = {e.code: e.sequence[len(HUMAN_UB):] for e in out}
     assert rows == {"ZNA_A": "-..", "ZNB_A": "..-", "yeast": "..."}
-    assert len(notes) == 1 and "un solo ZN" in notes[0]
+    assert len(notes) == 1 and "a single ZN" in notes[0]
     templates = [_site_template("ZNA_A", [zn, hem]), _site_template("ZNB_A", [lig, zn])]
     groups = ligands.model_groups(out, templates)
     assert [[(code, g["resname"]) for code, g in m] for m in groups] == [
@@ -551,11 +551,11 @@ def test_template_site_is_compared_through_the_alignment(tmp_path):
     (zn,) = group["metals"]
     assert zn["coordination_number"] == 1 and zn["geometry"] is None
     site = zn["template_site"]
-    assert site == {"donors": [{"template": "His A68", "atom": "NE2", "target": "His A68", "status": "conservato"}],
+    assert site == {"donors": [{"template": "His A68", "atom": "NE2", "target": "His A68", "status": "conserved"}],
                     "protein_donors": 1, "conserved": 1, "waters": 2, "new": []}
     # le due acque del template non vengono trasferite: la coordinazione efficace è 3, ancora sotto 4
-    assert group["status"] == "da controllare"
-    assert group["reasons"] == ["Numero di coordinazione 1 (3 con 2 acque del template, non trasferite), tipico per "
+    assert group["status"] == "to be checked"
+    assert group["reasons"] == ["Coordination number 1 (3 with 2 template waters, not transferred), typical for "
                                 "Zn 4–6."]
 
 
@@ -576,11 +576,11 @@ def test_template_site_lost_when_the_donor_is_substituted(tmp_path):
     contexts, _ = ligands.template_contexts(entries, [info], {"ZN_A": tmodel}, model)
     (group,) = ligands.evaluate(model, contexts=contexts)["groups"]
     site = group["metals"][0]["template_site"]
-    assert site["donors"][0]["status"] == "sostituito" and site["conserved"] == 0
-    assert group["status"] == "problematico"
-    assert ("Il donatore del template His A68 (NE2) è sostituito da Leu A68, che non può coordinare Zn."
+    assert site["donors"][0]["status"] == "replaced" and site["conserved"] == 0
+    assert group["status"] == "problematic"
+    assert ("The template donor His A68 (NE2) is replaced by Leu A68, which cannot coordinate Zn."
             in group["reasons"])
-    assert "Nessun atomo donatore (N, O, S) nella sfera di coordinazione: Zn non è coordinato." in group["reasons"]
+    assert "No donor atom (N, O, S) in the coordination sphere: Zn is not coordinated." in group["reasons"]
 
 
 def test_template_site_donor_without_aligned_residue(tmp_path):
@@ -594,19 +594,19 @@ def test_template_site_donor_without_aligned_residue(tmp_path):
     contexts, notes = ligands.template_contexts(entries, [info], {"ZN_A": tmodel}, model)
     assert notes == [] and contexts[("A", "101")]["map"][("A", "68")] is None
     (group,) = ligands.evaluate(model, contexts=contexts)["groups"]
-    assert group["metals"][0]["template_site"]["donors"][0]["status"] == "non allineato"
-    assert "Il donatore del template His A68 (NE2) non ha un residuo allineato nel bersaglio." in group["reasons"]
-    assert group["status"] == "problematico"
+    assert group["metals"][0]["template_site"]["donors"][0]["status"] == "not aligned"
+    assert "The template donor His A68 (NE2) has no aligned residue in the target." in group["reasons"]
+    assert group["status"] == "problematic"
     # allineamento che non corrisponde al modello (il gap c'è, ma il modello ha ancora His68): nessun confronto
     full = _model(tmp_path / "t" / info["file"])
     contexts, notes = ligands.template_contexts(entries, [info], {"ZN_A": tmodel}, full)
-    assert contexts == {} and "il modello non corrisponde al bersaglio" in notes[0]
+    assert contexts == {} and "the model does not match the target" in notes[0]
 
 
 # ---------------------------------------------------------------------------------------------- rapporto e report
 def test_quality_report_has_ligands_only_with_heteroatoms(ubq_path):
     rep = quality.analyze(ZN_PDB, with_dope=False)
-    assert rep["ligands"]["groups"][0]["resname"] == "ZN" and rep["ligands"]["status"] == "da controllare"
+    assert rep["ligands"]["groups"][0]["resname"] == "ZN" and rep["ligands"]["status"] == "to be checked"
     assert "ligands" not in quality.analyze(ubq_path, with_dope=False)  # solo acque
     # il voto resta quello di Ramachandran e clash
     from makphi.domain import grading
@@ -614,21 +614,21 @@ def test_quality_report_has_ligands_only_with_heteroatoms(ubq_path):
 
 
 def test_report_has_ligand_section_only_with_ligands(ubq_path):
-    base = {"kind": "quality", "title": "Qualità", "job_id": "j1", "generated_at": "2026-09-30T10:00:00+00:00",
+    base = {"kind": "quality", "title": "Quality", "job_id": "j1", "generated_at": "2026-09-30T10:00:00+00:00",
             "tools": [("MakPhi", "4")], "target": {"name": "ubq", "sequence": HUMAN_UB}}
     rep = quality.analyze(ZN_PDB, with_dope=False)
     rep["ligands"]["groups"][0]["description"] = "<script>x</script>"
     html = report.render({**base, "quality": rep})
-    assert 'id="ligandi"' in html and "Ligandi e metalli" in html and "ZN A101" in html
-    assert "da controllare" in html and "His A68 NE2 2,10 Å" in html and "piramide a base quadrata" in html
+    assert 'id="ligands"' in html and "Ligands and metals" in html and "ZN A101" in html
+    assert "to be checked" in html and "His A68 NE2 2.10 Å" in html and "square pyramidal" in html
     assert "<script>x" not in html and "&lt;script&gt;x" in html
     assert "Harding M.M. (2006)" in html and "CheckMyMetal" in html
     # la sezione si chiude: le successive non restano annidate dentro #ligandi
     assert html.count("<section") == html.count("</section>")
-    tail = html[html.index('id="ligandi"'):]
+    tail = html[html.index('id="ligands"'):]
     assert tail.index("</section>") < tail.index("<section")
     plain = report.render({**base, "quality": quality.analyze(ubq_path, with_dope=False)})
-    assert 'id="ligandi"' not in plain and "Harding" not in plain
+    assert 'id="ligands"' not in plain and "Harding" not in plain
     assert plain.count("<section") == plain.count("</section>")
 
 
@@ -650,7 +650,7 @@ def test_yeast_model_on_ubq_zn_transfers_only_the_zinc(client, tmp_path):
     assert done["status"] == "completed", done.get("error")
     res = done["result"]
     assert res["ligands"]["transferred"] == [{"template": "ZNS_A", "resname": "ZN", "chain": "A", "resnum": "101",
-                                             "class": "metal", "label": "metallo", "sources": [
+                                             "class": "metal", "label": "metal", "sources": [
                                                  {"template": "ZNS_A", "chain": "A", "resnum": "101", "resname": "ZN"}]}]
     assert [g["resname"] for g in res["templates"][0]["ligand_groups"]] == ["ZN"]
     assert {g["resname"] for g in res["templates"][0]["ligands_excluded"]} == {"SO4"}
@@ -671,18 +671,18 @@ def test_yeast_model_on_ubq_zn_transfers_only_the_zinc(client, tmp_path):
     his = next(d for d in zn["donors"] if d["resname"] == "HIS")
     assert his["resnum"] == "68" and his["atom"] == "NE2" and abs(his["distance"] - 2.1) < 0.3
     assert zn["template_site"]["conserved"] == 1 and zn["template_site"]["waters"] == 2
-    assert group["status"] == "da controllare" and best["ligands"]["groups"] == 1
+    assert group["status"] == "to be checked" and best["ligands"]["groups"] == 1
     assert res["ligands"]["verification"]["groups"][0]["resname"] == "ZN"
     # report HTML con la sezione dei ligandi
     html = client.get(f"/api/jobs/{job['id']}/report/{best['file']}").text
-    assert 'id="ligandi"' in html and "ZN A101 da ZNS_A" in html
+    assert 'id="ligands"' in html and "ZN A101 from ZNS_A" in html
 
     # stesso PIR (con il '.') ma ligandi spenti: il '.' si toglie e il modello non ha lo Zn
     again = client.post("/api/model", json={**body, "target": None, "alignment": res["alignment"],
                                              "options": {"models": 1, "refinement": "very_fast"}}).json()
     done = wait_job(client, again["id"], timeout=600)
     assert done["status"] == "completed", done.get("error")
-    assert any("nessuno è trasferito" in w for w in done["result"]["warnings"])
+    assert any("none is transferred" in w for w in done["result"]["warnings"])
     best = next(m for m in done["result"]["models"] if m["best"])
     assert "HETATM" not in client.get(f"/api/jobs/{again['id']}/files/{best['file']}").text
     assert "ligands" not in done["result"]
@@ -709,10 +709,10 @@ def test_two_templates_with_the_same_zinc_give_one_zinc(client):
     assert all(row.count(".") == 1 for row in rows.values())
     assert res["ligands"]["transferred"] == [{
         "template": "ZNA_A, ZNB_A", "resname": "ZN", "chain": "A", "resnum": "101", "class": "metal",
-        "label": "metallo", "sources": [{"template": "ZNA_A", "chain": "A", "resnum": "101", "resname": "ZN"},
+        "label": "metal", "sources": [{"template": "ZNA_A", "chain": "A", "resnum": "101", "resname": "ZN"},
                                         {"template": "ZNB_A", "chain": "A", "resnum": "101", "resname": "ZN"}]}]
-    assert any("un solo ZN nel modello" in w for w in res["warnings"])
-    assert not any("Il modello migliore contiene" in w for w in res["warnings"])
+    assert any("a single ZN in the model" in w for w in res["warnings"])
+    assert not any("The best model contains" in w for w in res["warnings"])
     best = next(m for m in res["models"] if m["best"])
     pdb = client.get(f"/api/jobs/{job['id']}/files/{best['file']}").text
     hetatm = [ln for ln in pdb.splitlines() if ln.startswith("HETATM")]

@@ -1,6 +1,7 @@
 // AlphaFold DB: accessioni UniProt, identificativi dei modelli e fasce di pLDDT (come domain/plddt.py del backend).
 import type { PredictorName, PreparedTemplate, Sequence, TemplateItem, TemplateRef } from "../api/types";
 import { fmtNum } from "./format";
+import { ALPHAFOLD as T } from "../text/lib/alphafold";
 
 /** Soglia predefinita del ritaglio: sotto 70 lo scheletro predetto non è affidabile (fasce di AlphaFold DB). */
 export const PLDDT_DEFAULT = 70;
@@ -28,13 +29,13 @@ export function predictorBadge(item: { predictor?: PredictorName | null; id?: st
   if (item?.predictor === "esmfold") return "ESMFold";
   if (item?.predictor === "alphafold") return "AlphaFold";
   const id = item?.id ?? item?.code?.replace(/_[^_]*$/, "") ?? "";
-  return isAlphaFoldId(id) ? "AlphaFold" : "predetto";
+  return isAlphaFoldId(id) ? "AlphaFold" : T.predicted;
 }
 
 /** Suggerimento del distintivo: «Modello predetto da ESMFold, non struttura sperimentale». */
 export function predictorTitle(item: { predictor?: PredictorName | null; id?: string; code?: string } | null | undefined): string {
   const name = predictorBadge(item);
-  return name === "predetto" ? "Modello predetto, non struttura sperimentale" : `Modello predetto da ${name}, non struttura sperimentale`;
+  return name === T.predicted ? T.predictedModelNotAnExperimental : T.modelPredictedBy(name);
 }
 
 /** Accessione UniProt di una sequenza del progetto importata da UniProt (meta.accession), se valida. */
@@ -93,10 +94,10 @@ export function autoAccessionFor(seq: Pick<Sequence, "meta" | "sequence">): Auto
 export type PlddtBand = "very_high" | "confident" | "low" | "very_low";
 
 export const PLDDT_BAND_LABEL: Record<PlddtBand, string> = {
-  very_high: "molto alta",
-  confident: "confidente",
-  low: "bassa",
-  very_low: "molto bassa",
+  very_high: T.veryHigh,
+  confident: T.confident,
+  low: T.low,
+  very_low: T.veryLow,
 };
 
 /** Limite inferiore (compreso) delle fasce di AlphaFold DB, come domain/plddt.BANDS e il ritaglio del backend. */
@@ -125,7 +126,7 @@ export function plddtTone(value: number | null | undefined): "ok" | "info" | "wa
 /** "pLDDT 88,6 (confidente)"; "pLDDT —" se non noto. */
 export function plddtLabel(value: number | null | undefined): string {
   if (value === null || value === undefined || Number.isNaN(value)) return "pLDDT —";
-  return `pLDDT ${fmtNum(value, 1)} (${PLDDT_BAND_LABEL[plddtBand(value)]})`;
+  return T.pLDDT(fmtNum(value, 1), PLDDT_BAND_LABEL[plddtBand(value)]);
 }
 
 /** Il template scelto è un modello predetto? (dalla libreria o, se non ancora scaricato, dall'identificativo) */
@@ -152,14 +153,14 @@ export function clampThreshold(value: number): number {
 export function trimSummary(t: Pick<PreparedTemplate, "predicted" | "plddt">): string | null {
   if (!t.predicted) return null;
   const p = t.plddt;
-  if (!p) return "modello predetto, usato senza ritaglio pLDDT";
-  if (!p.removed) return `nessun residuo con pLDDT < ${fmtNum(p.threshold, 0)}`;
+  if (!p) return T.predictedModelUsedWithoutPLDDT;
+  if (!p.removed) return T.noResiduesWithPLDDT(fmtNum(p.threshold, 0));
   const below = p.removed_threshold ?? p.removed;
   const fragments = p.removed_fragments ?? 0;
-  const n = below === 1 ? "1 residuo" : `${below} residui`;
-  const verb = p.removed === 1 ? "rimosso" : "rimossi";
-  const extra = fragments ? ` e ${fragments} in frammenti isolati (< ${p.min_fragment ?? 5} residui)` : "";
-  return `${verb} ${n} con pLDDT < ${fmtNum(p.threshold, 0)}${extra} (restano ${p.kept} di ${p.total})`;
+  const n = below === 1 ? T.n1Residue : T.residues(below);
+  const verb = p.removed === 1 ? T.removed : T.removed;
+  const extra = fragments ? T.andInIsolatedFragmentsResidues(fragments, p.min_fragment ?? 5) : "";
+  return T.withPLDDTOfLeft(verb, n, fmtNum(p.threshold, 0), extra, p.kept, p.total);
 }
 
 /** Intervalli di residui tolti: "1–5:A, 71–76:A". */

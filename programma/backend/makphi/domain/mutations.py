@@ -109,16 +109,16 @@ CHAIN_LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"
 BLANK = "_"  # catena senza identificativo nella notazione
 
 CLASSES = {
-    "destabilizing": "probabilmente destabilizzante",
-    "uncertain": "incerta",
-    "neutral": "probabilmente neutra",
+    "destabilizing": "probably destabilizing",
+    "uncertain": "uncertain",
+    "neutral": "probably neutral",
 }
-CAVEAT = ("Stima qualitativa: combina indicatori strutturali, la differenza di DOPE (energia statistica) e, se "
-          "calcolata, quella dell'energia del campo di forza fra mutante e selvatico ottimizzati allo stesso modo. Non è "
-          "un ΔΔG sperimentale né una previsione calibrata (FoldX, Rosetta, metodi di apprendimento): indica la direzione "
-          "probabile dell'effetto sulla stabilità. Anche i predittori dedicati sbagliano il segno di una parte delle "
-          "mutazioni; un modello per omologia aggiunge l'incertezza della struttura, e il protocollo non considera "
-          "ligandi, metalli, acqua né cambiamenti della catena principale oltre il residuo mutato.")
+CAVEAT = ("Qualitative estimate: it combines structural indicators, the DOPE difference (statistical energy) and, if "
+          "computed, the force field energy difference between mutant and wild type optimized in the same way. It is "
+          "neither an experimental ΔΔG nor a calibrated prediction (FoldX, Rosetta, machine learning methods): it "
+          "indicates the likely direction of the effect on stability. Dedicated predictors also get the sign of some "
+          "mutations wrong; a homology model adds the uncertainty of the structure, and the protocol does not consider "
+          "ligands, metals, water or backbone changes beyond the mutated residue.")
 
 _BLOSUM = None
 
@@ -168,18 +168,20 @@ class Mutation:
 _TOKEN = re.compile(r"^(?:(?P<chain>[A-Za-z0-9_]{1,4}):)?(?P<body>[A-Za-z]{1,3}-?\d+[A-Za-z]{1,4})$")
 _BODY = re.compile(r"^(?P<wt>[A-Z]{3}|[A-Z])(?P<num>-?\d+)(?P<rest>[A-Z]{1,4})$")
 _SEPARATORS = re.compile(r"[,;\s]+")
-NOTATION_HELP = ("Formato: catena, due punti, residuo originale, numero, nuovo residuo (es. A:K48R oppure A:LYS48ARG); "
-                 "più mutazioni separate da virgole; la catena si può omettere se la struttura ne ha una sola; _ per la "
-                 "catena senza identificativo; codice di inserzione dopo il numero (A:G52AA = Gly 52A → Ala).")
+NOTATION_HELP = ("Format: chain, colon, original residue, number, new residue (e.g. A:K48R or A:LYS48ARG); several "
+                 "mutations separated by commas; the chain can be omitted if the structure has only one; _ for the "
+                 "chain without an identifier; insertion code after the number (A:G52AA = Gly 52A → Ala).")
 
 
 def _amino(code: str, token: str) -> str:
     if len(code) == 3:
         if code not in THREE:
-            raise AppError(f"Amminoacido non valido in «{token}»: {code} (ammessi i 20 standard).", code="invalid_mutation")
+            raise AppError(f"Invalid amino acid in \"{token}\": {code} (only the 20 standard ones are "
+                           "allowed).", code="invalid_mutation")
         return THREE[code]
     if code not in AMINO:
-        raise AppError(f"Amminoacido non valido in «{token}»: {code} (ammessi i 20 standard).", code="invalid_mutation")
+        raise AppError(f"Invalid amino acid in \"{token}\": {code} (only the 20 standard ones are "
+                       "allowed).", code="invalid_mutation")
     return code
 
 
@@ -192,22 +194,23 @@ def parse(text: str) -> list[dict]:
     maiuscole e minuscole, la catena sì (come nei file)."""
     tokens = [t for t in _SEPARATORS.split(str(text or "").strip()) if t]
     if not tokens:
-        raise AppError("Indica almeno una mutazione (es. A:K48R).", code="invalid_mutation")
+        raise AppError("Specify at least one mutation (e.g. A:K48R).", code="invalid_mutation")
     if len(tokens) > MAX_MUTATIONS:
-        raise AppError(f"Troppe mutazioni in una variante ({len(tokens)}, al massimo {MAX_MUTATIONS}).",
+        raise AppError(f"Too many mutations in one variant ({len(tokens)}, at most {MAX_MUTATIONS}).",
                        code="invalid_mutation")
     out: list[dict] = []
     for token in tokens:
         m = _TOKEN.match(token)
         body = _BODY.match(m.group("body").upper()) if m else None
         if not m or not body:
-            raise AppError(f"Mutazione non valida: «{token}». {NOTATION_HELP}", code="invalid_mutation")
+            raise AppError(f"Invalid mutation: \"{token}\". {NOTATION_HELP}", code="invalid_mutation")
         rest = body.group("rest")
         icode, mut = (rest[0], rest[1:]) if len(rest) in (2, 4) else ("", rest)
         wt = _amino(body.group("wt"), token)
         mut = _amino(mut, token)
         if wt == mut:
-            raise AppError(f"«{token}» non cambia il residuo ({AMINO[wt]} resta {AMINO[mut]}).", code="invalid_mutation")
+            raise AppError(f"\"{token}\" does not change the residue ({AMINO[wt]} stays "
+                           f"{AMINO[mut]}).", code="invalid_mutation")
         chain = m.group("chain")
         out.append({"chain": chain, "resnum": f"{int(body.group('num'))}{icode}", "wt": wt, "mut": mut, "token": token})
     return out
@@ -238,22 +241,22 @@ def find_residue(chain, resnum: str):
 
 def _chain_for(model, chain: Optional[str], token: str):
     chains = _protein_chains(model)
-    names = ", ".join(_chain_name(c.id) for c in chains) or "nessuna"
+    names = ", ".join(_chain_name(c.id) for c in chains) or "none"
     if chain is None:
         if len(chains) != 1:
-            raise AppError(f"Indica la catena di «{token}»: la struttura ne ha {len(chains)} ({names}).",
+            raise AppError(f"Specify the chain of \"{token}\": the structure has {len(chains)} ({names}).",
                            code="invalid_mutation")
         return chains[0]
     wanted = " " if chain == BLANK else chain
     for c in chains:
         if c.id == wanted or (wanted == " " and not c.id.strip()):
             return c
-    raise AppError(f"Catena {chain} non presente nella struttura (catene: {names}).", code="invalid_mutation")
+    raise AppError(f"Chain {chain} not present in the structure (chains: {names}).", code="invalid_mutation")
 
 
 def _range_text(chain) -> str:
     residues = [r for r in chain if is_amino_residue(r) or _modified_letter(r)]
-    return f"residui {_resid(residues[0])}–{_resid(residues[-1])}" if residues else "nessun residuo"
+    return f"residues {_resid(residues[0])}–{_resid(residues[-1])}" if residues else "no residues"
 
 
 def residue_letter(res) -> str:
@@ -272,19 +275,20 @@ def resolve(parsed: list[dict], model) -> list[Mutation]:
         chain = _chain_for(model, p.get("chain"), token)
         res = find_residue(chain, p["resnum"])
         if res is None:
-            raise AppError(f"Residuo {p['resnum']} non presente nella catena {_chain_name(chain.id)} "
-                           f"({_range_text(chain)}) per «{token}».", code="invalid_mutation")
+            raise AppError(f"Residue {p['resnum']} not present in chain {_chain_name(chain.id)} ({_range_text(chain)}) "
+                           f"for \"{token}\".", code="invalid_mutation")
         letter = residue_letter(res)
         if letter not in AMINO or res.get_resname().strip() in WATER_NAMES:
-            raise AppError(f"{res.get_resname().strip()} {_chain_name(chain.id)}{_resid(res)} non è un amminoacido: "
-                           f"«{token}» non si può applicare.", code="invalid_mutation")
+            raise AppError(f"{res.get_resname().strip()} {_chain_name(chain.id)}{_resid(res)} is not an amino acid: "
+                           f"\"{token}\" cannot be applied.", code="invalid_mutation")
         if letter != p["wt"]:
-            raise AppError(f"In «{token}» il residuo originale non corrisponde: {_chain_name(chain.id)}{_resid(res)} è "
-                           f"{res.get_resname().strip()} ({letter}), non {AMINO[p['wt']]} ({p['wt']}). Usa la numerazione "
-                           "della struttura (quella di UniProt può essere diversa).", code="invalid_mutation")
+            raise AppError(f"In \"{token}\" the original residue does not match: "
+                           f"{_chain_name(chain.id)}{_resid(res)} is {res.get_resname().strip()} ({letter}), not "
+                           f"{AMINO[p['wt']]} ({p['wt']}). Use the numbering of the structure (the UniProt numbering "
+                           "may be different).", code="invalid_mutation")
         key = (chain.id, _resid(res))
         if key in seen:
-            raise AppError(f"Il residuo {_chain_name(chain.id)}{_resid(res)} compare in più mutazioni.",
+            raise AppError(f"Residue {_chain_name(chain.id)}{_resid(res)} appears in more than one mutation.",
                            code="invalid_mutation")
         seen.add(key)
         out.append(Mutation(chain.id, _resid(res), letter, p["mut"]))
@@ -348,7 +352,7 @@ def modeller_input(model) -> tuple[str, dict]:
     groups {catena originale: [catene di MODELLER]}, excluded, modified, breaks, hydrogens_removed, residues_count."""
     chains = _protein_chains(model)
     if not chains:
-        raise AppError("La struttura non contiene residui amminoacidici con C-alfa.", code="invalid_mutation")
+        raise AppError("The structure contains no amino acid residues with C-alpha.", code="invalid_mutation")
     used = {c.id for c in chains if len(c.id) == 1 and c.id.strip()}
     free = (ch for ch in CHAIN_LETTERS if ch not in used)
     lines: list[str] = []
@@ -373,7 +377,7 @@ def modeller_input(model) -> tuple[str, dict]:
                 keep = first and len(chain.id) == 1 and chain.id.strip()
                 current = chain.id if keep else next(free, None)
                 if current is None:
-                    raise AppError("Troppe catene o interruzioni per MODELLER (al massimo 62 tratti).",
+                    raise AppError("Too many chains or breaks for MODELLER (at most 62 segments).",
                                    code="invalid_mutation")
                 if lines:
                     lines.append("TER")
@@ -469,7 +473,7 @@ def seeds(seed: int = SEED, count: int = MODELS) -> list[int]:
     """Semi dei modelli di una variante: consecutivi a partire da `seed`, sempre fra -50000 e -2 (limiti di MODELLER)."""
     seed = int(seed)
     if not -50000 <= seed <= -2:
-        raise AppError("Il seme casuale di MODELLER deve essere compreso tra -50000 e -2.", code="invalid_mutation")
+        raise AppError("The MODELLER random seed must be between -50000 and -2.", code="invalid_mutation")
     step = -1 if seed - (count - 1) >= -50000 else 1
     return [seed + step * k for k in range(count)]
 
@@ -568,9 +572,9 @@ def _site_interactions(data: dict, site: tuple[str, str], names: Optional[dict[s
     for e in data.get("hbonds") or []:
         for here, there in ((e["a"], e["b"]), (e["b"], e["a"])):
             if (here["chain"], here["resnum"]) == site and (there["chain"], there["resnum"]) != site:
-                role = "catena principale" if here["atom"] in BACKBONE else "catena laterale"
+                role = "backbone" if here["atom"] in BACKBONE else "side chain"
                 if here["atom"] == "N" and here is e["a"]:
-                    role = "NH della catena principale"
+                    role = "backbone NH"
                 add("hbond", here, there, e, role)
     for kind, field in (("salt_bridge", "salt_bridges"), ("disulfide", "disulfides"), ("aromatic", "aromatic")):
         for e in data.get(field) or []:
@@ -697,7 +701,7 @@ def _n(value: float, digits: int = 1) -> str:
     rounded = Decimal(repr(float(value))).quantize(Decimal(1).scaleb(-digits), rounding=ROUND_HALF_UP)
     if rounded.is_zero():
         rounded = abs(rounded)
-    return f"{rounded:.{digits}f}".replace(".", ",").replace("-", "−")
+    return f"{rounded:.{digits}f}".replace("-", "−")
 
 
 def site_signals(ind: dict) -> list[dict]:
@@ -705,102 +709,103 @@ def site_signals(ind: dict) -> list[dict]:
     out: list[dict] = []
     wt, mut = ind["wt"], ind["mut"]
     core, rsa = ind["core"], ind["rsa_wt"]
-    where = (f"sepolto (RSA {_n(100 * rsa, 0)}%)" if core else f"esposto (RSA {_n(100 * rsa, 0)}%)") \
-        if rsa is not None else "esposizione non calcolata"
+    where = (f"buried (RSA {_n(100 * rsa, 0)}%)" if core else f"exposed (RSA {_n(100 * rsa, 0)}%)") \
+        if rsa is not None else "with exposure not computed"
     # struttura secondaria
     if ind["ss"] in HELIX_CODES:
         dp = ind["helix_propensity"] or 0.0
         if mut == "P" and ind["ss_position"] >= HELIX_FIRST_TURN:
             out.append(_signal("strong", "proline_helix",
-                               f"Prolina in un'α-elica oltre il primo giro (posizione {ind['ss_position'] + 1} di "
-                               f"{ind['ss_length']}): rompe l'elica, +{_n(dp, 2)} kcal/mol di propensione rispetto a "
-                               f"{AMINO[wt]} (Pace & Scholtz 1998)."))
+                               f"Proline in an α-helix beyond the first turn (position {ind['ss_position'] + 1} of "
+                               f"{ind['ss_length']}): it breaks the helix, +{_n(dp, 2)} kcal/mol of propensity "
+                               f"compared with {AMINO[wt]} (Pace & Scholtz 1998)."))
         elif mut == "P":
             out.append(_signal("info", "proline_helix_start",
-                               f"Prolina nel primo giro dell'α-elica (posizione {ind['ss_position'] + 1}): posizione in "
-                               "cui la prolina è comune (MacArthur & Thornton 1991)."))
+                               f"Proline in the first turn of the α-helix (position {ind['ss_position'] + 1}): a "
+                               "position where proline is common (MacArthur & Thornton 1991)."))
         elif dp >= HELIX_MODERATE and 0 < ind["ss_position"] < ind["ss_length"] - 1:
             out.append(_signal("moderate", "helix_propensity",
-                               f"Nell'α-elica {AMINO[mut]} ha una propensione più bassa di {AMINO[wt]}: "
-                               f"+{_n(dp, 2)} kcal/mol (Pace & Scholtz 1998)."))
+                               f"In the α-helix {AMINO[mut]} has a lower propensity than {AMINO[wt]}: +{_n(dp, 2)} "
+                               "kcal/mol (Pace & Scholtz 1998)."))
     elif ind["ss"] in STRAND_CODES and mut in ("P", "G"):
-        nh_bonded = any(x["type"] == "hbond" and x["role"] == "NH della catena principale"
+        nh_bonded = any(x["type"] == "hbond" and x["role"] == "backbone NH"
                         for x in ind["interactions"]["lost"])
         if mut == "P" and nh_bonded:
             out.append(_signal("strong", "proline_strand",
-                               "Prolina in un filamento β: perde il legame idrogeno dell'NH della catena principale con "
-                               "il filamento vicino."))
+                               "Proline in a β-strand: it loses the hydrogen bond of the backbone NH with the "
+                               "neighboring strand."))
         else:
             out.append(_signal("moderate", "strand_breaker",
-                               f"{AMINO[mut]} in un filamento β: propensione β fra le più basse (Minor & Kim 1994; "
-                               "Smith, Withka & Regan 1994)."))
+                               f"{AMINO[mut]} in a β-strand: β propensity among the lowest (Minor & Kim 1994; Smith, "
+                               "Withka & Regan 1994)."))
     rama = ind.get("rama")
     if rama and rama["mut"] == "outlier" and rama["wt"] != "outlier":
         out.append(_signal("strong", "backbone_conformation",
-                           f"La conformazione della catena principale (φ {_n(rama['phi'], 0)}°, ψ {_n(rama['psi'], 0)}°) è "
-                           f"{'favorita' if rama['wt'] == 'favored' else 'consentita'} per {AMINO[wt]} ma non per "
-                           f"{AMINO[mut]} (regioni di Ramachandran, Lovell et al. 2003)."))
+                           f"The backbone conformation (φ {_n(rama['phi'], 0)}°, ψ {_n(rama['psi'], 0)}°) is "
+                           f"{'favored' if rama['wt'] == 'favored' else 'allowed'} for {AMINO[wt]} but not for "
+                           f"{AMINO[mut]} (Ramachandran regions, Lovell et al. 2003)."))
     # interazioni perse
     lost = ind["interactions"]["lost"]
     ss_lost = [x for x in lost if x["type"] == "disulfide"]
     if ss_lost:
         out.append(_signal("strong", "disulfide_lost",
-                           f"Ponte disolfuro perso con {', '.join(x['partner'] for x in ss_lost)} (Betz 1993)."))
+                           f"Disulfide bridge lost with {', '.join(x['partner'] for x in ss_lost)} (Betz 1993)."))
     hb = [x for x in lost if x["type"] == "hbond"]
     if hb:
         level = "moderate" if (core and len(hb) >= 1) or len(hb) >= 2 else "info"
         partners = "; ".join(x["partner"] + ", " + x["role"] for x in hb[:4])
         out.append(_signal(level, "hbonds_lost",
-                           f"{len(hb)} {'legame idrogeno perso' if len(hb) == 1 else 'legami idrogeno persi'} "
-                           f"({partners}): circa 1 kcal/mol ciascuno se sepolti (Myers & Pace 1996); residuo {where}."))
+                           f"{len(hb)} {'hydrogen bond lost' if len(hb) == 1 else 'hydrogen bonds lost'} ({partners}): "
+                           f"about 1 kcal/mol each if buried (Myers & Pace 1996); residue {where}."))
     sb = [x for x in lost if x["type"] == "salt_bridge"]
     if sb:
         out.append(_signal("moderate" if core else "info", "salt_bridge_lost",
-                           f"Ponte salino perso con {', '.join(x['partner'] for x in sb)}"
-                           + ("." if core else ": in superficie il contributo è di solito piccolo (Strop & Mayo 2000).")))
+                           f"Salt bridge lost with {', '.join(x['partner'] for x in sb)}"
+                           + ("." if core else ": on the surface the contribution is usually small (Strop & Mayo "
+                                               "2000).")))
     # superficie sepolta e nucleo
     apolar_loss = -float(ind["buried_delta"]["apolar"])
     if apolar_loss >= APOLAR_LOSS:
         out.append(_signal("moderate", "buried_apolar_lost",
-                           f"{_n(apolar_loss, 0)} Å² di superficie apolare sepolta in meno: circa "
-                           f"{_n(apolar_loss * HYDROPHOBIC_CAL_A2 / 1000, 1)} kcal/mol di effetto idrofobico a 25 "
+                           f"{_n(apolar_loss, 0)} Å² less buried apolar surface: about "
+                           f"{_n(apolar_loss * HYDROPHOBIC_CAL_A2 / 1000, 1)} kcal/mol of hydrophobic effect at 25 "
                            "cal·mol⁻¹·Å⁻² (Chothia 1974)."))
     if core and ind["blosum62"] < 0:
         out.append(_signal("moderate", "core_nonconservative",
-                           f"Residuo nel nucleo (RSA {_n(100 * rsa, 0)}%) con una sostituzione non conservativa "
+                           f"Residue in the core (RSA {_n(100 * rsa, 0)}%) with a non-conservative substitution "
                            f"(BLOSUM62 {AMINO[wt]}→{AMINO[mut]} = {_n(ind['blosum62'], 0)})."))
     if core and mut in CHARGED and wt not in CHARGED:
         out.append(_signal("moderate", "buried_charge",
-                           f"Carica introdotta nel nucleo ({AMINO[mut]}): una carica sepolta è di solito destabilizzante "
+                           f"Charge introduced into the core ({AMINO[mut]}): a buried charge is usually destabilizing "
                            "(Isom et al. 2011)."))
     new_clashes = ind["clashes"]["mutant"] - ind["clashes"]["wild_type"]
     if new_clashes > 0:
         out.append(_signal("moderate", "steric_clash",
-                           f"{new_clashes} {'contatto sterico grave' if new_clashes == 1 else 'contatti sterici gravi'} "
-                           f"del residuo mutato dopo l'ottimizzazione (sovrapposizione fino a "
-                           f"{_n(ind['clashes']['worst'] or 0, 2)} Å): la catena laterale non trova spazio."))
+                           f"{new_clashes} severe steric {'contact' if new_clashes == 1 else 'contacts'} of the "
+                           "mutated residue after the optimization (overlap up to "
+                           f"{_n(ind['clashes']['worst'] or 0, 2)} Å): the side chain does not find enough space."))
     gained = [x for x in ind["interactions"]["gained"] if x["type"] in ("hbond", "salt_bridge", "disulfide")]
     if gained:
-        names = {"hbond": "legame idrogeno", "salt_bridge": "ponte salino", "disulfide": "ponte disolfuro"}
+        names = {"hbond": "hydrogen bond", "salt_bridge": "salt bridge", "disulfide": "disulfide bridge"}
         listed = "; ".join(x["partner"] + " (" + names[x["type"]] + ")" for x in gained[:4])
         # in superficie un'interazione nuova compete con l'acqua: solo informativa
-        out.append(_signal("gain" if core else "info", "interactions_gained", f"Interazioni nuove: {listed}."))
+        out.append(_signal("gain" if core else "info", "interactions_gained", f"New interactions: {listed}."))
     return out
 
 
 def dope_signal(delta_eq: Optional[float], delta: Optional[float]) -> Optional[dict]:
     if delta_eq is None or delta is None:
         return None
-    text = (f"ΔDOPE {'+' if delta > 0 else ''}{_n(delta, 0)} ({'+' if delta_eq > 0 else ''}{_n(delta_eq, 2)} residui "
-            "equivalenti) fra mutante e selvatico ottimizzati")
+    text = (f"ΔDOPE {'+' if delta > 0 else ''}{_n(delta, 0)} ({'+' if delta_eq > 0 else ''}{_n(delta_eq, 2)} "
+            "equivalent residues) between the optimized mutant and wild type")
     if delta_eq >= DOPE_STRONG:
-        return _signal("strong", "dope", text + ": contatti molto meno favorevoli (DOPE, Shen & Sali 2006).")
+        return _signal("strong", "dope", text + ": much less favorable contacts (DOPE, Shen & Sali 2006).")
     if delta_eq >= DOPE_MODERATE:
-        return _signal("moderate", "dope", text + ": contatti meno favorevoli.")
+        return _signal("moderate", "dope", text + ": less favorable contacts.")
     if delta_eq <= DOPE_GAIN:
-        return _signal("gain", "dope", text + ": contatti più favorevoli (un residuo più grande aggiunge contatti anche "
-                                              "senza stabilizzare).")
-    return _signal("info", "dope", text + ": nessuna differenza rilevante.")
+        return _signal("gain", "dope", text + ": more favorable contacts (a larger residue adds contacts even without "
+                                              "stabilizing).")
+    return _signal("info", "dope", text + ": no relevant difference.")
 
 
 def energy_signal(energy: Optional[dict]) -> Optional[dict]:
@@ -808,14 +813,14 @@ def energy_signal(energy: Optional[dict]) -> Optional[dict]:
         return None
     dde = float(energy["ddE"])
     text = (f"ΔΔE {'+' if dde > 0 else ''}{_n(dde, 0)} kJ/mol ({'+' if dde > 0 else ''}{_n(dde / KCAL, 1)} kcal/mol) "
-            "dall'energia del campo di forza con il riferimento del tripeptide")
+            "from the force field energy with the tripeptide reference")
     if dde >= ENERGY_STRONG:
-        return _signal("strong", "energy", text + ": molto sfavorevole.")
+        return _signal("strong", "energy", text + ": very unfavorable.")
     if dde >= ENERGY_MODERATE:
-        return _signal("moderate", "energy", text + ": sfavorevole.")
+        return _signal("moderate", "energy", text + ": unfavorable.")
     if dde <= ENERGY_GAIN:
-        return _signal("gain", "energy", text + ": favorevole.")
-    return _signal("info", "energy", text + ": entro l'incertezza della minimizzazione.")
+        return _signal("gain", "energy", text + ": favorable.")
+    return _signal("info", "energy", text + ": within the uncertainty of the minimization.")
 
 
 def classify(sites: list[dict], dope: Optional[dict] = None, energy: Optional[dict] = None) -> dict:
@@ -837,22 +842,22 @@ def classify(sites: list[dict], dope: Optional[dict] = None, energy: Optional[di
     core = any(ind["core"] for ind in sites)
     if strong or len(moderate) >= 2:
         code = "destabilizing"
-        lead = (f"{len(strong)} {'segnale forte' if len(strong) == 1 else 'segnali forti'}" if strong else
-                f"{len(moderate)} segnali moderati")
-        summary = f"Probabilmente destabilizzante: {lead}."
+        lead = (f"{len(strong)} {'strong signal' if len(strong) == 1 else 'strong signals'}" if strong else
+                f"{len(moderate)} moderate signals")
+        summary = f"Probably destabilizing: {lead}."
     elif moderate:
         code = "uncertain"
-        summary = "Effetto incerto: un solo segnale moderato."
+        summary = "Uncertain effect: a single moderate signal."
     elif core:
         code = "uncertain"
-        summary = ("Effetto incerto: residuo nel nucleo senza segnali chiari; una sostituzione sepolta può comunque "
-                   "cambiare l'impaccamento in modo che questi indicatori non vedono.")
+        summary = ("Uncertain effect: residue in the core without clear signals; a buried substitution can still "
+                   "change the packing in ways that these indicators do not see.")
     elif gains:
         code = "uncertain"
-        summary = "Effetto incerto: solo segnali di possibile stabilizzazione, da verificare."
+        summary = "Uncertain effect: only signals of possible stabilization, to be verified."
     else:
         code = "neutral"
-        summary = "Probabilmente neutra: residuo esposto, nessun segnale di destabilizzazione."
+        summary = "Probably neutral: exposed residue, no sign of destabilization."
     rank = {"strong": 0, "moderate": 1, "gain": 2, "info": 3}
     ordered = sorted(signals, key=lambda s: rank.get(s["level"], 9))
     delta_eq = (dope or {}).get("delta_eq")
@@ -881,13 +886,13 @@ def binding_effect(sites: list[dict], dope: Optional[dict] = None) -> Optional[d
                  for s in at)
     reasons = []
     if inter_eq is not None:
-        reasons.append(f"ΔDOPE fra le catene {'+' if inter_eq > 0 else ''}{_n(inter_eq, 2)} residui equivalenti")
+        reasons.append(f"ΔDOPE between the chains {'+' if inter_eq > 0 else ''}{_n(inter_eq, 2)} equivalent residues")
     if lost:
-        reasons.append(f"{lost} {'interazione' if lost == 1 else 'interazioni'} fra catene perse")
+        reasons.append(f"{lost} {'interaction' if lost == 1 else 'interactions'} between chains lost")
     if buried:
-        reasons.append("residuo sepolto nel complesso (RSA < 20%)")
-    level = "probabile" if contributes and buried else "possibile" if contributes else None
-    text = ("Residuo d'interfaccia: " + ("; ".join(reasons) if reasons else "nessun contributo evidente al legame")
+        reasons.append("residue buried in the complex (RSA < 20%)")
+    level = "probable" if contributes and buried else "possible" if contributes else None
+    text = ("Interface residue: " + ("; ".join(reasons) if reasons else "no evident contribution to binding")
             + (f". Hot spot {level} (Bogan & Thorn 1998)." if level else "."))
     return {"interface": True, "hotspot": level, "text": text, "interchain_delta_eq": inter_eq,
             "lost_inter_chain": lost}
@@ -1029,12 +1034,12 @@ def parse_residues(text: str, model) -> list[tuple[str, str]]:
     "A:28-34" (intervallo), separati da virgole o spazi."""
     tokens = [t for t in _SEPARATORS.split(str(text or "").strip()) if t]
     if not tokens:
-        raise AppError("Indica i residui da scandire (es. A:30, A:43, A:45-48).", code="invalid_scan")
+        raise AppError("Specify the residues to scan (e.g. A:30, A:43, A:45-48).", code="invalid_scan")
     out: list[tuple[str, str]] = []
     for token in tokens:
         m = _RESIDUE.match(token)
         if not m:
-            raise AppError(f"Residuo non valido: «{token}» (es. A:30, A:I30, A:28-34).", code="invalid_scan")
+            raise AppError(f"Invalid residue: \"{token}\" (e.g. A:30, A:I30, A:28-34).", code="invalid_scan")
         try:
             chain = _chain_for(model, m.group("chain"), token)
         except AppError as exc:
@@ -1044,19 +1049,19 @@ def parse_residues(text: str, model) -> list[tuple[str, str]]:
             lo, hi = sorted((int(m.group("start")), int(m.group("end"))))
             picked = [r for r in residues if lo <= r.id[1] <= hi]
             if not picked:
-                raise AppError(f"Nessun residuo fra {lo} e {hi} nella catena {_chain_name(chain.id)}.",
+                raise AppError(f"No residue between {lo} and {hi} in chain {_chain_name(chain.id)}.",
                                code="invalid_scan")
         else:
             res = find_residue(chain, f"{int(m.group('start'))}{m.group('icode') or ''}")
             if res is None or not (is_amino_residue(res) or _modified_letter(res)):
-                raise AppError(f"Residuo {m.group('start')}{m.group('icode') or ''} non presente nella catena "
+                raise AppError(f"Residue {m.group('start')}{m.group('icode') or ''} not present in chain "
                                f"{_chain_name(chain.id)} ({_range_text(chain)}).", code="invalid_scan")
             aa = (m.group("aa") or "").upper()
             if aa:
                 letter = THREE.get(aa) if len(aa) == 3 else aa
                 if letter != residue_letter(res):
-                    raise AppError(f"«{token}»: {_chain_name(chain.id)}{_resid(res)} è {res.get_resname().strip()}, non "
-                                   f"{aa}.", code="invalid_scan")
+                    raise AppError(f"\"{token}\": {_chain_name(chain.id)}{_resid(res)} is {res.get_resname().strip()}, "
+                                   f"not {aa}.", code="invalid_scan")
             picked = [res]
         for res in picked:
             key = (chain.id, _resid(res))
@@ -1070,10 +1075,10 @@ def scan_plan(model, residues: list[tuple[str, str]], *, energy: bool = False) -
     standard). Oltre il limite (`MAX_SCAN`, `MAX_SCAN_ENERGY` con l'energia) un errore con il conteggio."""
     mutations: list[Mutation] = []
     skipped: list[dict] = []
-    reasons = {"G": "glicina: la sostituzione aggiunge una catena laterale e irrigidisce la catena principale "
-                    "(esclusa, come in Kortemme & Baker 2002)",
-               "P": "prolina: la sostituzione libera la catena principale (esclusa, come in Kortemme & Baker 2002)",
-               "A": "già alanina"}
+    reasons = {"G": "glycine: the substitution adds a side chain and stiffens the backbone (excluded, as in Kortemme & "
+                    "Baker 2002)",
+               "P": "proline: the substitution frees the backbone (excluded, as in Kortemme & Baker 2002)",
+               "A": "already alanine"}
     for chain_id, resnum in residues:
         res = find_residue(model[chain_id], resnum)
         letter = residue_letter(res) if res is not None else "X"
@@ -1081,18 +1086,18 @@ def scan_plan(model, residues: list[tuple[str, str]], *, energy: bool = False) -
         if letter in reasons:
             skipped.append({**row, "reason": reasons[letter]})
         elif letter not in AMINO:
-            skipped.append({**row, "reason": "residuo non standard"})
+            skipped.append({**row, "reason": "non-standard residue"})
         else:
             mutations.append(Mutation(chain_id, resnum, letter, "A"))
     limit = MAX_SCAN_ENERGY if energy else MAX_SCAN
     if not mutations:
-        raise AppError("Nessun residuo da scandire: " + ("; ".join(f"{_chain_name(s['chain'])}{s['resnum']} "
+        raise AppError("No residue to scan: " + ("; ".join(f"{_chain_name(s['chain'])}{s['resnum']} "
                                                                      f"{s['reason']}" for s in skipped[:5])
-                                                         or "elenco vuoto") + ".", code="invalid_scan")
+                                                         or "empty list") + ".", code="invalid_scan")
     if len(mutations) > limit:
-        raise AppError(f"Troppi residui per la scansione: {len(mutations)} (al massimo {limit}"
-                       + (" con l'energia di OpenMM, che richiede 4 minimizzazioni per residuo" if energy else "")
-                       + "; ogni residuo costruisce 6 modelli con MODELLER). Scegli una catena, una tasca o un elenco.",
+        raise AppError(f"Too many residues for the scan: {len(mutations)} (at most {limit}"
+                       + (" with the OpenMM energy, which requires 4 minimizations per residue" if energy else "")
+                       + "; each residue builds 6 models with MODELLER). Choose a chain, a pocket or a list.",
                        code="invalid_scan")
     return mutations, skipped
 
@@ -1150,12 +1155,12 @@ def map_variants(variants: list[dict], uniprot_sequence: str, model, chain: Opti
     amminoacido originale; altrimenti il motivo (fuori dalla struttura, residuo diverso)."""
     seq = "".join(c for c in str(uniprot_sequence or "").upper() if c.isalpha())
     if not seq:
-        raise AppError("La voce di UniProt non ha una sequenza.", code="invalid_variants")
+        raise AppError("The UniProt entry has no sequence.", code="invalid_variants")
     chains = _protein_chains(model)
     if chain is not None:
         chains = [c for c in chains if _chain_name(c.id) == chain or c.id == chain]
         if not chains:
-            raise AppError(f"Catena {chain} non presente nella struttura.", code="invalid_variants")
+            raise AppError(f"Chain {chain} not present in the structure.", code="invalid_variants")
     best = None
     for c in chains:
         residues = [r for r in c if is_amino_residue(r) or _modified_letter(r)]
@@ -1163,13 +1168,13 @@ def map_variants(variants: list[dict], uniprot_sequence: str, model, chain: Opti
         if found and (best is None or found[0][1] * found[0][2] > best[2][0][1] * best[2][0][2]):
             best = (c, residues, found)
     if best is None:
-        raise AppError("La struttura non corrisponde alla sequenza di UniProt: le varianti non si possono mappare.",
+        raise AppError("The structure does not match the UniProt sequence: the variants cannot be mapped.",
                        code="invalid_variants")
     c, residues, found = best
     identity, coverage = found[0][1], found[0][2]
     if identity < MIN_MAP_IDENTITY:
-        raise AppError(f"La struttura non corrisponde alla sequenza di UniProt (identità {identity:.0f}% con la catena "
-                       f"{_chain_name(c.id)}, minimo {MIN_MAP_IDENTITY:.0f}%): le varianti non si possono mappare.",
+        raise AppError(f"The structure does not match the UniProt sequence (identity {identity:.0f}% with chain "
+                       f"{_chain_name(c.id)}, minimum {MIN_MAP_IDENTITY:.0f}%): the variants cannot be mapped.",
                        code="invalid_variants")
     found.sort(key=lambda p: p[3])  # tratti nell'ordine di UniProt
     by_position: dict[int, object] = {}
@@ -1185,16 +1190,16 @@ def map_variants(variants: list[dict], uniprot_sequence: str, model, chain: Opti
         row = {**v, "chain": c.id, "resnum": None, "structure_aa": None, "applicable": False, "notation": None,
                "reason": None, "segment": segment_of.get(pos) if len(found) > 1 else None}
         if res is None:
-            row["reason"] = ("posizione fuori dalla sequenza di UniProt" if pos > len(seq)
-                             else "posizione non presente nella struttura")
+            row["reason"] = ("position outside the UniProt sequence" if pos > len(seq)
+                             else "position not present in the structure")
         else:
             letter = residue_letter(res)
             row.update(resnum=_resid(res), structure_aa=letter)
             if letter != v["original"]:
-                row["reason"] = (f"nella struttura c'è {AMINO.get(letter, letter)} ({letter}), non "
+                row["reason"] = (f"the structure has {AMINO.get(letter, letter)} ({letter}), not "
                                  f"{AMINO.get(v['original'], v['original'])}")
             elif v["variation"] not in AMINO or v["variation"] == v["original"]:
-                row["reason"] = "sostituzione non standard"
+                row["reason"] = "non-standard substitution"
             else:
                 row["applicable"] = True
                 row["notation"] = Mutation(c.id, _resid(res), letter, v["variation"]).code
@@ -1205,16 +1210,16 @@ def map_variants(variants: list[dict], uniprot_sequence: str, model, chain: Opti
         shift = next(iter(offsets))
     notes = []
     if identity < SAME_PROTEIN_IDENTITY:
-        notes.append(f"Identità {identity:.0f}%: la struttura è un omologo, non la stessa proteina; le varianti sono "
-                     "mappate per allineamento e il loro effetto può essere diverso.")
+        notes.append(f"Identity {identity:.0f}%: the structure is a homolog, not the same protein; the variants are "
+                     "mapped by alignment and their effect may be different.")
     if shift:
-        notes.append(f"Numerazione di UniProt = numerazione della struttura {'+' if shift > 0 else '−'} {abs(shift)}.")
+        notes.append(f"UniProt numbering = numbering of the structure {'+' if shift > 0 else '−'} {abs(shift)}.")
     if len(found) > 1:
         spans = ", ".join(f"{lo}–{hi}" for _p, _i, _c, lo, hi in found)
-        notes.append(f"La catena corrisponde a {len(found)} tratti ripetuti della voce di UniProt ({spans}): le varianti "
-                     "di ciascun tratto sono portate sulla struttura.")
+        notes.append(f"The chain matches {len(found)} repeated segments of the UniProt entry ({spans}): the variants "
+                     "of each segment are mapped onto the structure.")
     return {"chain": c.id, "identity": round(identity, 1), "coverage": round(coverage, 1),
             "offset": shift, "segments": [{"start": lo, "end": hi, "identity": round(i, 1)}
                                           for _p, i, _c, lo, hi in found],
             "variants": rows, "applicable": sum(1 for r in rows if r["applicable"]),
-            "notes": notes, "method": "Needleman-Wunsch, BLOSUM62, gap 10/0,5 con gap terminali gratuiti"}
+            "notes": notes, "method": "Needleman-Wunsch, BLOSUM62, gap 10/0.5 with free terminal gaps"}

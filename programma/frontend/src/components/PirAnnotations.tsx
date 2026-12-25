@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { ANNOTATION_COLORS, type PirAnnotation } from "../lib/pirAnnotations";
 import { Card, Field, Modal } from "./ui";
+import { PIR_ANNOTATIONS as T } from "../text/components/pirAnnotations";
 
 /** "35–37" con i numeri della griglia (`labelOf`: numero del residuo n-esimo del bersaglio, da 1). */
 const span = (from: number, to: number, labelOf: (n: number) => string) => (from === to ? labelOf(from) : `${labelOf(from)}–${labelOf(to)}`);
@@ -18,22 +19,22 @@ export function AnnotationDialog({ from, to, labelOf, onClose, onSave }: {
   const ok = label.trim().length > 0 && label.trim().length <= 80;
   return (
     <Modal
-      title={`Annotazione sui residui ${span(from, to, labelOf)} del bersaglio`}
+      title={T.annotationOnTheResiduesOf(span(from, to, labelOf))}
       onClose={onClose}
       footer={
         <>
-          <button type="button" className="btn" onClick={onClose}>Annulla</button>
-          <button type="button" className="btn btn-primary" disabled={!ok} onClick={() => onSave(label.trim(), color)}>Aggiungi</button>
+          <button type="button" className="btn" onClick={onClose}>{T.cancel}</button>
+          <button type="button" className="btn btn-primary" disabled={!ok} onClick={() => onSave(label.trim(), color)}>{T.add}</button>
         </>
       }
     >
       <div className="stack">
-        <Field label="Nome" hint="Es. sito attivo, ponte disolfuro C26–C84, motivo P-loop.">
+        <Field label={T.name} hint={T.eGActiveSiteDisulfide}>
           <input className="input" value={label} maxLength={80} onChange={(e) => setLabel(e.target.value)} autoFocus
             onKeyDown={(e) => { if (e.key === "Enter" && ok) onSave(label.trim(), color); }} />
         </Field>
-        <Field label="Colore">
-          <div className="row" style={{ gap: 6 }} role="radiogroup" aria-label="Colore dell'annotazione">
+        <Field label={T.color}>
+          <div className="row" style={{ gap: 6 }} role="radiogroup" aria-label={T.colorOfTheAnnotation}>
             {ANNOTATION_COLORS.map((c) => (
               <button key={c.value} type="button" role="radio" aria-checked={c.value === color} className={`btn btn-sm${c.value === color ? " btn-primary" : ""}`}
                 onClick={() => setColor(c.value)}>
@@ -58,28 +59,28 @@ export function AnnotationsCard({ annotations, missing, labelOf, onGo, onDelete 
 }) {
   if (!annotations.length) return null;
   return (
-    <Card title="Annotazioni" icon="tag" sub={String(annotations.length)}>
+    <Card title={T.annotations} icon="tag" sub={String(annotations.length)}>
       <div className="table-wrap">
         <table className="table">
-          <thead><tr><th>Nome</th><th className="num">Residui del bersaglio</th><th /></tr></thead>
+          <thead><tr><th>{T.name}</th><th className="num">{T.targetResidues}</th><th /></tr></thead>
           <tbody>
             {annotations.map((a) => (
               <tr key={a.id}>
                 <td><i className="pirg-swatch" style={{ background: a.color }} /> {a.label}</td>
                 <td className="num">
-                  {missing.has(a.id) ? `${a.from}–${a.to} (posizioni)` : span(a.from, a.to, labelOf)}
-                  {missing.has(a.id) && <div className="tiny" style={{ color: "var(--warn)" }}>residui non più nel bersaglio</div>}
+                  {missing.has(a.id) ? T.columnRange(a.from, a.to) : span(a.from, a.to, labelOf)}
+                  {missing.has(a.id) && <div className="tiny" style={{ color: "var(--warn)" }}>{T.residuesNoLongerInThe}</div>}
                 </td>
                 <td className="num" style={{ whiteSpace: "nowrap" }}>
-                  <button type="button" className="btn btn-sm btn-ghost" disabled={missing.has(a.id)} onClick={() => onGo(a)}>Vai</button>
-                  <button type="button" className="btn btn-sm" onClick={() => onDelete(a)} aria-label={`Elimina l'annotazione ${a.label}`}>Elimina</button>
+                  <button type="button" className="btn btn-sm btn-ghost" disabled={missing.has(a.id)} onClick={() => onGo(a)}>{T.go}</button>
+                  <button type="button" className="btn btn-sm" onClick={() => onDelete(a)} aria-label={T.deleteTheAnnotation(a.label)}>{T.delete}</button>
                 </td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
-      <p className="small text-2" style={{ marginTop: 8 }}>Le annotazioni seguono i residui del bersaglio quando sposti i gap e si salvano con il documento.</p>
+      <p className="small text-2" style={{ marginTop: 8 }}>{T.theAnnotationsFollowTheTarget}</p>
     </Card>
   );
 }

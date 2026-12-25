@@ -59,7 +59,7 @@ describe("sorgenti nei link", () => {
     ] as ModelEntry[];
     const templates = [{ id: "1UBQ", code: "1UBQA", chains: ["A"], predicted: false }, { id: "AF-P0CG48-F1", code: "AFA", chains: ["A"], predicted: true }] as PreparedTemplate[];
     const targets = compareTargets("j1", "t.B99990001.pdb", models, templates);
-    expect(targets.map((t) => t.label)).toEqual(["Template 1UBQA", "Template AFA (AlphaFold)", "t.B99990002.pdb (migliore)"]);
+    expect(targets.map((t) => t.label)).toEqual(["Template 1UBQA", "Template AFA (AlphaFold)", "t.B99990002.pdb (best)"]);
     const first = linkedSources(new URL(targets[0].href, "http://x").searchParams);
     expect(first.a).toEqual({ type: "template", id: "1UBQ", chain: "A" });
     expect(first.b).toEqual({ type: "job", job_id: "j1", file: "t.B99990001.pdb" });
@@ -89,9 +89,9 @@ describe("colorazione del viewer", () => {
     expect(map.get("A:1")).toBe(REFERENCE_COLOR);
     expect(map.get("A:2")).toBe(REFERENCE_COLOR);
     expect(c.chainColors).toEqual({ A: REFERENCE_COLOR, B: NO_VALUE_COLOR });
-    expect(c.legendExtra?.map((x) => x.label)).toEqual(["A (riferimento)", "B senza coppia"]);
-    expect(describeResidue(c, { chain: "B", resnum: "2A" })).toBe("6,00 Å (con G2 di A)");
-    expect(describeResidue(c, { chain: "A", resnum: "2" })).toBe("6,00 Å (con W2A di B)");
+    expect(c.legendExtra?.map((x) => x.label)).toEqual(["A (reference)", "B without a pair"]);
+    expect(describeResidue(c, { chain: "B", resnum: "2A" })).toBe("6.00 Å (with G2 of A)");
+    expect(describeResidue(c, { chain: "A", resnum: "2" })).toBe("6.00 Å (with W2A of B)");
     expect(hasMissing(c)).toBe(false);
     const byLddt = comparisonColoring([pair(1, 0.1, null), pair(2, 3, 0.5)], "lddt");
     expect(coloringMap(byLddt).get("B:2")).toBe("#fee090");
@@ -123,7 +123,7 @@ describe("serie per posizione e tratti che deviano", () => {
     const segs = deviatingSegments(SHIFTED, 2);
     expect(segs).toHaveLength(1);
     expect(segs[0]).toMatchObject({ start: 30, end: 36, from: "31", to: "37", max: 6 });
-    expect(segs[0].text).toBe("31–37 (catena A): fino a 6,0 Å");
+    expect(segs[0].text).toBe("31–37 (chain A): up to 6.0 Å");
     expect(deviatingSegments(SHIFTED, 7)).toEqual([]);
   });
 
@@ -145,9 +145,9 @@ describe("tabella delle coppie", () => {
   });
 
   it("lettura del TM-score con le soglie di letteratura", () => {
-    expect(tmVerdict(0.93)).toBe("stesso ripiegamento (> 0,5)");
-    expect(tmVerdict(0.5)).toBe("somiglianza debole (0,17–0,5)");
-    expect(tmVerdict(0.1)).toBe("come due strutture casuali (< 0,17)");
+    expect(tmVerdict(0.93)).toBe("same fold (> 0.5)");
+    expect(tmVerdict(0.5)).toBe("weak similarity (0.17–0.5)");
+    expect(tmVerdict(0.1)).toBe("like two random structures (< 0.17)");
     expect(tmVerdict(null)).toBe("—");
   });
 });

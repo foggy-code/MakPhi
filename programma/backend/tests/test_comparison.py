@@ -406,7 +406,7 @@ def test_residues_not_matching_the_files_are_reported_and_not_cached(client_with
     _fake_tool(monkeypatch, tmp_path, _tm_output(wrong, HUMAN_UB))
     done = _compare(c, UBQ_A, UBQ_A, "tmalign")
     r = done["result"]
-    assert r["tm_score"] == 1.0 and "pairs" not in r and "non corrispondono" in r["note"]
+    assert r["tm_score"] == 1.0 and "pairs" not in r and "do not match" in r["note"]
     # anche senza confronto per residuo il risultato è della versione attuale (l'interfaccia non lo dice "precedente")
     assert r["comparison_version"] == align.STRUCTURAL_VERSION
     assert not list((c.app.state.core.paths.compute_cache / "align_structural").glob("*.json"))
@@ -418,7 +418,7 @@ def test_missing_matrix_falls_back_to_the_builtin_superposition(client_with_ubq,
     _fake_tool(monkeypatch, tmp_path, _tm_output(HUMAN_UB, HUMAN_UB, marks))
     r = _compare(c, UBQ_A, UBQ_A, "tmalign")["result"]
     assert len(r["pairs"]) == 70 and r["pairs"][-1]["resnum_a"] == "70"
-    assert "Matrice di rotazione" in r["note"] and "76 coppie" in r["note"]
+    assert "Rotation matrix" in r["note"] and "76 aligned pairs" in r["note"]
     assert max(p["distance"] for p in r["pairs"]) < 0.01 and r["gdt_ts"] == pytest.approx(70 / 76 * 100, abs=0.01)
     # con la matrice (identità) nessuna nota sulla sovrapposizione
     identity = "".join(f" {i + 1}  0.0  {' '.join('1.0' if j == i else '0.0' for j in range(3))}\n" for i in range(3))
@@ -443,7 +443,7 @@ def test_structural_cache_entries_without_the_comparison_are_not_reused(client_w
     done = _compare(c, UBQ_A, UBQ_A, "builtin")
     r = done["result"]
     assert not r.get("cached") and r["tm_score"] == 1.0 and len(r["pairs"]) == 76
-    assert "Risultato in cache incompleto" in c.get(f"/api/jobs/{done['id']}/log").json()["text"]
+    assert "Incomplete cached result" in c.get(f"/api/jobs/{done['id']}/log").json()["text"]
     entry = json.loads((core.paths.compute_cache / "align_structural" / f"{new_key}.json").read_text("utf-8"))
     assert len(entry["result"]["pairs"]) == 76 and entry["result"]["lddt"] == 1.0
     # la voce completa si riusa, con tutti i campi nuovi

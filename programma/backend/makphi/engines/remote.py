@@ -79,13 +79,13 @@ def _request(method: str, url: str, service: str, **kwargs) -> httpx.Response:
     try:
         resp = client().request(method, url, **kwargs)
     except httpx.TimeoutException:
-        raise RemoteServiceError(f"{service}: tempo di risposta scaduto.")
+        raise RemoteServiceError(f"{service}: response timed out.")
     except httpx.HTTPError as exc:
-        raise RemoteServiceError(f"{service} non raggiungibile: {exc}")
+        raise RemoteServiceError(f"{service} cannot be reached: {exc}")
     if resp.status_code == 404:
-        raise NotFound(f"{service}: risorsa non trovata.")
+        raise NotFound(f"{service}: resource not found.")
     if resp.status_code >= 400:
-        err = RemoteServiceError(f"{service} ha risposto con errore {resp.status_code}.", details=resp.text[:500])
+        err = RemoteServiceError(f"{service} answered with error {resp.status_code}.", details=resp.text[:500])
         err.upstream_status = resp.status_code
         raise err
     return resp
@@ -106,15 +106,16 @@ def _request_retry(method: str, url: str, service: str, *, attempts: int = 3, wa
             if attempt == attempts or (status is not None and status < 500):
                 raise
             if log:
-                log(f"{exc.message} Nuovo tentativo {attempt + 1}/{attempts} tra {int(wait * attempt)} s...")
+                log(f"{exc.message} Retrying {attempt + 1}/{attempts} in {int(wait * attempt)} s...")
             _sleep_checked(wait * attempt, check, time.sleep)
-    raise RemoteServiceError(f"{service} non disponibile.")
+    raise RemoteServiceError(f"{service} not available.")
 
 
 def validate_pdb_id(pdb_id: str) -> str:
     clean = (pdb_id or "").strip().upper()
     if not _PDB_ID.match(clean):
-        raise AppError(f"Codice PDB non valido: '{pdb_id}' (atteso un codice di 4 caratteri, es. 1UBQ).")
+        raise AppError(f"Invalid PDB code: '{pdb_id}' (a 4-character code is expected, e.g. 1UBQ).",
+                       code="invalid_pdb_id")
     return clean
 
 
@@ -126,7 +127,7 @@ def _uniprot_text(block: dict) -> str:
 def uniprot_entry(accession: str) -> dict:
     acc = (accession or "").strip()
     if not _ACCESSION.match(acc):
-        raise AppError(f"Accession UniProt non valido: '{accession}'.")
+        raise AppError(f"Invalid UniProt accession: '{accession}'.", code="invalid_accession")
     cached = _cache_get("uniprot", acc.upper(), 7 * 86400)
     if cached:
         return cached
@@ -197,12 +198,12 @@ def uniprot_entry(accession: str) -> dict:
 # `uniprot_entry` ({acc}.json), ma lì se ne tengono solo tipo e posizione; qui la stessa richiesta con la sua cache
 # (namespace proprio: le voci di `uniprot_entry` già in cache non cambiano formato). Si tengono le sole sostituzioni
 # di un residuo (le delezioni e le sostituzioni di più residui non sono mutazioni puntuali).
-VARIANT_TYPES = {"Natural variant": "naturale", "Mutagenesis": "mutagenesi"}
-UNIPROT_VARIANTS_VERSION = 1
+VARIANT_TYPES = {"Natural variant": "natural", "Mutagenesis": "mutagenesis"}
+UNIPROT_VARIANTS_VERSION = 2  # 2: categorie in inglese
 
 
 def parse_uniprot_variants(data: dict, accession: str = "") -> dict:
-    """Varianti puntuali di una voce UniProtKB in JSON: [{type, category (malattia, naturale, mutagenesi), position,
+    """Varianti puntuali di una voce UniProtKB in JSON: [{type, category (disease, natural, mutagenesis), position,
     original, variation, description, ids (dbSNP…), evidences, feature_id}], con sequenza e malattie della voce."""
     diseases = {}
     for c in data.get("comments") or []:
@@ -224,7 +225,7 @@ def parse_uniprot_variants(data: dict, accession: str = "") -> dict:
         # "in CMH1; …": la variante è associata alla malattia con quella sigla (commenti DISEASE della voce)
         words = set(re.findall(r"[A-Za-z0-9-]+", description.split(";")[0])) if description.startswith("in ") else set()
         linked = sorted(diseases[w] for w in words if w in diseases)
-        category = "mutagenesi" if kind == "mutagenesi" else "malattia" if linked else "naturale"
+        category = "mutagenesis" if kind == "mutagenesis" else "disease" if linked else "natural"
         ids = [f"{x.get('database')}:{x.get('id')}" for x in f.get("featureCrossReferences") or [] if x.get("id")]
         for variation in variations:
             if len(variation) != 1:
@@ -243,12 +244,12 @@ def uniprot_variants(accession: str) -> dict:
     """Varianti puntuali naturali e di mutagenesi di una voce UniProtKB (cache 7 giorni, come `uniprot_entry`)."""
     acc = validate_uniprot_accession(accession)
     key = f"v{UNIPROT_VARIANTS_VERSION}:{acc}"
-    cached = _cache_get("uniprot_variants", key, 7 * 86400)
+    cached = _cache_get("uniprot_variants_v2", key, 7 * 86400)
     if isinstance(cached, dict):
         return cached
     data = _request("GET", f"{UNIPROT}/{acc}.json", "UniProt", headers={"Accept": "application/json"}).json()
     parsed = parse_uniprot_variants(data, acc)
-    _cache_put("uniprot_variants", key, parsed)
+    _cache_put("uniprot_variants_v2", key, parsed)
     return parsed
 
 
@@ -278,7 +279,7 @@ def uniprot_search(query: str, size: int = 15) -> list[dict]:
 def interpro_domains(accession: str) -> list[dict]:
     acc = (accession or "").strip()
     if not _ACCESSION.match(acc):
-        raise AppError(f"Accession UniProt non valido: '{accession}'.")
+        raise AppError(f"Invalid UniProt accession: '{accession}'.", code="invalid_accession")
     cached = _cache_get("interpro", acc.upper(), 7 * 86400)
     if cached is not None:
         return cached
@@ -385,11 +386,11 @@ def _graphql_entries(ids: list[str], check: Optional[Callable[[], None]],
     try:
         data = resp.json()
     except ValueError:
-        raise RemoteServiceError("RCSB GraphQL ha inviato una risposta non leggibile.", details=resp.text[:300])
+        raise RemoteServiceError("RCSB GraphQL sent a response that cannot be read.", details=resp.text[:300])
     data = data if isinstance(data, dict) else {}
     entries = (data.get("data") or {}).get("entries") if isinstance(data.get("data"), dict) else None
     if entries is None and data.get("errors"):
-        raise RemoteServiceError("RCSB GraphQL ha rifiutato la richiesta dei metadati.",
+        raise RemoteServiceError("RCSB GraphQL rejected the metadata request.",
                                  details=str(data.get("errors"))[:500])
     return [e for e in entries or [] if isinstance(e, dict)]
 
@@ -424,7 +425,7 @@ def rcsb_metadata(ids: list[str], check: Optional[Callable[[], None]] = None,
             if not all(pid in stale for pid in rest):
                 raise
             if log:
-                log("Metadati RCSB non aggiornabili: uso quelli in cache, senza R-free né stato oligomerico.")
+                log("RCSB metadata cannot be updated: using the cached ones, without R-free or oligomeric state.")
             for pid in rest:
                 out[pid] = {**stale[pid], "stale": True}
             break
@@ -483,7 +484,7 @@ def rcsb_sequence_search(sequence: str, evalue: float = 10.0, max_hits: int = 50
 
     query = re.sub(r"[^A-Z]", "", sequence.upper())
     if len(query) < 10:
-        raise AppError("La sequenza è troppo corta per la ricerca (minimo 10 residui).")
+        raise AppError("The sequence is too short for the search (minimum 10 residues).", code="sequence_too_short")
     payload = {
         "query": {"type": "terminal", "service": "sequence",
                   "parameters": {"evalue_cutoff": float(evalue), "identity_cutoff": 0,
@@ -579,11 +580,11 @@ def ncbi_blast(sequence: str, *, program: str = "blastp", database: str = "pdb",
                 rtoe = int(m_rtoe.group(1)) if m_rtoe else 30
                 break
         except RemoteServiceError as exc:
-            log(f"Invio a NCBI fallito (tentativo {attempt + 1}/3): {exc.message}")
+            log(f"Submission to NCBI failed (attempt {attempt + 1}/3): {exc.message}")
         _sleep_checked(10 * (attempt + 1), check, sleep)
     if not rid:
-        raise RemoteServiceError("NCBI BLAST non ha accettato la richiesta.")
-    log(f"Richiesta registrata su NCBI: RID {rid}, tempo stimato {rtoe} s")
+        raise RemoteServiceError("NCBI BLAST did not accept the request.")
+    log(f"Request registered at NCBI: RID {rid}, estimated time {rtoe} s")
     _sleep_checked(max(15, min(rtoe, 90)), check, sleep)
     drops = 0
     started = time.time()
@@ -597,22 +598,22 @@ def ncbi_blast(sequence: str, *, program: str = "blastp", database: str = "pdb",
         except RemoteServiceError as exc:
             drops += 1
             if drops > 5:
-                raise RemoteServiceError(f"Connessione con NCBI persa ripetutamente (RID {rid}): {exc.message}")
-            log(f"Connessione NCBI interrotta, nuovo tentativo ({drops}/5)...")
+                raise RemoteServiceError(f"Connection with NCBI lost repeatedly (RID {rid}): {exc.message}")
+            log(f"NCBI connection interrupted, retrying ({drops}/5)...")
             _sleep_checked(30, check, sleep)
             continue
         if "Status=WAITING" in status:
             if time.time() - started > max_wait:
                 raise RemoteServiceError(
-                    f"NCBI non ha completato la ricerca entro {int(max_wait // 60)} minuti (RID {rid}): la coda dei "
-                    f"server NCBI è congestionata. Riprova più tardi o usa il motore RCSB.")
-            log(f"In attesa dei risultati NCBI (RID {rid}, {int(time.time() - started)} s)")
+                    f"NCBI did not complete the search within {int(max_wait // 60)} minutes (RID {rid}): the queue of "
+                    "the NCBI servers is congested. Try again later or use the RCSB engine.")
+            log(f"Waiting for the NCBI results (RID {rid}, {int(time.time() - started)} s)")
             _sleep_checked(60, check, sleep)
             continue
         if "Status=FAILED" in status:
-            raise RemoteServiceError(f"La ricerca BLAST è fallita sui server NCBI (RID {rid}).")
+            raise RemoteServiceError(f"The BLAST search failed on the NCBI servers (RID {rid}).")
         if "Status=UNKNOWN" in status:
-            raise RemoteServiceError(f"RID {rid} scaduto o sconosciuto a NCBI.")
+            raise RemoteServiceError(f"RID {rid} expired or unknown to NCBI.")
         if "Status=READY" in status:
             break
         _sleep_checked(60, check, sleep)
@@ -638,8 +639,8 @@ def validate_uniprot_accession(accession: str) -> str:
     """Accessione UniProtKB in maiuscolo, controllata con il formato ufficiale (es. P69905, A0A0B4J2F0)."""
     clean = (accession or "").strip().upper()
     if not _UNIPROT_ACCESSION.match(clean):
-        raise AppError(f"Accessione UniProt non valida: '{accession}' (formato UniProtKB, es. P69905 o A0A0B4J2F0; "
-                       "le isoforme non sono supportate).", code="invalid_accession")
+        raise AppError(f"Invalid UniProt accession: '{accession}' (UniProtKB format, e.g. P69905 or A0A0B4J2F0; "
+                       "isoforms are not supported).", code="invalid_accession")
     return clean
 
 
@@ -752,8 +753,8 @@ def alphafold_entries(accession: str, *, check: Optional[Callable[[], None]] = N
     cached = _cache_get("alphafold", acc, 7 * 86400)
     if isinstance(cached, list) and cached and all(isinstance(e, dict) and e.get("entry_id") for e in cached):
         return cached
-    missing = NotFound(f"AlphaFold DB non ha un modello per l'accessione UniProt {acc} (proteina non coperta, ad "
-                       "esempio più lunga di 2700 residui, oppure accessione secondaria o obsoleta).",
+    missing = NotFound(f"AlphaFold DB has no model for the UniProt accession {acc} (protein not covered, for example "
+                       "longer than 2700 residues, or secondary or obsolete accession).",
                        code="alphafold_not_found")
     try:
         resp = _request_retry("GET", f"{ALPHAFOLD_API}/{acc}", "AlphaFold DB", attempts=3, wait=5.0, check=check,
@@ -763,7 +764,7 @@ def alphafold_entries(accession: str, *, check: Optional[Callable[[], None]] = N
     try:
         data = resp.json()
     except ValueError:
-        raise RemoteServiceError("AlphaFold DB ha inviato una risposta non leggibile.", details=resp.text[:300])
+        raise RemoteServiceError("AlphaFold DB sent a response that cannot be read.", details=resp.text[:300])
     entries = parse_alphafold_entries(data, acc)
     if not entries:
         raise missing
@@ -793,10 +794,10 @@ def alphafold_download(entry: dict, *, check: Optional[Callable[[], None]] = Non
             continue
         text = resp.text
         if not _looks_like_model(text, fmt):
-            raise RemoteServiceError(f"AlphaFold DB: il file {fmt.upper()} di {entry_id} non contiene coordinate "
-                                     "atomiche.", details=text[:300])
+            raise RemoteServiceError(f"AlphaFold DB: the {fmt.upper()} file of {entry_id} contains no atomic "
+                                     "coordinates.", details=text[:300])
         return text, fmt
-    raise NotFound(f"AlphaFold DB: file del modello {entry_id} non trovato (né PDB né mmCIF).",
+    raise NotFound(f"AlphaFold DB: model file {entry_id} not found (neither PDB nor mmCIF).",
                    code="alphafold_not_found")
 
 
@@ -828,7 +829,7 @@ def validate_esmfold_url(url: str) -> str:
     if not clean:
         return ESMFOLD_URL
     if len(clean) > 300 or not _HTTP_URL.match(clean):
-        raise AppError(f"Indirizzo del servizio ESMFold non valido: '{clean[:80]}' (atteso un URL http o https, es. "
+        raise AppError(f"Invalid ESMFold service address: '{clean[:80]}' (an http or https URL is expected, e.g. "
                        f"{ESMFOLD_URL}).", code="invalid_esmfold_url")
     return clean
 
@@ -838,19 +839,19 @@ def esmfold_sequence(sequence: str, max_length: int = ESMFOLD_MAX_LENGTH) -> str
     `max_length` residui. Gli errori si danno prima di qualunque richiesta."""
     seq = re.sub(r"\s+", "", sequence or "").upper().rstrip("*")
     if not seq:
-        raise AppError("Sequenza vuota: niente da inviare a ESMFold.", code="empty_sequence")
+        raise AppError("Empty sequence: nothing to send to ESMFold.", code="empty_sequence")
     bad = sorted({c for c in seq if c not in ESMFOLD_ALPHABET})
     if bad:
         where = ", ".join(str(i + 1) for i, c in enumerate(seq) if c not in ESMFOLD_ALPHABET)
-        raise AppError(f"ESMFold accetta solo i 20 amminoacidi standard: la sequenza contiene {', '.join(bad)} "
-                       f"(posizioni {where[:80]}). Il servizio salterebbe quei residui senza avvisare.",
+        raise AppError(f"ESMFold accepts only the 20 standard amino acids: the sequence contains {', '.join(bad)} "
+                       f"(positions {where[:80]}). The service would skip those residues without warning.",
                        code="invalid_sequence")
     if len(seq) > max_length:
-        raise AppError(f"Sequenza troppo lunga per ESMFold: {len(seq)} residui, il servizio ne accetta al più "
-                       f"{max_length}. Confronta un dominio alla volta oppure usa il modello di AlphaFold DB "
-                       "(con l'accessione UniProt).", code="sequence_too_long")
+        raise AppError(f"Sequence too long for ESMFold: {len(seq)} residues, the service accepts at most "
+                       f"{max_length}. Compare one domain at a time or use the AlphaFold DB model (with the UniProt "
+                       "accession).", code="sequence_too_long")
     if len(seq) < ESMFOLD_MIN_LENGTH:
-        raise AppError(f"Sequenza troppo corta per una predizione utile: {len(seq)} residui (minimo "
+        raise AppError(f"Sequence too short for a useful prediction: {len(seq)} residues (minimum "
                        f"{ESMFOLD_MIN_LENGTH}).", code="sequence_too_short")
     return seq
 
@@ -862,7 +863,7 @@ def _esmfold_error_detail(service: str, status: Optional[int], body: object) -> 
     detail = str(body or "")[:200]
     if not detail or httpx.URL(service).host == httpx.URL(ESMFOLD_URL).host:
         return detail
-    print(f"[MakPhi] ESMFold {service}: errore {status}: {detail!r}", flush=True)
+    print(f"[MakPhi] ESMFold {service}: error {status}: {detail!r}", flush=True)
     return ""
 
 
@@ -901,34 +902,34 @@ def esmfold_predict(sequence: str, *, url: str = ESMFOLD_URL, name: str = "", us
                               content=seq.encode("ascii"), timeout=ESMFOLD_TIMEOUT, follow_redirects=False,
                               headers={"Content-Type": "text/plain", "Accept": "chemical/x-pdb, text/plain, */*"})
     except NotFound:
-        raise RemoteServiceError(f"Il servizio ESMFold non risponde all'indirizzo {service} (404): potrebbe essere "
-                                 "stato dismesso, oppure l'indirizzo in Impostazioni → Generale è sbagliato.",
+        raise RemoteServiceError(f"The ESMFold service does not respond at the address {service} (404): it may have "
+                                 "been discontinued, or the address in Settings → General is wrong.",
                                  code="esmfold_unavailable")
     except RemoteServiceError as exc:
         status = getattr(exc, "upstream_status", None)
         detail = _esmfold_error_detail(service, status, exc.details)
         if status == 413:
-            raise AppError(f"Il servizio ESMFold ha rifiutato la sequenza perché troppo lunga ({len(seq)} residui): "
-                           f"{detail or 'limite del servizio superato'}.", code="sequence_too_long")
+            raise AppError(f"The ESMFold service rejected the sequence because it is too long ({len(seq)} residues): "
+                           f"{detail or 'service limit exceeded'}.", code="sequence_too_long")
         if status is not None and status < 500:
-            raise RemoteServiceError(f"Il servizio ESMFold ha rifiutato la richiesta (errore {status})"
+            raise RemoteServiceError(f"The ESMFold service rejected the request (error {status})"
                                      + (f": {detail}" if detail else ".")
-                                     + (" Troppe richieste: riprova fra qualche minuto." if status == 429 else ""),
+                                     + (" Too many requests: try again in a few minutes." if status == 429 else ""),
                                      code="esmfold_rejected")
-        raise RemoteServiceError(f"{exc.message} Controlla la connessione a internet e l'indirizzo del servizio in "
-                                 "Impostazioni → Generale; la predizione si può ripetere più tardi.",
+        raise RemoteServiceError(f"{exc.message} Check the internet connection and the service address in Settings → "
+                                 "General; the prediction can be repeated later.",
                                  code="esmfold_unavailable")
     if 300 <= resp.status_code < 400:
-        raise RemoteServiceError(f"Il servizio ESMFold all'indirizzo {service} risponde con un reindirizzamento "
-                                 f"(codice {resp.status_code}), che non si segue: indica in Impostazioni → Generale "
-                                 "l'indirizzo finale del servizio.", code="esmfold_unavailable")
+        raise RemoteServiceError(f"The ESMFold service at the address {service} answers with a redirect (code "
+                                 f"{resp.status_code}), which is not followed: enter the final address of the service "
+                                 "in Settings → General.", code="esmfold_unavailable")
     if len(resp.content) > ESMFOLD_MAX_BYTES:
-        raise RemoteServiceError(f"ESMFold ha inviato una risposta non valida: {len(resp.content) // 1024 ** 2} MB per "
-                                 f"{len(seq)} residui.", code="esmfold_invalid_response")
+        raise RemoteServiceError(f"ESMFold sent an invalid response: {len(resp.content) // 1024 ** 2} MB for "
+                                 f"{len(seq)} residues.", code="esmfold_invalid_response")
     try:
         pdb, info = prediction.normalize_pdb(resp.text, seq, predictor="esmfold", name=name, service=host or "")
     except ValueError as exc:
-        raise RemoteServiceError(f"ESMFold ha inviato una risposta non valida: {exc}.",
+        raise RemoteServiceError(f"ESMFold sent an invalid response: {exc}.",
                                  code="esmfold_invalid_response", details=resp.text[:300])
     out = {"pdb": pdb, "info": info, "url": service, "sequence": seq,
            "received": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
@@ -978,7 +979,7 @@ def swissmodel_qmean(pdb_text: str, email: str, check: Optional[Callable[[], Non
                      log: Callable[[str], None] = print, sleep: Callable[[float], None] = time.sleep) -> dict:
     """Invia il modello al server QMEAN di SWISS-MODEL e attende i punteggi (richiede un'email reale)."""
     if not email:
-        raise AppError("Per usare QMEAN (SWISS-MODEL) imposta la tua email nelle Impostazioni.",
+        raise AppError("To use QMEAN (SWISS-MODEL), set your email in Settings.",
                        code="email_required")
     files = {"structure": ("model.pdb", io.BytesIO(pdb_text.encode("utf-8")), "chemical/x-pdb")}
     resp = _request("POST", SWISSMODEL_QMEAN, "SWISS-MODEL QMEAN", files=files,
@@ -986,8 +987,8 @@ def swissmodel_qmean(pdb_text: str, email: str, check: Optional[Callable[[], Non
     info = resp.json()
     url = info.get("results_json")
     if not url:
-        raise RemoteServiceError("Risposta inattesa dal server QMEAN.", details=info)
-    log("Modello inviato a SWISS-MODEL QMEAN, attesa dei risultati...")
+        raise RemoteServiceError("Unexpected response from the QMEAN server.", details=info)
+    log("Model sent to SWISS-MODEL QMEAN, waiting for the results...")
     for _ in range(120):
         _sleep_checked(5, check, sleep)
         data = _request("GET", url, "SWISS-MODEL QMEAN").json()
@@ -995,8 +996,8 @@ def swissmodel_qmean(pdb_text: str, email: str, check: Optional[Callable[[], Non
         if status == "COMPLETED":
             return {**normalize_qmean(data), "url": https_url(data.get("results_page")), "source": "swissmodel"}
         if status == "FAILED":
-            raise RemoteServiceError("Il server QMEAN ha segnalato un errore di analisi.")
-    raise RemoteServiceError("Il server QMEAN non ha completato l'analisi entro 10 minuti.")
+            raise RemoteServiceError("The QMEAN server reported an analysis error.")
+    raise RemoteServiceError("The QMEAN server did not complete the analysis within 10 minutes.")
 
 
 def json_dumps(obj: object) -> str:

@@ -600,7 +600,7 @@ export interface TemplateAnalysis {
 
 // ---------------------------------------------------------------------------------- ligandi (domain/ligands.py)
 export type LigandClass = "metal" | "cofactor" | "additive" | "ligand" | "modified" | "water";
-export type LigandStatus = "buono" | "da controllare" | "problematico";
+export type LigandStatus = "good" | "to be checked" | "problematic";
 
 /** Gruppo eteroatomico di un template, candidato al trasferimento nel modello. */
 export interface HeteroGroup {
@@ -698,7 +698,7 @@ export interface LigandDonor {
   /** distanza attesa (Harding 2006); null = donatore insolito o metallo senza riferimenti */
   expected: number | null;
   deviation?: number;
-  status: "nella norma" | "lunga" | "corta" | "troppo corta" | "insolito" | "senza riferimento";
+  status: "normal" | "long" | "short" | "too short" | "unusual" | "no reference";
   water: boolean;
   same_group: boolean;
   coord: [number, number, number];
@@ -716,7 +716,7 @@ export interface MetalSite {
   reference: boolean;
   /** solo nei modelli: confronto con i donatori del template riportati sul bersaglio */
   template_site?: {
-    donors: { template: string; atom: string; target: string | null; status: "conservato" | "perso" | "sostituito" | "non allineato" | "non modellato" }[];
+    donors: { template: string; atom: string; target: string | null; status: "conserved" | "lost" | "replaced" | "not aligned" | "not modeled" }[];
     protein_donors: number;
     conserved: number;
     waters: number;
@@ -812,7 +812,7 @@ export interface SearchHit {
   rank_reasons?: RankReason[];
 }
 
-export type RankBand = "buona" | "intermedia" | "scarsa";
+export type RankBand = "good" | "intermediate" | "poor";
 
 /** Una componente del punteggio di un template, con la motivazione. */
 export interface RankReason {
@@ -833,7 +833,7 @@ export interface SuggestedTemplate {
   identity: number | null;
   coverage: number | null;
   predicted: boolean;
-  role: "principale" | "complementare";
+  role: "primary" | "complementary";
   reason: string;
   /** residui del bersaglio aggiunti (o con identità locale migliorata) e loro intervalli */
   new_residues: number;
@@ -1170,7 +1170,7 @@ export type BfactorKind = "plddt" | "bfactor";
 /** "predictor": accordo con una predizione esterna, solo se il confronto è stato eseguito (F9.3) */
 export type ConsensusMethodKey = "grade" | "zdope" | "ga341" | "qmean" | "prosa" | "procheck" | "predictor";
 export type ConsensusSignalKey = "rama" | "clash" | "dope" | "qmean" | "prosa";
-export type ConsensusBand = "buona" | "intermedia" | "scarsa";
+export type ConsensusBand = "good" | "intermediate" | "poor";
 
 export interface ConsensusMethod {
   key: ConsensusMethodKey;
@@ -1609,7 +1609,7 @@ export interface InterfaceResidue {
   sasa_isolated?: number;
 }
 
-export type PlausibilityLevel = "bassa" | "incerta" | "compatibile";
+export type PlausibilityLevel = "low" | "uncertain" | "compatible";
 
 export interface InterfacePair {
   chains: [string, string];
@@ -1772,7 +1772,7 @@ export interface ElectrostaticsResult {
   timings: Record<string, number>;
 }
 
-export type RefineVerdict = "meglio" | "peggio" | "invariato" | null;
+export type RefineVerdict = "better" | "worse" | "unchanged" | null;
 
 export interface RefineComparisonRow {
   key: "grade_score" | "rama_favored" | "rama_outliers" | "clashscore" | "dope" | "zdope";
@@ -1841,7 +1841,7 @@ export interface MutationSignal {
 export interface MutationBinding {
   interface: boolean;
   /** hot spot d'interfaccia (Bogan & Thorn 1998): probabile, possibile o nessuno */
-  hotspot: "probabile" | "possibile" | null;
+  hotspot: "probable" | "possible" | null;
   text: string;
   interchain_delta_eq: number | null;
   lost_inter_chain: number;
@@ -2005,7 +2005,7 @@ export interface AlaScanResult {
   skipped: { chain: string; resnum: string; resname: string; reason: string }[];
   failed: { label: string; error: string }[];
   summary: { residues: number; skipped: number; counts: Record<MutationClass, number>; hotspots: number };
-  hotspots: { label: string; level: "probabile" | "possibile"; text: string }[];
+  hotspots: { label: string; level: "probable" | "possible"; text: string }[];
   interface: boolean;
   residues: number;
   csv: string;
@@ -2043,8 +2043,8 @@ export interface AlaScanRequest {
 
 /** Variante di UniProt portata sulla struttura (GET /api/mutations/variants). */
 export interface MappedVariant {
-  type: "naturale" | "mutagenesi";
-  category: "malattia" | "naturale" | "mutagenesi";
+  type: "natural" | "mutagenesis";
+  category: "disease" | "natural" | "mutagenesis";
   /** posizione sulla sequenza di UniProt */
   position: number;
   original: string;
@@ -2162,9 +2162,9 @@ export interface ComplexRequest {
   chains: ComplexChainRequest[];
 }
 
-/** Esito del confronto di un'interfaccia con il template: classi di DockQ (Basu & Wallner 2016), più "nuova" (assente
- *  nel template) e "non valutabile". */
-export type InterfaceStatus = "alta" | "media" | "accettabile" | "non riprodotta" | "nuova" | "non valutabile";
+/** Esito del confronto di un'interfaccia con il template: classi di DockQ (Basu & Wallner 2016), più "new" (assente
+ *  nel template) e "not assessable". */
+export type InterfaceStatus = "high" | "medium" | "acceptable" | "not reproduced" | "new" | "not assessable";
 
 export interface InterfaceComparison {
   /** null per un'interfaccia che il template non ha */
@@ -2430,7 +2430,7 @@ export interface PackageSummary {
 }
 
 /** compatibile: entro le tolleranze scientifiche del tipo di calcolo (rumore numerico atteso, es. OpenMM su più thread) */
-export type RerunVerdict = "identico" | "equivalente" | "compatibile" | "diverso";
+export type RerunVerdict = "identical" | "equivalent" | "compatible" | "different";
 export type RerunFileStatus = "identical" | "equivalent" | "different" | "missing" | "extra";
 
 /** Confronto delle coordinate di un PDB, senza sovrapposizione. */
@@ -2527,10 +2527,10 @@ export interface RerunResult {
 
 /** Predittore esterno: ESMFold (servizio ESM Atlas, la sequenza lascia il computer) o AlphaFold DB (l'accessione). */
 export type PredictorName = "esmfold" | "alphafold";
-export type PlausibilityStatus = "concordano" | "divergenze locali" | "ripiegamento diverso" | "non conclusivo";
+export type PlausibilityStatus = "agree" | "local divergences" | "different fold" | "inconclusive";
 export type PlausibilityTone = "ok" | "warn" | "err" | "info";
 /** pLDDT medio della regione nella predizione: ≥ 70 sicura, 50–70 incerta, < 50 molto incerta */
-export type PredictionConfidence = "sicura" | "incerta" | "molto incerta";
+export type PredictionConfidence = "confident" | "uncertain" | "very uncertain";
 
 /** Corpo di POST /api/predict (anche `params` dei controlli preventivi `predict`). */
 export interface PredictRequest {

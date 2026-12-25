@@ -96,7 +96,7 @@ def test_engine_without_fpocket_explains_what_is_missing(monkeypatch, ubq_path, 
     monkeypatch.setattr(tools, "find", lambda key: None)
     with pytest.raises(ToolUnavailable) as err:
         engine.run(ubq_path, None, tmp_path)  # il contesto non serve: si ferma prima
-    assert "fpocket" in err.value.message and "immagine" in err.value.message
+    assert "fpocket" in err.value.message and "Docker image" in err.value.message
 
 
 def test_pockets_job_fails_with_a_clear_message_without_fpocket(client_with_ubq, monkeypatch):
@@ -129,7 +129,7 @@ def test_pockets_job_on_1ubq(client_with_ubq):
     assert r.status_code == 200, r.text
     job = wait_job(client_with_ubq, r.json()["id"])
     assert job["status"] == "completed", job.get("error")
-    assert job["title"] == "Tasche · 1UBQ"
+    assert job["title"] == "Pockets · 1UBQ"
     res = job["result"]
     assert res["label"] == "1UBQ" and len(res["source_sha256"]) == 64 and res["warnings"] == []
     ps = res["pockets"]
@@ -149,7 +149,7 @@ def test_pockets_job_on_1ubq(client_with_ubq):
     latest = client_with_ubq.get("/api/pockets/latest", params={"type": "template", "id": "1UBQ"}).json()
     assert latest["job_id"] == job["id"] and latest["active_job_id"] is None
     log = client_with_ubq.get(f"/api/jobs/{job['id']}/log").json()["text"]
-    assert "fpocket:" in log and "tasche" in log
+    assert "fpocket:" in log and "pockets" in log
 
 
 @requires_fpocket
@@ -161,7 +161,7 @@ def test_pockets_exclude_hetero_groups_with_a_warning(client):
     job = wait_job(client, client.post("/api/pockets", json={"source": {"type": "template", "id": "UBQZN"}})
                    .json()["id"])
     assert job["status"] == "completed", job.get("error")
-    assert any("eteroatomici esclusi" in w and "ZN" in w for w in job["result"]["warnings"])
+    assert any("Heteroatom groups excluded" in w and "ZN" in w for w in job["result"]["warnings"])
     clean = (client.app.state.core.jobs.file_path(job["id"], "structure.pdb")).read_text()
     assert "HETATM" not in clean
 

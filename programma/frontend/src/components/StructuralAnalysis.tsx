@@ -26,6 +26,7 @@ import { DetailPanel } from "./ToolParts";
 import { ValueBars } from "./ValueBars";
 import { Viewer3D } from "./Viewer3D";
 import { Alert, Badge, Card, DetailGrid, Disclosure, Empty, rowActivate, Segmented, Stat } from "./ui";
+import { STRUCTURAL_ANALYSIS as T } from "../text/components/structuralAnalysis";
 
 type Focus = { chain: string; resi: number }[];
 
@@ -44,23 +45,23 @@ const residueId = (r: { chain: string; resnum: string }) => `${r.chain}:${r.resn
 /** Tabella delle interazioni, a finestra oltre 200 righe (altezza fissa): il dettaglio va nel pannello sotto. */
 function InteractionTable({ rows, selected, onPick, kind }: { rows: InteractionRow[]; selected: string | null; onPick: (r: InteractionRow) => void; kind: InteractionKind }) {
   const virtual = useVirtualRows<HTMLDivElement>({ count: rows.length, rowHeight: TABLE_ROW_HEIGHT, measure: true });
-  if (!rows.length) return <p className="small text-2">Nessuna interazione con questi filtri.</p>;
+  if (!rows.length) return <p className="small text-2">{T.noInteractionsWithTheseFilters}</p>;
   const rowStyle = virtual.active ? { height: TABLE_ROW_HEIGHT } : undefined;
-  const [first, second] = kind === "hbonds" ? ["Donatore", "Accettore"] : kind === "salt_bridges" ? ["Catione", "Anione"] : kind === "aromatic" ? ["Residuo 1 (catione o anello)", "Anello"] : ["Cisteina", "Cisteina"];
+  const [first, second] = kind === "hbonds" ? [T.donor, T.acceptor] : kind === "salt_bridges" ? [T.cation, T.anion] : kind === "aromatic" ? [T.residue1CationOrRing, T.ring] : [T.cysteine, T.cysteine];
   return (
     <div ref={virtual.ref} onScroll={virtual.onScroll} className="table-wrap" style={{ maxHeight: 380, overflowY: "auto" }}>
       <table className="table">
-        <thead><tr><th>{first}</th><th>{second}</th><th className="num">Distanza (Å)</th><th>Tipo</th><th>Geometria</th></tr></thead>
+        <thead><tr><th>{first}</th><th>{second}</th><th className="num">{T.distance}</th><th>{T.type}</th><th>{T.geometry}</th></tr></thead>
         <tbody>
           {virtual.range.padTop > 0 && <tr className="virtual-spacer" aria-hidden="true" style={{ height: virtual.range.padTop }}><td colSpan={5} /></tr>}
           {rows.slice(virtual.range.start, virtual.range.end).map((r, n) => (
             <tr key={r.key} data-vrow={virtual.range.start + n} style={rowStyle} aria-selected={r.key === selected}
               className={`clickable${r.key === selected ? " selected" : ""}${virtual.active ? " virtual-row" : ""}`} {...rowActivate(() => onPick(r))}
-              title="Evidenzia i due residui nel 3D e mostra la geometria">
+              title={T.highlightTheTwoResiduesIn}>
               <td className="nowrap mono">{endLabel(r.a)}</td>
               <td className="nowrap mono">{endLabel(r.b)}</td>
               <td className="num">{fmtNum(r.distance, 2)}</td>
-              <td className="nowrap">{r.type}{r.interChain && <> <Badge tone="info">fra catene</Badge></>}</td>
+              <td className="nowrap">{r.type}{r.interChain && <> <Badge tone="info">{T.betweenChains}</Badge></>}</td>
               <td className="small">{r.detail}</td>
             </tr>
           ))}
@@ -86,25 +87,25 @@ const InterfaceCard = memo(function InterfaceCard({ pair, picked, onHighlight, o
   return (
     <div className="stack-sm" style={{ borderTop: "1px solid var(--border)", paddingTop: 12 }}>
       <div className="row" style={{ gap: 14, alignItems: "center" }}>
-        <b>Catene {pair.chains[0]} – {pair.chains[1]}</b>
-        <Badge tone={PLAUSIBILITY_TONE[p.level]} title={p.limits}>plausibilità {p.level}</Badge>
-        <button type="button" className="btn btn-sm" onClick={() => onHighlight(pair)}><Icon name="cube" size={13} /> Evidenzia l'interfaccia</button>
+        <b>{T.chains(pair.chains[0], pair.chains[1])}</b>
+        <Badge tone={PLAUSIBILITY_TONE[p.level]} title={p.limits}>{T.plausibility(p.level)}</Badge>
+        <button type="button" className="btn btn-sm" onClick={() => onHighlight(pair)}><Icon name="cube" size={13} /> {T.highlightTheInterface}</button>
       </div>
       <div className="grid grid-4">
-        <Stat label="Area d'interfaccia" value={<>{fmtNum(pair.area, 0)}<small> Å²</small></>} note={`area sepolta totale ${fmtNum(pair.buried, 0)} Å² (÷ 2)`} tone={PLAUSIBILITY_TONE[p.level]}
-          detail={<span>Sotto {fmtNum(p.thresholds.low, 0)} Å² plausibilità bassa, fino a {fmtNum(p.thresholds.high, 0)} Å² incerta, oltre compatibile con un'interfaccia biologica.</span>} />
-        <Stat label="Residui" value={pair.chains.map((c) => pair.counts[c] ?? 0).join(" + ")} note={`ΔSASA > 1 Å² · ${pair.chains.join(" / ")}`} />
-        <Stat label="Interazioni fra le catene" value={i.hbonds + i.salt_bridges + i.disulfides + i.pi_stacking + i.cation_pi}
-          note={`${i.hbonds} legami H, ${i.salt_bridges} ponti salini, ${i.disulfides} disolfuri, ${i.pi_stacking + i.cation_pi} aromatiche`} />
-        <Stat label="Area apolare" value={pair.apolar_fraction != null ? <>{fmtNum(pair.apolar_fraction * 100, 0)}<small>%</small></> : "—"} note={`residui: ${pair.composition.counts.apolari} apolari, ${pair.composition.counts.polari} polari, ${pair.composition.counts.carichi} carichi`}
-          detail={<span>Composizione dei residui d'interfaccia: {Object.entries(pair.composition.percent).map(([k, v]) => `${k} ${fmtNum(v, 0)}%`).join(", ")}.</span>} />
+        <Stat label={T.interfaceArea} value={<>{fmtNum(pair.area, 0)}<small> Å²</small></>} note={T.totalBuriedArea2(fmtNum(pair.buried, 0))} tone={PLAUSIBILITY_TONE[p.level]}
+          detail={<span>{T.belowLowPlausibilityUpTo(fmtNum(p.thresholds.low, 0), fmtNum(p.thresholds.high, 0))}</span>} />
+        <Stat label={T.residues} value={pair.chains.map((c) => pair.counts[c] ?? 0).join(" + ")} note={`ΔSASA > 1 Å² · ${pair.chains.join(" / ")}`} />
+        <Stat label={T.interactionsBetweenTheChains} value={i.hbonds + i.salt_bridges + i.disulfides + i.pi_stacking + i.cation_pi}
+          note={T.hBondsSaltBridgesDisulfides(i.hbonds, i.salt_bridges, i.disulfides, i.pi_stacking + i.cation_pi)} />
+        <Stat label={T.apolarArea} value={pair.apolar_fraction != null ? <>{fmtNum(pair.apolar_fraction * 100, 0)}<small>%</small></> : "—"} note={T.residuesApolarPolarCharged(pair.composition.counts.apolar, pair.composition.counts.polar, pair.composition.counts.charged)}
+          detail={<span>{T.compositionOfTheInterfaceResidues(Object.entries(pair.composition.percent).map(([k, v]) => `${k} ${fmtNum(v, 0)}%`).join(", "))}</span>} />
       </div>
       <p className="small text-2">{p.text}. {p.limits}</p>
       {pair.chains.map((c) => (
         <div key={c} className="row small" style={{ gap: 4 }}>
-          <span className="text-2" style={{ minWidth: 70 }}>Catena {c}:</span>
+          <span className="text-2" style={{ minWidth: 70 }}>{T.chain(c)}</span>
           {(pair.residues[c] ?? []).map((r) => (
-            <button key={r.resnum} type="button" className="chip" title={`ΔSASA ${fmtNum(r.delta, 1)} Å² (apolare ${fmtNum(r.apolar_delta, 1)} Å²)`} onClick={() => onResidue({ chain: c, resnum: r.resnum }, true)}>
+            <button key={r.resnum} type="button" className="chip" title={T.sasaApolar(fmtNum(r.delta, 1), fmtNum(r.apolar_delta, 1))} onClick={() => onResidue({ chain: c, resnum: r.resnum }, true)}>
               {r.resname} {r.resnum}
             </button>
           ))}
@@ -112,16 +113,16 @@ const InterfaceCard = memo(function InterfaceCard({ pair, picked, onHighlight, o
       ))}
       {series.items.length > 0 && (
         // il grafico si monta alla prima apertura; il titolo resta per il PNG e la vista espansa (qui lo dice la sezione)
-        <Disclosure lazy title="Superficie sepolta per residuo (ΔSASA)" extra={`${series.items.length} residui`}>
+        <Disclosure lazy title={T.buriedSurfacePerResidueSasa} extra={T.residues2(series.items.length)}>
           <ValueBars
             titleHidden
             className="flat"
-            title={`ΔSASA dei residui d'interfaccia · catene ${name}`}
-            subtitle="Superficie accessibile persa nel complesso, per residuo; colori come nel 3D (interfaccia)"
-            filename={`interfaccia_${name}`}
+            title={T.sasaOfTheInterfaceResidues(name)}
+            subtitle={T.accessibleSurfaceLostInThe}
+            filename={`interface_${name}`}
             series={series}
             data={() => interfaceData(pair)}
-            noun="residui"
+            noun={T.residues3}
             selected={picked}
             onSelect={(k) => {
               const [chain, resnum] = series.items[k].key.split(":");
@@ -190,52 +191,52 @@ export function AnalysisView({ result, url }: { result: AnalysisResult; url: str
     <div className="stack">
       {result.warnings.map((w, k) => <Alert key={k} tone="warn">{w}</Alert>)}
       <div className="grid grid-4">
-        <Stat label="Legami idrogeno" value={s.hbonds}
-          note={`${s.hbonds_backbone} scheletro, ${s.hbonds_mixed} misti, ${s.hbonds_sidechain} catene laterali · idrogeni ${result.interactions.hydrogens === "explicit" ? "del file" : "posizionati"}`}
-          detail={s.chains > 1 ? <span>{s.inter_chain.hbonds} fra catene diverse.</span> : undefined} />
-        <Stat label="Ponti salini" value={s.salt_bridges} note="N–O ≤ 4,0 Å (Barlow & Thornton 1983)"
-          detail={s.chains > 1 ? <span>{s.inter_chain.salt_bridges} fra catene diverse.</span> : undefined} />
-        <Stat label="Ponti disolfuro" value={s.disulfides} note="SG–SG 2,0 ± 0,2 Å"
-          detail={s.chains > 1 ? <span>{s.inter_chain.disulfides} fra catene diverse.</span> : undefined} />
-        <Stat label="Aromatiche" value={s.pi_stacking + s.cation_pi} note={`${s.pi_stacking} π-stacking, ${s.cation_pi} catione-π`}
-          detail={s.chains > 1 ? <span>{s.inter_chain.aromatic} fra catene diverse.</span> : undefined} />
+        <Stat label={T.hydrogenBonds} value={s.hbonds}
+          note={T.backboneMixedSideChainsHydrogens(s.hbonds_backbone, s.hbonds_mixed, s.hbonds_sidechain, result.interactions.hydrogens === "explicit" ? T.fromTheFile : T.placed)}
+          detail={s.chains > 1 ? <span>{T.betweenDifferentChains(s.inter_chain.hbonds)}</span> : undefined} />
+        <Stat label={T.saltBridges} value={s.salt_bridges} note={T.nO40Barlow}
+          detail={s.chains > 1 ? <span>{T.betweenDifferentChains2(s.inter_chain.salt_bridges)}</span> : undefined} />
+        <Stat label={T.disulfideBridges} value={s.disulfides} note={T.sgSg200}
+          detail={s.chains > 1 ? <span>{T.betweenDifferentChains3(s.inter_chain.disulfides)}</span> : undefined} />
+        <Stat label={T.aromatic} value={s.pi_stacking + s.cation_pi} note={T.stackingCation(s.pi_stacking, s.cation_pi)}
+          detail={s.chains > 1 ? <span>{T.betweenDifferentChains4(s.inter_chain.aromatic)}</span> : undefined} />
       </div>
       {url ? (
         <div className="stack-sm">
           <div className="tools-bar small">
             <label className="check">
-              Colora per
+              {T.colorBy}
               <select className="input input-sm" style={{ width: 240 }} value={shownBy} onChange={(e) => setColorBy(e.target.value as AnalysisColorBy)}>
                 {options.map((o) => <option key={o.value} value={o.value} disabled={!o.available}>{o.label}{!o.available && o.note ? ` (${o.note})` : ""}</option>)}
               </select>
             </label>
-            <button type="button" className="btn btn-sm btn-ghost" onClick={() => { setFocus([]); setSelected(null); setPicked(null); }}>Nessuna evidenza</button>
-            <span className="text-2">Clic su un'interazione: i due residui a bastoncini arancioni · clic nel 3D: filtra le tabelle per quel residuo.</span>
+            <button type="button" className="btn btn-sm btn-ghost" onClick={() => { setFocus([]); setSelected(null); setPicked(null); }}>{T.noHighlight}</button>
+            <span className="text-2">{T.clickAnInteractionTheTwo}</span>
           </div>
           <Viewer3D url={url} format={url.endsWith(".cif") ? "cif" : "pdb"} highlight={focus} centerKey={centerKey} coloring={coloring} onPickResidue={(r) => pickResidue(r, false)} height={380} />
           {coloring?.key === "conservation" && (
             <ResidueStrip residues={conservationStripRows(cons)} coloring={coloring} selected={picked} onSelect={(r) => pickResidue(r, true)} />
           )}
         </div>
-      ) : <p className="small text-2">Struttura non disponibile per la visualizzazione 3D.</p>}
+      ) : <p className="small text-2">{T.structureNotAvailableForThe}</p>}
 
       <div className="stack-sm">
         <div className="tools-bar small">
-          <Segmented label="Tipo di interazione" value={kind} onChange={(k) => { setKind(k); setSelected(null); }} options={KINDS.map((k) => ({ value: k, label: `${INTERACTION_LABEL[k]} (${counts[k]})` }))} />
-          <select className="input input-sm" style={{ width: 200 }} value={chain} onChange={(e) => setChain(e.target.value)} aria-label="Filtro per catena">
+          <Segmented label={T.typeOfInteraction} value={kind} onChange={(k) => { setKind(k); setSelected(null); }} options={KINDS.map((k) => ({ value: k, label: `${INTERACTION_LABEL[k]} (${counts[k]})` }))} />
+          <select className="input input-sm" style={{ width: 200 }} value={chain} onChange={(e) => setChain(e.target.value)} aria-label={T.filterByChain}>
             {chainFilterOptions(chains).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
           </select>
-          <input className="input input-sm" style={{ width: 200 }} value={residue} onChange={(e) => setResidue(e.target.value)} placeholder="Residuo: 27, K27, LYS27, A:27" aria-label="Filtro per residuo" />
-          {residue && <button type="button" className="btn btn-sm btn-ghost" onClick={() => { setResidue(""); setPicked(null); }}>Tutti i residui</button>}
-          <span className="text-2">{rows.length} di {all.length}</span>
+          <input className="input input-sm" style={{ width: 200 }} value={residue} onChange={(e) => setResidue(e.target.value)} placeholder={T.residue27K27Lys27A} aria-label={T.filterByResidue} />
+          {residue && <button type="button" className="btn btn-sm btn-ghost" onClick={() => { setResidue(""); setPicked(null); }}>{T.allResidues}</button>}
+          <span className="text-2">{T.of(rows.length, all.length)}</span>
         </div>
         <InteractionTable key={kind} rows={rows} selected={selected} onPick={pickRow} kind={kind} />
         {current && detail && (
-          <DetailPanel title={`${endLabel(current.a, false)} – ${endLabel(current.b, false)}`} label="Dettaglio dell'interazione"
-            badges={<><Badge tone="accent">{current.type}</Badge>{current.interChain && <Badge tone="info">fra catene</Badge>}</>}
+          <DetailPanel title={`${endLabel(current.a, false)} – ${endLabel(current.b, false)}`} label={T.detailsOfTheInteraction}
+            badges={<><Badge tone="accent">{current.type}</Badge>{current.interChain && <Badge tone="info">{T.betweenChains}</Badge>}</>}
             actions={
-              <button type="button" className="btn btn-sm" onClick={() => show(highlightFor(current))} title="Evidenzia e centra i due residui nella vista 3D">
-                <Icon name="cube" size={13} /> Mostra nel 3D
+              <button type="button" className="btn btn-sm" onClick={() => show(highlightFor(current))} title={T.highlightAndCenterTheTwo}>
+                <Icon name="cube" size={13} /> {T.showIn3d}
               </button>
             }
             onClose={() => setSelected(null)}>
@@ -245,7 +246,7 @@ export function AnalysisView({ result, url }: { result: AnalysisResult; url: str
       </div>
 
       {iface.chains.length > 1 && (
-        <Card icon="layers" title="Interfacce fra catene" sub={`${iface.method} · residui con ΔSASA > ${fmtNum(iface.min_delta, 0)} Å²`}>
+        <Card icon="layers" title={T.interfacesBetweenChains} sub={T.residuesWithSasa(iface.method, fmtNum(iface.min_delta, 0))}>
           {iface.pairs.length ? (
             <div className="stack">
               {iface.pairs.map((p) => (
@@ -253,62 +254,62 @@ export function AnalysisView({ result, url }: { result: AnalysisResult; url: str
                   onHighlight={highlightPair} onResidue={pickResidue} />
               ))}
             </div>
-          ) : <p className="small text-2">Nessuna coppia di catene si tocca: nessuna interfaccia.</p>}
+          ) : <p className="small text-2">{T.noPairOfChainsIs}</p>}
           {iface.note && <p className="small text-2" style={{ marginTop: 8 }}>{iface.note}</p>}
         </Card>
       )}
 
       {cons && consSeries && (
-        <Card icon="activity" title="Conservazione" sub={cons.method}>
+        <Card icon="activity" title={T.conservation} sub={cons.method}>
           <div className="stack">
             <div className="stack-sm small">
-              <div>{cons.sequences} sequenze, {cons.columns} colonne · {cons.source}.</div>
+              <div>{T.sequencesColumns(cons.sequences, cons.columns, cons.source)}</div>
               {cons.chains.map((c) => (
-                <div key={c.chain}>Catena <b>{c.chain}</b>: riga <span className="mono">{c.row}</span> (identità {fmtNum(c.identity, 1)}%, copertura {fmtNum(c.coverage, 1)}%) · {c.scored} di {c.residues} residui con punteggio, media {fmtNum(c.mean, 2)}</div>
+                <div key={c.chain}>{T.chain2} <b>{c.chain}</b>{T.row} <span className="mono">{c.row}</span> {T.identityPercentCoveragePercentOf(fmtNum(c.identity, 1), fmtNum(c.coverage, 1), c.scored, c.residues, fmtNum(c.mean, 2))}</div>
               ))}
               {cons.unmatched.map((u) => (
-                <div key={u.chain} className="text-2">Catena <b>{u.chain}</b> senza conservazione: la riga più simile ({u.best_row}) ha identità {fmtNum(u.identity, 1)}% e copertura {fmtNum(u.coverage, 1)}%.</div>
+                <div key={u.chain} className="text-2">{T.chain2} <b>{u.chain}</b> {T.withoutConservationTheMostSimilar(u.best_row, fmtNum(u.identity, 1), fmtNum(u.coverage, 1))}</div>
               ))}
             </div>
             {cons.warnings.map((w, k) => <Alert key={k} tone="warn">{w}</Alert>)}
             <ValueBars
-              title="Conservazione per residuo"
-              subtitle="Punteggio 0–1 (1 = conservato) · clic su una barra: il residuo nel 3D e nelle tabelle"
-              filename={`conservazione_${result.label}`}
+              title={T.conservationPerResidue}
+              subtitle={T.score011Conserved}
+              filename={`conservation_${result.label}`}
               series={consSeries}
               data={() => conservationData(cons)}
-              noun="residui"
+              noun={T.residues3}
               selected={picked ? residueId(picked) : null}
               onSelect={(k) => pickResidue(cons.residues[k], true)}
               describe={(k) => {
                 const r = cons.residues[k];
                 return (
                   <div className="text-2">
-                    {r.column == null ? "non allineato alla riga" : `colonna ${r.column}${r.row_aa && r.row_aa !== r.aa ? ` (${r.row_aa} nella riga)` : ""}`}
+                    {r.column == null ? T.notAlignedToTheRow : T.column(r.column, r.row_aa && r.row_aa !== r.aa ? T.inTheRow(r.row_aa) : "")}
                     {r.gap_fraction != null && ` · gap ${fmtNum(r.gap_fraction * 100, 0)}%`}
                   </div>
                 );
               }}
               legend={
                 <div className="legend">
-                  <span><i style={{ background: "var(--accent)" }} />Punteggio di conservazione</span>
-                  <span><i style={{ background: "var(--coil)", height: 3, verticalAlign: 3 }} />Senza punteggio (gap o non allineato)</span>
+                  <span><i style={{ background: "var(--accent)" }} />{T.conservationScore}</span>
+                  <span><i style={{ background: "var(--coil)", height: 3, verticalAlign: 3 }} />{T.noScoreGapOrNot}</span>
                 </div>
               }
             />
-            <p className="small text-2">Punteggio 0–1 = (1 − entropia di Shannon normalizzata) × (1 − frazione di gap), con i pesi delle sequenze di Henikoff; colonne con più del {Math.round(cons.gap_cutoff * 100)}% di gap senza punteggio (Capra & Singh 2007). Nel 3D i colori della tavolozza di ConSurf su scala assoluta.</p>
+            <p className="small text-2">{T.score011Normalized(Math.round(cons.gap_cutoff * 100))}</p>
           </div>
         </Card>
       )}
 
-      <Disclosure title="Criteri e fonti">
+      <Disclosure title={T.criteriaAndSources}>
         <ul className="tools-list">
-          <li><b>Legami idrogeno</b>: D…A ≤ 3,5 Å e D…A–AA ≥ 90°; con l'idrogeno H…A ≤ 2,5 Å e D–H…A ≥ 120° (Baker & Hubbard 1984; angoli come HBPLUS, McDonald & Thornton 1994). Idrogeni del file se presenti, altrimenti posizionati dove la geometria è fissa (N–H dello scheletro come DSSP, NH degli anelli, NH₂ delle ammidi e di Arg); per OH e NH₃⁺, che ruotano, AA–D…A ≥ 90°.</li>
-          <li><b>Ponti salini</b>: un O carico di Asp/Glu entro 4,0 Å da un N di Lys/Arg/His (Barlow & Thornton 1983); l'istidina è carica solo se protonata.</li>
-          <li><b>Aromatiche</b>: π-stacking con centroidi ≤ 5,5 Å, spostamento ≤ 2,0 Å, parallelo (≤ 30°) o a T (≥ 60°); catione-π con NZ di Lys o CZ di Arg ≤ 6,0 Å dal centroide (McGaughey et al. 1998; Gallivan & Dougherty 1999; parametri di PLIP, Salentin et al. 2015).</li>
-          <li><b>Ponti disolfuro</b>: SG–SG 2,0 ± 0,2 Å; χ3 di solito vicino a ±90° (Richardson 1981).</li>
-          <li><b>Interfacce</b>: ΔSASA &gt; 1 Å² fra catena isolata e coppia di catene (Shrake & Rupley, sonda 1,4 Å); area = area sepolta / 2 come PISA. Plausibilità dalla sola area: &lt; 400 Å² bassa (contatti cristallini, Janin et al. 2008), 400–600 incerta, ≥ 600 compatibile (Lo Conte et al. 1999).</li>
-          <li>Si considerano i soli amminoacidi: acque, ligandi e ioni sono esclusi.</li>
+          <li><b>{T.hydrogenBonds}</b>{T.dA35And}</li>
+          <li><b>{T.saltBridges}</b>{T.aChargedOOfAsp}</li>
+          <li><b>{T.aromatic}</b>{T.stackingWithCentroids55}</li>
+          <li><b>{T.disulfideBridges}</b>{T.sgSg2002}</li>
+          <li><b>{T.interfaces}</b>{T.sasa1BetweenTheIsolated}</li>
+          <li>{T.onlyAminoAcidsAreConsidered}</li>
         </ul>
       </Disclosure>
     </div>
@@ -370,44 +371,44 @@ export function StructuralAnalysisPanel({ source, url, initialJob, memory, onMem
     <div className="stack">
       <div className="stack-sm">
         <div className="tools-bar small">
-          <span className="text-2" style={{ fontWeight: 600 }}>Conservazione</span>
-          <Segmented label="Conservazione da" value={msaMode} onChange={setMsaMode} options={[
-            { value: "none", label: "Nessuna" },
-            { value: "job", label: "Da un allineamento del progetto" },
-            { value: "text", label: "Da sequenze o file" },
+          <span className="text-2" style={{ fontWeight: 600 }}>{T.conservation}</span>
+          <Segmented label={T.conservationFrom} value={msaMode} onChange={setMsaMode} options={[
+            { value: "none", label: T.none },
+            { value: "job", label: T.fromAnAlignmentOfThe },
+            { value: "text", label: T.fromSequencesOrAFile },
           ]} />
         </div>
         {msaMode === "job" && (
           alignJobs?.length ? (
-            <select className="input" style={{ maxWidth: "100%" }} value={msaJob} onChange={(e) => setMsaJob(e.target.value)} aria-label="Allineamento del progetto">
-              <option value="">— scegli un allineamento —</option>
+            <select className="input" style={{ maxWidth: "100%" }} value={msaJob} onChange={(e) => setMsaJob(e.target.value)} aria-label={T.alignmentOfTheProject}>
+              <option value="">{T.chooseAnAlignment}</option>
               {alignJobs.map((j) => <option key={j.id} value={j.id}>{j.title} · {relTime(j.finished_at)}</option>)}
             </select>
-          ) : <p className="small text-2">Nessun allineamento completato nel progetto: calcolalo nella pagina Allineamenti (modalità multiplo) oppure incolla le sequenze.</p>
+          ) : <p className="small text-2">{T.noCompletedAlignmentInThe}</p>
         )}
         {msaMode === "text" && (
           <div className="stack-sm">
-            <textarea className="input mono" rows={6} value={msaText} onChange={(e) => setMsaText(e.target.value)} aria-label="Allineamento multiplo"
-              placeholder={">1UBQ\nMQIFVKTLTG...\n>omologo\nMQIFVKTLTG...\n(allineamento FASTA, Clustal, Stockholm…; sequenze di lunghezza diversa vengono allineate)"} />
-            <div className="row"><SequenceFileButton onLoaded={(p) => setMsaText(fastaFromParsed(p))}>Carica allineamento da file</SequenceFileButton></div>
+            <textarea className="input mono" rows={6} value={msaText} onChange={(e) => setMsaText(e.target.value)} aria-label={T.multipleAlignment}
+              placeholder={T.n1ubqMqifvktltgHomologMqifvktltgFasta} />
+            <div className="row"><SequenceFileButton onLoaded={(p) => setMsaText(fastaFromParsed(p))}>{T.loadAnAlignmentFromA}</SequenceFileButton></div>
           </div>
         )}
         {msaMode !== "none" && (
-          <input className="input" style={{ maxWidth: "100%" }} value={row} onChange={(e) => setRow(e.target.value)} aria-label="Riga della sequenza della struttura"
-            placeholder="Riga della sequenza della struttura (facoltativa: altrimenti la più simile a ogni catena)" />
+          <input className="input" style={{ maxWidth: "100%" }} value={row} onChange={(e) => setRow(e.target.value)} aria-label={T.rowOfTheStructureSequence}
+            placeholder={T.rowOfTheStructureSequenceOptional} />
         )}
         <div className="tools-bar small">
           <button type="button" className="btn btn-primary btn-sm" disabled={running || !!req.error} onClick={run}>
-            <Icon name="play" size={13} /> {result ? "Ricalcola l'analisi" : "Analizza interazioni"}
+            <Icon name="play" size={13} /> {result ? T.recomputeTheAnalysis : T.analyzeInteractions}
           </button>
           {req.error && <span className="text-2">{req.error}</span>}
-          {result && job && <span className="text-2">Analisi calcolata {relTime(job.finished_at)}{result.conservation ? ", con la conservazione" : ""}.</span>}
+          {result && job && <span className="text-2">{T.analysisComputed(relTime(job.finished_at), result.conservation ? T.withConservation : "")}</span>}
         </div>
       </div>
       {jobId && !result && <JobPanel summary={summary} onCancel={cancel} compact />}
       {result ? <AnalysisView result={result} url={url} /> : !jobId && (
-        <Empty icon="layers" title="Analisi strutturale non ancora calcolata">
-          Legami idrogeno, ponti salini, ponti disolfuro, interazioni aromatiche, interfacce fra catene e, con un allineamento multiplo, la conservazione mappata sulla struttura.
+        <Empty icon="layers" title={T.structuralAnalysisNotComputedYet}>
+          {T.hydrogenBondsSaltBridgesDisulfide}
         </Empty>
       )}
     </div>
@@ -420,10 +421,10 @@ export function AnalysisJobCard({ jobId }: { jobId: string }) {
   const { data: job, error } = useAsync(() => api.job<AnalysisResult>(jobId), [jobId]);
   const source = job?.kind === "analysis" ? ((job.params?.source ?? null) as StructureSource | null) : null;
   return (
-    <Card icon="layers" title={`Analisi strutturale${job ? ` · ${job.title.replace(/^Analisi strutturale · /, "")}` : ""}`}>
-      {error ? <Alert tone="err">Analisi non trovata: {error.message}</Alert>
+    <Card icon="layers" title={T.structuralAnalysis(job ? ` · ${job.title.replace(/^(Structural analysis|Analisi strutturale) · /, "")}` : "")}>
+      {error ? <Alert tone="err">{T.analysisNotFound(error.message)}</Alert>
         : source ? <StructuralAnalysisPanel source={source} url={sourceFileUrl(source)} initialJob={jobId} />
-          : job ? <Alert tone="warn">Il job {jobId} non è un'analisi strutturale.</Alert> : null}
+          : job ? <Alert tone="warn">{T.jobIsNotAStructural(jobId)}</Alert> : null}
     </Card>
   );
 }

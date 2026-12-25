@@ -40,7 +40,7 @@ OFFLOAD_TIMEOUT = 600
 STEP_THREADS = 7
 DSSP_TIMEOUT = 600
 # Ordine dei passi nella riga dei tempi del log (lo stesso della versione seriale)
-TIMING_ORDER = ("lettura", "Ramachandran", "clash", "mkdssp", "DSSP integrato", "SASA", "DOPE", "procheck", "prosa")
+TIMING_ORDER = ("reading", "Ramachandran", "clash", "mkdssp", "Built-in DSSP", "SASA", "DOPE", "procheck", "prosa")
 TIMING_LABELS = {"procheck": "PROCHECK", "prosa": "ProSA"}
 
 _dssp_versions: dict[str, int] = {}
@@ -145,8 +145,8 @@ _sasa = qa_steps.relative_sasa
 def _timings_line(seconds: dict[str, float], total: float, parallel: bool) -> str:
     """"Analisi di qualità in 1.07 s (passi in parallelo: lettura 0.01, …, DOPE 0.95 s)", per la profilazione."""
     parts = [f"{TIMING_LABELS.get(k, k)} {seconds[k]:.2f}" for k in TIMING_ORDER if k in seconds]
-    mode = "passi in parallelo" if parallel else "passi in serie"
-    return f"Analisi di qualità in {total:.2f} s ({mode}: {', '.join(parts)} s)"
+    mode = "steps in parallel" if parallel else "steps in series"
+    return f"Quality analysis in {total:.2f} s ({mode}: {', '.join(parts)} s)"
 
 
 def analyze(path: Path, ctx: Optional[JobContext] = None, *, with_dope: bool = True,
@@ -168,7 +168,7 @@ def analyze(path: Path, ctx: Optional[JobContext] = None, *, with_dope: bool = T
 
     started = time.perf_counter()
     path = Path(path)
-    step(0.05, "Lettura della struttura")
+    step(0.05, "Reading the structure")
     st = structure.load_structure(path, path.stem)
     model = structure.first_model(st)
     is_cif = path.suffix.lower() in (".cif", ".mmcif")
@@ -176,7 +176,7 @@ def analyze(path: Path, ctx: Optional[JobContext] = None, *, with_dope: bool = T
     header = structure.parse_cif_header(path) if is_cif else structure.parse_header(head)
     stats = structure.structure_stats(model)
     if stats["residues"] == 0:
-        raise AppError("La struttura non contiene residui amminoacidici con C-alfa.")
+        raise AppError("The structure contains no amino acid residues with a C-alpha.", code="no_ca_atoms")
     read_seconds = time.perf_counter() - started
     warnings: list[str] = []
     tools_dir = dope_workdir or (ctx.workdir if ctx is not None else None)
@@ -201,7 +201,7 @@ def analyze(path: Path, ctx: Optional[JobContext] = None, *, with_dope: bool = T
                 dssp_input = None  # come un mkdssp non riuscito: DSSP integrato
 
         with Steps(check=ctx.check if ctx is not None else None, parallel=parallel, workers=STEP_THREADS,
-                   name="qualita") as steps:
+                   name="quality") as steps:
             # prima i sottoprocessi, dal più lungo (il DOPE decide la durata dell'analisi); ognuno con il suo contesto
             # (prefisso nel log, cartella propria)
             with_dope = with_dope and ctx is not None
@@ -217,7 +217,7 @@ def analyze(path: Path, ctx: Optional[JobContext] = None, *, with_dope: bool = T
                 steps.start("mkdssp", lambda: _run_mkdssp(dssp_exe, model, dssp_input,
                                                           ctx.sub("mkdssp", scratch) if ctx is not None else None))
             else:
-                steps.start("DSSP integrato", lambda: secondary.assign(model))
+                steps.start("Built-in DSSP", lambda: secondary.assign(model))
             # nei job, con molti calcoli in parallelo, i passi Python girano in un processo di appoggio (fuori dal
             # GIL, core/offload.py); stessi risultati, e un passo non riuscito là si rifà qui
             remote = (offload.submit(qa_steps.python_steps, str(path), path.stem)
@@ -240,25 +240,25 @@ def analyze(path: Path, ctx: Optional[JobContext] = None, *, with_dope: bool = T
             steps.start("SASA", pooled("SASA", lambda: _sasa(model)))
 
             # esiti nell'ordine della versione seriale: stesso rapporto, stessi avvisi nello stesso ordine
-            step(0.15, "Angoli diedri e Ramachandran")
+            step(0.15, "Dihedral angles and Ramachandran")
             rama = steps.result("Ramachandran")
-            step(0.3, "Contatti sterici (clashscore)")
+            step(0.3, "Steric contacts (clashscore)")
             clash = steps.result("clash")
 
-            step(0.45, "Struttura secondaria")
+            step(0.45, "Secondary structure")
             ss_rows = steps.result("mkdssp") if steps.started("mkdssp") else None
             ss_method = "mkdssp"
             if ss_rows is None:
-                if not steps.started("DSSP integrato"):  # mkdssp non riuscito
-                    steps.start("DSSP integrato", lambda: secondary.assign(model))
-                ss_rows = steps.result("DSSP integrato")
-                ss_method = "DSSP integrato MakPhi (Kabsch-Sander)"
+                if not steps.started("Built-in DSSP"):  # mkdssp non riuscito
+                    steps.start("Built-in DSSP", lambda: secondary.assign(model))
+                ss_rows = steps.result("Built-in DSSP")
+                ss_method = "MakPhi built-in DSSP (Kabsch-Sander)"
 
-            step(0.55, "Superficie accessibile (Shrake-Rupley)")
+            step(0.55, "Accessible surface (Shrake-Rupley)")
             sasa = steps.outcome("SASA")
             if isinstance(sasa.error, Exception):
                 rsa = {}
-                warnings.append(f"SASA non calcolata: {sasa.error}")
+                warnings.append(f"SASA not computed: {sasa.error}")
             elif sasa.error is not None:
                 raise sasa.error
             else:
@@ -266,12 +266,12 @@ def analyze(path: Path, ctx: Optional[JobContext] = None, *, with_dope: bool = T
 
             dope = None
             if with_dope:
-                step(0.65, "Energia DOPE (MODELLER)")
+                step(0.65, "DOPE energy (MODELLER)")
                 out = steps.outcome("DOPE")
                 if isinstance(out.error, ToolUnavailable):
-                    warnings.append("MODELLER non disponibile: profilo DOPE non calcolato.")
+                    warnings.append("MODELLER not available: DOPE profile not computed.")
                 elif isinstance(out.error, AppError):
-                    warnings.append(f"DOPE non calcolato: {out.error.message.splitlines()[0]}")
+                    warnings.append(f"DOPE not computed: {out.error.message.splitlines()[0]}")
                 elif out.error is not None:
                     raise out.error
                 else:
@@ -282,23 +282,23 @@ def analyze(path: Path, ctx: Optional[JobContext] = None, *, with_dope: bool = T
                 if not enabled or ctx is None or tools_dir is None:
                     continue
                 if pdb_for_tools is None:
-                    warnings.append(f"{label}: la struttura non è convertibile in formato PDB.")
+                    warnings.append(f"{label}: the structure cannot be converted to PDB format.")
                     continue
                 step(fraction, label)
                 out = steps.outcome(key)
                 if isinstance(out.error, ToolUnavailable):
-                    warnings.append(f"{label} non disponibile: {out.error.message}")
+                    warnings.append(f"{label} not available: {out.error.message}")
                 elif isinstance(out.error, AppError):
-                    warnings.append(f"{label} non riuscito: {out.error.message.splitlines()[0]}")
+                    warnings.append(f"{label} failed: {out.error.message.splitlines()[0]}")
                 elif out.error is not None:
                     raise out.error
                 else:
                     extra[key] = out.value
-            timings = {"lettura": read_seconds, **steps.timings}
+            timings = {"reading": read_seconds, **steps.timings}
     finally:
         shutil.rmtree(scratch, ignore_errors=True)
 
-    step(0.9, "Composizione del rapporto")
+    step(0.9, "Composing the report")
     ss_map = {(r["chain"], r["resnum"]): r for r in ss_rows}
     rama_map = {(p["chain"], p["resnum"]): p for p in rama["points"]}
     clash_count: dict[tuple[str, str], int] = {}
@@ -331,8 +331,8 @@ def analyze(path: Path, ctx: Optional[JobContext] = None, *, with_dope: bool = T
             for row, p in zip(residues, profile):
                 row["dope"] = round(p["energy"], 4)
         else:
-            warnings.append(f"Profilo DOPE ({len(profile)} residui) non allineabile alla struttura "
-                            f"({len(residues)} residui): mostrato per indice.")
+            warnings.append(f"The DOPE profile ({len(profile)} residues) cannot be aligned to the structure "
+                            f"({len(residues)} residues): shown by index.")
     bvals = [r["bfactor"] for r in residues if r["bfactor"] is not None]
     # pLDDT di AlphaFold o ESMFold nella colonna B-factor? (stesso criterio della libreria: domain/plddt.predictor)
     atom_bfactors = plddt.atom_values(model)
@@ -369,7 +369,7 @@ def analyze(path: Path, ctx: Optional[JobContext] = None, *, with_dope: bool = T
         checked = ligands.evaluate(model)
     except (ValueError, KeyError, IndexError) as exc:  # la verifica dei ligandi non ferma l'analisi
         checked = None
-        warnings.append(f"Verifica dei ligandi non riuscita: {exc}")
+        warnings.append(f"Ligand check failed: {exc}")
     if checked is not None:
         report["ligands"] = checked
     # consenso con i metodi di questa analisi; QMEAN e GA341 si aggiungono dopo (run_modeling, rotta del consenso)

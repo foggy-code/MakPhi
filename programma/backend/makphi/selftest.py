@@ -42,13 +42,13 @@ def main() -> int:
             time.sleep(0.3)
         done = manager.get(job["id"])
         if done["status"] != "completed":
-            print(f"Verifica non completata: {done['error']}")
+            print(f"Check not completed: {done['error']}")
             return 2
-        print("\nVerifica dell'installazione di MakPhi\n")
+        print("\nMakPhi installation check\n")
         for row in done["result"]["checks"]:
             print(f"  [{SYMBOL[row['status']]}] {row['tool']:14s} {row['detail']}  ({row['seconds']} s)")
         counts = done["result"]["counts"]
-        print(f"\n  {counts['ok']} funzionanti, {counts['missing']} non disponibili, {counts['error']} con errori\n")
+        print(f"\n  {counts['ok']} working, {counts['missing']} not available, {counts['error']} with errors\n")
         return 1 if counts["error"] else 0
     finally:
         manager.shutdown()

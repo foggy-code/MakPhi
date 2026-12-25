@@ -27,7 +27,7 @@ OUT_DIR = "structure_out"
 TIMEOUT = 900  # s: fpocket su 1UBQ impiega meno di un secondo, su complessi grandi pochi secondi
 
 
-HETERO_NOTE = "le tasche che occupano risultano vuote"
+HETERO_NOTE = "the pockets they occupy appear empty"
 
 
 def clean_copy(pdb_path: Path, dest: Path, hetero_note: str = HETERO_NOTE) -> tuple[dict, list[str]]:
@@ -44,17 +44,17 @@ def clean_copy(pdb_path: Path, dest: Path, hetero_note: str = HETERO_NOTE) -> tu
     model = structure.first_model(st)
     warnings: list[str] = []
     if len(st) > 1:
-        warnings.append(f"La struttura ha {len(st)} modelli: analizzato il primo.")
+        warnings.append(f"The structure has {len(st)} models: the first one was analyzed.")
     modified = [(c.id, r) for c in model for r in c if ligands.is_hetero(r) and ligands.is_modified_residue(r)]
     if not modified and structure.structure_stats(model)["residues"] == 0:  # prima di scrivere una copia vuota
-        raise AppError("La struttura non contiene residui amminoacidici con C-alfa.")
+        raise AppError("The structure contains no amino acid residues with a C-alpha.", code="no_ca_atoms")
     keep = {(chain, r.id) for chain, r in modified}
     in_chain = {(chain, structure._resid(r)) for chain, r in modified}
     hetero = [g for g in structure.hetero_groups(model) if (g["chain"], g["resnum"]) not in in_chain]
     if hetero:
         names = ", ".join(f"{g['resname']} {g['chain']}{g['resnum']}" for g in hetero[:12])
-        more = f" e altri {len(hetero) - 12}" if len(hetero) > 12 else ""
-        warnings.append(f"Gruppi eteroatomici esclusi dal calcolo ({names}{more}): {hetero_note}.")
+        more = f" and {len(hetero) - 12} more" if len(hetero) > 12 else ""
+        warnings.append(f"Heteroatom groups excluded from the computation ({names}{more}): {hetero_note}.")
     structure.write_pdb(st, dest, keep_hetero=keep or False, keep_water=False)
     text, converted = structure.selenomethionine_as_methionine(dest.read_text(encoding="utf-8"))
     if converted:
@@ -62,7 +62,7 @@ def clean_copy(pdb_path: Path, dest: Path, hetero_note: str = HETERO_NOTE) -> tu
     clean = structure.first_model(structure.load_structure(dest, "clean"))
     stats = structure.structure_stats(clean)
     if stats["residues"] == 0:
-        raise AppError("La struttura non contiene residui amminoacidici con C-alfa.")
+        raise AppError("The structure contains no amino acid residues with a C-alpha.", code="no_ca_atoms")
     return {**stats, "chains_detail": structure.chain_summaries(clean)}, warnings
 
 
@@ -71,8 +71,8 @@ def run(pdb_path: Path, ctx: JobContext, workdir: Path) -> dict:
     file prodotti."""
     exe = tools.find("fpocket")
     if not exe:
-        raise ToolUnavailable(tools.missing_message(["fpocket"], "Ricerca delle tasche")
-                              or "fpocket non è installato.")
+        raise ToolUnavailable(tools.missing_message(["fpocket"], "Pocket detection")
+                              or "fpocket is not installed.")
     workdir.mkdir(parents=True, exist_ok=True)
     shutil.rmtree(workdir / OUT_DIR, ignore_errors=True)
     stats, warnings = clean_copy(Path(pdb_path), workdir / INPUT)
@@ -82,11 +82,11 @@ def run(pdb_path: Path, ctx: JobContext, workdir: Path) -> dict:
     (workdir / "gmon.out").unlink(missing_ok=True)  # profilazione di build non ufficiali di fpocket
     if not (out_dir / f"{name}_info.txt").is_file():
         tail = "\n".join(result.output.strip().splitlines()[-8:])
-        raise AppError(f"fpocket non ha prodotto il riepilogo delle tasche (codice {result.returncode}).\n{tail}",
+        raise AppError(f"fpocket did not produce the pocket summary (code {result.returncode}).\n{tail}",
                        code="fpocket_error")
     data = parser.read_output(out_dir, name)
     files = sorted(p.relative_to(workdir).as_posix() for p in out_dir.rglob("*") if p.is_file())
     return {**data, "structure": stats, "warnings": warnings, "files": files,
-            "params": {"program": "fpocket", "options": "predefinite (sfere alfa 3,4–6,2 Å, almeno 15 per tasca)",
+            "params": {"program": "fpocket", "options": "default (alpha spheres 3.4–6.2 Å, at least 15 per pocket)",
                        "druggable_threshold": parser.DRUGGABLE},
             "pdb": f"{OUT_DIR}/{name}_out.pdb"}

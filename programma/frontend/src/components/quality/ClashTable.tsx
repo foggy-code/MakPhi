@@ -5,6 +5,7 @@ import { dsspLabel, parseAtom, type AtomRef, type Clash } from "../../lib/qualit
 import { RAMA_SHORT_LABEL } from "../../lib/ramachandran";
 import { Icon } from "../Icon";
 import { Alert, BarCell, DetailGrid, ExpandAll, ExpandButton, useExpanded } from "../ui";
+import { CLASH_TABLE as T } from "../../text/components/quality";
 
 const COLUMNS = 6;
 
@@ -15,12 +16,12 @@ function AtomDetail({ title, label, residue }: { title: string; label: string; r
     <div className="stack-sm">
       <h4>{title}</h4>
       <DetailGrid items={[
-        { label: "Atomo", value: <span className="mono">{atom?.atom ?? label}</span> },
-        { label: "Residuo", value: atom ? `${atom.resname} ${atom.chain}${atom.resnum}` : "—" },
+        { label: T.atom, value: <span className="mono">{atom?.atom ?? label}</span> },
+        { label: T.residue, value: atom ? `${atom.resname} ${atom.chain}${atom.resnum}` : "—" },
         { label: "DSSP", value: residue?.ss ? `${residue.ss} · ${dsspLabel(residue.ss)}` : "—" },
         { label: "Ramachandran", value: residue?.rama ? RAMA_SHORT_LABEL[residue.rama] : "—" },
-        { label: "RSA", value: residue?.rsa === null || residue?.rsa === undefined ? "—" : `${fmtNum(residue.rsa, 2)} · ${residue.rsa < 0.2 ? "sepolto" : "esposto"}` },
-        { label: "Contatti del residuo", value: residue ? residue.clashes : "—" },
+        { label: "RSA", value: residue?.rsa === null || residue?.rsa === undefined ? "—" : `${fmtNum(residue.rsa, 2)} · ${residue.rsa < 0.2 ? T.buried : T.exposed}` },
+        { label: T.contactsOfTheResidue, value: residue ? residue.clashes : "—" },
       ]} />
     </div>
   );
@@ -35,24 +36,24 @@ export function ClashTable({ report, onShow }: { report: QualityReport; onShow: 
   const list = report.clashes.clashes;
   const byResidue = useMemo(() => new Map(report.residues.map((r) => [`${r.chain}:${r.resnum}`, r])), [report.residues]);
   const maxOverlap = useMemo(() => list.reduce((m, c) => Math.max(m, c.overlap), 0), [list]);
-  if (!list.length) return <Alert tone="ok">Nessun contatto sterico grave (sovrapposizione &gt; 0,4 Å).</Alert>;
+  if (!list.length) return <Alert tone="ok">{T.noSevereStericContactOverlap}</Alert>;
   const residueOf = (a: AtomRef | null) => (a ? byResidue.get(`${a.chain}:${a.resnum}`) : undefined);
   const allOpen = open.size === list.length;
   return (
     <div className="stack-sm">
       <div className="row small">
         <span className="text-2">
-          {report.clashes.count} contatti gravi su {report.clashes.atoms} atomi pesanti · clashscore {fmtNum(report.clashes.clashscore, 2)}
-          {report.clashes.count > list.length && ` · mostrati i ${list.length} con la sovrapposizione maggiore`}
+          {T.severeContactsOverHeavyAtoms(report.clashes.count, report.clashes.atoms, fmtNum(report.clashes.clashscore, 2))}
+          {report.clashes.count > list.length && T.theWithTheLargestOverlap(list.length)}
         </span>
-        <ExpandAll masculine noun="contatti" className="right" allOpen={allOpen} onExpand={() => open.expandAll(list.map((_, i) => i))} onCollapse={open.collapseAll} />
+        <ExpandAll noun={T.contacts} className="right" allOpen={allOpen} onExpand={() => open.expandAll(list.map((_, i) => i))} onCollapse={open.collapseAll} />
       </div>
       <div className="table-wrap" style={{ maxHeight: 460, overflowY: "auto" }}>
         <table className="table">
           <thead>
             <tr>
-              <th style={{ width: 34 }} aria-label="Dettagli" />
-              <th>Atomo 1</th><th>Atomo 2</th><th className="num">Distanza (Å)</th><th>Sovrapposizione (Å)</th><th aria-label="Azioni" />
+              <th style={{ width: 34 }} aria-label={T.details} />
+              <th>{T.atom1}</th><th>{T.atom2}</th><th className="num">{T.distance}</th><th>{T.overlap}</th><th aria-label={T.actions} />
             </tr>
           </thead>
           <tbody>
@@ -63,13 +64,13 @@ export function ClashTable({ report, onShow }: { report: QualityReport; onShow: 
               return (
                 <Fragment key={i}>
                   <tr className={`clickable${isOpen ? " row-open" : ""}`} onClick={() => open.toggle(i)}>
-                    <td><ExpandButton open={isOpen} onClick={() => open.toggle(i)} label="dettagli dello scontro" /></td>
+                    <td><ExpandButton open={isOpen} onClick={() => open.toggle(i)} label={T.clashDetails} /></td>
                     <td className="mono">{c.atom1}</td>
                     <td className="mono">{c.atom2}</td>
                     <td className="num">{fmtNum(c.distance, 2)}</td>
                     <td><BarCell value={c.overlap} max={maxOverlap || 1} tone="var(--err)" label={fmtNum(c.overlap, 2)} /></td>
                     <td>
-                      <button type="button" className="btn btn-sm btn-ghost" title="Evidenzia i due residui nella vista 3D"
+                      <button type="button" className="btn btn-sm btn-ghost" title={T.highlightTheTwoResiduesIn}
                         onClick={(e) => {
                           e.stopPropagation();
                           onShow(c);
@@ -83,14 +84,14 @@ export function ClashTable({ report, onShow }: { report: QualityReport; onShow: 
                       <td colSpan={COLUMNS}>
                         <div className="stack-sm">
                           <DetailGrid items={[
-                            { label: "Distanza", value: `${fmtNum(c.distance, 2)} Å` },
-                            { label: "Sovrapposizione", value: `${fmtNum(c.overlap, 2)} Å (soglia 0,4 Å; 0,8 Å tra N e O)` },
-                            { label: "Somma dei raggi di van der Waals", value: `${fmtNum(c.distance + c.overlap, 2)} Å` },
-                            { label: "Stessa catena", value: a && b ? (a.chain === b.chain ? "sì" : "no, contatto tra catene") : "—" },
+                            { label: T.distance2, value: `${fmtNum(c.distance, 2)} Å` },
+                            { label: T.overlap2, value: T.threshold0408(fmtNum(c.overlap, 2)) },
+                            { label: T.sumOfTheVanDer, value: `${fmtNum(c.distance + c.overlap, 2)} Å` },
+                            { label: T.sameChain, value: a && b ? (a.chain === b.chain ? T.yes : T.noContactBetweenChains) : "—" },
                           ]} />
                           <div className="grid grid-2">
-                            <AtomDetail title="Atomo 1" label={c.atom1} residue={residueOf(a)} />
-                            <AtomDetail title="Atomo 2" label={c.atom2} residue={residueOf(b)} />
+                            <AtomDetail title={T.atom1} label={c.atom1} residue={residueOf(a)} />
+                            <AtomDetail title={T.atom2} label={c.atom2} residue={residueOf(b)} />
                           </div>
                         </div>
                       </td>
@@ -103,9 +104,7 @@ export function ClashTable({ report, onShow }: { report: QualityReport; onShow: 
         </table>
       </div>
       <p className="small text-2">
-        Sovrapposizione = somma dei raggi di van der Waals − distanza, sugli atomi pesanti; esclusi gli atomi a 3 legami o meno e le
-        acque, con la tolleranza di un legame idrogeno per le coppie N/O. Senza idrogeni il clashscore è confrontabile con MolProbity
-        solo come ordine di grandezza.
+        {T.overlapSumOfTheVan}
       </p>
     </div>
   );

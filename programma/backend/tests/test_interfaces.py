@@ -53,7 +53,7 @@ def test_dimer_interface_symmetric_and_small(dimer):
     assert 0 < pair["area"] < interfaces.AREA_LOW
     assert pair["area"] == pytest.approx(pair["buried"] / 2, abs=0.1)
     assert pair["area"] == pytest.approx(123, abs=5)
-    assert pair["plausibility"]["level"] == "bassa" and "cristallino" in pair["plausibility"]["text"]
+    assert pair["plausibility"]["level"] == "low" and "crystal packing" in pair["plausibility"]["text"]
     assert pair["counts"] == {"A": 4, "B": 4}
     assert sum(pair["composition"]["counts"].values()) == 8
     assert 0 <= pair["apolar_fraction"] <= 1
@@ -112,10 +112,10 @@ def test_third_chain_does_not_inflate_pair(tmp_path):
 
 
 def test_plausibility_bands():
-    assert interfaces.plausibility(399.9)["level"] == "bassa"
-    assert interfaces.plausibility(400.0)["level"] == "incerta"
-    assert interfaces.plausibility(599.9)["level"] == "incerta"
-    assert interfaces.plausibility(600.0)["level"] == "compatibile"
+    assert interfaces.plausibility(399.9)["level"] == "low"
+    assert interfaces.plausibility(400.0)["level"] == "uncertain"
+    assert interfaces.plausibility(599.9)["level"] == "uncertain"
+    assert interfaces.plausibility(600.0)["level"] == "compatible"
     assert "EPPIC" in interfaces.plausibility(1000)["limits"]
 
 

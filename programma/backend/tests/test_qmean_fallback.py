@@ -36,7 +36,7 @@ class Worker:
             ready = prefer != "old/uniclust30_2016_03"
             return httpx.Response(200, json={
                 "uniclust": {"valid": ready, "prefix": prefer.rsplit("/", 1)[-1], "id": prefer,
-                             "version": "2023-02", "error": None if ready else "la versione scelta non è pronta"},
+                             "version": "2023-02", "error": None if ready else "the chosen version is not ready"},
                 "selected": prefer if ready else None,
                 "databases": [
                     {"id": "UniRef30_2023_02/UniRef30_2023_02", "name": "UniRef30_2023_02", "version": "2023-02",
@@ -48,7 +48,7 @@ class Worker:
             return httpx.Response(202, json={"id": "j1", "status": "queued"})
         if path == "/jobs/j1" and request.method == "GET":
             if self.fail:
-                return httpx.Response(200, json={"status": "failed", "error": "HHblits: memoria insufficiente"})
+                return httpx.Response(200, json={"status": "failed", "error": "HHblits: not enough memory"})
             return httpx.Response(200, json={"status": "completed", "result": {
                 **QMEAN_OUTPUT, "database": {"state": "ready"},
                 "makphi_database": {"name": "UniRef30_2023_02", "version": "2023-02"},
@@ -101,7 +101,7 @@ def test_local_uses_the_chosen_database_version(client_with_ubq, worker, swissmo
     # risorse del calcolo nel worker: nell'uscita del job e nel log
     assert done["result"]["hhblits"] == {"cpu": 4, "memory": "ok", "seconds": 312, "parallel": None}
     log = client_with_ubq.get(f"/api/jobs/{done['id']}/log").text
-    assert "QMEAN locale concluso in 312 s nel worker (HHblits su 4 processori, memoria ok)" in log
+    assert "Local QMEAN finished in 312 s in the worker (HHblits on 4 processors, memory ok)" in log
     posted = next(body for method, path, _q, body in w.requests if method == "POST" and path == "/jobs")
     assert posted["database"] == "UniRef30_2023_02/UniRef30_2023_02"
     status = client_with_ubq.get("/api/databases").json()["qmean"]
@@ -133,14 +133,14 @@ def test_fallback_when_local_service_is_missing_and_per_request_override(client_
     assert done["status"] == "failed" and not swissmodel
     done = qmean(client_with_ubq, fallback=True)  # attivato per questo calcolo
     assert done["status"] == "completed" and done["result"]["fallback"]["from"] == "local"
-    assert "non attivo" in done["result"]["fallback"]["reason"]
+    assert "not running" in done["result"]["fallback"]["reason"]
 
 
 def test_fallback_needs_consent_and_email(client_with_ubq, monkeypatch, swissmodel):
     monkeypatch.delenv("MAKPHI_QMEAN_URL", raising=False)
     client_with_ubq.put("/api/settings", json={"qmean_fallback_remote": True})
     done = qmean(client_with_ubq)
-    assert done["status"] == "failed" and "consenso" in done["error"] and not swissmodel
+    assert done["status"] == "failed" and "consent" in done["error"] and not swissmodel
 
 
 def test_remote_mode_goes_straight_to_swissmodel(client_with_ubq, worker, swissmodel):
@@ -192,7 +192,7 @@ def test_local_copy_of_the_indexes_through_a_job(client, worker):
     assert done["kind"] == "db_local_uniclust" and done["result"]["local"]["state"] == "ready"
     assert next(b for _m, p, _q, b in w.requests if p == "/local") == \
         {"database": "UniRef30_2023_02/UniRef30_2023_02", "action": "copy"}
-    assert "Copia locale pronta in 12 s" in client.get(f"/api/jobs/{job['id']}/log").text
+    assert "Local copy ready in 12 s" in client.get(f"/api/jobs/{job['id']}/log").text
     assert client.post("/api/databases/uniclust/local", json={"database": "x", "action": "format"}).status_code == 422
 
 
@@ -203,7 +203,7 @@ class LowMemoryWorker(Worker):
         response = super().__call__(request)
         if request.url.path == "/status":
             data = response.json()
-            data["uniclust"].update(memory="insufficient", memory_message="memoria insufficiente per UniRef30_2023_02")
+            data["uniclust"].update(memory="insufficient", memory_message="not enough memory for UniRef30_2023_02")
             return httpx.Response(200, json=data)
         return response
 
@@ -220,12 +220,12 @@ def test_hhblits_resources_are_optional_and_validated():
 def test_insufficient_memory_is_reported_and_uses_the_fallback(client_with_ubq, worker, swissmodel):
     w = worker(LowMemoryWorker())
     info = qmean_local.status(force=True)
-    assert info["available"] is False and "memoria insufficiente" in info["message"]
+    assert info["available"] is False and "not enough memory" in info["message"]
     client_with_ubq.put("/api/settings", json={"qmean_remote": True, "contact_email": "a@b.it",
                                                "qmean_fallback_remote": True})
     done = qmean(client_with_ubq)
     assert done["status"] == "completed" and done["result"]["source"] == "swissmodel"
-    assert "memoria insufficiente" in done["result"]["fallback"]["reason"]
+    assert "not enough memory" in done["result"]["fallback"]["reason"]
     assert not any(p == "/jobs" for _m, p, _q, _b in w.requests)  # HHblits non parte nemmeno
 
 
@@ -247,18 +247,18 @@ def test_memory_problem_rules():
     ref = {"prefix": "UniRef30_2020_06", "size": 194 * GIB}
     # il giudizio del worker sulle dimensioni vere degli indici vale per primo
     assert qmean_local.memory_problem({**ref, "memory": "ok"}, {"total": 4 * GIB, "swap": 0}) is None
-    assert qmean_local.memory_problem({**ref, "memory": "insufficient", "memory_message": "memoria insufficiente X"},
-                                      None) == "memoria insufficiente X"
+    assert qmean_local.memory_problem({**ref, "memory": "insufficient", "memory_message": "not enough memory for X"},
+                                      None) == "not enough memory for X"
     low = qmean_local.memory_problem({**ref, "memory": "swap"}, {"total": 8 * GIB, "swap": 2 * GIB})
-    assert "memoria insufficiente per UniRef30_2020_06" in low and "circa 12 GB" in low
-    assert "valore misurato" in low and "ne ha 8,0" in low and "SWISS-MODEL" in low
+    assert "not enough memory for UniRef30_2020_06" in low and "about 12 GB" in low
+    assert "measured value" in low and "has 8.0" in low and "SWISS-MODEL" in low
     # 12 GB assegnati a Docker: il container ne vede un po' meno (circa 11,7 GB) e il requisito è rispettato
     assert qmean_local.memory_problem({**ref, "memory": "swap"}, {"total": int(11.7 * GIB), "swap": 0}) is None
     assert qmean_local.memory_problem({**ref, "memory": "swap"}, {"total": int(11.3 * GIB), "swap": 0}) is not None
     assert qmean_local.memory_problem({**ref, "memory": "swap"}, None) is None  # worker che non misura: nessun controllo
     estimate = qmean_local.memory_problem({"prefix": "UniRef30_2023_02", "size": 250 * GIB, "memory": "swap"},
                                           {"total": 16 * GIB, "swap": 0})
-    assert "circa 24 GB" in estimate and "stima dalla dimensione del database, 250 GB" in estimate
+    assert "about 24 GB" in estimate and "estimate from the database size, 250 GB" in estimate
 
 
 def test_memory_sufficient_is_the_outcome_of_the_check():
@@ -302,19 +302,19 @@ class SmallDockerWorker(Worker):
 def test_local_qmean_fails_at_once_when_memory_is_below_the_requirement(client_with_ubq, worker, swissmodel):
     w = worker(SmallDockerWorker(8 * GIB))
     info = qmean_local.status(force=True)
-    assert info["available"] is False and "circa 12 GB" in info["message"]
+    assert info["available"] is False and "about 12 GB" in info["message"]
     assert info["memory_required"] == {"bytes": 12 * GIB, "basis": "measured", "sufficient": False}
     t0 = time.monotonic()
     done = qmean(client_with_ubq)
     assert done["status"] == "failed" and time.monotonic() - t0 < 10  # subito, non dopo il timeout
-    assert "memoria insufficiente per UniRef30_2020_06" in done["error"] and "circa 12 GB" in done["error"]
+    assert "not enough memory for UniRef30_2020_06" in done["error"] and "about 12 GB" in done["error"]
     assert not any(p == "/jobs" for _m, p, _q, _b in w.requests) and not swissmodel  # HHblits non parte
     # con il fallback attivo va subito a SWISS-MODEL, con il motivo
     client_with_ubq.put("/api/settings", json={"qmean_remote": True, "contact_email": "a@b.it",
                                                "qmean_fallback_remote": True})
     done = qmean(client_with_ubq)
     assert done["status"] == "completed" and done["result"]["source"] == "swissmodel"
-    assert "circa 12 GB" in done["result"]["fallback"]["reason"]
+    assert "about 12 GB" in done["result"]["fallback"]["reason"]
 
 
 def test_local_qmean_starts_with_the_required_memory(client_with_ubq, worker, swissmodel):
@@ -453,7 +453,7 @@ class FailFirstWorker(Worker):
             return httpx.Response(202, json={"id": f"q{self.posted}", "status": "queued"})
         if path.startswith("/jobs/q") and request.method == "GET":
             if path == "/jobs/q1":
-                return httpx.Response(200, json={"status": "failed", "error": "HHblits: interrotto"})
+                return httpx.Response(200, json={"status": "failed", "error": "HHblits: stopped"})
             return httpx.Response(200, json={"status": "completed", "result": {
                 **QMEAN_OUTPUT, "makphi_database": {"name": "UniRef30_2023_02", "version": "2023-02"}}})
         return super().__call__(request)

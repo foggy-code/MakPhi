@@ -9,6 +9,7 @@ import { fmtNum } from "../lib/format";
 import { useAsync, useInterval, useJobsFeed, useThrottled } from "../lib/hooks";
 import { availableMetrics, BAD, cellColor, cellStatusText, cellValue, GOOD, MATRIX_METRICS, MID, type MatrixMetric } from "../lib/pipelineMatrix";
 import { plural } from "../lib/shellView";
+import { PIPELINE_MATRIX as T } from "../text/components/pipelineMatrix";
 
 const ROWS_PER_PAGE = 50;
 // Oltre queste sequenze la matrice (decine di migliaia di celle) si rilegge al più una volta al minuto mentre la pipeline
@@ -51,27 +52,27 @@ export function PipelineMatrix({ jobId, running, onOpen }: {
     <div className="stack-sm">
       <div className="row small" style={{ gap: 12, flexWrap: "wrap" }}>
         <label className="check">
-          Colora per
-          <select className="input input-sm" style={{ width: 150 }} value={shown} onChange={(e) => setMetric(e.target.value as MatrixMetric)} aria-label="Metrica della matrice">
+          {T.colorBy}
+          <select className="input input-sm" style={{ width: 150 }} value={shown} onChange={(e) => setMetric(e.target.value as MatrixMetric)} aria-label={T.metricOfTheMatrix}>
             {metrics.map((m) => <option key={m} value={m}>{MATRIX_METRICS[m].label}</option>)}
           </select>
         </label>
         <span className="text-2">{def.note}.</span>
-        {big && running && <span className="text-2">Matrice grande: si aggiorna una volta al minuto.</span>}
+        {big && running && <span className="text-2">{T.largeMatrixUpdatedOnceA}</span>}
       </div>
       <div className="legend">
-        <span><i style={{ background: GOOD }} />{def.perRow ? "migliore della sequenza" : "buono"}</span>
-        <span><i style={{ background: MID }} />intermedio</span>
-        <span><i style={{ background: BAD }} />{def.perRow ? "peggiore della sequenza" : "scarso"}</span>
-        <span><b>★</b> migliore della sequenza (zDOPE più basso)</span>
+        <span><i style={{ background: GOOD }} />{def.perRow ? T.bestOfTheSequence : T.good}</span>
+        <span><i style={{ background: MID }} />{T.intermediate}</span>
+        <span><i style={{ background: BAD }} />{def.perRow ? T.worstOfTheSequence : T.poor}</span>
+        <span><b>★</b> {T.bestOfTheSequenceLowest}</span>
       </div>
       <div className="table-wrap">
         <table className="table pipeline-matrix">
           <thead>
             <tr>
-              <th scope="col">Sequenza</th>
+              <th scope="col">{T.sequence}</th>
               {data.templates.map((t, k) => (
-                <th key={t} scope="col" className="num" title={`${data.template_ids[k] ?? t} · migliore per ${plural(summary.wins[k], "sequenza", "sequenze")}`}>
+                <th key={t} scope="col" className="num" title={T.bestFor(data.template_ids[k] ?? t, plural(summary.wins[k], T.sequence2, T.sequences))}>
                   {t}<div className="shell-sub">★ {summary.wins[k]}</div>
                 </th>
               ))}
@@ -94,7 +95,7 @@ export function PipelineMatrix({ jobId, running, onOpen }: {
                       onClick={open && c ? () => onOpen(c, name, t) : undefined}
                       onKeyDown={open && c ? (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onOpen(c, name, t); } } : undefined}
                       tabIndex={open ? 0 : undefined} role={open ? "button" : undefined}
-                      aria-label={open ? `Apri il modello di ${name} su ${t}` : undefined}>
+                      aria-label={open ? T.openTheModelOfOn(name, t) : undefined}>
                       {value != null ? fmtNum(value, def.digits) : <span className="text-2">{cellStatusText(c)}</span>}
                       {c?.best && " ★"}
                     </td>
@@ -107,16 +108,13 @@ export function PipelineMatrix({ jobId, running, onOpen }: {
       </div>
       <div className="row small">
         <span className="text-2">
-          {plural(summary.completed, "coppia completata", "coppie completate")} su {summary.pairs}
-          {summary.failed ? ` · ${plural(summary.failed, "fallita", "fallite")}` : ""}
-          {summary.open ? ` · ${summary.open} in attesa o in corso` : ""}
-          {` · migliore scelto per ${summary.closed} di ${plural(sequenceCount, "sequenza", "sequenze")}`}
+          {T.completedOutOfBestChosen(plural(summary.completed, T.pair, T.pairs), summary.pairs, summary.failed ? T.failed(summary.failed) : "", summary.open ? T.pendingOrRunning(summary.open) : "", summary.closed, plural(sequenceCount, T.sequence2, T.sequences))}
         </span>
         {view.pages > 1 && (
           <div className="right row">
-            <span className="text-2">sequenze {view.start + 1}–{view.start + view.rows.length} · pagina {view.page} di {view.pages}</span>
-            <button type="button" className="btn btn-sm" disabled={view.page <= 1} aria-label="Sequenze precedenti" onClick={() => setPage(view.page - 1)}>‹</button>
-            <button type="button" className="btn btn-sm" disabled={view.page >= view.pages} aria-label="Sequenze successive" onClick={() => setPage(view.page + 1)}>›</button>
+            <span className="text-2">{T.sequencesPageOf(view.start + 1, view.start + view.rows.length, view.page, view.pages)}</span>
+            <button type="button" className="btn btn-sm" disabled={view.page <= 1} aria-label={T.previousSequences} onClick={() => setPage(view.page - 1)}>‹</button>
+            <button type="button" className="btn btn-sm" disabled={view.page >= view.pages} aria-label={T.nextSequences} onClick={() => setPage(view.page + 1)}>›</button>
           </div>
         )}
       </div>

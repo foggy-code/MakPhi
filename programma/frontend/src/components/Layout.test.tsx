@@ -5,6 +5,7 @@ import { ProjectProvider, ToastProvider } from "../lib/context";
 import Dashboard from "../pages/Dashboard";
 import css from "../styles.css?raw";
 import { Layout } from "./Layout";
+import { LAYOUT } from "../text";
 
 // Schermi stretti (≤ 760 px, telefono): markup statico (react-dom/server) e regole del foglio di stile, senza browser.
 const render = (node: React.ReactNode) =>
@@ -39,9 +40,10 @@ describe("navigazione sugli schermi stretti", () => {
     const html = render(<Layout />);
     expect(html).toMatch(/<button[^>]*class="[^"]*nav-toggle[^"]*"[^>]*aria-label="Menu"[^>]*aria-expanded="false"[^>]*aria-controls="sidebar"/);
     expect(html).toContain('<aside class="sidebar" id="sidebar">');
-    expect(html).toContain('aria-label="Chiudi il menu"');
+    expect(html).toContain(`aria-label="${LAYOUT.closeMenu}"`);
     const aside = html.slice(html.indexOf("<aside"), html.indexOf("</aside>"));
-    for (const what of ['href="/pipeline"', 'href="/compare"', 'href="/settings"', 'aria-label="Tema"', "Tasti"]) expect(aside).toContain(what);
+    for (const what of ['href="/pipeline"', 'href="/compare"', 'href="/settings"',
+      `aria-label="${LAYOUT.theme}"`, LAYOUT.keys]) expect(aside).toContain(what);
     expect(html).not.toContain("nav-backdrop"); // chiuso all'inizio
   });
 

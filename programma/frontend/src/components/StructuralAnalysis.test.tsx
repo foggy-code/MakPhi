@@ -29,9 +29,9 @@ function result(pairs = true): AnalysisResult {
       pairs: pairs ? [{
         chains: ["A", "B"], area: 122.9, buried: 245.8, apolar_fraction: 0.3,
         residues: { A: [{ chain: "A", resnum: "60", resname: "ASN", aa: "N", delta: 64.8, apolar_delta: 20 }], B: [{ chain: "B", resnum: "60", resname: "ASN", aa: "N", delta: 67.9, apolar_delta: 20 }] },
-        counts: { A: 1, B: 1 }, composition: { counts: { apolari: 0, polari: 2, carichi: 0, altri: 0 }, percent: { apolari: 0, polari: 100, carichi: 0, altri: 0 } },
+        counts: { A: 1, B: 1 }, composition: { counts: { apolar: 0, polar: 2, charged: 0, other: 0 }, percent: { apolar: 0, polar: 100, charged: 0, other: 0 } },
         interactions: { hbonds: 1, salt_bridges: 0, disulfides: 0, pi_stacking: 0, cation_pi: 0 },
-        plausibility: { level: "bassa", text: "area sotto 400 Å²", limits: "Indicatore basato sulla sola area", thresholds: { low: 400, high: 600 } },
+        plausibility: { level: "low", text: "area sotto 400 Å²", limits: "Indicatore basato sulla sola area", thresholds: { low: 400, high: 600 } },
       }] : [],
     },
     conservation: null, warnings: ["La struttura ha 2 modelli: analizzato il primo."],
@@ -43,19 +43,19 @@ describe("vista dell'analisi strutturale", () => {
     const html = render(<AnalysisView result={result()} url={null} />);
     expect(html).toContain("GLN B41 NE2");
     expect(html).toContain("LYS A27 O");
-    expect(html).toContain("fra catene");
-    expect(html).toContain("Legami idrogeno (1)");
-    expect(html).toContain("plausibilità bassa");
-    expect(html).toContain("Catene A – B");
-    expect(html).toContain("1 legami H, 0 ponti salini");
+    expect(html).toContain("between chains");
+    expect(html).toContain("Hydrogen bonds (1)");
+    expect(html).toContain("plausibility: low");
+    expect(html).toContain("Chains A – B");
+    expect(html).toContain("1 H-bonds, 0 salt bridges");
     expect(html).toContain("La struttura ha 2 modelli");
-    expect(html).toContain("Struttura non disponibile per la visualizzazione 3D.");
-    expect(html).not.toContain("Conservazione</h3>");
+    expect(html).toContain("Structure not available for the 3D view.");
+    expect(html).not.toContain("Conservation</h3>");
   });
 
   it("strutture con più catene che non si toccano: nessuna interfaccia", () => {
     const html = render(<AnalysisView result={result(false)} url={null} />);
-    expect(html).toContain("Nessuna coppia di catene si tocca");
+    expect(html).toContain("No pair of chains is in contact");
   });
 
   it("file della struttura per il viewer", () => {

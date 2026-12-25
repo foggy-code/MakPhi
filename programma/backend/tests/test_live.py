@@ -385,7 +385,7 @@ def test_job_stream_sends_status_log_and_end(client):
     assert text == full["text"] and offset == full["size"]
     assert [line.split("] ", 1)[1] for line in text.splitlines() if "riga" in line] == [
         f"riga {i}: ciò che è pronto" for i in range(1, 6)]
-    assert "Job completato" in text
+    assert "Job completed" in text
 
 
 def test_job_stream_log_offset_and_status_only(client):
@@ -435,13 +435,13 @@ def test_job_stream_ends_on_terminal_job_and_follows_a_resume(pipe):
     fake.let_go()
     events = parse_sse(follow.result(20).text)
     statuses = of(events, "status")
-    assert statuses[0]["status"] == "running" and statuses[0]["stage"] == "1 di 2 sequenze elaborate"
+    assert statuses[0]["status"] == "running" and statuses[0]["stage"] == "1 of 2 sequences processed"
     assert of(events, "end")[0]["status"] == "completed"
     # il log continua dall'offset del primo flusso: righe della ripresa e della nuova esecuzione, una volta sola
     text = "".join(c["text"] for c in of(events, "log"))
     assert of(events, "log")[0]["start"] == offset
-    assert text.count("Ripresa del job") == 1 and text.count("Job completato") == 1
-    assert "Job pipeline avviato" in text and text.count("Job pipeline avviato") == 1
+    assert text.count("Job resumed") == 1 and text.count("Job completed") == 1
+    assert "Job pipeline started" in text and text.count("Job pipeline started") == 1
 
 
 def test_stream_limit_and_slot_release(client):
@@ -503,7 +503,7 @@ def test_list_stream_notifies_jobs_and_pipeline_items(pipe, monkeypatch):
     states = [j["status"] for j in jobs]
     assert "running" in states and states[-1] == "completed"
     assert all("eta_seconds" in j for j in jobs)
-    assert any(j["stage"] == "1 di 3 sequenze elaborate" for j in jobs)  # progresso della pipeline
+    assert any(j["stage"] == "1 of 3 sequences processed" for j in jobs)  # progresso della pipeline
     changed = set()
     for event in of(events, "items"):
         assert event["job_id"] == job_id

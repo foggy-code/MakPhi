@@ -125,7 +125,7 @@ def test_cancellation_while_waiting_stops_pending_steps_and_waits_for_running_on
             raise JobCancelled()
 
     def running():
-        started.append("in corso")
+        started.append("running")
         release.wait(5)
         return "fine"
 
@@ -133,7 +133,7 @@ def test_cancellation_while_waiting_stops_pending_steps_and_waits_for_running_on
     steps.start("primo", running)
     steps.start("secondo", running)
     steps.start("in coda", lambda: started.append("in coda"))  # nessun thread libero: aspetta
-    until(lambda: started == ["in corso", "in corso"])
+    until(lambda: started == ["running", "running"])
     cancelled.set()
     t0 = time.perf_counter()
     with pytest.raises(JobCancelled):
@@ -145,14 +145,14 @@ def test_cancellation_while_waiting_stops_pending_steps_and_waits_for_running_on
     assert closer.is_alive()
     release.set()
     closer.join(5)
-    assert not closer.is_alive() and started == ["in corso", "in corso"]  # il passo in coda non è mai partito
+    assert not closer.is_alive() and started == ["running", "running"]  # il passo in coda non è mai partito
 
 
 def test_job_cancelled_inside_a_step_is_raised_even_by_outcome():
     with Steps(workers=2) as steps:
-        steps.start("annullato", lambda: (_ for _ in ()).throw(JobCancelled()))
+        steps.start("cancelled", lambda: (_ for _ in ()).throw(JobCancelled()))
         with pytest.raises(JobCancelled):
-            steps.outcome("annullato")
+            steps.outcome("cancelled")
 
 
 # ------------------------------------------------------------------------------------------ analisi: equivalenza
@@ -187,7 +187,7 @@ def test_parallel_analysis_matches_serial_in_a_job_with_all_tools(manager, ubq_p
     if par["procheck"] is not None:  # PROCHECK reale: stesso riepilogo di tests/data/procheck_1ubq.sum
         assert par["procheck"]["ramachandran"]["core"] == 95.5
     log = log_text(manager, job["id"])
-    assert "Analisi di qualità in" in log and "passi in parallelo:" in log and "passi in serie:" in log
+    assert "Quality analysis in" in log and "steps in parallel:" in log and "steps in series:" in log
 
 
 @pytest.mark.modeller
@@ -235,10 +235,10 @@ def test_failing_steps_give_the_same_warnings_in_the_same_order(manager, ubq_pat
     monkeypatch.setattr(procheck, "run", procheck_fails)
     monkeypatch.setattr(prosa, "run", prosa_missing)
     monkeypatch.setattr(quality, "_sasa", sasa_fails)
-    expected = ["SASA non calcolata: raggi mancanti",
-                "DOPE non calcolato: MODELLER è terminato con errore (codice 1).",
-                "PROCHECK non riuscito: PROCHECK non ha prodotto il riepilogo (codice 2).",
-                "ProSA II non disponibile: ProSA II non è installato in questa immagine."]
+    expected = ["SASA not computed: raggi mancanti",
+                "DOPE not computed: MODELLER è terminato con errore (codice 1).",
+                "PROCHECK failed: PROCHECK non ha prodotto il riepilogo (codice 2).",
+                "ProSA II not available: ProSA II non è installato in questa immagine."]
 
     def both(ctx):
         kw = dict(with_dope=True, with_procheck=True, with_prosa=True)
@@ -268,7 +268,7 @@ def test_a_slow_step_is_not_blocked_by_a_failing_one(manager, ubq_path, monkeypa
     assert job["status"] == "completed", job["error"]
     report = job["result"]
     assert report["dope"]["score"] == -7000.0 and report["residues"][0]["dope"] == -0.01
-    assert report["warnings"] == ["PROCHECK non riuscito: rotto"]
+    assert report["warnings"] == ["PROCHECK failed: rotto"]
 
 
 def test_an_unexpected_step_error_fails_the_analysis_like_before(manager, ubq_path, monkeypatch):
@@ -402,8 +402,8 @@ def test_quality_all_in_parallel_matches_serial(client_with_ubq, monkeypatch):
         for report in reports.values():
             assert report["structure"].pop("method").startswith("THEORETICAL MODEL, MODELLER")
     assert par_reports == serial_reports
-    serial_log = serial_log.replace("passi in parallelo", "").replace("MODELLER in parallelo", "")
-    assert "3 in parallelo" in par_log and "in parallelo" not in serial_log
+    serial_log = serial_log.replace("steps in parallel", "").replace("MODELLER in parallel", "")
+    assert "3 in parallel" in par_log and "in parallel" not in serial_log
 
 
 # ------------------------------------------------------------------------------------------ template preparati
@@ -484,7 +484,7 @@ def test_prepared_templates_key_changes_with_template_chains_and_options(tmp_pat
 def test_prepared_templates_do_not_keep_failures(tmp_path, ubq_path, counted):
     cache = PreparedTemplates(tmp_path / "cache")
     for n in range(2):
-        with pytest.raises(AppError, match="Catene Z non presenti"):
+        with pytest.raises(AppError, match="Chains Z not present"):
             cache.get(ubq_path, modeller.TemplateSpec("1UBQ", ["Z"]), tmp_path / f"i{n}", _Check())
     assert len(counted) == 2 and (cache.prepared, cache.reused) == (0, 0)
 
@@ -563,8 +563,8 @@ def test_pipeline_prepares_a_shared_template_once(client_with_ubq, counted):
     assert (done["result"]["templates_prepared"], done["result"]["templates_reused"]) == (1, 3)
     assert len(counted) == 1
     log = c.get(f"/api/jobs/{job['id']}/log").json()["text"]
-    assert log.count("(preparazione riusata da un elemento precedente)") == 3
-    assert "Template preparati: 1, riusati da altri elementi 3 volte" in log
+    assert log.count("(preparation reused from a previous item)") == 3
+    assert "Templates prepared: 1, reused by other items 3 times" in log
     # nessuna copia della cache tra i risultati del job
     files = [f["path"] for f in done["files"]]
     assert not [f for f in files if "templates/" in f and not f.startswith("items/")]

@@ -68,4 +68,4 @@ def test_setting_is_saved_and_validated(client):
     assert r.status_code == 200, r.text
     assert client.get("/api/settings").json()["procheck_plots"] == "ramachandran"
     r = client.put("/api/settings", json={"procheck_plots": "qualcuno"})
-    assert r.status_code == 400 and "Grafici PostScript di PROCHECK" in r.json()["error"]["message"]
+    assert r.status_code == 400 and "PROCHECK PostScript plots" in r.json()["error"]["message"]

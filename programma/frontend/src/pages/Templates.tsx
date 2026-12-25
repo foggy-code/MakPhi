@@ -20,6 +20,7 @@ import { useAsync } from "../lib/hooks";
 import { CLASS_LABEL, CLASS_TONE, groupClass, groupTitle, isDefault, isTransferable, ligandKey, waterText } from "../lib/ligands";
 import { favoritesFirst, filterParams, filterValue, itemLabels, matchesFilter, parseFilterValue, type ItemLabels, type LabelFilter } from "../lib/tags";
 import { numberedSequence, residueRanges, resolutionNote, resolutionTone, ssParts, templateMatches } from "../lib/workflowView";
+import { TEMPLATES as T } from "../text/pages/templates";
 
 /** colonne delle tabelle con righe espandibili (riga di dettaglio) */
 const LIBRARY_COLUMNS = 3;
@@ -33,9 +34,9 @@ function PredictedNote({ meta }: { meta: TemplateItem }) {
     <Alert tone="warn">
       <div className="stack-sm">
         <span>
-          <b>Modello predetto, non struttura sperimentale</b>
-          {af ? <> · AlphaFold DB {af.version ? `v${af.version}` : ""} · UniProt {af.accession}{af.uniprot_start && af.uniprot_end ? ` (residui ${af.uniprot_start}–${af.uniprot_end})` : ""}{af.gene ? ` · ${af.gene}` : ""}</>
-            : meta.predictor === "esmfold" ? " · predizione di ESMFold caricata" : predictorBadge(meta) === "AlphaFold" ? " · file di AlphaFold caricato" : " · file caricato"}
+          <b>{T.predictedModelNotAnExperimental}</b>
+          {af ? <> {T.alphaFoldDbUniProt(af.version ? `v${af.version}` : "", af.accession, af.uniprot_start && af.uniprot_end ? T.residues(af.uniprot_start, af.uniprot_end) : "", af.gene ? ` · ${af.gene}` : "")}</>
+            : meta.predictor === "esmfold" ? T.uploadedESMFoldPrediction : predictorBadge(meta) === "AlphaFold" ? T.uploadedAlphaFoldFile : T.uploadedFile}
           {" "}· {plddtLabel(meta.plddt_mean)}
         </span>
         {fractions && (
@@ -48,8 +49,8 @@ function PredictedNote({ meta }: { meta: TemplateItem }) {
           </span>
         )}
         <span className="small">
-          Il pLDDT sta nella colonna B-factor. In modellazione i residui con pLDDT &lt; 70 (spesso regioni disordinate) vengono tolti dal template, salvo diversa scelta.
-          {af && <> <a href={`https://alphafold.ebi.ac.uk/entry/${encodeURIComponent(af.accession)}`} target="_blank" rel="noreferrer">Scheda su AlphaFold DB</a></>}
+          {T.thePLDDTIsInThe}
+          {af && <> <a href={`https://alphafold.ebi.ac.uk/entry/${encodeURIComponent(af.accession)}`} target="_blank" rel="noreferrer">{T.entryOnAlphaFoldDb}</a></>}
         </span>
       </div>
     </Alert>
@@ -58,22 +59,22 @@ function PredictedNote({ meta }: { meta: TemplateItem }) {
 
 /** Monomero, omo- o etero-oligomero delle catene del file, con le entità (catene della stessa proteina). */
 function CompositionSummary({ comp, assemblies }: { comp: ChainComposition; assemblies: boolean }) {
-  const origin = comp.source === "file" ? "entità dichiarate nel file (COMPND / _entity_poly)" : "catene raggruppate per sequenza (identità ≥ 95%)";
+  const origin = comp.source === "file" ? T.entitiesDeclaredInTheFile : T.chainsGroupedBySequenceIdentity;
   return (
     <div className="stack-sm" style={{ marginBottom: 10 }}>
       <div className="row" style={{ flexWrap: "wrap" }}>
         <Badge tone={comp.kind === "hetero" ? "warn" : "accent"}>{compositionLabel(comp.kind, comp.chains)}</Badge>
-        {comp.chains > 1 && <span className="mono" title="Stechiometria come in RCSB: una lettera per proteina, il numero di copie">{comp.stoichiometry}</span>}
+        {comp.chains > 1 && <span className="mono" title={T.stoichiometryAsInRcsbOne}>{comp.stoichiometry}</span>}
         <span className="small text-2">{origin}</span>
       </div>
       {comp.chains > 1 && (
         <div className="small stack-sm">
           {comp.entities.map((e, i) => (
-            <span key={i}>Entità {i + 1}{e.name ? ` · ${e.name}` : ""}: catene {e.chains.join(", ")} ({fmtInt(e.length)} residui)</span>
+            <span key={i}>{T.entityChainsResidues(i + 1, e.name ? ` · ${e.name}` : "", e.chains.join(", "), fmtInt(e.length))}</span>
           ))}
         </div>
       )}
-      {assemblies && <span className="small text-2">Sono le catene del file (per i cristalli l'unità asimmetrica): lo stato biologico è nella card Assemblaggi biologici.</span>}
+      {assemblies && <span className="small text-2">{T.theseAreTheChainsOf}</span>}
     </div>
   );
 }
@@ -86,15 +87,15 @@ function ChainDetail({ c, analysis }: { c: ChainSummary; analysis: TemplateAnaly
   return (
     <div className="stack-sm">
       <DetailGrid items={[
-        { label: "Numerazione", value: `${c.first}–${c.last}` },
-        { label: "Residui osservati", value: fmtInt(c.residues) },
-        { label: "SEQRES", value: seqres ? `${fmtInt(seqres.length)} residui` : "—" },
-        { label: "Mancanti (REMARK 465)", value: missing.length ? residueRanges(missing) : "nessuno" },
-        { label: "Interruzioni (C–N > 2 Å)", value: c.breaks.length ? c.breaks.map((b) => `${b.after}→${b.before}`).join(", ") : "nessuna" },
-        { label: "Gruppi eteroatomici", value: c.ligands },
+        { label: T.numbering, value: `${c.first}–${c.last}` },
+        { label: T.observedResidues, value: fmtInt(c.residues) },
+        { label: "SEQRES", value: seqres ? T.residues2(fmtInt(seqres.length)) : "—" },
+        { label: T.missingRemark465, value: missing.length ? residueRanges(missing) : T.none },
+        { label: T.breaksCN2, value: c.breaks.length ? c.breaks.map((b) => `${b.after}→${b.before}`).join(", ") : T.none },
+        { label: T.heteroatomGroups, value: c.ligands },
         ...(ss ? ss.map((p) => ({ label: `${p.label} (DSSP)`, value: `${fmtNum(p.value, 1)}%` })) : []),
       ]} />
-      {c.sequence && <pre className="seq-block wf-numbered" aria-label={`Sequenza osservata della catena ${c.chain}`}>{numberedSequence(c.sequence)}</pre>}
+      {c.sequence && <pre className="seq-block wf-numbered" aria-label={T.observedSequenceOfChain(c.chain)}>{numberedSequence(c.sequence)}</pre>}
     </div>
   );
 }
@@ -105,7 +106,7 @@ function TemplateDetail({ id, labels, onDeleted, onAdded, onLabels }: { id: stri
   const { data: a, error, loading } = useAsync<TemplateAnalysis>(() => api.template(id), [id]);
   const [confirm, setConfirm] = useState(false);
   const open = useExpanded<string>();
-  if (loading && !a) return <Card><p className="small text-2 row" style={{ gap: 8 }}><Spinner /> Analisi del template…</p></Card>;
+  if (loading && !a) return <Card><p className="small text-2 row" style={{ gap: 8 }}><Spinner /> {T.analyzingTheTemplate}</p></Card>;
   if (error) return <Alert tone="err">{error.message}</Alert>;
   if (!a) return null;
   const groups = [...a.ligands.filter((l) => !l.additive), ...a.ligands.filter((l) => l.additive)];
@@ -128,59 +129,59 @@ function TemplateDetail({ id, labels, onDeleted, onAdded, onLabels }: { id: stri
         sub={a.header.title}
         right={
           <>
-            <button className="btn btn-sm" onClick={() => navigate(`/quality?template=${a.id}`)}><Icon name="shield" size={14} /> Qualità</button>
-            <button className="btn btn-sm btn-primary" onClick={() => navigate(`/modeling?t=${a.id}:${a.chains[0]?.chain ?? "A"}`)}><Icon name="cube" size={14} /> Usa come template</button>
-            {a.chains.length > 1 && <button className="btn btn-sm" title="Modalità Complesso: una sequenza del bersaglio per ogni catena" onClick={() => navigate(`/modeling?cmplx=${encodeURIComponent(a.id)}`)}><Icon name="layers" size={14} /> Complesso</button>}
-            <a className="btn btn-sm btn-ghost" href={api.templateFileUrl(a.id)} download={`${a.id}.${a.format}`} title="Scarica il file" aria-label={`Scarica ${a.id}.${a.format}`}><Icon name="download" size={14} /></a>
-            <button className="btn btn-sm btn-danger" onClick={() => setConfirm(true)} title="Rimuovi dalla libreria" aria-label={`Rimuovi ${a.id} dalla libreria`}><Icon name="trash" size={14} /></button>
+            <button className="btn btn-sm" onClick={() => navigate(`/quality?template=${a.id}`)}><Icon name="shield" size={14} /> {T.quality}</button>
+            <button className="btn btn-sm btn-primary" onClick={() => navigate(`/modeling?t=${a.id}:${a.chains[0]?.chain ?? "A"}`)}><Icon name="cube" size={14} /> {T.asTemplateAction}</button>
+            {a.chains.length > 1 && <button className="btn btn-sm" title={T.complexModeOneTargetSequence} onClick={() => navigate(`/modeling?cmplx=${encodeURIComponent(a.id)}`)}><Icon name="layers" size={14} /> {T.complex}</button>}
+            <a className="btn btn-sm btn-ghost" href={api.templateFileUrl(a.id)} download={`${a.id}.${a.format}`} title={T.downloadTheFile} aria-label={T.download(a.id, a.format)}><Icon name="download" size={14} /></a>
+            <button className="btn btn-sm btn-danger" onClick={() => setConfirm(true)} title={T.removeFromTheLibrary} aria-label={T.removeFromTheLibrary2(a.id)}><Icon name="trash" size={14} /></button>
           </>
         }
       >
         <div className="stack">
           <LabelEditor type="template" id={a.id} initial={labels} onChange={onLabels} />
           <div className="grid grid-4">
-            <Stat label="Metodo" value={<span style={{ fontSize: 14 }}>{a.header.method || a.meta.method || "—"}</span>} note={a.models > 1 ? `${a.models} modelli nel file (usato il primo)` : undefined} />
+            <Stat label={T.method} value={<span style={{ fontSize: 14 }}>{a.header.method || a.meta.method || "—"}</span>} note={a.models > 1 ? T.modelsInTheFileFirst(a.models) : undefined} />
             {predicted
-              ? <Stat label="pLDDT medio" value={fmtNum(a.meta.plddt_mean ?? null, 1)} note="confidenza della predizione (0–100)" tone={plddtTone(a.meta.plddt_mean)}
-                  detail="Fasce di AlphaFold DB: ≥ 90 molto alta, 70–90 confidente, 50–70 bassa, < 50 molto bassa (spesso regioni disordinate)." />
-              : <Stat label="Risoluzione" value={resolution ? <>{fmtNum(resolution, 2)}<small> Å</small></> : "—"} tone={resolutionTone(resolution)}
-                  detail={<>{resolutionNote(resolution)} Le stesse fasce del punteggio dei template (Wlodawer et al. 2008).</>} />}
-            <Stat label="Residui" value={fmtInt(a.stats.residues)} note={`${a.stats.chains} catene · ${fmtInt(a.stats.heavy_atoms)} atomi`}
-              detail={a.chains.map((c) => <span key={c.chain}>Catena {c.chain}: {fmtInt(c.residues)} residui ({c.first}–{c.last})</span>)} />
-            <Stat label="Residui mancanti" value={missing.length} note="REMARK 465" tone={missing.length ? "warn" : "ok"}
-              detail={missing.length ? <><span>{residueRanges(missing)}</span><span>Diventano gap nell'allineamento: MODELLER li ricostruisce come loop.</span></> : "Nessun residuo mancante dichiarato nell'intestazione."} />
+              ? <Stat label={T.meanPLDDT} value={fmtNum(a.meta.plddt_mean ?? null, 1)} note={T.confidenceOfThePrediction0} tone={plddtTone(a.meta.plddt_mean)}
+                  detail={T.alphaFoldDbBands90Very} />
+              : <Stat label={T.resolution} value={resolution ? <>{fmtNum(resolution, 2)}<small> Å</small></> : "—"} tone={resolutionTone(resolution)}
+                  detail={<>{T.theSameBandsAsIn(resolutionNote(resolution))}</>} />}
+            <Stat label={T.residues3} value={fmtInt(a.stats.residues)} note={T.chainsAtoms(a.stats.chains, fmtInt(a.stats.heavy_atoms))}
+              detail={a.chains.map((c) => <span key={c.chain}>{T.chainResidues(c.chain, fmtInt(c.residues), c.first, c.last)}</span>)} />
+            <Stat label={T.missingResidues} value={missing.length} note="REMARK 465" tone={missing.length ? "warn" : "ok"}
+              detail={missing.length ? <><span>{residueRanges(missing)}</span><span>{T.theyBecomeGapsInThe}</span></> : T.noMissingResiduesDeclaredIn} />
           </div>
-          <Disclosure title="Intestazione e file" extra={`${a.format.toUpperCase()} · ${fmtBytes(a.meta.size)}`}>
+          <Disclosure title={T.headerAndFile} extra={`${a.format.toUpperCase()} · ${fmtBytes(a.meta.size)}`}>
             <DetailGrid items={[
-              { label: "Titolo", value: a.header.title || "—" },
-              { label: "Metodo", value: a.header.method || a.meta.method || "—" },
-              { label: "Risoluzione", value: resolution ? `${fmtNum(resolution, 2)} Å` : "—" },
-              { label: "Formato", value: a.format.toUpperCase() },
-              { label: "Dimensione", value: fmtBytes(a.meta.size) },
-              { label: "Origine", value: a.meta.source || "—" },
-              { label: "Aggiunto", value: a.meta.added_at ? `${fmtDate(a.meta.added_at)} (${relTime(a.meta.added_at)})` : "—" },
-              { label: "Modelli nel file", value: a.models },
-              { label: "Catene", value: a.chains.map((c) => c.chain).join(", ") || "—" },
-              { label: "Composizione", value: comp && comp.kind !== "none" ? `${compositionLabel(comp.kind, comp.chains)}${comp.chains > 1 ? ` (${comp.stoichiometry})` : ""}` : "—" },
-              { label: "Atomi pesanti", value: fmtInt(a.stats.heavy_atoms) },
-              { label: "Struttura secondaria dichiarata", value: a.header.secondary_structure.length ? `${helices} eliche · ${a.header.secondary_structure.length - helices} filamenti` : "—" },
+              { label: T.title, value: a.header.title || "—" },
+              { label: T.method, value: a.header.method || a.meta.method || "—" },
+              { label: T.resolution, value: resolution ? `${fmtNum(resolution, 2)} Å` : "—" },
+              { label: T.format, value: a.format.toUpperCase() },
+              { label: T.size, value: fmtBytes(a.meta.size) },
+              { label: T.origin, value: a.meta.source || "—" },
+              { label: T.added, value: a.meta.added_at ? `${fmtDate(a.meta.added_at)} (${relTime(a.meta.added_at)})` : "—" },
+              { label: T.modelsInTheFile, value: a.models },
+              { label: T.chains, value: a.chains.map((c) => c.chain).join(", ") || "—" },
+              { label: T.composition, value: comp && comp.kind !== "none" ? `${compositionLabel(comp.kind, comp.chains)}${comp.chains > 1 ? ` (${comp.stoichiometry})` : ""}` : "—" },
+              { label: T.heavyAtoms, value: fmtInt(a.stats.heavy_atoms) },
+              { label: T.declaredSecondaryStructure, value: a.header.secondary_structure.length ? T.helicesStrands(helices, a.header.secondary_structure.length - helices) : "—" },
               { label: "SEQRES", value: Object.keys(a.header.seqres).length ? Object.entries(a.header.seqres).map(([ch, s]) => `${ch}: ${s.length}`).join(" · ") : "—" },
             ]} />
           </Disclosure>
         </div>
       </Card>
       <Viewer3D url={api.templateFileUrl(a.id)} format={a.format === "cif" ? "cif" : "pdb"} />
-      <Card title="Catene" icon="layers" sub="clic su una riga per numerazione, interruzioni e sequenza"
+      <Card title={T.chains} icon="layers" sub={T.clickARowForNumbering}
         right={a.chains.length > 1 && (
-          <ExpandAll noun="catene" allOpen={allOpen} onExpand={() => open.expandAll(a.chains.map((c) => c.chain))} onCollapse={open.collapseAll} />
+          <ExpandAll noun={T.chains2} allOpen={allOpen} onExpand={() => open.expandAll(a.chains.map((c) => c.chain))} onCollapse={open.collapseAll} />
         )}>
         {comp && comp.kind !== "none" && <CompositionSummary comp={comp} assemblies={!predicted} />}
         <div className="table-wrap">
           <table className="table">
             <thead>
               <tr>
-                <th style={{ width: 34 }} aria-label="Dettagli" />
-                <th>Catena</th><th title="Catene con lo stesso numero: stessa proteina">Entità</th><th className="num">Residui</th><th>Numerazione</th><th>Struttura secondaria (DSSP)</th><th className="num">Mancanti</th><th className="num">Interruzioni</th>
+                <th style={{ width: 34 }} aria-label={T.details} />
+                <th>{T.chain}</th><th title={T.chainsWithTheSameNumber}>{T.entity}</th><th className="num">{T.residues3}</th><th>{T.numbering}</th><th>{T.secondaryStructureDssp}</th><th className="num">{T.missing}</th><th className="num">{T.breaks}</th>
               </tr>
             </thead>
             <tbody>
@@ -189,7 +190,7 @@ function TemplateDetail({ id, labels, onDeleted, onAdded, onLabels }: { id: stri
                 return (
                   <Fragment key={c.chain}>
                     <tr className={`clickable${isOpen ? " row-open" : ""}`} onClick={() => open.toggle(c.chain)}>
-                      <td><ExpandButton open={isOpen} onClick={() => open.toggle(c.chain)} label={`dettagli della catena ${c.chain}`} /></td>
+                      <td><ExpandButton open={isOpen} onClick={() => open.toggle(c.chain)} label={T.detailsOfChain(c.chain)} /></td>
                       <td><b>{c.chain}</b></td>
                       <td>{entityOf.get(c.chain) ?? "—"}</td>
                       <td className="num">{c.residues}</td>
@@ -210,15 +211,15 @@ function TemplateDetail({ id, labels, onDeleted, onAdded, onLabels }: { id: stri
           </table>
         </div>
         <p className="small text-2" style={{ marginTop: 8 }}>
-          Le interruzioni (distanza C–N &gt; 2 Å) e i residui mancanti diventano gap nell'allineamento: MODELLER li ricostruisce come loop.
+          {T.theBreaksCNDistance}
         </p>
       </Card>
       {!predicted && <AssembliesCard meta={a.meta} composition={comp} onImported={onAdded} />}
       {groups.length > 0 && (
-        <Card title="Ligandi ed eteroatomi" icon="flask" sub="Trasferibili nel modello (Modellazione → Trasferisci ligandi, cofattori, metalli e acque)">
+        <Card title={T.ligandsAndHeteroatoms} icon="flask" sub={T.canBeTransferredToThe}>
           <div className="table-wrap">
             <table className="table">
-              <thead><tr><th>Gruppo</th><th>Classe</th><th className="num">Atomi</th><th>Nel modello</th><th>Note</th></tr></thead>
+              <thead><tr><th>{T.group}</th><th>{T.class}</th><th className="num">{T.atoms}</th><th>{T.inTheModel}</th><th>{T.notes}</th></tr></thead>
               <tbody>
                 {groups.map((l) => {
                   const cls = groupClass(l);
@@ -227,7 +228,7 @@ function TemplateDetail({ id, labels, onDeleted, onAdded, onLabels }: { id: stri
                       <td className="mono nowrap"><b>{groupTitle(l)}</b></td>
                       <td><Badge tone={CLASS_TONE[cls]}>{l.label ?? CLASS_LABEL[cls]}</Badge></td>
                       <td className="num">{l.atoms}</td>
-                      <td className="small nowrap">{!isTransferable(l) ? "non trasferibile" : isDefault(l) ? "scelto per default" : "a scelta"}</td>
+                      <td className="small nowrap">{!isTransferable(l) ? T.notTransferable : isDefault(l) ? T.chosenByDefault : T.optional}</td>
                       <td className="small">{[l.description, l.reason].filter(Boolean).join(" · ") || "—"}</td>
                     </tr>
                   );
@@ -238,16 +239,14 @@ function TemplateDetail({ id, labels, onDeleted, onAdded, onLabels }: { id: stri
         </Card>
       )}
       {waters.length > 0 && (
-        <Card title="Acque legate alla struttura" icon="flask" sub="Si trasferiscono solo se scelte una per una (Modellazione → Trasferisci ligandi… → Acque)">
+        <Card title={T.watersBoundToTheStructure} icon="flask" sub={T.theyAreTransferredOnlyIf}>
           <p className="small text-2" style={{ marginTop: 0 }}>
-            {waters.length} {waters.length === 1 ? "acqua" : "acque"} con legami H con la proteina, con un gruppo eteroatomico o con un metallo
-            {a.waters?.others ? `; altre ${a.waters.others} di solvatazione` : ""}.
-            {suggestedWaters.length ? ` Suggerite: ${suggestedWaters.length}.` : " Nessuna suggerita."}
+            {T.withHBondsToThe(waters.length, waters.length === 1 ? T.water : T.waters, a.waters?.others ? T.otherSolvationWaters(a.waters.others) : "", suggestedWaters.length ? T.suggested(suggestedWaters.length) : T.noneSuggested)}
           </p>
           {suggestedWaters.length > 0 && (
             <div className="table-wrap">
               <table className="table">
-                <thead><tr><th>Acqua</th><th>Perché</th><th>Intorno</th></tr></thead>
+                <thead><tr><th>{T.water2}</th><th>{T.why}</th><th>{T.surroundings}</th></tr></thead>
                 <tbody>
                   {suggestedWaters.map((w) => (
                     <tr key={ligandKey(a.id, w)}>
@@ -264,10 +263,10 @@ function TemplateDetail({ id, labels, onDeleted, onAdded, onLabels }: { id: stri
       )}
       {confirm && (
         <Confirm
-          text={`Rimuovere ${a.id} dalla libreria? I job che lo hanno già usato conservano la propria copia.`}
-          confirmLabel="Rimuovi"
+          text={T.removeFromTheLibraryThe(a.id)}
+          confirmLabel={T.remove}
           onCancel={() => setConfirm(false)}
-          onConfirm={() => api.deleteTemplate(a.id).then(() => { setConfirm(false); toast.push(`${a.id} rimosso`); onDeleted(); }).catch(toast.error)}
+          onConfirm={() => api.deleteTemplate(a.id).then(() => { setConfirm(false); toast.push(T.removed(a.id)); onDeleted(); }).catch(toast.error)}
         />
       )}
     </div>
@@ -278,19 +277,19 @@ function TemplateDetail({ id, labels, onDeleted, onAdded, onLabels }: { id: stri
 function LibraryRowDetail({ t }: { t: TemplateItem }) {
   const af = t.alphafold;
   const items: { label: string; value: string | number | null | undefined }[] = [
-    { label: "Titolo", value: t.title },
-    { label: "Metodo", value: t.method },
-    t.predicted ? { label: "pLDDT medio", value: plddtLabel(t.plddt_mean) } : { label: "Risoluzione", value: t.resolution ? `${fmtNum(t.resolution, 2)} Å` : null },
-    { label: "Catene", value: t.chains?.join(", ") },
-    { label: "Formato", value: t.format.toUpperCase() },
-    { label: "Dimensione", value: fmtBytes(t.size) },
-    { label: "Origine", value: t.source },
-    { label: "Aggiunto", value: t.added_at ? fmtDate(t.added_at) : null },
-    { label: "Predittore", value: t.predicted ? predictorTitle(t) : null },
-    { label: "UniProt", value: af ? `${af.accession}${af.uniprot_start && af.uniprot_end ? ` (residui ${af.uniprot_start}–${af.uniprot_end})` : ""}` : null },
-    { label: "Gene e organismo", value: af ? [af.gene, af.organism].filter(Boolean).join(" · ") : null },
-    { label: "Versione AlphaFold DB", value: af?.version ? `v${af.version}` : null },
-    { label: "Assemblaggio biologico", value: t.assembly ? `${t.assembly.assembly_id} di ${t.assembly.source_id}${t.assembly.oligomeric_details ? ` · ${t.assembly.oligomeric_details}` : ""}` : null },
+    { label: T.title, value: t.title },
+    { label: T.method, value: t.method },
+    t.predicted ? { label: T.meanPLDDT, value: plddtLabel(t.plddt_mean) } : { label: T.resolution, value: t.resolution ? `${fmtNum(t.resolution, 2)} Å` : null },
+    { label: T.chains, value: t.chains?.join(", ") },
+    { label: T.format, value: t.format.toUpperCase() },
+    { label: T.size, value: fmtBytes(t.size) },
+    { label: T.origin, value: t.source },
+    { label: T.added, value: t.added_at ? fmtDate(t.added_at) : null },
+    { label: T.predictor, value: t.predicted ? predictorTitle(t) : null },
+    { label: "UniProt", value: af ? `${af.accession}${af.uniprot_start && af.uniprot_end ? T.residues4(af.uniprot_start, af.uniprot_end) : ""}` : null },
+    { label: T.geneAndOrganism, value: af ? [af.gene, af.organism].filter(Boolean).join(" · ") : null },
+    { label: T.alphaFoldDbVersion, value: af?.version ? `v${af.version}` : null },
+    { label: T.biologicalAssembly, value: t.assembly ? T.of(t.assembly.assembly_id, t.assembly.source_id, t.assembly.oligomeric_details ? ` · ${t.assembly.oligomeric_details}` : "") : null },
   ];
   return <DetailGrid items={items.filter((it) => it.value !== null && it.value !== undefined && it.value !== "")} />;
 }
@@ -338,7 +337,7 @@ export default function Templates() {
     setFetching(true);
     try {
       const t = await api.fetchTemplate(pdbId.trim(), format);
-      toast.push(t.cached ? `${t.id} era già in libreria` : `${t.id} scaricato (${t.format.toUpperCase()})`);
+      toast.push(t.cached ? T.wasAlreadyInTheLibrary(t.id) : T.downloaded(t.id, t.format.toUpperCase()));
       setPdbId("");
       reload();
       selectTemplate(t.id);
@@ -352,7 +351,7 @@ export default function Templates() {
     setFetching(true);
     try {
       const t = await api.fetchAlphaFold(normalizeAccession(accession));
-      toast.push(t.cached ? `${t.id} era già in libreria` : `${t.id} scaricato da AlphaFold DB (${plddtLabel(t.plddt_mean)})`);
+      toast.push(t.cached ? T.wasAlreadyInTheLibrary(t.id) : T.downloadedFromAlphaFoldDb(t.id, plddtLabel(t.plddt_mean)));
       setAccession("");
       reload();
       selectTemplate(t.id);
@@ -364,7 +363,7 @@ export default function Templates() {
   };
   // file caricato: con lo stesso id di un template in libreria si chiede se sostituirlo (useTemplateUpload)
   const { upload, busy: uploading, dialog: replaceDialog } = useTemplateUpload((t, replaced) => {
-    toast.push(replaced ? `${t.id} sostituito` : `${t.id} caricato`);
+    toast.push(replaced ? T.replaced(t.id) : T.uploaded(t.id));
     reload();
     selectTemplate(t.id);
     if (replaced) setRevision((r) => r + 1); // stesso id: il dettaglio rilegge il file nuovo
@@ -372,54 +371,54 @@ export default function Templates() {
   const busy = fetching || uploading;
   return (
     <div className="page">
-      <PageHead title="Libreria template" lead="Strutture sperimentali, modelli predetti di AlphaFold DB o file personalizzati disponibili per tutti i progetti. Ogni template è analizzato: catene, residui mancanti, ligandi e struttura secondaria." />
+      <PageHead title={T.templateLibrary} lead={T.experimentalStructuresModelsPredictedBy} />
       <div className="split">
         <div className="stack">
-          <Card title="Aggiungi template" icon="download">
+          <Card title={T.addATemplate} icon="download">
             <div className="stack">
-              <FormSection title="Da RCSB PDB" hint="struttura sperimentale">
+              <FormSection title={T.fromRcsbPdb} hint={T.experimentalStructure}>
                 <div className="row">
-                  <input className="input" style={{ flex: 1, textTransform: "uppercase" }} placeholder="Codice PDB (es. 1UBQ)" aria-label="Codice PDB" maxLength={4} value={pdbId} onChange={(e) => setPdbId(e.target.value)} onKeyDown={(e) => e.key === "Enter" && pdbId.length === 4 && fetchPdb()} />
-                  <select className="input" style={{ width: 90 }} value={format} onChange={(e) => setFormat(e.target.value)} aria-label="Formato del file">
+                  <input className="input" style={{ flex: 1, textTransform: "uppercase" }} placeholder={T.pdbCodeEG1ubq} aria-label={T.pdbCode} maxLength={4} value={pdbId} onChange={(e) => setPdbId(e.target.value)} onKeyDown={(e) => e.key === "Enter" && pdbId.length === 4 && fetchPdb()} />
+                  <select className="input" style={{ width: 90 }} value={format} onChange={(e) => setFormat(e.target.value)} aria-label={T.fileFormat}>
                     <option value="pdb">PDB</option>
                     <option value="cif">mmCIF</option>
                   </select>
-                  <button className="btn btn-primary" disabled={pdbId.trim().length !== 4 || busy} onClick={fetchPdb}>{busy ? <Spinner /> : <Icon name="download" />} Scarica</button>
+                  <button className="btn btn-primary" disabled={pdbId.trim().length !== 4 || busy} onClick={fetchPdb}>{busy ? <Spinner /> : <Icon name="download" />} {T.download2}</button>
                 </div>
               </FormSection>
-              <FormSection title="Da AlphaFold DB" hint="accessione UniProt">
+              <FormSection title={T.fromAlphaFoldDb} hint={T.uniProtAccession}>
                 <div className="row">
-                  <input className="input" style={{ flex: 1, textTransform: "uppercase" }} placeholder="Accessione UniProt (es. P69905)" aria-label="Accessione UniProt" maxLength={40} value={accession} onChange={(e) => setAccession(e.target.value)} onKeyDown={(e) => e.key === "Enter" && accessionOk && !busy && fetchAlphaFold()} />
-                  <button className="btn" disabled={!accessionOk || busy} onClick={fetchAlphaFold}>{busy ? <Spinner /> : <Icon name="download" />} Scarica</button>
+                  <input className="input" style={{ flex: 1, textTransform: "uppercase" }} placeholder={T.uniProtAccessionEGP69905} aria-label={T.uniProtAccession} maxLength={40} value={accession} onChange={(e) => setAccession(e.target.value)} onKeyDown={(e) => e.key === "Enter" && accessionOk && !busy && fetchAlphaFold()} />
+                  <button className="btn" disabled={!accessionOk || busy} onClick={fetchAlphaFold}>{busy ? <Spinner /> : <Icon name="download" />} {T.download2}</button>
                 </div>
                 <span className="small text-2">
-                  Modello predetto (non una struttura sperimentale), con il pLDDT nella colonna B-factor. L'accessione viene inviata a EBI.
-                  {accession.trim() && !accessionOk && <span style={{ color: "var(--err)" }}> Accessione non valida (formato UniProtKB, oppure AF-P69905-F1).</span>}
+                  {T.predictedModelNotAnExperimentalStructure}
+                  {accession.trim() && !accessionOk && <span style={{ color: "var(--err)" }}> {T.invalidAccessionUniProtKBFormatOr}</span>}
                 </span>
               </FormSection>
-              <FormSection title="Da file">
-                <DropZone accept=".pdb,.ent,.cif,.mmcif" onFile={upload} label={<>Trascina un file <b>.pdb</b> o <b>.cif</b> oppure fai clic (max 50 MB)</>} />
+              <FormSection title={T.fromAFile}>
+                <DropZone accept=".pdb,.ent,.cif,.mmcif" onFile={upload} label={<>{T.dragAFile} <b>.pdb</b> {T.or} <b>.cif</b> {T.orClickMax50Mb}</>} />
               </FormSection>
             </div>
           </Card>
-          <Card title="Template in libreria" icon="library" sub={list ? (query ? `${shown.length} di ${list.length}` : String(list.length)) : ""}
+          <Card title={T.templatesInTheLibrary} icon="library" sub={list ? (query ? T.of2(shown.length, list.length) : String(list.length)) : ""}
             right={
               <>
-                <input className="input input-sm wf-filter" style={{ width: 150 }} placeholder="Cerca…" aria-label="Cerca nella libreria" value={query} onChange={(e) => setQuery(e.target.value)} />
+                <input className="input input-sm wf-filter" style={{ width: 150 }} placeholder={T.search} aria-label={T.searchTheLibrary} value={query} onChange={(e) => setQuery(e.target.value)} />
                 <LabelFilterSelect type="template" value={labelFilter} onChange={setLabelFilter} width={150} />
               </>
             }>
-            {loading && !list ? <div className="empty"><Spinner label="Caricamento della libreria" /></div> : !list?.length ? (
+            {loading && !list ? <div className="empty"><Spinner label={T.loadingTheLibrary} /></div> : !list?.length ? (
               labelFilter.kind !== "all"
-                ? <Empty icon="tag" title="Nessun template con questo filtro" />
-                : <Empty icon="library" title="Libreria vuota">Scarica un template da RCSB o dai risultati della ricerca.</Empty>
+                ? <Empty icon="tag" title={T.noTemplatesWithThisFilter} />
+                : <Empty icon="library" title={T.libraryEmpty}>{T.downloadATemplateFromRcsb}</Empty>
             ) : !shown.length ? (
-              <Empty icon="search" title="Nessun template corrisponde alla ricerca">Cerca per codice, titolo, metodo, gene o etichetta.</Empty>
+              <Empty icon="search" title={T.noTemplateMatchesTheSearch}>{T.searchByCodeTitleMethod}</Empty>
             ) : (
               <div className="table-wrap" style={{ maxHeight: 560, overflowY: "auto" }}>
                 <table className="table">
                   <thead>
-                    <tr><th style={{ width: 34 }} aria-label="Dettagli" /><th>Template</th><th className="num">Qualità</th></tr>
+                    <tr><th style={{ width: 34 }} aria-label={T.details} /><th>Template</th><th className="num">{T.quality}</th></tr>
                   </thead>
                   <tbody>
                     {shown.map((t) => {
@@ -427,18 +426,18 @@ export default function Templates() {
                       return (
                         <Fragment key={t.id}>
                           <tr className={`clickable ${t.id === selected ? "selected" : ""}${isOpen ? " row-open" : ""}`} aria-current={t.id === selected || undefined} {...rowActivate(() => selectTemplate(t.id))}>
-                            <td><ExpandButton open={isOpen} onClick={() => open.toggle(t.id)} label={`dettagli di ${t.id}`} /></td>
+                            <td><ExpandButton open={isOpen} onClick={() => open.toggle(t.id)} label={T.detailsOf(t.id)} /></td>
                             <td>
                               <FavoriteStar type="template" id={t.id} value={!!t.favorite} onChange={patchLabels} size={13} />{" "}
                               <b>{t.id}</b> <span className="tiny text-2">{t.format.toUpperCase()}</span>
                               {t.predicted && <> <Badge tone="warn" title={predictorTitle(t)}>{predictorBadge(t)}</Badge></>}
-                              {t.assembly && <> <Badge tone="info" title={`Assemblaggio biologico ${t.assembly.assembly_id} di ${t.assembly.source_id}`}>assemblaggio</Badge></>}
+                              {t.assembly && <> <Badge tone="info" title={T.biologicalAssemblyOf(t.assembly.assembly_id, t.assembly.source_id)}>{T.assembly}</Badge></>}
                               <div className="tiny text-2 ellipsis" style={{ maxWidth: 230 }} title={t.title || t.source}>{t.title || t.source}</div>
                               <TagChips tags={t.tags} max={4} onPick={(tag) => setLabelFilter({ kind: "tag", tag })} />
                             </td>
                             <td className="num small nowrap">
                               {t.predicted
-                                ? <span title="pLDDT medio (confidenza della predizione)"><Badge tone={plddtTone(t.plddt_mean)}>pLDDT {fmtNum(t.plddt_mean ?? null, 1)}</Badge></span>
+                                ? <span title={T.meanPLDDTConfidenceOfThe}><Badge tone={plddtTone(t.plddt_mean)}>pLDDT {fmtNum(t.plddt_mean ?? null, 1)}</Badge></span>
                                 : t.resolution ? <Badge tone={resolutionTone(t.resolution)} title={resolutionNote(t.resolution)}>{fmtNum(t.resolution, 2)} Å</Badge> : "—"}
                               <div className="tiny text-2">{fmtBytes(t.size)} · {relTime(t.added_at)}</div>
                             </td>
@@ -463,7 +462,7 @@ export default function Templates() {
               onDeleted={() => { setParams(labelKey ? { tag: labelKey } : {}); reload(); }} onAdded={(id) => { reload(); setParams({ id }); }} onLabels={patchLabels} />
           ) : (
             <Card>
-              <Empty icon="library" title="Seleziona un template">Catene, residui mancanti, ligandi, assemblaggi e vista 3D compaiono qui.</Empty>
+              <Empty icon="library" title={T.selectATemplate}>{T.chainsMissingResiduesLigandsAssemblies}</Empty>
             </Card>
           )}
         </div>

@@ -16,6 +16,7 @@ import { DRUGGABLE, pocketColor } from "./pockets";
 import { RAMA_SHORT_LABEL, type RamaRegion } from "./ramachandran";
 import { PLDDT_SCALE } from "./residueColoring";
 import type { Domain } from "./zoom";
+import { TOOLS_VIEW as T } from "../text/lib/toolsView";
 
 /** Campo di un dettaglio espanso (DetailGrid). */
 export interface DetailItem {
@@ -100,7 +101,7 @@ export function barSpan(items: Pick<BarItem, "tick">[], d: Domain, noun: string)
   const first = Math.max(0, Math.ceil(d.lo));
   const last = Math.min(items.length - 1, Math.floor(d.hi));
   if (last < first) return `${items.length} ${noun}`;
-  return `${items[first].tick}–${items[last].tick} di ${items.length} ${noun}`;
+  return T.of(items[first].tick, items[last].tick, items.length, noun);
 }
 
 /** Ordine dei residui: catena, numero, codice d'inserzione ("52" < "52A" < "100"). */
@@ -109,10 +110,10 @@ export function compareResidues(a: { chain: string; resnum: string }, b: { chain
   const na = parseInt(a.resnum, 10);
   const nb = parseInt(b.resnum, 10);
   if (na !== nb && Number.isFinite(na) && Number.isFinite(nb)) return na - nb;
-  return a.resnum.localeCompare(b.resnum, "it", { numeric: true });
+  return a.resnum.localeCompare(b.resnum, "en", { numeric: true });
 }
 
-const yesNo = (v: boolean) => (v ? "sì" : "no");
+const yesNo = (v: boolean) => (v ? T.yes : "no");
 const pct = (v: number | null | undefined) => (v == null ? "—" : `${fmtNum(v * 100, 0)}%`);
 
 // ---------------------------------------------------------------------------------- scansione di alanina
@@ -120,9 +121,9 @@ export type ScanMetric = "eq" | "dope" | "interchain" | "energy";
 export type ScanOrder = "position" | "effect";
 
 const SCAN_METRIC: Record<ScanMetric, { short: string; label: string; unit?: string; digits: number; value: (r: AlaScanRow) => number | null }> = {
-  eq: { short: "ΔDOPE (eq.)", label: "ΔDOPE in residui equivalenti", digits: 2, value: (r) => r.dope.delta_eq },
+  eq: { short: "ΔDOPE (eq.)", label: T.dopeInEquivalentResidues, digits: 2, value: (r) => r.dope.delta_eq },
   dope: { short: "ΔDOPE", label: "ΔDOPE", digits: 0, value: (r) => r.dope.delta },
-  interchain: { short: "Fra catene", label: "ΔDOPE fra le catene (residui equivalenti)", digits: 2, value: (r) => r.dope.interchain_delta_eq },
+  interchain: { short: T.betweenChains, label: T.dopeBetweenTheChainsEquivalent, digits: 2, value: (r) => r.dope.interchain_delta_eq },
   energy: { short: "ΔΔE", label: "ΔΔE (OpenMM)", unit: "kJ/mol", digits: 0, value: (r) => r.energy?.ddE ?? null },
 };
 
@@ -146,9 +147,9 @@ export function scanSeries(result: Pick<AlaScanResult, "rows" | "protocol">, met
   const multi = new Set(result.rows.map((r) => r.mutation.chain)).size > 1;
   const t = result.protocol.thresholds ?? {};
   const refs = metric === "eq"
-    ? references([[t.dope_moderate, "segnale moderato", "var(--warn)"], [t.dope_strong, "segnale forte", "var(--err)"]])
+    ? references([[t.dope_moderate, T.moderateSignal, "var(--warn)"], [t.dope_strong, T.strongSignal, "var(--err)"]])
     : metric === "energy"
-      ? references([[t.energy_moderate, "segnale moderato", "var(--warn)"], [t.energy_strong, "segnale forte", "var(--err)"]])
+      ? references([[t.energy_moderate, T.moderateSignal, "var(--warn)"], [t.energy_strong, T.strongSignal, "var(--err)"]])
       : [];
   return {
     rows,
@@ -164,22 +165,22 @@ export function scanSeries(result: Pick<AlaScanResult, "rows" | "protocol">, met
 export function scanData(rows: AlaScanRow[]): ChartData {
   return {
     columns: [
-      { key: "mutazione", label: "Mutazione" }, { key: "classe", label: "Effetto stimato" },
-      { key: "dope", label: "ΔDOPE", num: true }, { key: "eq", label: "ΔDOPE (residui equivalenti)", num: true },
-      { key: "fra", label: "ΔDOPE fra le catene (eq.)", num: true }, { key: "ddE", label: "ΔΔE (kJ/mol)", num: true },
+      { key: "mutation", label: T.mutation2 }, { key: "class", label: T.estimatedEffect },
+      { key: "dope", label: "ΔDOPE", num: true }, { key: "eq", label: T.dopeEquivalentResidues, num: true },
+      { key: "between", label: T.dopeBetweenTheChainsEq, num: true }, { key: "ddE", label: "ΔΔE (kJ/mol)", num: true },
       { key: "rsa", label: "RSA (%)", num: true }, { key: "dssp", label: "DSSP" }, { key: "hotspot", label: "Hot spot" },
-      { key: "motivo", label: "Motivo principale" },
+      { key: "reason", label: T.mainReason },
     ],
     rows: rows.map((r) => ({
-      mutazione: r.label, classe: CLASS_LABEL[r.assessment.code], dope: r.dope.delta, eq: r.dope.delta_eq, fra: r.dope.interchain_delta_eq,
+      mutation: r.label, class: CLASS_LABEL[r.assessment.code], dope: r.dope.delta, eq: r.dope.delta_eq, between: r.dope.interchain_delta_eq,
       ddE: r.energy?.ddE ?? null, rsa: r.site.rsa_wt != null ? Math.round(r.site.rsa_wt * 1000) / 10 : null, dssp: r.site.ss,
-      hotspot: r.assessment.binding?.hotspot ?? "", motivo: r.assessment.reasons[0] ?? "",
+      hotspot: r.assessment.binding?.hotspot ?? "", reason: r.assessment.reasons[0] ?? "",
     })),
   };
 }
 
 // ---------------------------------------------------------------------------------- siti, DOPE ed energia di una mutazione
-const INTERACTION_TYPE: Record<MutationInteraction["type"], string> = { hbond: "legame H", salt_bridge: "ponte salino", disulfide: "disolfuro", aromatic: "aromatica" };
+const INTERACTION_TYPE: Record<MutationInteraction["type"], string> = { hbond: T.hBond, salt_bridge: T.saltBridge, disulfide: T.disulfide, aromatic: T.aromatic };
 const ramaText = (region: string) => RAMA_SHORT_LABEL[region as RamaRegion] ?? region;
 
 /** "VAL A26 (legame H, NH della catena principale)". */
@@ -189,31 +190,31 @@ export function interactionText(x: MutationInteraction): string {
 
 /** Interazione con atomo, distanza e catene: "VAL A26 (legame H, NH della catena principale) · atomo N · 2,97 Å". */
 export function interactionLine(x: MutationInteraction): string {
-  return [interactionText(x), x.atom ? `atomo ${x.atom}` : "", x.distance != null ? `${fmtNum(x.distance, 2)} Å` : "", x.inter_chain ? "fra catene" : ""]
+  return [interactionText(x), x.atom ? T.atom(x.atom) : "", x.distance != null ? `${fmtNum(x.distance, 2)} Å` : "", x.inter_chain ? T.betweenChains2 : ""]
     .filter(Boolean).join(" · ");
 }
 
 /** Campi del dettaglio di un sito mutato: esposizione, superficie sepolta, geometria, contatti, interfaccia. */
 export function siteDetail(s: MutationSite): DetailItem[] {
   const out: DetailItem[] = [
-    { label: "Esposizione (RSA)", value: `${pct(s.rsa_wt)} → ${pct(s.rsa_mut)} · ${s.core ? "nel nucleo" : "in superficie"}` },
-    { label: "Superficie sepolta", value: `${fmtNum(s.buried_wt.total, 0)} → ${fmtNum(s.buried_mut.total, 0)} Å² (${fmtSigned(s.buried_delta.total, 0)})` },
-    { label: "Superficie apolare sepolta", value: `${fmtNum(s.buried_wt.apolar, 0)} → ${fmtNum(s.buried_mut.apolar, 0)} Å² (${fmtSigned(s.buried_delta.apolar, 0)})` },
-    { label: "DSSP", value: s.ss ? `${s.ss}${s.ss_length > 1 ? ` · posizione ${s.ss_position + 1} di ${s.ss_length}` : ""}` : "coil" },
+    { label: T.exposureRsa, value: `${pct(s.rsa_wt)} → ${pct(s.rsa_mut)} · ${s.core ? T.inTheCore : T.onTheSurface}` },
+    { label: T.buriedSurface, value: `${fmtNum(s.buried_wt.total, 0)} → ${fmtNum(s.buried_mut.total, 0)} Å² (${fmtSigned(s.buried_delta.total, 0)})` },
+    { label: T.buriedApolarSurface, value: `${fmtNum(s.buried_wt.apolar, 0)} → ${fmtNum(s.buried_mut.apolar, 0)} Å² (${fmtSigned(s.buried_delta.apolar, 0)})` },
+    { label: "DSSP", value: s.ss ? `${s.ss}${s.ss_length > 1 ? T.positionOf(s.ss_position + 1, s.ss_length) : ""}` : "coil" },
     {
       label: "Ramachandran (φ, ψ)",
       value: s.rama ? `${fmtNum(s.rama.phi, 0)}°, ${fmtNum(s.rama.psi, 0)}° · ${ramaText(s.rama.wt)} → ${ramaText(s.rama.mut)}` : "—",
     },
     { label: "BLOSUM62", value: fmtSigned(s.blosum62, 0) },
   ];
-  if (s.helix_propensity != null) out.push({ label: "Propensione per l'elica", value: `${fmtSigned(s.helix_propensity, 2)} kcal/mol` });
+  if (s.helix_propensity != null) out.push({ label: T.helixPropensity, value: `${fmtSigned(s.helix_propensity, 2)} kcal/mol` });
   out.push(
-    { label: "Interazioni", value: `${s.interactions.wild_type} nel selvatico, ${s.interactions.mutant} nel mutante` },
-    { label: "Contatti sterici gravi", value: `${s.clashes.wild_type} → ${s.clashes.mutant}${s.clashes.worst != null ? ` (peggiore ${fmtNum(s.clashes.worst, 2)} Å)` : ""}` },
+    { label: T.interactions, value: T.inTheWildTypeIn(s.interactions.wild_type, s.interactions.mutant) },
+    { label: T.severeStericContacts, value: `${s.clashes.wild_type} → ${s.clashes.mutant}${s.clashes.worst != null ? T.worst(fmtNum(s.clashes.worst, 2)) : ""}` },
     {
-      label: "Interfaccia",
+      label: T.interface,
       value: s.interface
-        ? `ΔSASA ${fmtNum(s.interface.delta, 0)} Å²${s.interface.rsa_complex != null ? ` · RSA nel complesso ${pct(s.interface.rsa_complex)}` : ""} · ${s.interface.lost_inter_chain} interazioni fra catene perse`
+        ? T.sasaInteractionsBetweenChainsLost(fmtNum(s.interface.delta, 0), s.interface.rsa_complex != null ? T.rsaInTheComplex(pct(s.interface.rsa_complex)) : "", s.interface.lost_inter_chain)
         : "no",
     },
   );
@@ -223,21 +224,21 @@ export function siteDetail(s: MutationSite): DetailItem[] {
 /** Campi del DOPE di una variante: globale, locale, fra le catene, unità dei residui equivalenti, rumore dei modelli. */
 export function dopeDetail(d: MutationDope): DetailItem[] {
   const out: DetailItem[] = [
-    { label: "DOPE selvatico → mutante", value: `${fmtNum(d.wild_type, 1)} → ${fmtNum(d.mutant, 1)}` },
+    { label: T.dopeWildTypeMutant, value: `${fmtNum(d.wild_type, 1)} → ${fmtNum(d.mutant, 1)}` },
     {
-      label: `DOPE locale (${d.local_residues} residui entro ${fmtNum(d.local_radius, 0)} Å)`,
+      label: T.localDopeResiduesWithin(d.local_residues, fmtNum(d.local_radius, 0)),
       value: `${fmtNum(d.local_wild_type, 1)} → ${fmtNum(d.local_mutant, 1)}${d.delta_local != null ? ` (${fmtSigned(d.delta_local, 0)})` : ""}`,
     },
   ];
   if (d.interchain_delta != null) {
     out.push({
-      label: "DOPE fra le catene",
+      label: T.dopeBetweenTheChains,
       value: `${fmtNum(d.interchain_wild_type, 1)} → ${fmtNum(d.interchain_mutant, 1)} (${fmtSigned(d.interchain_delta, 0)}${d.interchain_delta_eq != null ? `; ${fmtSigned(d.interchain_delta_eq, 2)} eq.` : ""})`,
     });
   }
-  out.push({ label: "Residuo equivalente", value: d.per_residue != null ? `${fmtNum(d.per_residue, 1)} (|DOPE del selvatico| / residui)` : "—" });
-  const spread = [d.spread.wild_type != null ? `selvatico ${fmtNum(d.spread.wild_type, 1)}` : "", d.spread.mutant != null ? `mutante ${fmtNum(d.spread.mutant, 1)}` : ""].filter(Boolean);
-  if (spread.length) out.push({ label: "Scarto fra i modelli", value: spread.join(", ") });
+  out.push({ label: T.equivalentResidue, value: d.per_residue != null ? T.dopeOfTheWildType(fmtNum(d.per_residue, 1)) : "—" });
+  const spread = [d.spread.wild_type != null ? T.wildType(fmtNum(d.spread.wild_type, 1)) : "", d.spread.mutant != null ? T.mutant(fmtNum(d.spread.mutant, 1)) : ""].filter(Boolean);
+  if (spread.length) out.push({ label: T.spreadBetweenTheModels, value: spread.join(", ") });
   return out;
 }
 
@@ -246,9 +247,9 @@ export function energyDetail(e: MutationEnergy | null | undefined): DetailItem[]
   if (!e || e.ddE == null) return [];
   const kj = (v: number | null | undefined) => fmtUnit(v, 1, "kJ/mol");
   return [
-    { label: "E selvatico → mutante", value: `${fmtNum(e.wild_type ?? null, 1)} → ${kj(e.mutant)}` },
-    { label: "Riferimenti (tripeptidi)", value: `${fmtNum(e.reference_wild_type ?? null, 1)} → ${kj(e.reference_mutant)}` },
-    { label: "Δ ripiegato − Δ riferimento", value: `${kj(e.delta_folded)} − ${kj(e.delta_reference)}` },
+    { label: T.eWildTypeMutant, value: `${fmtNum(e.wild_type ?? null, 1)} → ${kj(e.mutant)}` },
+    { label: T.referencesTripeptides, value: `${fmtNum(e.reference_wild_type ?? null, 1)} → ${kj(e.reference_mutant)}` },
+    { label: T.foldedReference, value: `${kj(e.delta_folded)} − ${kj(e.delta_reference)}` },
     { label: "ΔΔE", value: `${kj(e.ddE)}${e.ddE_kcal != null ? ` (${fmtNum(e.ddE_kcal, 1)} kcal/mol)` : ""}` },
   ];
 }
@@ -258,10 +259,10 @@ export type PocketMetric = "druggability" | "score" | "volume" | "hydrophobicity
 
 const POCKET_METRIC: Record<PocketMetric, { short: string; label: string; unit?: string; digits: number; value: (p: Pocket) => number | null; domain?: [number, number] }> = {
   druggability: { short: "Druggability", label: "Druggability (0–1)", digits: 2, value: (p) => p.druggability ?? null, domain: [0, 1] },
-  score: { short: "Punteggio", label: "Punteggio di fpocket", digits: 3, value: (p) => p.score ?? null },
+  score: { short: T.score, label: T.fpocketScore, digits: 3, value: (p) => p.score ?? null },
   volume: { short: "Volume", label: "Volume", unit: "Å³", digits: 0, value: (p) => p.volume ?? null },
-  hydrophobicity: { short: "Idrofobicità", label: "Punteggio di idrofobicità", digits: 1, value: (p) => p.hydrophobicity_score ?? null },
-  spheres: { short: "Sfere α", label: "Sfere alfa", digits: 0, value: (p) => p.alpha_spheres ?? null },
+  hydrophobicity: { short: T.hydrophobicity, label: T.hydrophobicityScore, digits: 1, value: (p) => p.hydrophobicity_score ?? null },
+  spheres: { short: T.spheres, label: T.alphaSpheres, digits: 0, value: (p) => p.alpha_spheres ?? null },
 };
 
 export const POCKET_METRICS: { value: PocketMetric; label: string }[] = (Object.keys(POCKET_METRIC) as PocketMetric[]).map((k) => ({ value: k, label: POCKET_METRIC[k].short }));
@@ -270,9 +271,9 @@ export const POCKET_METRICS: { value: PocketMetric; label: string }[] = (Object.
 export function pocketSeries(pockets: Pocket[], metric: PocketMetric): BarSeries {
   const m = POCKET_METRIC[metric];
   return {
-    items: pockets.map((p) => ({ key: String(p.id), label: `Tasca ${p.id} (posto ${p.rank})`, tick: String(p.id), value: m.value(p), color: pocketColor(p.rank) })),
+    items: pockets.map((p) => ({ key: String(p.id), label: T.pocketRank(p.id, p.rank), tick: String(p.id), value: m.value(p), color: pocketColor(p.rank) })),
     label: m.label, unit: m.unit, digits: m.digits, domain: m.domain,
-    references: metric === "druggability" ? [{ value: DRUGGABLE, label: "probabilmente druggabile", color: "var(--ok)" }] : [],
+    references: metric === "druggability" ? [{ value: DRUGGABLE, label: T.probablyDruggable, color: "var(--ok)" }] : [],
   };
 }
 
@@ -280,18 +281,18 @@ export function pocketSeries(pockets: Pocket[], metric: PocketMetric): BarSeries
 export function pocketsData(pockets: Pocket[]): ChartData {
   return {
     columns: [
-      { key: "posto", label: "Posto", num: true }, { key: "tasca", label: "Tasca", num: true }, { key: "druggability", label: "Druggability", num: true },
-      { key: "punteggio", label: "Punteggio", num: true }, { key: "volume", label: "Volume (Å³)", num: true }, { key: "sfere", label: "Sfere α", num: true },
-      { key: "raggio", label: "Raggio medio delle sfere (Å)", num: true }, { key: "idrofobicita", label: "Idrofobicità", num: true },
-      { key: "polarita", label: "Polarità", num: true }, { key: "carica", label: "Carica", num: true }, { key: "polari", label: "Atomi polari (%)", num: true },
-      { key: "sasa", label: "SASA (Å²)", num: true }, { key: "sasa_polare", label: "SASA polare (Å²)", num: true }, { key: "sasa_apolare", label: "SASA apolare (Å²)", num: true },
-      { key: "flessibilita", label: "Flessibilità", num: true }, { key: "n", label: "Residui", num: true }, { key: "residui", label: "Elenco dei residui" },
+      { key: "rank", label: T.rank2, num: true }, { key: "pocket", label: T.pocket2, num: true }, { key: "druggability", label: "Druggability", num: true },
+      { key: "score", label: T.score, num: true }, { key: "volume", label: "Volume (Å³)", num: true }, { key: "spheres", label: T.spheres, num: true },
+      { key: "radius", label: T.meanRadiusOfTheSpheres, num: true }, { key: "hydrophobicity", label: T.hydrophobicity, num: true },
+      { key: "polarity", label: T.polarity2, num: true }, { key: "charge", label: T.charge2, num: true }, { key: "polar", label: T.polarAtomsPercent, num: true },
+      { key: "sasa", label: "SASA (Å²)", num: true }, { key: "sasa_polar", label: T.polarSasa, num: true }, { key: "sasa_apolar", label: T.apolarSasa, num: true },
+      { key: "flexibility", label: T.flexibility2, num: true }, { key: "n", label: T.residues, num: true }, { key: "residues", label: T.listOfResidues },
     ],
     rows: pockets.map((p) => ({
-      posto: p.rank, tasca: p.id, druggability: p.druggability ?? null, punteggio: p.score ?? null, volume: p.volume ?? null, sfere: p.alpha_spheres ?? null,
-      raggio: p.mean_sphere_radius ?? null, idrofobicita: p.hydrophobicity_score ?? null, polarita: p.polarity_score ?? null, carica: p.charge_score ?? null,
-      polari: p.polar_atoms_pct ?? null, sasa: p.sasa_total ?? null, sasa_polare: p.sasa_polar ?? null, sasa_apolare: p.sasa_apolar ?? null,
-      flessibilita: p.flexibility ?? null, n: p.residues.length, residui: p.residues.map((r) => `${r.resname} ${r.chain}${r.resnum}`).join(" "),
+      rank: p.rank, pocket: p.id, druggability: p.druggability ?? null, score: p.score ?? null, volume: p.volume ?? null, spheres: p.alpha_spheres ?? null,
+      radius: p.mean_sphere_radius ?? null, hydrophobicity: p.hydrophobicity_score ?? null, polarity: p.polarity_score ?? null, charge: p.charge_score ?? null,
+      polar: p.polar_atoms_pct ?? null, sasa: p.sasa_total ?? null, sasa_polar: p.sasa_polar ?? null, sasa_apolar: p.sasa_apolar ?? null,
+      flexibility: p.flexibility ?? null, n: p.residues.length, residues: p.residues.map((r) => `${r.resname} ${r.chain}${r.resnum}`).join(" "),
     })),
   };
 }
@@ -300,17 +301,17 @@ export function pocketsData(pockets: Pocket[]): ChartData {
 export function pocketDetail(p: Pocket): DetailItem[] {
   const out: DetailItem[] = [
     { label: "Druggability", value: p.druggability != null ? `${fmtNum(p.druggability, 3)} (${p.druggability >= DRUGGABLE ? "≥" : "<"} ${fmtNum(DRUGGABLE, 1)})` : "—" },
-    { label: "Punteggio di fpocket", value: fmtNum(p.score ?? null, 3) },
+    { label: T.fpocketScore, value: fmtNum(p.score ?? null, 3) },
     { label: "Volume", value: fmtUnit(p.volume, 0, "Å³") },
-    { label: "Sfere alfa", value: p.alpha_spheres != null ? `${p.alpha_spheres}${p.mean_sphere_radius != null ? ` (raggio medio ${fmtNum(p.mean_sphere_radius, 2)} Å)` : ""}` : "—" },
-    { label: "SASA totale", value: fmtUnit(p.sasa_total, 0, "Å²") },
-    { label: "SASA polare / apolare", value: `${fmtNum(p.sasa_polar ?? null, 0)} / ${fmtNum(p.sasa_apolar ?? null, 0)} Å²` },
-    { label: "Idrofobicità", value: fmtNum(p.hydrophobicity_score ?? null, 1) },
-    { label: "Polarità · carica", value: `${p.polarity_score ?? "—"} · ${p.charge_score ?? "—"}` },
-    { label: "Atomi polari", value: p.polar_atoms_pct != null ? `${fmtNum(p.polar_atoms_pct, 0)}%` : "—" },
-    { label: "Flessibilità", value: fmtNum(p.flexibility ?? null, 2) },
-    { label: "Atomi che la rivestono", value: String(p.atoms) },
-    { label: "Centro (x, y, z)", value: p.center ? `${p.center.map((v) => fmtNum(v, 1)).join(", ")} Å` : "—" },
+    { label: T.alphaSpheres, value: p.alpha_spheres != null ? `${p.alpha_spheres}${p.mean_sphere_radius != null ? T.meanRadius(fmtNum(p.mean_sphere_radius, 2)) : ""}` : "—" },
+    { label: T.totalSasa, value: fmtUnit(p.sasa_total, 0, "Å²") },
+    { label: T.polarApolarSasa, value: `${fmtNum(p.sasa_polar ?? null, 0)} / ${fmtNum(p.sasa_apolar ?? null, 0)} Å²` },
+    { label: T.hydrophobicity, value: fmtNum(p.hydrophobicity_score ?? null, 1) },
+    { label: T.polarityCharge, value: `${p.polarity_score ?? "—"} · ${p.charge_score ?? "—"}` },
+    { label: T.polarAtoms, value: p.polar_atoms_pct != null ? `${fmtNum(p.polar_atoms_pct, 0)}%` : "—" },
+    { label: T.flexibility2, value: fmtNum(p.flexibility ?? null, 2) },
+    { label: T.liningAtoms, value: String(p.atoms) },
+    { label: T.centerXYZ, value: p.center ? `${p.center.map((v) => fmtNum(v, 1)).join(", ")} Å` : "—" },
   ];
   for (const [k, v] of Object.entries(p.other ?? {})) if (v != null) out.push({ label: k, value: fmtNum(v, Number.isInteger(v) ? 0 : 3) });
   return out;
@@ -330,7 +331,7 @@ export function potentialSeries(result: Pick<ElectrostaticsResult, "residues" | 
       key: `${r.chain}:${r.resnum}`, label: `${r.resname} ${r.chain}${r.resnum}`, tick: residueTick(r, multi), value: r.potential,
       color: (r.potential ?? 0) < 0 ? "var(--err)" : "var(--info)", faded: r.potential == null || Math.abs(r.potential) <= t,
     })),
-    label: "Potenziale di superficie", unit: "kT/e", digits: 2, symmetric: true,
+    label: T.surfacePotential, unit: "kT/e", digits: 2, symmetric: true,
     references: [
       { value: t, label: `+${fmtNum(t, 0)} kT/e`, color: "var(--info)" },
       { value: -t, label: `−${fmtNum(t, 0)} kT/e`, color: "var(--err)" },
@@ -342,13 +343,13 @@ export function potentialData(result: Pick<ElectrostaticsResult, "residues" | "s
   const mv = result.scale?.mv_per_unit;
   return {
     columns: [
-      { key: "residuo", label: "Residuo" }, { key: "catena", label: "Catena" }, { key: "numero", label: "Numero" },
-      { key: "potenziale", label: "Potenziale (kT/e)", num: true }, { key: "mv", label: "Potenziale (mV)", num: true },
-      { key: "carica", label: "Carica", num: true }, { key: "atomi", label: "Atomi esposti", num: true }, { key: "punti", label: "Punti di superficie", num: true },
+      { key: "residue", label: T.residue2 }, { key: "chain", label: T.chain2 }, { key: "number", label: T.number2 },
+      { key: "potential", label: T.potentialKTE, num: true }, { key: "mv", label: T.potentialMV, num: true },
+      { key: "charge", label: T.charge2, num: true }, { key: "atoms", label: T.exposedAtoms, num: true }, { key: "points", label: T.surfacePoints, num: true },
     ],
     rows: result.residues.map((r) => ({
-      residuo: r.resname, catena: r.chain, numero: r.resnum, potenziale: r.potential, mv: r.potential != null && mv ? Math.round(r.potential * mv) : null,
-      carica: r.charge, atomi: r.exposed_atoms, punti: r.points,
+      residue: r.resname, chain: r.chain, number: r.resnum, potential: r.potential, mv: r.potential != null && mv ? Math.round(r.potential * mv) : null,
+      charge: r.charge, atoms: r.exposed_atoms, points: r.points,
     })),
   };
 }
@@ -357,11 +358,11 @@ export function potentialData(result: Pick<ElectrostaticsResult, "residues" | "s
 export function potentialDetail(r: ElectrostaticsResidue, mvPerUnit: number, threshold: number): DetailItem[] {
   const v = r.potential;
   return [
-    { label: "Potenziale", value: v == null ? "sepolto (nessun atomo esposto)" : `${fmtSigned(v, 2)} kT/e (${fmtSigned(Math.round(v * mvPerUnit), 0)} mV)` },
-    { label: "Marcato", value: v == null ? "—" : Math.abs(v) > threshold ? `sì (|potenziale| > ${fmtNum(threshold, 0)} kT/e)` : "no" },
-    { label: "Carica nel PQR", value: r.charge == null ? "—" : fmtSigned(r.charge, 2) },
-    { label: "Atomi esposti", value: String(r.exposed_atoms) },
-    { label: "Punti di superficie", value: String(r.points) },
+    { label: T.potential2, value: v == null ? T.buriedNoExposedAtom : `${fmtSigned(v, 2)} kT/e (${fmtSigned(Math.round(v * mvPerUnit), 0)} mV)` },
+    { label: T.marked, value: v == null ? "—" : Math.abs(v) > threshold ? T.yesPotentialKTE(fmtNum(threshold, 0)) : "no" },
+    { label: T.chargeInThePqr, value: r.charge == null ? "—" : fmtSigned(r.charge, 2) },
+    { label: T.exposedAtoms, value: String(r.exposed_atoms) },
+    { label: T.surfacePoints, value: String(r.points) },
   ];
 }
 
@@ -374,19 +375,19 @@ export function conservationSeries(cons: Pick<ConservationResult, "residues">): 
     items: cons.residues.map((r) => ({
       key: `${r.chain}:${r.resnum}`, label: `${r.chain}:${r.aa}${r.resnum}`, tick: residueTick(r, multi), value: r.score, color: "var(--accent)",
     })),
-    label: "Conservazione (0–1)", digits: 2, domain: [0, 1], references: [],
+    label: T.conservation01, digits: 2, domain: [0, 1], references: [],
   };
 }
 
 export function conservationData(cons: Pick<ConservationResult, "residues">): ChartData {
   return {
     columns: [
-      { key: "catena", label: "Catena" }, { key: "numero", label: "Numero" }, { key: "aa", label: "Residuo" }, { key: "colonna", label: "Colonna", num: true },
-      { key: "riga", label: "Nella riga" }, { key: "punteggio", label: "Conservazione", num: true }, { key: "entropia", label: "Entropia", num: true },
-      { key: "gap", label: "Frazione di gap", num: true },
+      { key: "chain", label: T.chain2 }, { key: "number", label: T.number2 }, { key: "aa", label: T.residue2 }, { key: "column", label: T.column2, num: true },
+      { key: "row", label: T.inTheRow }, { key: "score", label: T.conservation, num: true }, { key: "entropy", label: T.entropy2, num: true },
+      { key: "gap", label: T.gapFraction, num: true },
     ],
     rows: cons.residues.map((r) => ({
-      catena: r.chain, numero: r.resnum, aa: r.aa, colonna: r.column, riga: r.row_aa ?? "", punteggio: r.score, entropia: r.entropy, gap: r.gap_fraction,
+      chain: r.chain, number: r.resnum, aa: r.aa, column: r.column, row: r.row_aa ?? "", score: r.score, entropy: r.entropy, gap: r.gap_fraction,
     })),
   };
 }
@@ -406,15 +407,15 @@ export function interfaceData(pair: Pick<InterfacePair, "chains" | "residues">):
   const rows = pair.chains.flatMap((c) => [...(pair.residues[c] ?? [])].sort(compareResidues));
   return {
     columns: [
-      { key: "catena", label: "Catena" }, { key: "numero", label: "Numero" }, { key: "nome", label: "Residuo" },
-      { key: "delta", label: "ΔSASA (Å²)", num: true }, { key: "apolare", label: "ΔSASA apolare (Å²)", num: true },
+      { key: "chain", label: T.chain2 }, { key: "number", label: T.number2 }, { key: "name", label: T.residue2 },
+      { key: "delta", label: "ΔSASA (Å²)", num: true }, { key: "apolar", label: T.apolarSasa2, num: true },
     ],
-    rows: rows.map((r) => ({ catena: r.chain, numero: r.resnum, nome: r.resname, delta: r.delta, apolare: r.apolar_delta })),
+    rows: rows.map((r) => ({ chain: r.chain, number: r.resnum, name: r.resname, delta: r.delta, apolar: r.apolar_delta })),
   };
 }
 
 // ---------------------------------------------------------------------------------- interazioni
-const HYDROGEN_TEXT: Record<string, string> = { explicit: "del file", placed: "posizionato" };
+const HYDROGEN_TEXT: Record<string, string> = { explicit: T.fromTheFile, placed: T.placed };
 const deg = (v: number | null | undefined) => (v == null ? "—" : `${fmtNum(v, 0)}°`);
 const ang = (v: number | null | undefined) => fmtUnit(v, 2, "Å");
 
@@ -425,38 +426,38 @@ export function interactionDetail(result: AnalysisResult, kind: InteractionKind,
   if (i < 0) return null;
   const row = rows[i];
   const inter = result.interactions;
-  const chains = { label: "Fra catene diverse", value: yesNo(row.interChain) };
+  const chains = { label: T.betweenDifferentChains, value: yesNo(row.interChain) };
   switch (kind) {
     case "hbonds": {
       const h = inter.hbonds[i];
       return [
-        { label: "Donatore", value: endLabel(h.a) }, { label: "Accettore", value: endLabel(h.b) }, { label: "Tipo", value: row.type },
-        { label: "Distanza D…A", value: ang(h.distance) }, { label: "Distanza H…A", value: ang(h.ha_distance) }, { label: "Angolo D–H…A", value: deg(h.angle) },
-        { label: "Angolo AA–D…A", value: deg(h.donor_angle) }, { label: "Angolo D…A–AA", value: deg(h.acceptor_angle) },
-        { label: "Idrogeno", value: h.hydrogen ? HYDROGEN_TEXT[h.hydrogen] : "nessuno (gruppo che ruota)" }, chains,
+        { label: T.donor, value: endLabel(h.a) }, { label: T.acceptor, value: endLabel(h.b) }, { label: T.type, value: row.type },
+        { label: T.dADistance, value: ang(h.distance) }, { label: T.hADistance, value: ang(h.ha_distance) }, { label: T.dHAAngle, value: deg(h.angle) },
+        { label: T.aaDAAngle, value: deg(h.donor_angle) }, { label: T.dAAaAngle, value: deg(h.acceptor_angle) },
+        { label: T.hydrogen, value: h.hydrogen ? HYDROGEN_TEXT[h.hydrogen] : T.noneRotatingGroup }, chains,
       ];
     }
     case "salt_bridges": {
       const s = inter.salt_bridges[i];
       return [
-        { label: "Catione", value: endLabel(s.a) }, { label: "Anione", value: endLabel(s.b) }, { label: "Distanza N–O minima", value: ang(s.distance) },
-        { label: "Coppie N–O entro 4 Å", value: String(s.pairs) }, { label: "Istidina", value: s.his ? "sì (carica solo se protonata)" : "no" }, chains,
+        { label: T.cation, value: endLabel(s.a) }, { label: T.anion, value: endLabel(s.b) }, { label: T.minimumNODistance, value: ang(s.distance) },
+        { label: T.nOPairsWithin4, value: String(s.pairs) }, { label: T.histidine, value: s.his ? T.yesChargedOnlyIfProtonated : "no" }, chains,
       ];
     }
     case "disulfides": {
       const d = inter.disulfides[i];
       return [
-        { label: "Cisteina 1", value: endLabel(d.a) }, { label: "Cisteina 2", value: endLabel(d.b) }, { label: "Distanza SG–SG", value: ang(d.distance) },
-        { label: "Distanza Cα–Cα", value: ang(d.ca_distance) }, { label: "χ3 (CB–SG–SG–CB)", value: deg(d.chi3) }, chains,
+        { label: T.cysteine1, value: endLabel(d.a) }, { label: T.cysteine2, value: endLabel(d.b) }, { label: T.sgSgDistance, value: ang(d.distance) },
+        { label: T.cCDistance, value: ang(d.ca_distance) }, { label: "χ3 (CB–SG–SG–CB)", value: deg(d.chi3) }, chains,
       ];
     }
     case "aromatic": {
       const e = inter.aromatic[i];
       const cation = e.type === "cation_pi";
       return [
-        { label: cation ? "Catione" : "Anello 1", value: endLabel(e.a) }, { label: cation ? "Anello" : "Anello 2", value: endLabel(e.b) }, { label: "Tipo", value: row.type },
-        { label: cation ? "Distanza catione–centroide" : "Distanza fra i centroidi", value: ang(e.distance) },
-        { label: cation ? "Angolo con la normale" : "Angolo fra i piani", value: deg(e.angle) }, { label: "Spostamento", value: ang(e.offset) }, chains,
+        { label: cation ? T.cation : T.ring1, value: endLabel(e.a) }, { label: cation ? T.ring : T.ring2, value: endLabel(e.b) }, { label: T.type, value: row.type },
+        { label: cation ? T.cationCentroidDistance : T.distanceBetweenTheCentroids, value: ang(e.distance) },
+        { label: cation ? T.angleWithTheNormal : T.angleBetweenThePlanes, value: deg(e.angle) }, { label: T.offset, value: ang(e.offset) }, chains,
       ];
     }
   }
@@ -472,18 +473,18 @@ export function lddtSeries(p: Pick<Plausibility, "residues" | "thresholds">, met
   const t = p.thresholds ?? {};
   if (metric === "plddt") {
     return {
-      items: p.residues.map((r) => ({ key: `${r.chain}:${r.resnum}`, label: `Residuo ${r.chain}${r.resnum}`, tick: residueTick(r, multi), value: r.plddt, color: colorFor(PLDDT_SCALE, r.plddt) })),
-      label: "pLDDT della predizione", digits: 1, domain: [0, 100],
-      references: references([[t.plddt_confident ?? 70, "predizione sicura", "var(--ok)"]]),
+      items: p.residues.map((r) => ({ key: `${r.chain}:${r.resnum}`, label: T.residue3(r.chain, r.resnum), tick: residueTick(r, multi), value: r.plddt, color: colorFor(PLDDT_SCALE, r.plddt) })),
+      label: T.pLDDTOfThePrediction, digits: 1, domain: [0, 100],
+      references: references([[t.plddt_confident ?? 70, T.confidentPrediction, "var(--ok)"]]),
     };
   }
   return {
     items: p.residues.map((r) => ({
-      key: `${r.chain}:${r.resnum}`, label: `Residuo ${r.chain}${r.resnum}`, tick: residueTick(r, multi), value: r.lddt,
+      key: `${r.chain}:${r.resnum}`, label: T.residue3(r.chain, r.resnum), tick: residueTick(r, multi), value: r.lddt,
       color: r.junction || (r.divergent && !r.confident) ? "var(--coil)" : r.divergent ? "var(--warn)" : "var(--accent)",
     })),
-    label: "lDDT-Cα rispetto alla predizione", digits: 2, domain: [0, 1],
-    references: references([[t.lddt_divergent ?? 0.5, "diverge sotto", "var(--warn)"]]),
+    label: T.lDDTCWithRespectTo, digits: 2, domain: [0, 1],
+    references: references([[t.lddt_divergent ?? 0.5, T.divergesBelow, "var(--warn)"]]),
   };
 }
 
@@ -498,11 +499,11 @@ export function plddtFractionsText(fractions: Record<string, number>): string {
 export function lddtData(p: Pick<Plausibility, "residues">): ChartData {
   return {
     columns: [
-      { key: "catena", label: "Catena" }, { key: "numero", label: "Numero" }, { key: "lddt", label: "lDDT", num: true }, { key: "plddt", label: "pLDDT", num: true },
-      { key: "diverge", label: "Diverge" }, { key: "sicura", label: "Predizione sicura" }, { key: "giunzione", label: "Vicino a una giunzione" },
+      { key: "chain", label: T.chain2 }, { key: "number", label: T.number2 }, { key: "lddt", label: "lDDT", num: true }, { key: "plddt", label: "pLDDT", num: true },
+      { key: "diverges", label: T.diverges2 }, { key: "confident", label: T.confidentPrediction2 }, { key: "junction", label: T.nearAJunction },
     ],
     rows: p.residues.map((r) => ({
-      catena: r.chain, numero: r.resnum, lddt: r.lddt, plddt: r.plddt, diverge: yesNo(r.divergent), sicura: yesNo(r.confident), giunzione: yesNo(!!r.junction),
+      chain: r.chain, number: r.resnum, lddt: r.lddt, plddt: r.plddt, diverges: yesNo(r.divergent), confident: yesNo(r.confident), junction: yesNo(!!r.junction),
     })),
   };
 }
@@ -511,16 +512,16 @@ export function lddtData(p: Pick<Plausibility, "residues">): ChartData {
 /** Tempi di un job leggibili: creazione, attesa in coda, avvio, durata (in corso o finale), fine. */
 export function jobTimes(s: Pick<JobSummary, "status" | "created_at" | "started_at" | "finished_at">): DetailItem[] {
   const running = isActive(s.status);
-  const out: DetailItem[] = [{ label: "Creato", value: fmtDate(s.created_at) }];
+  const out: DetailItem[] = [{ label: T.created, value: fmtDate(s.created_at) }];
   if (s.started_at) {
-    out.push({ label: "Avviato", value: fmtDate(s.started_at) });
+    out.push({ label: T.started, value: fmtDate(s.started_at) });
     const wait = fmtDuration(s.created_at, s.started_at);
-    if (wait !== "0 s") out.push({ label: "In coda per", value: wait });
-    out.push({ label: running ? "In corso da" : "Durata", value: fmtDuration(s.started_at, s.finished_at) });
+    if (wait !== "0 s") out.push({ label: T.queuedFor, value: wait });
+    out.push({ label: running ? T.runningFor : T.duration, value: fmtDuration(s.started_at, s.finished_at) });
   } else if (running) {
-    out.push({ label: "In coda da", value: fmtDuration(s.created_at, null) });
+    out.push({ label: T.queuedFor, value: fmtDuration(s.created_at, null) });
   }
-  if (s.finished_at && !running) out.push({ label: "Terminato", value: fmtDate(s.finished_at) });
+  if (s.finished_at && !running) out.push({ label: T.finished, value: fmtDate(s.finished_at) });
   return out;
 }
 

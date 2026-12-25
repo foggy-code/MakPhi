@@ -175,7 +175,7 @@ ESCLUSI = {
     "docker/.gitkeep": "",
     "scripts/test.sh": "#!/bin/sh\n",
     "launcher/VERSION": "0.0.0\n",
-    "LEGGIMI.txt": "fuori da backend/, frontend/ e docker/\n",
+    "READ ME.txt": "fuori da backend/, frontend/ e docker/\n",
 }
 
 

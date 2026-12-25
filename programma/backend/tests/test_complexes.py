@@ -71,23 +71,23 @@ def test_parse_target_with_same_as():
 
 
 @pytest.mark.parametrize("raw, message, code", [
-    ({"chains": [{"template_chain": "A", "sequence": YEAST_UB}]}, "almeno due catene", "invalid_complex"),
-    ({"chains": [{"template_chain": c, "sequence": "MKV"} for c in "ABCDEFGHIJKLM"]}, "massimo 12",
+    ({"chains": [{"template_chain": "A", "sequence": YEAST_UB}]}, "at least two chains", "invalid_complex"),
+    ({"chains": [{"template_chain": c, "sequence": "MKV"} for c in "ABCDEFGHIJKLM"]}, "maximum 12",
      "complex_too_large"),
     ({"chains": [{"template_chain": "A", "sequence": YEAST_UB}, {"template_chain": "A", "sequence": YEAST_UB}]},
-     "assegnata a più catene", "invalid_complex"),
+     "is assigned to several target chains", "invalid_complex"),
     ({"chains": [{"template_chain": "A", "sequence": YEAST_UB}, {"template_chain": "B", "sequence": " "}]},
-     "Manca la sequenza del bersaglio per la catena B", "invalid_complex"),
+     "target sequence for the template chain B is missing", "invalid_complex"),
     ({"chains": [{"template_chain": "A", "sequence": YEAST_UB}, {"template_chain": "B", "same_as": "C"}]},
-     "non è fra le catene", "invalid_complex"),
+     "is not among the chains", "invalid_complex"),
     ({"chains": [{"template_chain": "A", "same_as": "B"}, {"template_chain": "B", "same_as": "A"}]},
-     "non ha una sequenza propria", "invalid_complex"),
+     "has no sequence of its own", "invalid_complex"),
     ({"chains": [{"template_chain": "AB", "sequence": YEAST_UB}, {"template_chain": "B", "sequence": YEAST_UB}]},
-     "un carattere", "invalid_complex"),
+     "one character", "invalid_complex"),
     ({"chains": [{"template_chain": "A", "sequence": "M" * 1600}, {"template_chain": "B", "sequence": "M" * 1401}]},
-     "3001 residui in tutto", "complex_too_large"),
+     "3001 residues in total", "complex_too_large"),
     ({"chains": [{"template_chain": "A", "sequence": YEAST_UB}, {"template_chain": "B", "sequence": "12 34*"}]},
-     "sequenza della catena B è vuota", "empty_sequence"),
+     "sequence of chain B is empty", "empty_sequence"),
 ])
 def test_parse_target_errors(raw, message, code):
     with pytest.raises(AppError, match=message) as err:
@@ -127,9 +127,9 @@ def test_merge_chain_alignments():
     assert report_["valid"] and [e["chains"] for e in report_["entries"]] == [2, 2]
     # la catena B del template non è intera nell'allineamento: errore chiaro
     wrong = [texts[0], _pair_pir(HUMAN_UB[:70], YEAST_UB[:70], "B")]
-    with pytest.raises(AppError, match="non contiene la catena B intera"):
+    with pytest.raises(AppError, match="does not contain the whole chain B"):
         complexes.merge_chain_alignments(wrong, info, "tgt")
-    with pytest.raises(AppError, match="incompleti"):
+    with pytest.raises(AppError, match="Incomplete alignments"):
         complexes.merge_chain_alignments(texts[:1], info, "tgt")
 
 
@@ -138,16 +138,16 @@ def test_check_chains_of_a_user_pir():
     assert complexes.check_chains(_entries(), templates, strict=True) == []
     # '/' in colonne diverse: errore nella modalità Complesso, avviso di validate_pir altrimenti
     shifted = _entries(template_rows=(HUMAN_UB + "-", HUMAN_UB), target_rows=(HUMAN_UB, "-" + HUMAN_UB))
-    with pytest.raises(AppError, match="stesse colonne"):
+    with pytest.raises(AppError, match="same columns"):
         complexes.check_chains(shifted, templates, strict=True)
     assert complexes.check_chains(shifted, templates, strict=False) == []
     warnings = sequences.validate_pir(sequences.format_pir(shifted))["warnings"]
-    assert any("colonne diverse da quelle del bersaglio" in w for w in warnings)
+    assert any("different columns from those of the target" in w for w in warnings)
     # una catena del template senza il suo tratto: errore (Complesso) o avviso (PIR)
     merged = _entries(template_rows=(HUMAN_UB + HUMAN_UB,), target_rows=(YEAST_UB + YEAST_UB,))
-    with pytest.raises(AppError, match="1 tratto separati da '/' ma il suo intervallo comprende 2 catene"):
+    with pytest.raises(AppError, match="1 segment separated by '/' but its range includes 2 template chains"):
         complexes.check_chains(merged, templates, strict=True)
-    assert "servono tanti tratti" in complexes.check_chains(merged, templates, strict=False)[0]
+    assert "there must be as many segments" in complexes.check_chains(merged, templates, strict=False)[0]
     # intervallo su una sola catena di un template a due catene: un tratto va bene
     single = _entries(template_rows=(HUMAN_UB,), target_rows=(YEAST_UB,), fields=("1", "A", "76", "A"))
     assert complexes.check_chains(single, templates, strict=True) == []
@@ -180,7 +180,7 @@ def test_model_script_with_symmetry_and_chain_names():
     assert "secondary_structure.Alpha" in script
     plain = modeller.build_model_script(["D_AB"], "tgt", modeller.parse_options({}))
     assert "rename_segments" not in plain and "symmetry" not in plain
-    with pytest.raises(AppError, match="Nomi delle catene"):
+    with pytest.raises(AppError, match="chain names"):
         modeller.build_model_script(["D_AB"], "tgt", opts, chain_names=["A", "A"])
     align = modeller.build_complex_alignment_script({"code": "D_BA", "file": "D_BA.pdb", "chains": ["B", "A"]}, "tgt")
     compile(align, "align.py", "exec")
@@ -189,7 +189,7 @@ def test_model_script_with_symmetry_and_chain_names():
 
 @pytest.mark.parametrize("weight", [0, -1, 11, "x"])
 def test_symmetry_weight_is_validated(weight):
-    with pytest.raises(AppError, match="peso delle restrizioni di simmetria"):
+    with pytest.raises(AppError, match="weight of the symmetry restraints"):
         modeller.parse_options({"symmetry": True, "symmetry_weight": weight})
 
 
@@ -217,11 +217,11 @@ def test_complex_plan_names_and_symmetry():
     # eterodimero: simmetria richiesta ma nessuna coppia uguale → avviso, nessuna restrizione
     hetero = _entries(target_rows=(YEAST_UB, HUMAN_UB), code="D_BA", fields=("1", "B", "76", "A"))
     plan = ComputeService._complex_plan(hetero, templates, opts, None)
-    assert plan["groups"] == [] and any("nessuna coppia di catene" in w for w in plan["warnings"])
+    assert plan["groups"] == [] and any("no pair of target chains" in w for w in plan["warnings"])
     # bersaglio a una catena: nulla cambia (niente rinomina)
     single = [sequences.template_entry("U_A", HUMAN_UB, "1", "A", "76", "A"), sequences.target_entry("t", YEAST_UB)]
     plan = ComputeService._complex_plan(single, [{"code": "U_A", "chains": ["A"]}], opts, None)
-    assert plan["names"] is None and plan["chains"] == [] and "una sola catena" in plan["warnings"][0]
+    assert plan["names"] is None and plan["chains"] == [] and "single chain" in plan["warnings"][0]
 
 
 # ---------------------------------------------------------------------------------------------- interfacce
@@ -239,11 +239,11 @@ def test_identical_complex_reproduces_the_template_interface(tmp_path):
         5, 5, 1.0, 0.0, 0.0, 1.0)
     assert (c["template_residues"], c["conserved"], c["conserved_percent"]) == (8, 8, 100.0)
     assert c["area_template"] == pytest.approx(122.9, abs=0.1) and c["area_ratio"] == 100.0
-    assert c["status"] == "alta" and c["tone"] == "ok" and out["status"] == "alta"
+    assert c["status"] == "high" and c["tone"] == "ok" and out["status"] == "high"
     assert sorted(c["conserved_residues"]) == sorted(f"{ch}{n}" for ch in "CD" for n in (157, 158, 160, 162))
-    assert c["text"].startswith("Interfaccia del template riprodotta: DockQ 1,00 (alta")
+    assert c["text"].startswith("Template interface reproduced: DockQ 1.00 (high")
     assert "residues" not in out["interfaces"] and out["interfaces"]["pairs"][0]["chains"] == ["C", "D"]
-    assert complexes.brief(out) == {"status": "alta", "tone": "ok", "dockq": 1.0, "interfaces": 1}
+    assert complexes.brief(out) == {"status": "high", "tone": "ok", "dockq": 1.0, "interfaces": 1}
 
 
 def test_rigid_motion_does_not_change_the_comparison(tmp_path):
@@ -263,7 +263,7 @@ def test_shifted_chain_lowers_dockq(tmp_path):
     (c,) = complexes.assess(model, template, _entries(), TEMPLATE)["comparison"]
     assert c["lrms"] == pytest.approx(3.0, abs=0.01) and c["fnat"] == 0.8 and c["irms"] == pytest.approx(1.37, abs=0.01)
     expected = (0.8 + 1 / (1 + (c["irms"] / 1.5) ** 2) + 1 / (1 + (3.0 / 8.5) ** 2)) / 3
-    assert c["dockq"] == pytest.approx(expected, abs=2e-3) and c["dockq_class"] == "media"
+    assert c["dockq"] == pytest.approx(expected, abs=2e-3) and c["dockq_class"] == "medium"
     assert c["receptor"] == "A" and c["ligand"] == "B"  # stessa lunghezza: il ricettore è la prima catena
 
 
@@ -273,8 +273,8 @@ def test_chains_no_longer_in_contact(tmp_path):
     out = complexes.assess(model, template, _entries(), TEMPLATE)
     (c,) = out["comparison"]
     assert c["area_model"] == 0.0 and c["fnat"] == 0.0 and c["conserved"] == 0
-    assert c["lrms"] == pytest.approx(30.0, abs=0.01) and c["status"] == "non riprodotta" and c["tone"] == "err"
-    assert "non sono più a contatto" in c["text"] and out["status"] == "non riprodotta"
+    assert c["lrms"] == pytest.approx(30.0, abs=0.01) and c["status"] == "not reproduced" and c["tone"] == "err"
+    assert "no longer in contact" in c["text"] and out["status"] == "not reproduced"
 
 
 def test_new_interface_absent_from_the_template(tmp_path):
@@ -282,8 +282,8 @@ def test_new_interface_absent_from_the_template(tmp_path):
     model = _load(DATA / "ubq_dimer.pdb", "m")
     out = complexes.assess(model, template, _entries(), TEMPLATE)
     (c,) = out["comparison"]
-    assert c["status"] == "nuova" and c["template_chains"] is None and "assente nel template" in c["text"]
-    assert any("non ha interfacce" in n for n in out["notes"]) and out["status"] == "non valutabile"
+    assert c["status"] == "new" and c["template_chains"] is None and "absent in the template" in c["text"]
+    assert any("has no interfaces" in n for n in out["notes"]) and out["status"] == "not assessable"
 
 
 def _trimer(tmp_path: Path) -> Path:
@@ -305,9 +305,9 @@ def test_template_chains_outside_the_pir_are_not_compared(tmp_path):
     with_c = ", ".join("–".join(p["chains"]) for p in out["template_interfaces"]["pairs"] if "C" in p["chains"])
     assert with_c  # C tocca A o B nel template
     assert [c["template_chains"] for c in out["comparison"]] == [["A", "B"]]
-    assert out["comparison"][0]["model_chains"] == ["A", "B"] and out["status"] == "alta"
+    assert out["comparison"][0]["model_chains"] == ["A", "B"] and out["status"] == "high"
     assert out["chains"] == [{"template": "A", "model": "A"}, {"template": "B", "model": "B"}]
-    assert any("fuori dall'intervallo del PIR" in n and f"({with_c})" in n for n in out["notes"])
+    assert any("outside the PIR range" in n and f"({with_c})" in n for n in out["notes"])
 
 
 def test_chain_of_the_span_aligned_only_to_gaps(tmp_path):
@@ -345,7 +345,7 @@ def test_unexpected_interface_error_does_not_fail_the_modeling(tmp_path, monkeyp
 
     monkeypatch.setattr(complexes, "assess", broken)
     assert check("D_AB.pdb", logs.append, lambda: None) is None
-    assert any("non riuscita" in m and "TypeError" in m for m in logs)
+    assert any("failed" in m and "TypeError" in m for m in logs)
 
     def cancelled(*_args, **_kwargs):
         raise JobCancelled()
@@ -359,8 +359,8 @@ def test_alignment_that_does_not_match_the_model(tmp_path):
     template = _load(DATA / "ubq_dimer.pdb", "t")
     wrong = _entries(target_rows=("W" * 76, "W" * 76))
     out = complexes.assess(template, template, wrong, TEMPLATE)
-    assert out["status"] == "non valutabile" and out["comparison"] == []
-    assert "non corrisponde" in out["summary"]
+    assert out["status"] == "not assessable" and out["comparison"] == []
+    assert "does not match" in out["summary"]
 
 
 # ---------------------------------------------------------------------------------------------- report
@@ -379,17 +379,17 @@ def test_report_section_of_the_complex(tmp_path):
             "options": {"models": 1, "refinement": "fast", "symmetry": True, "symmetry_weight": 1.0},
             "complex": _complex_data(tmp_path)}
     html = report.render(data)
-    assert '<section id="complesso">' in html and "Interfacce del complesso" in html
+    assert '<section id="complex">' in html and "Interfaces of the complex" in html
     assert html.count("<section") == html.count("</section>")  # sezioni bilanciate
-    assert "DockQ" in html and "0,74" in html and "media" in html and "ub&lt;1&gt;" in html and "ub<1>" not in html
-    assert "stessa sequenza della catena A" in html and "A = B" in html and "Simmetria fra catene" in html
+    assert "DockQ" in html and "0.74" in html and "medium" in html and "ub&lt;1&gt;" in html and "ub<1>" not in html
+    assert "same sequence as chain A" in html and "A = B" in html and "Symmetry between chains" in html
     assert "Basu S., Wallner B. (2016)" in html and "Méndez R." in html
     # modello senza analisi: la sezione lo dice, sempre bilanciata
     data["complex"] = {**data["complex"], "assessment": None}
     html = report.render(data)
-    assert "Interfacce non analizzate" in html and html.count("<section") == html.count("</section>")
+    assert "Interfaces not analyzed" in html and html.count("<section") == html.count("</section>")
     # modello a una catena: nessuna sezione
-    assert '<section id="complesso">' not in report.render({"kind": "model", "job_id": "j2"})
+    assert '<section id="complex">' not in report.render({"kind": "model", "job_id": "j2"})
 
 
 # ---------------------------------------------------------------------------------------------- rotte (validazione)
@@ -451,7 +451,7 @@ def test_complex_alignment_preview(client):
     assert res["report"]["valid"] and res["chains"][1] == {"template_chain": "B", "name": "B", "length": 76,
                                                            "same_as": "A"}
     log = client.get(f"/api/jobs/{job['id']}/log").json()["text"]
-    assert "Catena A del template ← A: 76 residui, 76 allineati, identità 96.1%" in log
+    assert "Template chain A ← A: 76 residues, 76 aligned, identity 96.1%" in log
 
 
 @pytest.mark.modeller
@@ -464,7 +464,7 @@ def test_homodimer_with_symmetry_restraints(client):
     body = _complex_body(options={"models": 2, "refinement": "fast", "symmetry": True}, quality="best")
     started = time.perf_counter()
     job = client.post("/api/model", json=body).json()
-    assert job["title"] == "Modello ubd (2 catene) · UBQD"
+    assert job["title"] == "Model ubd (2 chains) · UBQD"
     done = wait_job(client, job["id"], timeout=900)
     elapsed = time.perf_counter() - started
     assert done["status"] == "completed", done.get("error")
@@ -493,7 +493,7 @@ def test_homodimer_with_symmetry_restraints(client):
     pdb = path.read_text(encoding="utf-8")
     assert "REMARK 999 MAKPHI CHAINS 2 A=A B=B" in pdb and "REMARK 999 MAKPHI SYMMETRY CA WEIGHT 1 A,B" in pdb
     html = client.get(f"/api/jobs/{job['id']}/report/{best['file']}").text
-    assert "Interfacce del complesso" in html and html.count("<section") == html.count("</section>")
+    assert "Interfaces of the complex" in html and html.count("<section") == html.count("</section>")
 
 
 @pytest.mark.modeller

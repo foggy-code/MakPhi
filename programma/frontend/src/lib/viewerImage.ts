@@ -3,6 +3,7 @@
  * Blob. A schermo intero il PNG pesa qualche MB e un data URI così lungo supera il limite degli URL dei download.
  */
 import { safeFilename } from "./exportImage";
+import { VIEWER_IMAGE as T } from "../text/lib/common";
 
 const STRUCTURE_EXT = /\.(pdb|ent|cif|mmcif|bcif)(\.gz)?$/i;
 
@@ -22,13 +23,13 @@ export function viewerPngName(url?: string | null): string {
   const parts = (url ?? "").split(/[?#]/)[0].split("/").filter(Boolean).map(decodePart);
   let name = parts[parts.length - 1] ?? "";
   if (name === "file" && parts.length > 1) name = parts[parts.length - 2];
-  return safeFilename(`${name.replace(STRUCTURE_EXT, "") || "struttura"}_3d`, "png");
+  return safeFilename(`${name.replace(STRUCTURE_EXT, "") || T.structure}_3d`, "png");
 }
 
 /** Blob da un data URI in base64 (come `pngURI()` di 3Dmol). */
 export function dataUriToBlob(uri: string): Blob {
   const match = /^data:([^;,]*)(?:;[^,]*)?;base64,/.exec(uri);
-  if (!match) throw new Error("Immagine non valida");
+  if (!match) throw new Error(T.invalidImage);
   const bin = atob(uri.slice(match[0].length));
   const bytes = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);

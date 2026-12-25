@@ -16,10 +16,10 @@ describe("testi della Panoramica", () => {
   it("plurale e saluto secondo l'ora", () => {
     expect(plural(1, "sequenza", "sequenze")).toBe("1 sequenza");
     expect(plural(0, "sequenza", "sequenze")).toBe("0 sequenze");
-    expect(greeting(8)).toBe("Buongiorno");
-    expect(greeting(15)).toBe("Buon pomeriggio");
-    expect(greeting(21)).toBe("Buonasera");
-    expect(greeting(2)).toBe("Buonasera");
+    expect(greeting(8)).toBe("Good morning");
+    expect(greeting(15)).toBe("Good afternoon");
+    expect(greeting(21)).toBe("Good evening");
+    expect(greeting(2)).toBe("Good evening");
   });
 });
 
@@ -35,14 +35,14 @@ describe("indicatori dei job", () => {
     expect(c.done).toEqual({ prep: 1, model: 3, analysis: 2, service: 1 });
     expect(c.failed.model).toBe(1);
     expect(kindBreakdown(c, "model")).toEqual([
-      { kind: "model", label: "Modellazione", count: 2 },
-      { kind: "pipeline", label: "Pipeline batch", count: 1 },
+      { kind: "model", label: "Modeling", count: 2 },
+      { kind: "pipeline", label: "Batch pipeline", count: 1 },
     ]);
   });
   it("passi del flusso: il prossimo passo è il primo senza lavoro", () => {
     const c = jobCounts([job("model", "completed")]);
     const p = flowProgress({ sequences: 2 }, c);
-    expect(p.map((s) => s.label)).toEqual(["2 sequenze", "0 ricerche", "0 allineamenti", "1 modellazione", "0 analisi"]);
+    expect(p.map((s) => s.label)).toEqual(["2 sequences", "0 searches", "0 alignments", "1 model", "0 analyses"]);
     expect(nextFlowStep(p)).toBe(1);
     expect(nextFlowStep(flowProgress(null, jobCounts([])))).toBe(0);
   });
@@ -78,7 +78,7 @@ describe("indicatori dei job", () => {
 describe("pipeline", () => {
   it("composizione degli stati in percentuale, nell'ordine fisso, senza gli stati assenti", () => {
     const parts = pipelineStatusParts({ failed: 1, completed: 3, pending: 0 });
-    expect(parts.map((p) => p.label)).toEqual(["Completato (3)", "Fallito (1)"]);
+    expect(parts.map((p) => p.label)).toEqual(["Completed (3)", "Failed (1)"]);
     expect(parts[0].value).toBeCloseTo(75);
     expect(pipelineStatusParts({})).toEqual([]);
   });
@@ -118,7 +118,7 @@ describe("punteggi dei modelli", () => {
     expect(dopePerResidue(models[0])).toBeNull();
     const data = modelsData(models);
     expect(data.rows).toHaveLength(3);
-    expect(data.rows[1]).toMatchObject({ n: 2, file: "m2.pdb", grade: "B", best: "sì" });
+    expect(data.rows[1]).toMatchObject({ n: 2, file: "m2.pdb", grade: "B", best: "yes" });
     expect(data.rows[2].failure).toBe("errore");
   });
 });

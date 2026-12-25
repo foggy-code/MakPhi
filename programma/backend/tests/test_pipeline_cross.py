@@ -103,7 +103,7 @@ def test_every_sequence_is_modelled_on_every_template(cross):
     job_id = submit()
     job = wait_job(client, job_id)
     assert job["status"] == "completed", job.get("error")
-    assert job["title"] == "Pipeline di 2 sequenze × 3 template"
+    assert job["title"] == "Pipeline of 2 sequences × 3 templates"
     # 2 × 3 coppie, una chiamata di MODELLER per coppia con un solo template, bersaglio con il nome della sequenza
     assert sorted(fake.calls) == sorted((n, [t["id"]]) for n in NAMES for t in TEMPLATES)
     page = client.get(f"/api/pipeline/{job_id}/items?size=100").json()
@@ -174,10 +174,10 @@ def test_zip_has_one_folder_per_template_and_sequence(cross):
             base = f"template/{label}/{n}/{n}__{label}"
             assert {f"{base}.pdb", f"{base}.html", f"{base}.quality.json"} <= names, base
     # un'unica tabella delle metriche al posto di riepilogo.csv e delle matrici separate
-    assert {"LEGGIMI.txt", "metriche.csv", "migliori.csv", "parametri.json"} <= names
-    assert "riepilogo.csv" not in names and not any(x.startswith("matrici/") for x in names)
-    assert "report_non_generati.txt" not in names
-    table = list(csv.DictReader(io.StringIO(zf.read("metriche.csv").decode())))
+    assert {"README.txt", "metrics.csv", "best.csv", "parameters.json"} <= names
+    assert "summary.csv" not in names and not any(x.startswith("matrici/") for x in names)
+    assert "not_generated.txt" not in names
+    table = list(csv.DictReader(io.StringIO(zf.read("metrics.csv").decode())))
     assert len(table) == 6 and list(table[0]) == pipeline_service.CROSS_FIELDS
     row = next(s for s in table if s["sequence"] == "b" and s["template"] == "T3_B")
     assert row["best_in_sequence"] == "1" and row["file"] == "template/T3_B/b/b__T3_B.pdb" and row["zdope"] == "-1.5"
@@ -186,12 +186,12 @@ def test_zip_has_one_folder_per_template_and_sequence(cross):
     for r in table:
         assert r["grade"] in ("A", "B", "C", "D") and float(r["rama_favored"]) > 90 and r["clashscore"] != ""
         assert r["helix_pct"] != "" and r["residues"] == "76" and r["rama_outliers"] != ""
-        assert float(r["consensus_score"]) > 0 and r["consensus_band"] in ("buona", "intermedia", "scarsa")
+        assert float(r["consensus_score"]) > 0 and r["consensus_band"] in ("good", "intermediate", "poor")
         assert r["prosa_z"] == "" and r["procheck_core"] == ""
         assert all(r[k] == "" for k in pipeline_service.QMEAN_FIELDS)  # nessun QMEAN calcolato
     assert [[r["zdope"] for r in table if r["sequence"] == n] for n in NAMES] == [["-1.0", "-1.8", "-0.5"],
                                                                                   ["-0.9", "-1.2", "-1.5"]]
-    best = list(csv.DictReader(io.StringIO(zf.read("migliori.csv").decode())))
+    best = list(csv.DictReader(io.StringIO(zf.read("best.csv").decode())))
     assert list(best[0]) == pipeline_service.BEST_FIELDS
     assert [(b["sequence"], b["best_template"], b["completed"], b["templates"]) for b in best] == [
         ("a", "T2_A", "3", "3"), ("b", "T3_B", "3", "3")]
@@ -202,7 +202,7 @@ def test_zip_has_one_folder_per_template_and_sequence(cross):
     assert list(route[0]) == pipeline_service.CROSS_FIELDS and route[1]["file"].startswith("items/0001_a__T2_A/")
     # report della coppia: titolo con sequenza × template, bersaglio con il nome della sequenza
     html = zf.read("template/T2_A/a/a__T2_A.html").decode()
-    assert "a × T2_A" in html and "un modello per ogni template" in html
+    assert "a × T2_A" in html and "one model for each template" in html
 
 
 def test_failed_pair_and_resume_choose_the_best_again(cross):
@@ -230,7 +230,7 @@ def test_validation(client):
     body = {"fasta": f">a\n{HUMAN_UB}\n", "template_mode": "fixed", "fixed_combination": "each",
             "templates": [{"id": "1UBQ", "chains": ["A"]}, {"id": "1ubq", "chains": ["A"]}]}
     r = client.post("/api/pipeline", json=body)
-    assert r.status_code == 400 and "più volte" in r.json()["error"]["message"]
+    assert r.status_code == 400 and "more than once" in r.json()["error"]["message"]
     # stesso template con catene diverse: due coppie distinte, etichette diverse
     assert pipeline_service.template_labels([{"id": "1UBQ", "chains": ["A"]}, {"id": "1UBQ", "chains": ["B"]},
                                              {"id": "1UBQ", "chains": []}]) == ["1UBQ_A", "1UBQ_B", "1UBQ"]

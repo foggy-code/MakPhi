@@ -2,6 +2,7 @@ import { useState } from "react";
 import { api, ApiError } from "../api/client";
 import { Icon } from "../components/Icon";
 import { Alert, Disclosure, Spinner } from "../components/ui";
+import { LOGIN as T } from "../text/pages/login";
 
 /** Accesso con chiave: compare solo quando MakPhi gira su un server con accesso protetto. */
 export default function Login({ onDone }: { onDone: () => void }) {
@@ -27,25 +28,24 @@ export default function Login({ onDone }: { onDone: () => void }) {
         <div className="shell-login-head">
           <span className="shell-mark"><img src="/favicon.svg" alt="" /></span>
           <div>
-            <h1 id="login-title">Accedi a MakPhi</h1>
-            <span className="small">Modellazione per omologia · installazione condivisa</span>
+            <h1 id="login-title">{T.signInToMakPhi}</h1>
+            <span className="small">{T.homologyModelingSharedInstallation}</span>
           </div>
         </div>
         <p className="text-2">
-          Questa installazione di MakPhi è condivisa in rete: inserisci la chiave d'accesso che ti ha dato chi la gestisce.
+          {T.thisMakPhiInstallationIsShared}
         </p>
         <label className="field">
-          <span>Chiave d'accesso</span>
+          <span>{T.accessKey}</span>
           <input className="input mono" type="password" autoFocus autoComplete="current-password" value={key} onChange={(e) => setKey(e.target.value)}
             aria-invalid={!!error || undefined} />
         </label>
         {error && <Alert tone="err">{error}</Alert>}
         <button className="btn btn-primary" type="submit" disabled={busy || !key.trim()} style={{ width: "100%", height: 38 }}>
-          {busy ? <Spinner /> : <Icon name="check" size={14} />} Entra
+          {busy ? <Spinner /> : <Icon name="check" size={14} />} {T.signIn}
         </button>
-        <Disclosure title="Dove si trova la chiave">
-          Sul server la chiave è in <span className="mono">server.env</span> (MAKPHI_ACCESS_KEY) oppure, se non impostata lì, nel file
-          {" "}<span className="mono">access_key</span> della cartella dati.
+        <Disclosure title={T.whereToFindTheKey}>
+          {T.onTheServerTheKey} <span className="mono">server.env</span> {T.makphiAccessKeyOrIf}{" "}<span className="mono">access_key</span> {T.ofTheDataFolder}
         </Disclosure>
       </form>
     </div>

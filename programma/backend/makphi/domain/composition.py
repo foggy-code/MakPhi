@@ -68,7 +68,7 @@ def stoichiometry(counts: list[int]) -> str:
     """Stechiometria come in RCSB: entità in ordine di copie decrescenti, A2B2, AB, A3 (oltre la Z: "×n entità")."""
     counts = sorted(counts, reverse=True)
     if len(counts) > len(LETTERS):
-        return f"{len(counts)} entità"
+        return f"{len(counts)} entities"
     return "".join(f"{LETTERS[i]}{n if n > 1 else ''}" for i, n in enumerate(counts))
 
 

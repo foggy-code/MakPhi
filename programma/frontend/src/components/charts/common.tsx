@@ -1,6 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent as RMouseEvent, type ReactNode } from "react";
 import { fmtNum } from "../../lib/format";
 import type { DomainState } from "../../lib/zoom";
+import { COMMON as T } from "../../text/components/charts";
 
 // ---------------------------------------------------------------------------------- tooltip
 const GAP = { x: 14, y: 12 };
@@ -41,7 +42,7 @@ export function useTooltip() {
 }
 
 // ---------------------------------------------------------------------------------- grafici lineari ingrandibili
-export const ZOOM_HINT = "Trascina sul grafico per ingrandire un tratto · Ctrl + rotella per lo zoom (nella vista espansa basta la rotella)";
+export const ZOOM_HINT = T.dragOnTheChartTo;
 
 /**
  * Larghezza in pixel del contenitore del grafico: l'SVG usa un viewBox largo quanto lo spazio disponibile, così il

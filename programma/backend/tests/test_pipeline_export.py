@@ -46,7 +46,7 @@ def test_detached_report_is_the_same_as_the_page_report(client, modeller, swissm
     found = core.pipeline.qmean_jobs_by_file(job_id)[row["best_model"]]
     after, info = ReportService(core.jobs, core.compute, core.db).pipeline_item_detached(
         job, row, ItemContext(project="Predefinito" if job.get("project_id") else None, qmean=found))
-    assert info["qmean"] and "o meno: bassa qualità" in after  # scheda QMEAN
+    assert info["qmean"] and "or less: low quality" in after  # scheda QMEAN
     project = core.db.scalar("SELECT name FROM projects WHERE id=?", (job["project_id"],))
     after, _info = ReportService(core.jobs, core.compute, core.db).pipeline_item_detached(
         job, row, ItemContext(project=project, qmean=found))
@@ -68,12 +68,12 @@ def test_zip_is_prepared_in_background_once(client, modeller, swissmodel):  # no
     assert r.status_code == 200
     background = _names(r.content)
     assert background.keys() == direct.keys()
-    for name in ("metriche.csv", "migliori.csv", "parametri.json", "LEGGIMI.txt"):
+    for name in ("metrics.csv", "best.csv", "parameters.json", "README.txt"):
         assert background[name] == direct[name], name
-    assert all("o meno: bassa qualità" in background[n].decode() for n in background if n.endswith(".html"))
+    assert all("or less: low quality" in background[n].decode() for n in background if n.endswith(".html"))
     assert client.get(f"/api/pipeline/{job_id}/export").json()["id"] == first["id"]
     log = client.get(f"/api/jobs/{first['id']}/log").json()["text"]
-    assert "Archivio pronto: 6 modelli, 6 report (6 con QMEAN)" in log
+    assert "Archive ready: 6 models, 6 reports (6 with QMEAN)" in log
 
 
 def test_a_second_request_returns_the_running_export(client, modeller, swissmodel, monkeypatch):  # noqa: F811

@@ -6,10 +6,11 @@ import { useToast } from "../lib/context";
 import { readTextFile } from "../lib/files";
 import { Icon } from "./Icon";
 import { Spinner } from "./ui";
+import { FILE_LOAD as T } from "../text/components/common";
 
 /** Pulsante che apre il selettore di file (accetta anche il trascinamento di un file sul pulsante). L'attesa dura
  *  quanto la Promise di `onFile`; `busy` la prolunga dall'esterno (es. un nuovo invio dopo una conferma). */
-export function FileButton({ accept, onFile, children = "Carica da file", disabled = false, small = true, title, busy: working = false }: {
+export function FileButton({ accept, onFile, children = T.loadFromFile, disabled = false, small = true, title, busy: working = false }: {
   accept?: string;
   onFile: (file: File) => Promise<void> | void;
   children?: ReactNode;
@@ -37,7 +38,7 @@ export function FileButton({ accept, onFile, children = "Carica da file", disabl
         className={`btn ${small ? "btn-sm" : ""} ${over ? "btn-primary" : ""}`}
         disabled={disabled || busy}
         aria-busy={busy || undefined}
-        title={busy ? "Lettura del file in corso…" : title ?? "Scegli un file oppure trascinalo qui"}
+        title={busy ? T.readingTheFile : title ?? T.chooseAFileOrDrag}
         onClick={() => input.current?.click()}
         onDragOver={(e) => { e.preventDefault(); setOver(true); }}
         onDragLeave={() => setOver(false)}
@@ -68,7 +69,7 @@ export function FileButton({ accept, onFile, children = "Carica da file", disabl
 export const SEQUENCE_FILES = ".fasta,.fa,.faa,.fas,.fna,.seq,.txt,.pir,.ali,.aln,.clustal,.sto,.stk,.msf,.gb,.gbk,.genbank,.embl,.dat,.swiss,.pdb,.ent,.cif,.mmcif,.gz";
 
 /** Legge sequenze o allineamenti da file tramite il server (qualunque formato comune) e segnala gli avvisi. */
-export function SequenceFileButton({ onLoaded, children = "Carica da file", disabled }: {
+export function SequenceFileButton({ onLoaded, children = T.loadFromFile, disabled }: {
   onLoaded: (parsed: ParsedFile) => void;
   children?: ReactNode;
   disabled?: boolean;
@@ -78,12 +79,12 @@ export function SequenceFileButton({ onLoaded, children = "Carica da file", disa
     <FileButton
       accept={SEQUENCE_FILES}
       disabled={disabled}
-      title="FASTA, PIR, Clustal, Stockholm, MSF, GenBank, EMBL, UniProt, PDB/mmCIF o testo semplice (anche .gz)"
+      title={T.fastaPirClustalStockholmMsf}
       onFile={async (file) => {
         try {
           const parsed = await api.parseSequenceFile(file);
           parsed.warnings.forEach((w) => toast.push(w, "warn"));
-          toast.push(`${file.name}: ${parsed.records.length} ${parsed.records.length === 1 ? "sequenza" : "sequenze"} (${parsed.format_label})`, "info");
+          toast.push(`${file.name}: ${parsed.records.length} ${parsed.records.length === 1 ? T.sequence : T.sequences} (${parsed.format_label})`, "info");
           onLoaded(parsed);
         } catch (e) {
           toast.error(e);
@@ -96,7 +97,7 @@ export function SequenceFileButton({ onLoaded, children = "Carica da file", disa
 }
 
 /** Legge un file di testo così com'è (PIR, vincoli, chiavi di licenza). */
-export function TextFileButton({ accept, onText, children = "Carica da file", disabled }: {
+export function TextFileButton({ accept, onText, children = T.loadFromFile, disabled }: {
   accept?: string;
   onText: (text: string, file: File) => void;
   children?: ReactNode;

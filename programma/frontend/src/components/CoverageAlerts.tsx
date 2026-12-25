@@ -4,15 +4,16 @@ import type { CoverageAssessment, CoverageCheck, CoverageRequest } from "../api/
 import { coverageFootnote, missingDomainsNote, sortedWarnings, span } from "../lib/disorder";
 import { fmtNum } from "../lib/format";
 import { Alert, Badge, BarCell, Disclosure, Spinner } from "./ui";
+import { COVERAGE_ALERTS as T } from "../text/components/coverageAlerts";
 
 // Template non ancora valutabili (il selettore li sta scaricando da RCSB o AlphaFold DB): nuovi tentativi
 const RETRY_MS = 4000;
 const RETRIES = 5;
 
 const DOMAIN_STATUS = {
-  covered: { label: "coperto", tone: "ok" },
-  partial: { label: "in parte", tone: "warn" },
-  uncovered: { label: "scoperto", tone: "err" },
+  covered: { label: T.covered, tone: "ok" },
+  partial: { label: T.partly, tone: "warn" },
+  uncovered: { label: T.uncovered, tone: "err" },
 } as const;
 
 /**
@@ -59,8 +60,8 @@ export function CoverageAlerts({ check, assessment, loading = false, error = nul
   loading?: boolean;
   error?: string | null;
 }) {
-  if (error) return <p className="small text-2">Verifica di disordine e domini non riuscita: {error}</p>;
-  if (!check) return loading ? <p className="small text-2 row" style={{ gap: 6 }}><Spinner /> Verifica di disordine e domini del bersaglio…</p> : null;
+  if (error) return <p className="small text-2">{T.checkOfDisorderAndDomains(error)}</p>;
+  if (!check) return loading ? <p className="small text-2 row" style={{ gap: 6 }}><Spinner /> {T.checkingDisorderAndDomainsOf}</p> : null;
   if (check.note) return <p className="small text-2">{check.note}</p>;
   const warnings = sortedWarnings(assessment);
   const covered = assessment?.covered ?? [];
@@ -69,17 +70,17 @@ export function CoverageAlerts({ check, assessment, loading = false, error = nul
   return (
     <div className="stack-sm">
       {warnings.map((w) => <Alert key={`${w.kind}${w.start}`} tone={w.tone === "warn" ? "warn" : "info"}>{w.text}</Alert>)}
-      {assessment?.suggestion && <Alert tone="info"><b>Suggerimento.</b> {assessment.suggestion}</Alert>}
-      {check.templates.filter((t) => t.error).map((t) => <p key={t.label} className="small" style={{ color: "var(--warn)" }}>{t.label}: non valutato ({t.error})</p>)}
-      {domainsNote && <p className="small text-2"><b>Domini non verificati.</b> {domainsNote}</p>}
-      <Disclosure title="Dettagli della verifica" extra={assessment?.coverage !== undefined ? `copertura ${fmtNum(assessment.coverage, 1)}%` : undefined}>
+      {assessment?.suggestion && <Alert tone="info"><b>{T.suggestion}</b> {assessment.suggestion}</Alert>}
+      {check.templates.filter((t) => t.error).map((t) => <p key={t.label} className="small" style={{ color: "var(--warn)" }}>{T.notAssessed(t.label)}{t.error})</p>)}
+      {domainsNote && <p className="small text-2"><b>{T.domainsNotChecked}</b> {domainsNote}</p>}
+      <Disclosure title={T.detailsOfTheCheck} extra={assessment?.coverage !== undefined ? T.coveragePercent(fmtNum(assessment.coverage, 1)) : undefined}>
         <div className="stack-sm">
           <p>{coverageFootnote(check, { withNote: !domainsNote })}</p>
-          {covered.length > 0 && <p>Residui del bersaglio con un residuo del template di fronte: {covered.map(([a, b]) => span(a, b)).join(", ")}.</p>}
+          {covered.length > 0 && <p>{T.targetResiduesWithATemplate(covered.map(([a, b]) => span(a, b)).join(", "))}</p>}
           {domains.length > 0 && (
             <div className="table-wrap">
               <table className="table">
-                <thead><tr><th>Dominio</th><th>Residui</th><th>Coperto</th><th>Stato</th></tr></thead>
+                <thead><tr><th>{T.domain}</th><th>{T.residues}</th><th>{T.covered2}</th><th>{T.status}</th></tr></thead>
                 <tbody>
                   {domains.map((d) => (
                     <tr key={`${d.accession}${d.start}`}>

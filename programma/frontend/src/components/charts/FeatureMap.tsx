@@ -4,6 +4,7 @@ import { svgPoint, useDomain, useZoomAxis, type DomainState } from "../../lib/zo
 import { ChartFrame, ZoomBar } from "../ChartFrame";
 import { useChartWidth, useTooltip, ZOOM_HINT } from "./common";
 import { inView, integerTicks } from "./linearHelpers";
+import { FEATURE_MAP as T } from "../../text/components/charts";
 
 // ---------------------------------------------------------------------------------- mappa delle feature (UniProt)
 export interface Track {
@@ -23,7 +24,7 @@ const LABEL_CHARS = 24;
  * Tracce di regioni lungo la sequenza (disordine, domini, struttura secondaria predetta, annotazioni UniProt). Le
  * posizioni si ingrandiscono come i residui dei profili; il clic su un tratto lo ingrandisce.
  */
-export function FeatureMap({ length, tracks, title = "Mappa delle regioni", subtitle, filename, titleHidden, className }: {
+export function FeatureMap({ length, tracks, title = T.regionMap, subtitle, filename, titleHidden, className }: {
   length: number;
   tracks: Track[];
   title?: string;
@@ -37,20 +38,20 @@ export function FeatureMap({ length, tracks, title = "Mappa delle regioni", subt
   const zoom = useDomain(0.5, Math.max(1, length) + 0.5, MIN_SPAN);
   const data = (): ChartData => ({
     columns: [
-      { key: "traccia", label: "Traccia" },
-      { key: "inizio", label: "Inizio", num: true },
-      { key: "fine", label: "Fine", num: true },
-      { key: "lunghezza", label: "Lunghezza", num: true },
-      { key: "descrizione", label: "Descrizione" },
+      { key: "track", label: T.track2 },
+      { key: "start", label: T.start2, num: true },
+      { key: "end", label: T.end2, num: true },
+      { key: "length", label: T.length2, num: true },
+      { key: "description", label: T.description2 },
     ],
-    rows: tracks.flatMap((t) => t.items.map((it) => ({ traccia: t.label, inizio: it.start, fine: it.end, lunghezza: it.end - it.start + 1, descrizione: it.title }))),
+    rows: tracks.flatMap((t) => t.items.map((it) => ({ track: t.label, start: it.start, end: it.end, length: it.end - it.start + 1, description: it.title }))),
   });
   return (
     <ChartFrame
       title={title}
       subtitle={subtitle}
       filename={filename ?? title}
-      controls={<ZoomBar zoom={zoom} format={(lo, hi) => `posizioni ${Math.max(1, Math.ceil(lo - 1e-6))}–${Math.min(length, Math.floor(hi + 1e-6))} (${length} in tutto)`} />}
+      controls={<ZoomBar zoom={zoom} format={(lo, hi) => T.positionsInAll(Math.max(1, Math.ceil(lo - 1e-6)), Math.min(length, Math.floor(hi + 1e-6)), length)} />}
       hint={ZOOM_HINT}
       data={data}
       titleHidden={titleHidden}
@@ -85,7 +86,7 @@ function FeatureSvg({ expanded, length, tracks, zoom }: { expanded: boolean; len
   };
   return (
     <div ref={ref}>
-      <svg ref={axis.svgRef} className="chart zoomable" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Mappa delle regioni: ${tracks.length} tracce su ${length} posizioni`}
+      <svg ref={axis.svgRef} className="chart zoomable" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={T.mapOfTheRegions(tracks.length, length)}
         {...axis.handlers}
         onClick={(e) => {
           if (axis.consumeClick()) return;
@@ -132,9 +133,9 @@ function FeatureSvg({ expanded, length, tracks, zoom }: { expanded: boolean; len
                     onMouseMove={(e) => tip.show(e, (
                       <>
                         <b>{it.title || t.label}</b>
-                        <div>{it.start}–{it.end} · {it.end - it.start + 1} residui</div>
+                        <div>{T.residues(it.start, it.end, it.end - it.start + 1)}</div>
                         {it.title && <div className="text-2">{t.label}</div>}
-                        <div className="text-2">clic per ingrandire il tratto</div>
+                        <div className="text-2">{T.clickToEnlargeTheStretch}</div>
                       </>
                     ))}
                     onMouseLeave={tip.hide}

@@ -72,8 +72,8 @@ REQUEUE_WAIT_SECONDS = 10.0
 # riuscito, arresto brusco fra rinomino e DELETE) la cartella è del job e torna al suo posto.
 TOMBSTONE_PREFIX = ".deleting-"
 UNDO_ATTEMPTS = 3  # tentativi del rinomino inverso quando un'eliminazione non va a buon fine
-_RESUMED = "Il job è stato ripreso nel frattempo: annullalo prima di eliminarlo."
-_NO_LONGER_MATCHES = "Il job non corrisponde più ai criteri della pulizia."
+_RESUMED = "The job was resumed in the meantime: cancel it before deleting it."
+_NO_LONGER_MATCHES = "The job no longer matches the cleanup criteria."
 
 # Ambiente di calcolo registrato all'avvio di ogni esecuzione (versioni di MakPhi, impronta del codice, strumenti),
 # nella cartella definitiva del job: nascosto, quindi fuori dall'elenco dei file e dal confronto delle riesecuzioni.
@@ -107,11 +107,11 @@ PRIORITY = {
 DEFAULT_PRIORITY = 1
 IO_WORKERS = 8
 # Fase mostrata mentre un processo aspetta uno slot del budget di CPU (vedi JobContext.run)
-WAIT_STAGE = "In attesa di CPU libera"
-WAIT_SUFFIX = " · in attesa di CPU libera"
+WAIT_STAGE = "Waiting for a free CPU"
+WAIT_SUFFIX = " · waiting for a free CPU"
 # Risorse (core/dispatch.py): il servizio QMEAN locale esegue un calcolo alla volta, o i posti di QMEAN_PARALLEL
 QMEAN_LOCAL = "qmean_local"
-RESOURCE_STAGE = {QMEAN_LOCAL: "In coda: il servizio QMEAN locale è occupato da altri calcoli"}
+RESOURCE_STAGE = {QMEAN_LOCAL: "Queued: the local QMEAN service is busy with other computations"}
 
 _extra_env: dict[str, str] = {}
 
@@ -154,10 +154,10 @@ def requeue_error(job: dict, statuses: frozenset[str] = REQUEUABLE) -> Optional[
     if status in statuses:
         return None
     if status in ACTIVE:
-        return Conflict("Il job è ancora in coda o in esecuzione: non c'è nulla da riprendere.")
+        return Conflict("The job is still queued or running: there is nothing to resume.")
     if status == "completed":
-        return Conflict("Il job è già completato: si possono riprendere solo job falliti o annullati.")
-    return Conflict(f"Un job nello stato '{status}' non si può riprendere.")
+        return Conflict("The job is already completed: only failed or cancelled jobs can be resumed.")
+    return Conflict(f"A job in the '{status}' state cannot be resumed.")
 
 
 def _kill(proc: subprocess.Popen) -> None:
@@ -232,7 +232,7 @@ def _write_output_block(path: Path, prefix: str, cmd: list[str], lines: list[str
     """Aggiunge a `path` l'output di un processo (intestazione con orario, contesto, programma e codice di uscita).
     Un errore di scrittura non deve far fallire il calcolo: l'output resta comunque nell'esito del processo."""
     program = Path(str(cmd[0])).name if cmd else "?"
-    head = f"===== [{datetime.now().strftime('%H:%M:%S')}] {prefix}{program} (uscita {code})\n"
+    head = f"===== [{datetime.now().strftime('%H:%M:%S')}] {prefix}{program} (exit code {code})\n"
     try:
         with _output_lock, open(path, "a", encoding="utf-8", newline="\n") as fh:
             fh.write(head)
@@ -481,8 +481,8 @@ class JobContext:
                 try:
                     proc.wait(timeout=KILL_WAIT_SECONDS)
                 except subprocess.TimeoutExpired:
-                    print(f"[MakPhi] processo {proc.pid} del job {self.job_id} non terminato dopo "
-                          f"{KILL_WAIT_SECONDS:g} s dalla richiesta di chiusura")
+                    print(f"[MakPhi] process {proc.pid} of job {self.job_id} not terminated {KILL_WAIT_SECONDS:g} s "
+                          "after the request to stop")
             if proc.stdout is not None:
                 try:
                     proc.stdout.close()
@@ -494,7 +494,7 @@ class JobContext:
         if self._cancel.is_set():
             raise JobCancelled()
         if timed_out.is_set():
-            raise AppError(f"Processo interrotto dopo il timeout di {int(timeout or 0)} s.", code="timeout")
+            raise AppError(f"Process interrupted after the {int(timeout or 0)} s timeout.", code="timeout")
         return ProcessResult(proc.returncode, "".join(tail))
 
 
@@ -565,7 +565,7 @@ class JobManager:
         esecuzione o a `JobContext.release_resource`.
         """
         if pool not in self._pools:
-            raise ValueError(f"Pool sconosciuto: {pool}")
+            raise ValueError(f"Unknown pool: {pool}")
         rank = PRIORITY.get(kind, DEFAULT_PRIORITY) if priority is None else int(priority)
         self._handlers[kind] = _Registration(fn, pool, eta, rank, resource)
 
@@ -612,7 +612,7 @@ class JobManager:
 
     def _blocked(self, job_id: str, resource: str) -> None:
         """Il job resta in coda perché la sua risorsa esclusiva è occupata: la fase lo dice."""
-        stage = RESOURCE_STAGE.get(resource, "In coda: la risorsa richiesta è occupata da un altro job")
+        stage = RESOURCE_STAGE.get(resource, "Queued: the requested resource is busy with another job")
         if self.db.execute("UPDATE jobs SET stage=?, updated_at=? WHERE id=? AND status='queued'",
                            (stage, now_iso(), job_id)):
             self.events.publish(job_id, JOB)
@@ -625,11 +625,11 @@ class JobManager:
         """
         now = now_iso()
         count = self.db.execute(
-            "UPDATE jobs SET status='failed', stage='Interrotto', error='Interrotto dal riavvio del server.', "
+            "UPDATE jobs SET status='failed', stage='Interrupted', error='Interrupted by the server restart.', "
             "finished_at=?, updated_at=? WHERE status IN ('queued','running','cancelling')", (now, now))
         self.db.execute(
-            "UPDATE pipeline_items SET status='failed', stage='Interrotto', error='Interrotto dal riavvio del server.' "
-            "WHERE status NOT IN ('completed','failed','cancelled','filtered')")
+            "UPDATE pipeline_items SET status='failed', stage='Interrupted', error='Interrupted by the server "
+            "restart.' WHERE status NOT IN ('completed','failed','cancelled','filtered')")
         if self.scratch_jobs is not None and self.scratch_jobs.exists():
             for leftover in self.scratch_jobs.iterdir():
                 remove_tree(leftover)
@@ -646,7 +646,7 @@ class JobManager:
         originale si rilancia sempre, anche se la pulizia non riesce.
         """
         if kind not in self._handlers:
-            raise AppError(f"Tipo di job sconosciuto: {kind}")
+            raise AppError(f"Unknown job type: {kind}", code="unknown_job_kind")
         project_id = project_id or None  # '' (campo vuoto di un form) = nessun progetto
         job_id = uuid.uuid4().hex[:16]
         workdir = self.jobs_dir / job_id
@@ -656,11 +656,11 @@ class JobManager:
             atomic_write_json(workdir / "params.json", params)
             inserted = self.db.execute(
                 "INSERT INTO jobs(id, kind, title, project_id, status, progress, stage, params, created_at, "
-                "updated_at) SELECT ?, ?, ?, ?, 'queued', 0, 'In coda', ?, ?, ? "
-                "WHERE ? IS NULL OR EXISTS (SELECT 1 FROM projects WHERE id=?)",
+                "updated_at) SELECT ?, ?, ?, ?, 'queued', 0, 'Queued', ?, ?, ? WHERE ? IS NULL OR EXISTS (SELECT 1 "
+                "FROM projects WHERE id=?)",
                 (job_id, kind, title[:200], project_id, encode_json(params), now, now, project_id, project_id))
             if inserted != 1:
-                raise NotFound("Progetto non trovato.")
+                raise NotFound("Project not found.")
             if prepare is not None:
                 prepare(job_id, workdir)
         except BaseException:
@@ -673,7 +673,7 @@ class JobManager:
                 if not remove_tree(workdir):  # file in uso: il resto lo toglie `purge_tombstones`
                     os.replace(workdir, self.jobs_dir / f"{TOMBSTONE_PREFIX}{job_id}")
             except Exception as exc:
-                print(f"[MakPhi] cartella del job non accodato {job_id} non rimossa: {exc}")
+                print(f"[MakPhi] folder of the job {job_id}, which was not queued, not removed: {exc}")
             raise
         with self._lock:
             self._cancel_events[job_id] = threading.Event()
@@ -682,7 +682,7 @@ class JobManager:
         return self.with_eta(self.get(job_id))
 
     def requeue(self, job_id: str, *, prepare: Optional[Callable[[str, Path], None]] = None,
-                note: str = "", stage: str = "In coda (ripresa)", statuses: frozenset[str] = REQUEUABLE,
+                note: str = "", stage: str = "Queued (resumed)", statuses: frozenset[str] = REQUEUABLE,
                 check: Optional[Callable[[dict], object]] = None) -> dict:
         """Rimette in coda un job fallito o annullato; log, parametri e file salvati restano.
 
@@ -697,11 +697,11 @@ class JobManager:
         job torna 'failed' con il motivo e l'errore viene rilanciato.
         """
         if not statuses or not statuses <= TERMINAL:
-            raise ValueError("Si possono rimettere in coda solo job terminati.")
+            raise ValueError("Only finished jobs can be queued again.")
         with self._idle:
             job = self.get(job_id, include_result=False)
             if job["kind"] not in self._handlers:
-                raise AppError(f"Tipo di job sconosciuto: {job['kind']}")
+                raise AppError(f"Unknown job type: {job['kind']}", code="unknown_job_kind")
             blocked = requeue_error(job, statuses)
             if blocked is not None:
                 raise blocked
@@ -709,7 +709,7 @@ class JobManager:
             # annullata mentre si preparava può non aver finito di azzerare): si attende che abbiano finito.
             if not self._idle.wait_for(lambda: job_id not in self._running and job_id not in self._preparing,
                                        timeout=REQUEUE_WAIT_SECONDS):
-                raise Conflict("Il job sta ancora terminando: riprova tra qualche secondo.")
+                raise Conflict("The job is still finishing: try again in a few seconds.")
             # durante l'attesa il lock è rilasciato: un'altra ripresa può essere passata (o il job eliminato)
             current = self.get(job_id, include_result=False)
             blocked = requeue_error(current, statuses)
@@ -726,19 +726,19 @@ class JobManager:
                 (stage[:200], now_iso(), job_id, *allowed))
             if changed != 1:
                 raise requeue_error(self.get(job_id, include_result=False), statuses) \
-                    or Conflict("Ripresa non riuscita.")
+                    or Conflict("Resume failed.")
             self._cancel_events[job_id] = threading.Event()
             self._preparing.add(job_id)
         self.events.publish(job_id, JOB)  # di nuovo attivo: i client aprono un nuovo flusso
         try:
-            self._log_now(job_id, "Ripresa del job" + (f": {note}" if note else ""))
+            self._log_now(job_id, "Job resumed" + (f": {note}" if note else ""))
             if prepare is not None:
                 prepare(job_id, self.workdir(job_id))
         except BaseException as exc:
             reason = exc.message if isinstance(exc, AppError) else f"{type(exc).__name__}: {exc}"
-            self._finish(job_id, "failed", error=f"Ripresa non riuscita: {reason}", only_from=("queued",))
+            self._finish(job_id, "failed", error=f"Resume failed: {reason}", only_from=("queued",))
             try:
-                self._log_now(job_id, f"Ripresa non riuscita: {reason}")
+                self._log_now(job_id, f"Resume failed: {reason}")
             except OSError:
                 pass
             raise
@@ -760,7 +760,7 @@ class JobManager:
                                           "created_at, started_at, finished_at, updated_at"
         job = self.db.query_one(f"SELECT {cols} FROM jobs WHERE id=?", (job_id,))
         if not job:
-            raise NotFound(f"Job {job_id} non trovato.")
+            raise NotFound(f"Job {job_id} not found.")
         return job
 
     def list(self, *, project_id: Optional[str] = None, kind: Optional[str] = None,
@@ -913,7 +913,7 @@ class JobManager:
             path = safe_join(root, *parts)
             if path.is_file():
                 return path
-        raise NotFound(f"File {relpath} non trovato nel job {job_id}.")
+        raise NotFound(f"File {relpath} not found in job {job_id}.")
 
     # ------------------------------------------------------------------ controllo
     def cancel(self, job_id: str) -> dict:
@@ -936,13 +936,13 @@ class JobManager:
         closed = False
         if job["status"] == "queued":
             with self._lock:
-                closed = self._finish(job_id, "cancelled", error="Annullato dall'utente.", only_from=("queued",))
+                closed = self._finish(job_id, "cancelled", error="Cancelled by the user.", only_from=("queued",))
                 if closed:
                     for pool in self._pools.values():
                         pool.discard(job_id)
         if not closed:
-            if self.db.execute("UPDATE jobs SET status='cancelling', stage='Annullamento in corso', updated_at=? "
-                               "WHERE id=? AND status='running'", (now_iso(), job_id)):
+            if self.db.execute("UPDATE jobs SET status='cancelling', stage='Cancelling', updated_at=? WHERE id=? AND "
+                               "status='running'", (now_iso(), job_id)):
                 self.events.publish(job_id, JOB)
         return self.get(job_id, include_result=False)
 
@@ -975,10 +975,10 @@ class JobManager:
         with self._idle:
             job = self.get(job_id, include_result=False)
             if job["status"] in ACTIVE:
-                raise Conflict("Il job è ancora attivo: annullalo prima di eliminarlo.")
+                raise Conflict("The job is still active: cancel it before deleting it.")
             if not self._idle.wait_for(lambda: job_id not in self._running and job_id not in self._preparing,
                                        timeout=REQUEUE_WAIT_SECONDS):
-                raise Conflict("Il job sta ancora terminando o viene ripreso: riprova tra qualche secondo.")
+                raise Conflict("The job is still finishing or is being resumed: try again in a few seconds.")
             # durante l'attesa il lock è rilasciato: il job può essere stato ripreso (la sua cartella non si tocca)
             # o eliminato (NotFound)
             job = self.get(job_id, include_result=False)
@@ -988,7 +988,7 @@ class JobManager:
                                                          (job_id, *extra_args)) is None:
                 raise Conflict(_NO_LONGER_MATCHES)  # es. stella aggiunta: la cartella non si sposta
             if tomb.name in self._removing:  # la pulizia sta togliendo un resto con lo stesso nome
-                raise Conflict("I file del job si stanno già eliminando: riprova tra qualche secondo.")
+                raise Conflict("The files of the job are already being deleted: try again in a few seconds.")
             self._removing.add(tomb.name)
             try:
                 if tomb.exists() and not workdir.exists():
@@ -1004,8 +1004,8 @@ class JobManager:
                     moved = True
             except OSError:
                 self._removing.discard(tomb.name)
-                raise Conflict("I file del job sono in uso (antivirus, Esplora risorse o un programma che li ha "
-                               "aperti): chiudili e riprova.")
+                raise Conflict("The files of the job are in use (antivirus, File Explorer or a program that has them "
+                               "open): close them and try again.")
             allowed = sorted(TERMINAL)
             try:
                 gone = self.db.execute(
@@ -1054,7 +1054,7 @@ class JobManager:
                     break
                 except OSError as exc:
                     if attempt >= UNDO_ATTEMPTS:
-                        print(f"[MakPhi] ripristino della cartella del job {workdir.name} non riuscito: {exc}")
+                        print(f"[MakPhi] restoring the folder of job {workdir.name} failed: {exc}")
                     else:
                         time.sleep(0.05 * attempt)
         self._removing.discard(tomb.name)
@@ -1067,12 +1067,12 @@ class JobManager:
             return False
         workdir = self.jobs_dir / job_id
         if workdir.exists():
-            print(f"[MakPhi] {path.name}: il job {job_id} esiste ancora ma la sua cartella è occupata: resta com'è.")
+            print(f"[MakPhi] {path.name}: job {job_id} still exists but its folder is in use: left as is.")
             return True
         try:
             os.replace(path, workdir)
         except OSError as exc:
-            print(f"[MakPhi] ripristino della cartella del job {job_id} non riuscito: {exc}")
+            print(f"[MakPhi] restoring the folder of job {job_id} failed: {exc}")
         return True
 
     def purge_tombstones(self) -> tuple[int, int]:
@@ -1099,7 +1099,7 @@ class JobManager:
                     if self._keep_tombstone(path):
                         continue
                 except Exception as exc:  # riga non verificabile: nel dubbio la cartella resta
-                    print(f"[MakPhi] resto di un job eliminato non verificato ({name}): {exc}")
+                    print(f"[MakPhi] leftover of a deleted job not checked ({name}): {exc}")
                     continue
                 self._removing.add(name)
             try:
@@ -1110,7 +1110,7 @@ class JobManager:
                 else:  # ancora file in uso: si riprova alla prossima pulizia
                     freed += max(0, size - dir_size(path))
             except OSError as exc:
-                print(f"[MakPhi] resto di un job eliminato non rimosso ({name}): {exc}")
+                print(f"[MakPhi] leftover of a deleted job not removed ({name}): {exc}")
             finally:
                 with self._lock:
                     self._removing.discard(name)
@@ -1143,11 +1143,11 @@ class JobManager:
             if job_id in self._preparing:
                 return  # la ripresa sta azzerando gli elementi: a preparazione finita sottomette la sua
             if event.is_set():
-                self._finish(job_id, "cancelled", error="Annullato dall'utente.", only_from=("queued",))
+                self._finish(job_id, "cancelled", error="Cancelled by the user.", only_from=("queued",))
                 return
             now = now_iso()
-            if self.db.execute("UPDATE jobs SET status='running', started_at=?, updated_at=?, stage='Avvio' "
-                               "WHERE id=? AND status='queued'", (now, now, job_id)) != 1:
+            if self.db.execute("UPDATE jobs SET status='running', started_at=?, updated_at=?, stage='Starting' WHERE "
+                               "id=? AND status='queued'", (now, now, job_id)) != 1:
                 return
             self._running.add(job_id)
         # Da qui in poi il job è 'running' e in `_running`: tutto sta dentro il try, preparazione compresa (cartella
@@ -1161,33 +1161,33 @@ class JobManager:
             try:
                 path.mkdir(parents=True, exist_ok=True)
             except OSError as exc:
-                raise AppError(f"Cartella di lavoro del job non creata ({path}): {exc.strerror or exc}. Controlla "
-                               "lo spazio libero e i permessi dello scratch (il volume dei calcoli in corso).",
+                raise AppError(f"Working folder of the job not created ({path}): {exc.strerror or exc}. Check the free "
+                               "space and the permissions of the scratch (the volume of running computations).",
                                code="scratch_error") from exc
             live = path
             registration = self._handlers.get(job["kind"])
             if registration is None:
-                raise AppError(f"Tipo di job sconosciuto: {job['kind']}")
+                raise AppError(f"Unknown job type: {job['kind']}", code="unknown_job_kind")
             ctx = JobContext(self, job_id, live, job["params"] or {}, event, priority=registration.priority,
-                             stage="Avvio", release_resource=release_resource)
-            ctx.log(f"Job {job['kind']} avviato")
+                             stage="Starting", release_resource=release_resource)
+            ctx.log(f"Job {job['kind']} started")
             self._record_environment(job_id, job["kind"], job["params"] or {}, ctx)
             result = registration.fn(ctx, job["params"] or {})
             if event.is_set():
                 raise JobCancelled()
             self._commit(job_id, live, success=True)
             atomic_write_json(self.workdir(job_id) / "result.json", result)
-            ctx.log("Job completato")
+            ctx.log("Job completed")
             self._finish(job_id, "completed", result=result)
         except JobCancelled as exc:
             reason = str(exc)
-            self._end_run(job_id, live, "cancelled", reason or "Annullato dall'utente.",
-                          f"Job annullato: {reason}" if reason else "Job annullato dall'utente")
+            self._end_run(job_id, live, "cancelled", reason or "Cancelled by the user.",
+                          f"Job cancelled: {reason}" if reason else "Job cancelled by the user")
         except AppError as exc:
-            self._end_run(job_id, live, "failed", exc.message, f"ERRORE: {exc.message}")
+            self._end_run(job_id, live, "failed", exc.message, f"ERROR: {exc.message}")
         except Exception as exc:  # errore inatteso (anche il salvataggio non riuscito): traccia completa nel log
             self._end_run(job_id, live, "failed", f"{type(exc).__name__}: {exc}",
-                          "ERRORE INATTESO:\n" + traceback.format_exc())
+                          "UNEXPECTED ERROR:\n" + traceback.format_exc())
         finally:
             self._close_log(job_id)
             if live is not None and live != self.workdir(job_id):
@@ -1210,7 +1210,7 @@ class JobManager:
             env = provider(kind, params)
             atomic_write_json(self.workdir(job_id) / ENVIRONMENT_FILE, {"detected_at": now_iso(), **env})
         except Exception as exc:
-            ctx.log(f"Avviso: ambiente di calcolo non registrato ({type(exc).__name__}: {exc})")
+            ctx.log(f"Warning: computing environment not recorded ({type(exc).__name__}: {exc})")
 
     def environment(self, job_id: str) -> Optional[dict]:
         """Ambiente registrato all'avvio dell'ultima esecuzione del job, None per i job di prima (o se illeggibile)."""
@@ -1228,8 +1228,8 @@ class JobManager:
             try:
                 self._commit(job_id, live, success=status == "cancelled")
             except OSError as exc:
-                note = f"salvataggio dei file non riuscito: {exc}"
-                message = f"{message}\nERRORE: {note}"
+                note = f"saving the files failed: {exc}"
+                message = f"{message}\nERROR: {note}"
                 error = f"{error} ({note})"
         try:
             stamp = datetime.now().strftime("%H:%M:%S")  # come `JobContext.log`, anche senza contesto
@@ -1282,7 +1282,7 @@ class JobManager:
                 only_from: Optional[tuple[str, ...]] = None) -> bool:
         """Scrive lo stato finale; con `only_from` solo se lo stato attuale è fra quelli indicati."""
         now = now_iso()
-        stage = {"completed": "Completato", "failed": "Fallito", "cancelled": "Annullato"}[status]
+        stage = {"completed": "Completed", "failed": "Failed", "cancelled": "Cancelled"}[status]
         guard, extra = "", ()
         if only_from:
             guard = f" AND status IN ({','.join('?' * len(only_from))})"

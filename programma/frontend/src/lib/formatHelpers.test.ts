@@ -4,12 +4,12 @@ import { fmtSigned, fmtUnit, JOB_STATUS_TONE, plural } from "./format";
 // Formattatori condivisi (prima ricopiati nelle lib d'area) e tono unico degli stati dei job.
 describe("formattatori comuni", () => {
   it("fmtSigned: segno esplicito e meno tipografico", () => {
-    expect(fmtSigned(1.234, 1)).toBe("+1,2");
-    expect(fmtSigned(-0.8, 2)).toBe("−0,80");
-    expect(fmtSigned(0, 1)).toBe("0,0");
+    expect(fmtSigned(1.234, 1)).toBe("+1.2");
+    expect(fmtSigned(-0.8, 2)).toBe("−0.80");
+    expect(fmtSigned(0, 1)).toBe("0.0");
   });
   it("fmtUnit: valore e unità, trattino se manca", () => {
-    expect(fmtUnit(2.345, 2, "Å")).toBe("2,35 Å");
+    expect(fmtUnit(2.345, 2, "Å")).toBe("2.35 Å");
     expect(fmtUnit(null, 2, "Å")).toBe("—");
     expect(fmtUnit(undefined, 0, "Å³")).toBe("—");
     expect(fmtUnit(Number.NaN, 1, "kJ/mol")).toBe("—");

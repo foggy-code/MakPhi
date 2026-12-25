@@ -18,29 +18,31 @@ from ..core.errors import AppError
 from ..engines import tools
 from .deps import get_core, is_loopback
 
-router = APIRouter(prefix="/api", tags=["Sistema"])
+router = APIRouter(prefix="/api", tags=["System"])
 
 IN_CONTAINER = os.environ.get("MAKPHI_CONTAINER") == "1"
 
 # Esempi della panoramica. `template` (facoltativo): struttura del PDB proposta come template, scaricata nella libreria
 # e preselezionata nella Modellazione con il trasferimento dei ligandi attivo (esempi con HETATM e acque).
 EXAMPLES = [
-    {"name": "yeast_ubiquitin", "title": "Ubiquitina di lievito",
+    {"name": "yeast_ubiquitin", "title": "Yeast ubiquitin",
      "sequence": "MQIFVKTLTGKTITLEVESSDTIDNVKSKIQDKEGIPPDQQRLIFAGKQLEDGRTLSDYNIQKESTLHLVLRLRGG",
-     "note": "76 aa, 96% di identità con 1UBQ (umana): il primo modello si calcola in pochi secondi."},
-    {"name": "myoglobin", "title": "Mioglobina umana", "accession": "P02144",
+     "note": "76 aa, 96% identity with 1UBQ (human): the first model is computed in a few seconds."},
+    {"name": "myoglobin", "title": "Human myoglobin", "accession": "P02144",
      "template": {"id": "1A6K", "chains": ["A"],
-                  "note": "aquomet-mioglobina di capodoglio a 1,1 Å: eme (HEM A154) con l'acqua sul ferro (HOH A1001)"},
-     "note": "Proteina tutta α con gruppo eme: esempio per i ligandi HETATM e per un'acqua legata a un metallo."},
-    {"name": "carbonic_anhydrase", "title": "Anidrasi carbonica II bovina", "accession": "P00921",
+                  "note": "sperm whale aquomet-myoglobin at 1.1 Å: heme (HEM A154) with the water on the iron (HOH "
+                          "A1001)"},
+     "note": "All-α protein with a heme group: an example for the HETATM ligands and for a water bound to a metal."},
+    {"name": "carbonic_anhydrase", "title": "Bovine carbonic anhydrase II", "accession": "P00921",
      "template": {"id": "3KS3", "chains": ["A"],
-                  "note": "anidrasi carbonica II umana a 0,9 Å: zinco (ZN A262) legato a His94, His96, His119 e "
-                          "all'acqua catalitica (HOH A402)"},
-     "note": "Enzima con zinco e acqua catalitica: esempio per trasferire un metallo e la sua acqua (Ligandi → Acque)."},
-    {"name": "lysozyme", "title": "Lisozima di pollo", "accession": "P00698",
-     "note": "Enzima compatto con quattro ponti disolfuro."},
-    {"name": "insulin", "title": "Insulina umana", "accession": "P01308",
-     "note": "Pre-pro-ormone: esempio di copertura parziale del template."},
+                  "note": "human carbonic anhydrase II at 0.9 Å: zinc (ZN A262) bound to His94, His96, His119 and to "
+                          "the catalytic water (HOH A402)"},
+     "note": "Enzyme with zinc and a catalytic water: an example for transferring a metal and its water (Ligands → "
+             "Waters)."},
+    {"name": "lysozyme", "title": "Chicken lysozyme", "accession": "P00698",
+     "note": "Compact enzyme with four disulfide bridges."},
+    {"name": "insulin", "title": "Human insulin", "accession": "P01308",
+     "note": "Pre-prohormone: an example of partial coverage by the template."},
 ]
 
 
@@ -111,13 +113,13 @@ def storage(core: Core = Depends(get_core)) -> dict:
 
 @router.post("/system/selftest")
 def selftest(core: Core = Depends(get_core)) -> dict:
-    """Job che prova ogni strumento su 1UBQ (MODELLER, DSSP, BLAST+, MSA, TM/US-align, PROCHECK, ProSA...)."""
-    return core.jobs.submit("selftest", {}, title="Verifica dell'installazione")
+    """Job that tests every tool on 1UBQ (MODELLER, DSSP, BLAST+, MSA, TM/US-align, PROCHECK, ProSA...)."""
+    return core.jobs.submit("selftest", {}, title="Installation check")
 
 
 @router.post("/system/cleanup")
 def cleanup(core: Core = Depends(get_core)) -> dict:
-    """Pulizia immediata di upload scaduti, cache scaduta, scratch orfano e resti di job eliminati (`jobs`)."""
+    """Immediate cleanup of expired uploads, expired cache, orphan scratch and leftovers of deleted jobs (`jobs`)."""
     return core.housekeeping.run()
 
 
@@ -149,22 +151,22 @@ class SettingsUpdate(BaseModel):
 
 # Nomi delle impostazioni come nella pagina Impostazioni, per i messaggi d'errore
 SETTING_LABELS = {
-    "contact_email": "Email di contatto", "modeller_python": "Interprete Python con MODELLER",
-    "max_workers": "Job di calcolo in parallelo", "job_timeout_minutes": "Timeout per processo (minuti)",
-    "max_sequence_length": "Lunghezza massima della sequenza (residui)",
-    "qmean_mode": "Dove calcolare QMEAN", "qmean_uniclust": "Versione di UniClust30/UniRef30",
-    "qmean_timeout_minutes": "Tempo massimo per un calcolo QMEAN locale (minuti)",
-    "default_search_engine": "Motore di ricerca predefinito",
-    "uploads_retention_days": "Conservazione dei file caricati (giorni)",
-    "procheck_plots": "Grafici PostScript di PROCHECK",
-    "esmfold_url": "Indirizzo del servizio ESMFold",
-    "compute_cache_max_mb": "Spazio massimo della cache dei calcoli (MB)",
+    "contact_email": "Contact email", "modeller_python": "Python interpreter with MODELLER",
+    "max_workers": "Parallel compute jobs", "job_timeout_minutes": "Timeout per process (minutes)",
+    "max_sequence_length": "Maximum sequence length (residues)",
+    "qmean_mode": "Where to compute QMEAN", "qmean_uniclust": "UniClust30/UniRef30 version",
+    "qmean_timeout_minutes": "Maximum time for a local QMEAN computation (minutes)",
+    "default_search_engine": "Default search engine",
+    "uploads_retention_days": "Retention of the uploaded files (days)",
+    "procheck_plots": "PROCHECK PostScript plots",
+    "esmfold_url": "Address of the ESMFold service",
+    "compute_cache_max_mb": "Maximum size of the computation cache (MB)",
 }
-ESMFOLD_URL_LOCKED = ("In modalità server l'indirizzo del servizio ESMFold lo imposta l'amministratore sul server "
-                      "(MAKPHI_ESMFOLD_URL in server.env; vuoto = API pubblica di ESM Atlas), non l'interfaccia.")
-MODELLER_PYTHON_LOCKED = ("In modalità server l'interprete Python con MODELLER lo imposta l'amministratore sul server "
-                          "(variabile d'ambiente MAKPHI_MODELLER_PYTHON; vuoto = rilevamento automatico, cioè "
-                          "l'interprete dell'immagine di MakPhi), non l'interfaccia.")
+ESMFOLD_URL_LOCKED = ("In server mode the address of the ESMFold service is set by the administrator on the server "
+                      "(MAKPHI_ESMFOLD_URL in server.env; empty = public ESM Atlas API), not from the interface.")
+MODELLER_PYTHON_LOCKED = ("In server mode the Python interpreter with MODELLER is set by the administrator on the "
+                          "server (environment variable MAKPHI_MODELLER_PYTHON; empty = automatic detection, that is "
+                          "the interpreter of the MakPhi image), not from the interface.")
 # Impostazioni che in modalità server sceglie l'amministratore (config.SettingsStore): la pagina rimanda il valore in
 # uso, che si accetta e resta com'è; un valore diverso è un errore 403 (campo → messaggio, codice)
 SERVER_LOCKED = {
@@ -182,16 +184,16 @@ def _setting_error(err: dict) -> str:
     if kind == "value_error":
         text = str(err.get("msg", "")).removeprefix("Value error, ")
     elif kind in ("less_than_equal", "greater_than_equal", "less_than", "greater_than"):
-        bound = {"less_than_equal": ("al massimo", "le"), "greater_than_equal": ("almeno", "ge"),
-                 "less_than": ("minore di", "lt"), "greater_than": ("maggiore di", "gt")}[kind]
-        text = f"deve essere {bound[0]} {ctx.get(bound[1])}"
+        bound = {"less_than_equal": ("at most", "le"), "greater_than_equal": ("at least", "ge"),
+                 "less_than": ("less than", "lt"), "greater_than": ("greater than", "gt")}[kind]
+        text = f"must be {bound[0]} {ctx.get(bound[1])}"
     elif kind == "string_too_long":
-        text = f"al massimo {ctx.get('max_length')} caratteri"
+        text = f"at most {ctx.get('max_length')} characters"
     elif kind == "literal_error":
-        text = f"valore non ammesso (ammessi: {str(ctx.get('expected', '')).replace(' or ', ' o ')})"
+        text = f"value not allowed (allowed: {str(ctx.get('expected', ''))})"
     else:  # tipi sbagliati: li ferma prima la validazione della richiesta (SettingsUpdate, errore 422)
-        text = str(err.get("msg", "valore non valido"))
-    return f"{SETTING_LABELS.get(field, field or 'impostazioni')}: {text}"
+        text = str(err.get("msg", "invalid value"))
+    return f"{SETTING_LABELS.get(field, field or 'settings')}: {text}"
 
 
 @router.get("/settings")
@@ -218,10 +220,10 @@ def update_settings(body: SettingsUpdate, core: Core = Depends(get_core)) -> dic
     try:
         updated = core.settings.update(changes)
     except ValidationError as exc:
-        raise AppError("Impostazioni non valide: " + "; ".join(_setting_error(e) for e in exc.errors()[:5]) + ".",
+        raise AppError("Invalid settings: " + "; ".join(_setting_error(e) for e in exc.errors()[:5]) + ".",
                        code="invalid_settings")
     except ValueError as exc:
-        raise AppError(f"Impostazioni non valide: {exc}")
+        raise AppError(f"Invalid settings: {exc}", code="invalid_settings")
     if "modeller_python" in changes:
         tools.detect_modeller(updated.modeller_python, force=True)
     if "max_workers" in changes:
@@ -236,8 +238,9 @@ def update_settings(body: SettingsUpdate, core: Core = Depends(get_core)) -> dic
 @router.post("/system/shutdown")
 def shutdown(request: Request, core: Core = Depends(get_core)) -> dict:
     if not _shutdown_allowed(request):
-        raise AppError("L'arresto da interfaccia non è consentito su questa installazione: "
-                       "usa l'avviatore o il comando 'docker compose down' sul server.", status=403)
+        raise AppError("Shutting down from the interface is not allowed on this installation: use the launcher or the "
+                       "command 'docker compose down' on the server.", status=403,
+                       code="shutdown_not_allowed")
     active = core.jobs.count_active()
 
     def stop() -> None:

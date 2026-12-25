@@ -3,28 +3,28 @@ import { cachedLabel, fmtCpuSlots, fmtEta, fmtNum, fmtQueuePosition, queueLabel,
 
 describe("fmtNum", () => {
   it("virgola decimale e arrotondamento come i testi del server (metà lontano da zero)", () => {
-    expect(fmtNum(96.06, 1)).toBe("96,1");
+    expect(fmtNum(96.06, 1)).toBe("96.1");
     expect(fmtNum(-22.5, 0)).toBe("-23"); // ΔDOPE della scansione di alanina: «−23» anche nel motivo
-    expect(fmtNum(0.125, 2)).toBe("0,13");
-    expect(fmtNum(1.005, 2)).toBe("1,01");
+    expect(fmtNum(0.125, 2)).toBe("0.13");
+    expect(fmtNum(1.005, 2)).toBe("1.01");
     expect(fmtNum(null)).toBe("—");
   });
   it("nessun segno per un valore che arrotonda a zero", () => {
     expect(fmtNum(-0.4, 0)).toBe("0");
-    expect(fmtNum(-0.04, 1)).toBe("0,0");
-    expect(fmtNum(-0, 2)).toBe("0,00");
-    expect(fmtNum(-0.06, 1)).toBe("-0,1");
+    expect(fmtNum(-0.04, 1)).toBe("0.0");
+    expect(fmtNum(-0, 2)).toBe("0.00");
+    expect(fmtNum(-0.06, 1)).toBe("-0.1");
   });
 });
 
 describe("fmtCpuSlots", () => {
   it("slot in uso e processi in attesa", () => {
-    expect(fmtCpuSlots({ total: 7, used: 2, waiting: 0 })).toBe("2 di 7 slot di calcolo in uso");
-    expect(fmtCpuSlots({ total: 2, used: 2, waiting: 1 })).toBe("2 di 2 slot di calcolo in uso, 1 processo in attesa");
-    expect(fmtCpuSlots({ total: 2, used: 2, waiting: 3 })).toBe("2 di 2 slot di calcolo in uso, 3 processi in attesa");
+    expect(fmtCpuSlots({ total: 7, used: 2, waiting: 0 })).toBe("2 of 7 compute slots in use");
+    expect(fmtCpuSlots({ total: 2, used: 2, waiting: 1 })).toBe("2 of 2 compute slots in use, 1 process waiting");
+    expect(fmtCpuSlots({ total: 2, used: 2, waiting: 3 })).toBe("2 of 2 compute slots in use, 3 processes waiting");
   });
   it("capacità ridotta mentre i processi girano: mai oltre il totale", () => {
-    expect(fmtCpuSlots({ total: 2, used: 4, waiting: 0 })).toBe("2 di 2 slot di calcolo in uso");
+    expect(fmtCpuSlots({ total: 2, used: 4, waiting: 0 })).toBe("2 of 2 compute slots in use");
   });
   it("nessuna nota con un server che non riporta il budget", () => {
     expect(fmtCpuSlots(undefined)).toBeNull();
@@ -35,9 +35,9 @@ describe("fmtCpuSlots", () => {
 
 describe("fmtQueuePosition", () => {
   it("posizione in coda dal server, da 1", () => {
-    expect(fmtQueuePosition(1)).toBe("1° in coda");
-    expect(fmtQueuePosition(2)).toBe("2° in coda");
-    expect(fmtQueuePosition(12)).toBe("12° in coda");
+    expect(fmtQueuePosition(1)).toBe("#1 in the queue");
+    expect(fmtQueuePosition(2)).toBe("#2 in the queue");
+    expect(fmtQueuePosition(12)).toBe("#12 in the queue");
   });
   it("nessuna nota senza una posizione valida", () => {
     expect(fmtQueuePosition(null)).toBeNull();
@@ -48,7 +48,7 @@ describe("fmtQueuePosition", () => {
     expect(fmtQueuePosition(Number.NaN)).toBeNull();
   });
   it("solo per i job ancora in coda", () => {
-    expect(queueLabel({ status: "queued", queue_position: 3 })).toBe("3° in coda");
+    expect(queueLabel({ status: "queued", queue_position: 3 })).toBe("#3 in the queue");
     expect(queueLabel({ status: "queued", queue_position: null })).toBeNull(); // ripresa in preparazione
     expect(queueLabel({ status: "queued" })).toBeNull(); // server precedente, senza il campo
     expect(queueLabel({ status: "running", queue_position: 1 })).toBeNull(); // appena partito: riepilogo vecchio
@@ -64,18 +64,18 @@ describe("fmtEta", () => {
     expect(fmtEta(-5)).toBeNull();
   });
   it("sotto il minuto, a minuti e oltre l'ora", () => {
-    expect(fmtEta(0)).toBe("meno di un minuto rimanente");
-    expect(fmtEta(55)).toBe("meno di un minuto rimanente");
-    expect(fmtEta(60)).toBe("circa 1 min rimanente");
-    expect(fmtEta(90)).toBe("circa 2 min rimanenti");
-    expect(fmtEta(180)).toBe("circa 3 min rimanenti");
-    expect(fmtEta(3540)).toBe("circa 59 min rimanenti");
-    expect(fmtEta(3600)).toBe("circa 1 h rimanente");
-    expect(fmtEta(4800)).toBe("circa 1 h 20 min rimanenti");
-    expect(fmtEta(3 * 3600 + 100)).toBe("circa 3 h rimanenti"); // passi di 5 minuti oltre l'ora
+    expect(fmtEta(0)).toBe("less than a minute left");
+    expect(fmtEta(55)).toBe("less than a minute left");
+    expect(fmtEta(60)).toBe("about 1 min left");
+    expect(fmtEta(90)).toBe("about 2 min left");
+    expect(fmtEta(180)).toBe("about 3 min left");
+    expect(fmtEta(3540)).toBe("about 59 min left");
+    expect(fmtEta(3600)).toBe("about 1 h left");
+    expect(fmtEta(4800)).toBe("about 1 h 20 min left");
+    expect(fmtEta(3 * 3600 + 100)).toBe("about 3 h left"); // passi di 5 minuti oltre l'ora
   });
   it("una stima di quasi un'ora non diventa '60 min'", () => {
-    expect(fmtEta(3580)).toBe("circa 1 h rimanente");
+    expect(fmtEta(3580)).toBe("about 1 h left");
   });
 });
 
@@ -86,8 +86,8 @@ describe("searchCacheHitsLabel", () => {
     expect(searchCacheHitsLabel(null)).toBeNull();
   });
   it("singolare e plurale", () => {
-    expect(searchCacheHitsLabel(1)).toBe("1 ricerca di template dalla cache");
-    expect(searchCacheHitsLabel(2)).toBe("2 ricerche di template dalla cache");
+    expect(searchCacheHitsLabel(1)).toBe("1 template search from the cache");
+    expect(searchCacheHitsLabel(2)).toBe("2 template searches from the cache");
   });
 });
 
@@ -100,11 +100,11 @@ describe("cachedLabel", () => {
   });
   it("indica la data del calcolo riusato", () => {
     const label = cachedLabel({ cached: true, cached_at: "2026-09-28T12:30:00+00:00" });
-    expect(label).toMatch(/^dalla cache \(.+\)$/);
+    expect(label).toMatch(/^from the cache \(.+\)$/);
     expect(label).toContain("28");
   });
   it("senza data valida resta una nota generica", () => {
-    expect(cachedLabel({ cached: true })).toBe("dalla cache");
-    expect(cachedLabel({ cached: true, cached_at: "non una data" })).toBe("dalla cache");
+    expect(cachedLabel({ cached: true })).toBe("from the cache");
+    expect(cachedLabel({ cached: true, cached_at: "non una data" })).toBe("from the cache");
   });
 });

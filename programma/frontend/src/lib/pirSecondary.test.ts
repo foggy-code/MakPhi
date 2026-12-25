@@ -64,8 +64,8 @@ describe("gapConflicts", () => {
   });
 
   it("testo e celle", () => {
-    expect(conflictText({ kind: "insertion", element: "H" })).toBe("Inserzione del bersaglio dentro un'elica");
-    expect(conflictText({ kind: "deletion", element: "E" })).toBe("Delezione del bersaglio in un filamento β");
+    expect(conflictText({ kind: "insertion", element: "H" })).toBe("Insertion of the target inside a helix");
+    expect(conflictText({ kind: "deletion", element: "E" })).toBe("Deletion of the target in a β-strand");
     expect([...conflictCells([{ row: 1, kind: "deletion", element: "E", from: 2, to: 3 }])]).toEqual(["1:2", "1:3"]);
   });
 });

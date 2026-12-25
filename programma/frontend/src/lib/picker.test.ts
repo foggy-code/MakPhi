@@ -10,9 +10,9 @@ describe("selettore della struttura di un job", () => {
   it("il job della struttura arrivata da un link compare anche se non è tra gli ultimi job di modellazione", () => {
     // Pipeline → Qualità → «Confronta con un'altra struttura»: b=job:<pipeline>:items/0000_a/a.B99990001.pdb
     const choices = jobChoices(listed, "cccccccccccccccc", "Pipeline di 3 sequenze");
-    expect(choices[0]).toEqual({ value: "cccccccccccccccc", label: "Pipeline di 3 sequenze (da un link)" });
+    expect(choices[0]).toEqual({ value: "cccccccccccccccc", label: "Pipeline di 3 sequenze (from a link)" });
     expect(choices.map((c) => c.value)).toEqual(["cccccccccccccccc", "aaaaaaaaaaaaaaaa", "bbbbbbbbbbbbbbbb"]);
-    expect(jobChoices(listed, "dddddddddddddddd")[0].label).toBe("job dddddddddddddddd (da un link)"); // titolo non ancora letto
+    expect(jobChoices(listed, "dddddddddddddddd")[0].label).toBe("job dddddddddddddddd (from a link)"); // titolo non ancora letto
     expect(jobChoices(null, "dddddddddddddddd")).toHaveLength(1); // elenco non ancora caricato
   });
   it("un job già elencato o nessun job scelto non aggiunge nulla", () => {

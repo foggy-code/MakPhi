@@ -15,6 +15,7 @@ import {
   contentText, FILE_STATUS_LABEL, FILE_STATUS_TONE, fileDetail, fmtDelta, fmtValue, paramRows, rerunPreflight, ROLE_LABEL,
   scientificLine, sortFiles, toleranceText, VERDICT_HELP, VERDICT_LABEL, VERDICT_TONE, versionRows,
 } from "../lib/rerun";
+import { RERUN as T } from "../text/pages/rerun";
 
 function ManifestPreview({ summary }: { summary: PackageSummary }) {
   const versions = versionRows(summary, summary.current);
@@ -23,26 +24,26 @@ function ManifestPreview({ summary }: { summary: PackageSummary }) {
   return (
     <div className="stack">
       <dl className="kv">
-        <dt>Calcolo</dt><dd>{summary.kind_label} · <b>{summary.job.title || summary.job.id}</b></dd>
-        <dt>Job originale</dt><dd className="mono">{summary.job.id}</dd>
-        <dt>Concluso</dt><dd>{fmtDate(summary.job.finished_at ?? null)}{summary.job.duration_seconds != null ? ` · ${fmtValue(summary.job.duration_seconds)} s di calcolo` : ""}</dd>
-        <dt>Pacchetto</dt><dd>creato {fmtDate(summary.created_at)} · {contentText(summary.files.by_role)} · {fmtBytes(summary.files.bytes)}</dd>
-        {seeds.length > 0 && <><dt>Semi casuali</dt><dd className="mono">{seeds.map(([k, v]) => `${k} ${fmtValue(v)}`).join(" · ")}</dd></>}
-        {summary.cache?.result_from_cache && <><dt>Cache</dt><dd>il risultato originale veniva dalla cache dei calcoli ({fmtDate(summary.cache.cached_at)}): la riesecuzione lo ricalcola</dd></>}
-        <dt>Impronta</dt><dd className="mono tiny" title="SHA-256 del manifest: verificata insieme ai checksum di ogni file">{summary.manifest_sha256.slice(0, 16)}…</dd>
+        <dt>{T.computation}</dt><dd>{summary.kind_label} · <b>{summary.job.title || summary.job.id}</b></dd>
+        <dt>{T.originalJob}</dt><dd className="mono">{summary.job.id}</dd>
+        <dt>{T.finished}</dt><dd>{fmtDate(summary.job.finished_at ?? null)}{summary.job.duration_seconds != null ? T.sOfComputation(fmtValue(summary.job.duration_seconds)) : ""}</dd>
+        <dt>{T.package}</dt><dd>{T.created(fmtDate(summary.created_at), contentText(summary.files.by_role), fmtBytes(summary.files.bytes))}</dd>
+        {seeds.length > 0 && <><dt>{T.randomSeeds}</dt><dd className="mono">{seeds.map(([k, v]) => `${k} ${fmtValue(v)}`).join(" · ")}</dd></>}
+        {summary.cache?.result_from_cache && <><dt>Cache</dt><dd>{T.theOriginalResultCameFrom(fmtDate(summary.cache.cached_at))}</dd></>}
+        <dt>{T.fingerprint}</dt><dd className="mono tiny" title={T.sha256OfTheManifest}>{summary.manifest_sha256.slice(0, 16)}…</dd>
       </dl>
       {typeof summary.seeds?.note === "string" && <p className="small text-2">{summary.seeds.note}</p>}
       <div>
-        <h4 style={{ marginBottom: 6 }}>Versioni</h4>
+        <h4 style={{ marginBottom: 6 }}>{T.versions}</h4>
         <div className="table-wrap">
           <table className="table">
-            <thead><tr><th>Componente</th><th>Nel pacchetto</th><th>Qui</th></tr></thead>
+            <thead><tr><th>{T.component}</th><th>{T.inThePackage}</th><th>{T.here}</th></tr></thead>
             <tbody>
               {versions.map((r) => (
                 <tr key={r.label}>
                   <td>{r.label}</td>
                   <td className="mono small">{r.packaged}</td>
-                  <td className="mono small">{r.same ? r.current : <Badge tone="warn" title="Versione diversa: un avviso, non un errore">{r.current}</Badge>}</td>
+                  <td className="mono small">{r.same ? r.current : <Badge tone="warn" title={T.differentVersionAWarningNot}>{r.current}</Badge>}</td>
                 </tr>
               ))}
             </tbody>
@@ -50,7 +51,7 @@ function ManifestPreview({ summary }: { summary: PackageSummary }) {
         </div>
       </div>
       {params.length > 0 && (
-        <Disclosure title="Parametri del job" extra={`${Object.keys(summary.params ?? {}).length} voci`}>
+        <Disclosure title={T.jobParameters} extra={T.entries(Object.keys(summary.params ?? {}).length)}>
           <dl className="kv shell-kv-params">
             {params.map(([k, v]) => <Fragment key={k}><dt>{k}</dt><dd>{v}</dd></Fragment>)}
           </dl>
@@ -58,13 +59,13 @@ function ManifestPreview({ summary }: { summary: PackageSummary }) {
       )}
       {summary.remote.length > 0 && (
         <div className="stack-sm">
-          <h4 style={{ margin: 0 }}>Input da servizi remoti</h4>
+          <h4 style={{ margin: 0 }}>{T.inputsFromRemoteServices}</h4>
           <ul className="small" style={{ margin: 0, paddingLeft: 18 }}>
-            {summary.remote.map((r, i) => <li key={i}>{r.service}: {r.what} ({r.date ? fmtDate(r.date) : "data non nota"})</li>)}
+            {summary.remote.map((r, i) => <li key={i}>{r.service}: {r.what} ({r.date ? fmtDate(r.date) : T.unknownDate})</li>)}
           </ul>
         </div>
       )}
-      <Disclosure title="File del pacchetto" extra={`${summary.files.count} · ${fmtBytes(summary.files.bytes)}`}>
+      <Disclosure title={T.packageFiles} extra={`${summary.files.count} · ${fmtBytes(summary.files.bytes)}`}>
         <div className="table-wrap" style={{ maxHeight: 260, overflowY: "auto" }}>
           <table className="table">
             <tbody>
@@ -93,11 +94,11 @@ function RerunReport({ jobId, result }: { jobId: string; result: RerunResult }) 
   return (
     <Card
       icon="compare"
-      title="Confronto con il pacchetto"
+      title={T.comparisonWithThePackage}
       right={
         <>
-          <a className="btn btn-sm" href={api.jobFileUrl(jobId, result.report_file, true)} title="Rapporto leggibile salvato nel job"><Icon name="file" size={13} /> Rapporto</a>
-          <a className="btn btn-sm" href={api.archiveUrl(jobId)}><Icon name="download" size={13} /> Archivio</a>
+          <a className="btn btn-sm" href={api.jobFileUrl(jobId, result.report_file, true)} title={T.readableReportSavedInThe}><Icon name="file" size={13} /> {T.report}</a>
+          <a className="btn btn-sm" href={api.archiveUrl(jobId)}><Icon name="download" size={13} /> {T.archive}</a>
         </>
       }
     >
@@ -107,7 +108,7 @@ function RerunReport({ jobId, result }: { jobId: string; result: RerunResult }) 
           <span style={{ flex: 1 }}>{result.summary}</span>
         </div>
         <p className="small text-2" style={{ margin: 0 }}>
-          Pacchetto del job {local ? <Link to={`/jobs?id=${result.original.job_id}`} className="mono">{result.original.job_id}</Link> : <span className="mono" title={local === false ? "Job non presente in questa installazione" : undefined}>{result.original.job_id}</span>}{local === false ? " (non in questa installazione)" : ""} «{result.original.title}», concluso {fmtDate(result.original.finished_at)} con MakPhi {result.original.makphi ?? "?"}; riesecuzione con MakPhi {result.makphi} in {fmtValue(result.duration_seconds)} s, file in <span className="mono">{result.folder}/</span>.
+          {T.jobPackage} {local ? <Link to={`/jobs?id=${result.original.job_id}`} className="mono">{result.original.job_id}</Link> : <span className="mono" title={local === false ? T.jobNotPresentInThis : undefined}>{result.original.job_id}</span>}{T.finishedWithMakPhiRerunWith(local === false ? T.notInThisInstallation : "", result.original.title, fmtDate(result.original.finished_at), result.original.makphi ?? "?", result.makphi, fmtValue(result.duration_seconds))} <span className="mono">{result.folder}/</span>.
         </p>
         {result.warnings.length > 0 && (
           <Alert tone="warn">
@@ -124,10 +125,10 @@ function RerunReport({ jobId, result }: { jobId: string; result: RerunResult }) 
         )}
         {result.structures.length > 0 && (
           <div>
-            <h4 style={{ marginBottom: 6 }}>Strutture (coordinate senza sovrapposizione)</h4>
+            <h4 style={{ marginBottom: 6 }}>{T.structuresCoordinatesWithoutSuperposition}</h4>
             <div className="table-wrap">
               <table className="table">
-                <thead><tr><th>File</th><th className="num">Atomi in comune</th><th className="num">RMSD (Å)</th><th className="num">Catena principale (Å)</th><th className="num">Scarto massimo (Å)</th><th /></tr></thead>
+                <thead><tr><th>{T.file}</th><th className="num">{T.commonAtoms}</th><th className="num">RMSD (Å)</th><th className="num">{T.backbone}</th><th className="num">{T.maximumDeviation}</th><th /></tr></thead>
                 <tbody>
                   {result.structures.map((s) => (
                     <tr key={s.path}>
@@ -136,7 +137,7 @@ function RerunReport({ jobId, result }: { jobId: string; result: RerunResult }) 
                       <td className="num">{fmtValue(s.coordinates.rmsd)}</td>
                       <td className="num">{fmtValue(s.coordinates.backbone_rmsd ?? null)}</td>
                       <td className="num" title={s.coordinates.max_atom ?? undefined}>{fmtValue(s.coordinates.max_deviation)}</td>
-                      <td>{s.coordinates.within ? <Badge tone="ok">entro la tolleranza</Badge> : <Badge tone="err">oltre</Badge>}</td>
+                      <td>{s.coordinates.within ? <Badge tone="ok">{T.withinTheTolerance}</Badge> : <Badge tone="err">{T.beyond}</Badge>}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -149,14 +150,14 @@ function RerunReport({ jobId, result }: { jobId: string; result: RerunResult }) 
             <h4 style={{ marginBottom: 6 }}>{section.title}</h4>
             <div className="table-wrap">
               <table className="table">
-                <thead><tr><th>Metrica</th><th className="num">Originale</th><th className="num">Riesecuzione</th><th className="num">Differenza</th></tr></thead>
+                <thead><tr><th>{T.metric}</th><th className="num">{T.original}</th><th className="num">{T.rerun}</th><th className="num">{T.difference}</th></tr></thead>
                 <tbody>
                   {section.rows.map((r) => (
                     <tr key={r.key} style={r.within ? undefined : { background: "var(--err-soft)" }}>
                       <td>{r.label}</td>
                       <td className="num mono small">{fmtValue(r.original)}</td>
                       <td className="num mono small">{fmtValue(r.rerun)}</td>
-                      <td className="num small">{r.within ? <span className="text-2">{fmtDelta(r) || "uguale"}</span> : <Badge tone="err">{fmtDelta(r) || "diverso"}</Badge>}</td>
+                      <td className="num small">{r.within ? <span className="text-2">{fmtDelta(r) || T.same}</span> : <Badge tone="err">{fmtDelta(r) || T.different}</Badge>}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -164,7 +165,7 @@ function RerunReport({ jobId, result }: { jobId: string; result: RerunResult }) 
             </div>
           </div>
         ))}
-        <Disclosure title="File" extra={`${c.identical} identici · ${c.equivalent} equivalenti · ${c.different} diversi · ${c.missing} mancanti · ${c.extra} in più`}
+        <Disclosure title={T.files} extra={T.identicalEquivalentDifferentMissingExtra(c.identical, c.equivalent, c.different, c.missing, c.extra)}
           defaultOpen={c.different + c.missing + c.extra > 0}>
           {files.length > 0 ? (
             <div className="table-wrap" style={{ maxHeight: 320, overflowY: "auto" }}>
@@ -173,14 +174,14 @@ function RerunReport({ jobId, result }: { jobId: string; result: RerunResult }) 
                   {files.map((f) => (
                     <tr key={f.path}>
                       <td style={{ width: 110 }}><Badge tone={FILE_STATUS_TONE[f.status]}>{FILE_STATUS_LABEL[f.status]}</Badge></td>
-                      <td className="mono small">{f.path}{!f.principal && <span className="shell-sub"> (accessorio)</span>}</td>
+                      <td className="mono small">{f.path}{!f.principal && <span className="shell-sub"> {T.secondary}</span>}</td>
                       <td className="small text-2">{fileDetail(f)}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
-          ) : <span>Nessun file da confrontare.</span>}
+          ) : <span>{T.noFilesToCompare}</span>}
         </Disclosure>
         <p className="small text-2">{toleranceText(result.tolerance)}</p>
       </div>
@@ -194,11 +195,11 @@ function RerunJob({ id, onStatus }: { id: string; onStatus: (status: string) => 
   useEffect(() => {
     if (status) onStatus(status); // l'elenco delle riesecuzioni recenti si aggiorna a fine job
   }, [status, onStatus]);
-  if (!summary) return <Card><div className="row"><Spinner /> Caricamento della riesecuzione…</div></Card>;
+  if (!summary) return <Card><div className="row"><Spinner /> {T.loadingTheRerun}</div></Card>;
   return (
     <div className="stack">
       <JobPanel summary={summary} log={log} onCancel={cancel} />
-      {summary.kind !== "rerun" && <Alert tone="warn">Il job {id} non è una riesecuzione da pacchetto.</Alert>}
+      {summary.kind !== "rerun" && <Alert tone="warn">{T.jobIsNotARerun(id)}</Alert>}
       {summary.status === "completed" && job?.result && summary.kind === "rerun" && <RerunReport jobId={id} result={job.result} />}
     </div>
   );
@@ -234,37 +235,36 @@ export default function Rerun() {
     if (!summary) return;
     const job = await api.rerunPackage({ packageId: summary.package_id, projectId });
     setParams({ job: job.id });
-    toast.push("Riesecuzione avviata: alla fine il confronto con i risultati del pacchetto");
+    toast.push(T.rerunStartedAtTheEnd);
   };
 
   return (
     <div className="page">
-      <PageHead title="Riesegui da pacchetto"
-        lead="Carica un pacchetto riproducibile (Job → «Pacchetto riproducibile»): MakPhi verifica manifest e checksum, ricrea il calcolo con gli stessi parametri e input (cache ignorata, nessun download) e confronta i risultati con quelli del pacchetto." />
+      <PageHead title={T.rerunFromPackage}
+        lead={T.uploadAReproducibilityPackageJobs} />
       <div className="split">
         <div className="stack">
-          <Card icon="upload" title="Pacchetto">
+          <Card icon="upload" title={T.package}>
             <div className="stack">
               <DropZone accept=".zip,application/zip" onFile={load}
-                label={loading ? <span className="row" style={{ gap: 6, justifyContent: "center" }}><Spinner /> Verifica di {fileName}…</span>
-                  : fileName && summary ? <>Pacchetto <b>{fileName}</b> verificato: scegline un altro o trascinalo qui</> : <>Scegli il pacchetto ZIP oppure trascinalo qui</>} />
-              {error && <Alert tone="err">Pacchetto rifiutato: {error}</Alert>}
+                label={loading ? <span className="row" style={{ gap: 6, justifyContent: "center" }}><Spinner /> {T.verifying(fileName)}</span>
+                  : fileName && summary ? <>{T.package} <b>{fileName}</b> {T.verifiedChooseAnotherOneOr}</> : <>{T.chooseTheZipPackageOr}</>} />
+              {error && <Alert tone="err">{T.packageRejected(error)}</Alert>}
               {summary && <ManifestPreview summary={summary} />}
               {summary && !summary.rerun.supported && <Alert tone="err">{summary.rerun.reason}</Alert>}
               {summary?.rerun.supported && (
                 <>
                   <PreflightPanel state={preflight} />
-                  <LaunchButton preflight={preflight} onLaunch={launch}>Riesegui e confronta</LaunchButton>
+                  <LaunchButton preflight={preflight} onLaunch={launch}>{T.rerunAndCompare}</LaunchButton>
                 </>
               )}
               <p className="small text-2">
-                Gli script MODELLER del pacchetto sono solo documentazione: la riesecuzione li rigenera dai parametri, validati come
-                quelli di un calcolo nuovo. Da riga di comando: <span className="mono">python programma/makphi.py rerun &lt;pacchetto.zip&gt; --data &lt;cartella&gt;</span> (dalla cartella di MakPhi).
+                {T.theModellerScriptsOfThe} <span className="mono">{T.pythonProgrammaMakphiPyRerun}</span> {T.fromTheMakPhiFolder}
               </p>
             </div>
           </Card>
-          <Card icon="activity" title="Riesecuzioni recenti">
-            {!recent?.length ? <p className="small text-2">Nessuna riesecuzione.</p> : (
+          <Card icon="activity" title={T.recentReruns}>
+            {!recent?.length ? <p className="small text-2">{T.noReruns}</p> : (
               <div className="shell-recent">
                 {recent.map((r) => (
                   <button key={r.id} type="button" className={r.id === jobId ? "on" : ""} aria-current={r.id === jobId || undefined} onClick={() => setParams({ job: r.id })}>
@@ -278,7 +278,7 @@ export default function Rerun() {
           </Card>
         </div>
         <div className="stack">
-          {jobId ? <RerunJob key={jobId} id={jobId} onStatus={setJobStatus} />  : <Card><Empty icon="refresh" title="Carica un pacchetto per rieseguirlo, o apri una riesecuzione recente">Alla fine della riesecuzione qui compare il confronto con i risultati del pacchetto: strutture, metriche e file.</Empty></Card>}
+          {jobId ? <RerunJob key={jobId} id={jobId} onStatus={setJobStatus} />  : <Card><Empty icon="refresh" title={T.uploadAPackageToRerun}>{T.atTheEndOfThe}</Empty></Card>}
         </div>
       </div>
     </div>

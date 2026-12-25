@@ -69,7 +69,7 @@ def test_declared_content_length_over_the_limit_is_refused_without_reading_the_b
 
     status, payload, reads = _run(BodyLimit(app, LIMIT), [(b"content-length", str(LIMIT + 1).encode())], [b"x" * 10])
     assert status == 413 and payload["error"]["code"] == "too_large" and not called and reads == []
-    assert "Richiesta troppo grande" in payload["error"]["message"]
+    assert "Request too large" in payload["error"]["message"]
 
 
 @pytest.mark.parametrize("inner", [_echo, _fastapi_like])
@@ -107,7 +107,7 @@ def test_app_refuses_oversized_uploads_before_the_endpoint(small_client, monkeyp
     big = b"ATOM" * 100_000
     r = small_client.post("/api/files/structure", files={"file": ("big.pdb", big)})  # con Content-Length
     assert r.status_code == 413 and r.json()["error"]["code"] == "too_large", r.text
-    assert r.json()["error"]["message"] == "Richiesta troppo grande: MakPhi accetta al massimo 195 kB per richiesta."
+    assert r.json()["error"]["message"] == "Request too large: MakPhi accepts at most 195 kB per request."
 
     def chunked():
         for _ in range(10):

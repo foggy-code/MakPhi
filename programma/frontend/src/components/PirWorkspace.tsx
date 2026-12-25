@@ -22,6 +22,7 @@ import { columnOfResidue, originalSequences, pirMutations, residueLabels, residu
 import { chainBreakIssues, conflictIssues, issueSummary, mismatchIssues, sortIssues, uncoveredIssues } from "../lib/pirIssues";
 import { columnCodes, columnStates, gapConflicts, secondaryKey } from "../lib/pirSecondary";
 import { templateLabel } from "../lib/workflowView";
+import { PIR_WORKSPACE as T } from "../text/components/pirWorkspace";
 
 /** Chiave dei metadati del documento con le sequenze originali (riferimento delle sostituzioni). */
 const ORIGINAL_KEY = "original_sequences";
@@ -65,13 +66,13 @@ function readSidePref(): boolean {
 
 type Panel = "checks" | "subst" | "ss" | "notes" | "3d" | "verify" | "preview";
 const PANELS: { value: Panel; label: string }[] = [
-  { value: "checks", label: "Controlli" },
-  { value: "subst", label: "Sostituzioni" },
-  { value: "ss", label: "Str. secondaria" },
-  { value: "notes", label: "Annotazioni" },
+  { value: "checks", label: T.checks },
+  { value: "subst", label: T.substitutions },
+  { value: "ss", label: T.secStructure },
+  { value: "notes", label: T.annotations },
   { value: "3d", label: "3D" },
-  { value: "verify", label: "Verifica" },
-  { value: "preview", label: "Anteprima" },
+  { value: "verify", label: T.validation },
+  { value: "preview", label: T.preview },
 ];
 
 /** Allineamento da aprire: cambiando `key` il banco di lavoro ricomincia (nuova cronologia, template bloccati). */
@@ -248,7 +249,7 @@ export function PirWorkspace({ source, savedKey = 0, onState, title, right, empt
   const trimEnds = () => {
     const r = trimUncoveredEnds(entries.map((e) => e.sequence), entries.map((e) => e.kind));
     if (!r) {
-      toast.push("Niente da ritagliare: le estremità del bersaglio hanno già un template di fronte.", "info");
+      toast.push(T.nothingToTrimTheEnds, "info");
       return;
     }
     const ti = entries.findIndex((e) => e.kind === "sequence");
@@ -267,9 +268,9 @@ export function PirWorkspace({ source, savedKey = 0, onState, title, right, empt
     if (r.start || dropped) setMeta((m) => ({ ...m, annotations: shifted }));
     change(text);
     toast.push(
-      `Tolti dal bersaglio ${r.start} residui all'inizio e ${r.end} alla fine.`
-        + (r.start && !Number.isFinite(first) ? " La numerazione ora parte dal primo residuo rimasto." : "")
-        + (dropped ? ` ${dropped === 1 ? "Un'annotazione era" : `${dropped} annotazioni erano`} tutta nelle code tolte ed è stata eliminata.` : ""),
+      T.removedFromTheTargetResidues(r.start, r.end)
+        + (r.start && !Number.isFinite(first) ? T.theNumberingNowStartsFrom : "")
+        + (dropped ? T.entirelyInTheRemovedEnds(dropped === 1 ? T.oneAnnotationWas : T.annotationsWere(dropped)) : ""),
       "info",
     );
   };
@@ -298,7 +299,7 @@ export function PirWorkspace({ source, savedKey = 0, onState, title, right, empt
   };
   const annotate = (c0: number, c1: number) => {
     const res = residuesInColumns(targetSeq, c0, c1);
-    if (!res) toast.push("Nelle colonne selezionate il bersaglio non ha residui: seleziona almeno un residuo del bersaglio.", "warn");
+    if (!res) toast.push(T.inTheSelectedColumnsThe, "warn");
     else setAnnotating(res);
   };
 
@@ -327,7 +328,7 @@ export function PirWorkspace({ source, savedKey = 0, onState, title, right, empt
     const index = ssEntries[r]?.residue_ids?.findIndex((id) => id === `${res.chain}:${res.resnum}`) ?? -1;
     const c = index >= 0 ? columnOfResidue(entries[r].sequence, index + 1) : null;
     if (c === null) {
-      toast.push(`Il residuo ${res.chain}:${res.resnum} non è nella voce ${code} del PIR.`, "info");
+      toast.push(T.residueIsNotInThe(res.chain, res.resnum, code), "info");
       return;
     }
     setTab("grid");
@@ -411,22 +412,22 @@ export function PirWorkspace({ source, savedKey = 0, onState, title, right, empt
     <>
       <div className={`pirw${entries.length ? "" : " pirw-empty"}${entries.length && !sideOpen ? " pirw-collapsed" : ""}`}>
         <div className="pirw-main">
-      <Card icon="file" title={title} right={<>{dirty && <Badge tone="warn">modifiche non salvate</Badge>}{right}</>}>
+      <Card icon="file" title={title} right={<>{dirty && <Badge tone="warn">{T.unsavedChanges}</Badge>}{right}</>}>
             <div className="stack-sm">
               {entries.length > 0 && (
-                <Tabs value={tab} onChange={setTab} tabs={[{ value: "grid", label: "Griglia" }, { value: "text", label: "Testo PIR" }]} />
+                <Tabs value={tab} onChange={setTab} tabs={[{ value: "grid", label: T.grid }, { value: "text", label: T.pirText }]} />
               )}
               {entries.length > 0 && diff && (diff.templates.length > 0 || diff.notComparable.length > 0) && (
                 <div className="row small pirg-diff-line">
                   <span>
-                    <b>Rispetto alla versione caricata o salvata:</b>{" "}
-                    {diff.templates.map((d) => `residui ${ranges(d.changed, targetLabels)} del bersaglio allineati diversamente a ${d.code}`).join(" · ")}
-                    {diff.notComparable.length > 0 && <span className="text-2">{diff.templates.length ? " · " : ""}non confrontabili (residui aggiunti o tolti, codici nuovi): {diff.notComparable.join(", ")}</span>}
+                    <b>{T.comparedToTheLoadedOr}</b>{" "}
+                    {diff.templates.map((d) => T.residuesOfTheTargetAligned(ranges(d.changed, targetLabels), d.code)).join(" · ")}
+                    {diff.notComparable.length > 0 && <span className="text-2">{T.notComparableResiduesAddedOr(diff.templates.length ? " · " : "", diff.notComparable.join(", "))}</span>}
                   </span>
                   {diff.templates.length > 0 && (
                     <label className="check right">
                       <input type="checkbox" checked={showChanges} onChange={(e) => setShowChanges(e.target.checked)} />
-                      Mostra nella griglia
+                      {T.showInTheGrid}
                     </label>
                   )}
                 </div>
@@ -461,7 +462,7 @@ export function PirWorkspace({ source, savedKey = 0, onState, title, right, empt
                   className="input"
                   rows={16}
                   spellCheck={false}
-                  aria-label="Allineamento in formato PIR"
+                  aria-label={T.alignmentInPirFormat}
                   value={content}
                   onChange={(e) => {
                     // mentre si scrive un allineamento nuovo resta la casella di testo (la griglia le toglierebbe il focus)
@@ -473,29 +474,29 @@ export function PirWorkspace({ source, savedKey = 0, onState, title, right, empt
                 />
               )}
               <InfoChips items={[
-                { label: "Voci", value: entries.length || null },
-                { label: "Bersaglio", value: entries.find((e) => e.kind === "sequence")?.code },
-                { label: "Strutture", value: entries.filter((e) => e.kind.startsWith("structure")).length || null },
-                { label: "Colonne", value: entries.length ? entries[0].sequence.length : null },
-                { label: "Template associati", value: templatesMeta.length ? templatesMeta.map(templateLabel).join(", ") : null },
+                { label: T.entries, value: entries.length || null },
+                { label: T.target, value: entries.find((e) => e.kind === "sequence")?.code },
+                { label: T.structures, value: entries.filter((e) => e.kind.startsWith("structure")).length || null },
+                { label: T.columns, value: entries.length ? entries[0].sequence.length : null },
+                { label: T.associatedTemplates, value: templatesMeta.length ? templatesMeta.map(templateLabel).join(", ") : null },
               ]} />
             </div>
       </Card>
         </div>
         {entries.length > 0 && !sideOpen && (
-          <aside className="pirw-rail" aria-label="Dettagli dell'allineamento (ridotti)">
-            <button type="button" className="btn btn-sm" onClick={() => toggleSide(true)} aria-expanded={false} title="Mostra i dettagli: controlli, sostituzioni, struttura secondaria, annotazioni, 3D, verifica">
+          <aside className="pirw-rail" aria-label={T.alignmentDetailsCollapsed}>
+            <button type="button" className="btn btn-sm" onClick={() => toggleSide(true)} aria-expanded={false} title={T.showTheDetailsChecksSubstitutions}>
               <Icon name="chevron" size={14} className="pirw-flip" />
-              <span className="pirw-rail-label">Dettagli</span>
+              <span className="pirw-rail-label">{T.details}</span>
               {issues.length > 0 && <span className="pirw-count">{issues.length}</span>}
             </button>
           </aside>
         )}
         {entries.length > 0 && sideOpen && (
-          <aside className="pirw-side" aria-label="Dettagli dell'allineamento">
+          <aside className="pirw-side" aria-label={T.alignmentDetails}>
             <div className="pirw-tabs" role="tablist">
-              <button type="button" className="pirw-hide" onClick={() => toggleSide(false)} aria-expanded title="Nasconde i dettagli: la griglia prende tutta la larghezza">
-                Riduci <Icon name="chevron" size={12} />
+              <button type="button" className="pirw-hide" onClick={() => toggleSide(false)} aria-expanded title={T.hideTheDetailsTheGrid}>
+                {T.collapse} <Icon name="chevron" size={12} />
               </button>
               {PANELS.map((p) => (
                 <button key={p.value} type="button" role="tab" aria-selected={panel === p.value} className={panel === p.value ? "on" : ""} onClick={() => setPanel(p.value)}>
@@ -504,16 +505,16 @@ export function PirWorkspace({ source, savedKey = 0, onState, title, right, empt
               ))}
             </div>
             {panel === "checks" && (
-              <Card title="Controlli" icon="shield" sub={issues.length ? issueSummary(issues) : "nessuno"}>
-                {!issues.length ? <p className="small text-2">Nessun controllo da guardare.</p> : (
+              <Card title={T.checks} icon="shield" sub={issues.length ? issueSummary(issues) : T.none}>
+                {!issues.length ? <p className="small text-2">{T.noChecksToLookAt}</p> : (
                   <div className="table-wrap pirw-list">
                     <table className="table">
                       <tbody>
                         {sortIssues(issues).map((i, k) => (
                           <tr key={k}>
-                            <td><Badge tone={i.severity === "err" ? "err" : i.severity === "warn" ? "warn" : "info"}>{i.severity === "err" ? "errore" : i.severity === "warn" ? "avviso" : "nota"}</Badge></td>
-                            <td className="small">{i.text}{i.row !== null ? <div className="tiny text-2">{entries[i.row]?.code} · colonna {i.from + 1}{i.to > i.from ? `–${i.to + 1}` : ""}</div> : <div className="tiny text-2">colonna {i.from + 1}{i.to > i.from ? `–${i.to + 1}` : ""}</div>}</td>
-                            <td className="num"><button type="button" className="btn btn-sm btn-ghost" onClick={() => { setTab("grid"); setGridFocus({ r: i.row ?? cursorCell.r, c: i.from, n: Date.now() }); }}>Vai</button></td>
+                            <td><Badge tone={i.severity === "err" ? "err" : i.severity === "warn" ? "warn" : "info"}>{i.severity === "err" ? T.error : i.severity === "warn" ? T.warning : T.note}</Badge></td>
+                            <td className="small">{i.text}{i.row !== null ? <div className="tiny text-2">{T.column(entries[i.row]?.code, i.from + 1, i.to > i.from ? `–${i.to + 1}` : "")}</div> : <div className="tiny text-2">{T.column2(i.from + 1, i.to > i.from ? `–${i.to + 1}` : "")}</div>}</td>
+                            <td className="num"><button type="button" className="btn btn-sm btn-ghost" onClick={() => { setTab("grid"); setGridFocus({ r: i.row ?? cursorCell.r, c: i.from, n: Date.now() }); }}>{T.go}</button></td>
                           </tr>
                         ))}
                       </tbody>
@@ -532,7 +533,7 @@ export function PirWorkspace({ source, savedKey = 0, onState, title, right, empt
             onRevert={revert}
             onResetReference={resetReference}
           />
-            ) : <Card title="Sostituzioni" icon="flask"><p className="small text-2">Nessuna sostituzione: porta il cursore su un residuo del bersaglio e premi una lettera, o Invio per la tavolozza.</p></Card>)}
+            ) : <Card title={T.substitutions} icon="flask"><p className="small text-2">{T.noSubstitutionsMoveTheCursor}</p></Card>)}
             {panel === "ss" && (
             <PirSecondaryCard
               entries={ssEntries}
@@ -567,21 +568,21 @@ export function PirWorkspace({ source, savedKey = 0, onState, title, right, empt
             }}
             onDelete={(a) => setAnnotations(annotations.filter((x) => x.id !== a.id))}
           />
-            ) : <Card title="Annotazioni" icon="tag"><p className="small text-2">Nessuna annotazione: seleziona delle colonne e scegli «Altro ▾ → Annota la selezione…».</p></Card>)}
+            ) : <Card title={T.annotations} icon="tag"><p className="small text-2">{T.noAnnotationsSelectSomeColumns}</p></Card>)}
             {panel === "3d" && (
           <PirStructureView open={view3d} onToggle={setView3d} focus={structureFocus} onPick={pick3d} />
             )}
             {panel === "verify" && (report ? (
           <>
-            <Card title="Verifica" icon="shield" sub={`${report.errors.length} errori · ${report.warnings.length} avvisi`}
-              right={report.valid ? <Badge tone="ok">valido per MODELLER</Badge> : <Badge tone="err">da correggere</Badge>}>
+            <Card title={T.validation} icon="shield" sub={T.errorsWarnings(report.errors.length, report.warnings.length)}
+              right={report.valid ? <Badge tone="ok">{T.validForModeller}</Badge> : <Badge tone="err">{T.toBeCorrected}</Badge>}>
               <div className="stack">
                 {report.errors.map((e, i) => <Alert key={i} tone="err">{e}</Alert>)}
                 {report.warnings.map((w, i) => <Alert key={`w${i}`} tone="warn">{w}</Alert>)}
                 {identities.length > 0 && (
                   <div className="table-wrap">
                     <table className="table">
-                      <thead><tr><th>Template</th><th>Identità</th><th>Copertura del bersaglio</th></tr></thead>
+                      <thead><tr><th>Template</th><th>{T.identity}</th><th>{T.targetCoverage}</th></tr></thead>
                       <tbody>
                         {identities.map((x, i) => (
                           <tr key={`${i}-${x.code}`}><td><b>{x.code}</b></td><td><BarCell value={x.identity} /></td><td><BarCell value={x.coverage} /></td></tr>
@@ -591,10 +592,10 @@ export function PirWorkspace({ source, savedKey = 0, onState, title, right, empt
                   </div>
                 )}
                 {report.entries.length > 0 && (
-                  <Disclosure title="Voci dell'allineamento" extra={`${report.entries.length} voci`}>
+                  <Disclosure title={T.alignmentEntries} extra={T.entries2(report.entries.length)}>
                     <div className="table-wrap">
                       <table className="table">
-                        <thead><tr><th>Codice</th><th>Tipo</th><th className="num">Colonne</th><th className="num">Residui</th><th className="num">Catene</th></tr></thead>
+                        <thead><tr><th>{T.code}</th><th>{T.type}</th><th className="num">{T.columns}</th><th className="num">{T.residues}</th><th className="num">{T.chains}</th></tr></thead>
                         <tbody>
                           {report.entries.map((e, i) => (
                             <tr key={`${i}-${e.code}`}>
@@ -608,15 +609,15 @@ export function PirWorkspace({ source, savedKey = 0, onState, title, right, empt
                         </tbody>
                       </table>
                     </div>
-                    <p style={{ marginTop: 8 }}>Identità e copertura sono calcolate sulle colonne in cui bersaglio e template hanno entrambi un residuo; la validazione autorevole è quella del server.</p>
+                    <p style={{ marginTop: 8 }}>{T.identityAndCoverageAreComputed}</p>
                   </Disclosure>
                 )}
               </div>
             </Card>
           </>
-            ) : <Card title="Verifica" icon="shield"><p className="small text-2">Verifica in corso…</p></Card>)}
+            ) : <Card title={T.validation} icon="shield"><p className="small text-2">{T.validating}</p></Card>)}
             {panel === "preview" && entries.length > 1 && entries.every((e) => e.sequence.length === entries[0].sequence.length) && (
-            <Card title="Anteprima" icon="align" sub={`${entries.length} sequenze · ${entries[0].sequence.length} colonne`} collapsible defaultOpen={false} storageKey="pir.preview">
+            <Card title={T.preview} icon="align" sub={T.sequencesColumns(entries.length, entries[0].sequence.length)} collapsible defaultOpen={false} storageKey="pir.preview">
               <AlignmentView ids={entries.map((e) => e.code)} aligned={entries.map((e) => e.sequence)} reference={pirReference(entries.map((e) => e.kind))} />
             </Card>
             )}
@@ -668,12 +669,10 @@ export function PirWorkspace({ source, savedKey = 0, onState, title, right, empt
         <Confirm
           text={
             <>
-              I residui dei template devono essere quelli del file della struttura: MODELLER ne legge le coordinate e si ferma se un residuo
-              dell'allineamento non corrisponde. Sblocca solo per correggere un PIR che già non corrisponde al file. Le sostituzioni restano
-              nell'elenco e si possono annullare.
+              {T.theTemplateResiduesMustBe}
             </>
           }
-          confirmLabel="Sblocca i template"
+          confirmLabel={T.unlockTheTemplates}
           onCancel={() => setConfirmUnlock(false)}
           onConfirm={() => {
             setTemplatesEditable(true);

@@ -12,6 +12,7 @@ import { textOn } from "./charts";
 import { Icon } from "./Icon";
 import { Modal } from "./ui";
 import "../styles/compare.css";
+import { ALIGNMENT_VIEW as T } from "../text/components/alignmentView";
 
 // Righe a finestra (F8b): altezze di .aln-row (line-height), di .aln-block (margine) e di .aln (padding sopra)
 const ROW_HEIGHT = 19;
@@ -35,7 +36,7 @@ const GAP_STYLE: CSSProperties = { color: "var(--muted)" };
 const isRes = (c: string | undefined) => !!c && /[A-Za-z]/.test(c);
 
 type Mode = "class" | "confidence" | "plain";
-const MODES: [Mode, string][] = [["class", "Classe chimica"], ["confidence", "Confidenza"], ["plain", "Nessun colore"]];
+const MODES: [Mode, string][] = [["class", T.chemicalClass], ["confidence", T.confidence], ["plain", T.noColor]];
 const BLOCK_WIDTHS = [50, 60, 80, 100, 150];
 
 type CellStyle = (ch: string, r: number, col: number) => { style?: CSSProperties; className?: string };
@@ -55,7 +56,7 @@ interface Props {
   downloadable?: boolean;
 }
 
-export function AlignmentView({ ids, aligned, conservation, width = 60, reference = 0, initialMode = "class", filename = "allineamento", downloadable = true }: Props) {
+export function AlignmentView({ ids, aligned, conservation, width = 60, reference = 0, initialMode = "class", filename = T.alignment, downloadable = true }: Props) {
   const [mode, setMode] = useState<Mode>(initialMode);
   const [block, setBlock] = useState(width);
   const [expanded, setExpanded] = useState(false);
@@ -109,7 +110,7 @@ export function AlignmentView({ ids, aligned, conservation, width = 60, referenc
   const download = () => downloadText(safeFilename(filename, "fasta"), alignmentFasta(ids, aligned));
   const controls = (big: boolean) => (
     <div className="row small">
-      <div className="segmented" role="radiogroup" aria-label="Colorazione">
+      <div className="segmented" role="radiogroup" aria-label={T.coloring}>
         {MODES.map(([m, label]) => (
           <button key={m} type="button" role="radio" aria-checked={m === mode} className={m === mode ? "on" : ""}
             disabled={(m === "class" && !canColor) || (m === "confidence" && !canConfidence)} onClick={() => setMode(m)}>
@@ -117,10 +118,10 @@ export function AlignmentView({ ids, aligned, conservation, width = 60, referenc
           </button>
         ))}
       </div>
-      <span className="text-2">{mode === "confidence" ? `Rispetto a ${ids[ref] ?? "bersaglio"}` : mode === "class" ? "Colonne identiche a colore pieno" : "Senza colori"} · {aligned.length} sequenze · {length} colonne</span>
+      <span className="text-2">{T.sequencesColumns(mode === "confidence" ? T.comparedTo(ids[ref] ?? T.target) : mode === "class" ? T.identicalColumnsInFullColor : T.noColors, aligned.length, length)}</span>
       <span className="right row" style={{ gap: 6 }}>
         <label className="check">
-          Larghezza blocco
+          {T.blockWidth}
           <select className="input input-sm" style={{ width: 80 }} value={block} onChange={(e) => setBlock(Number(e.target.value))}>
             {BLOCK_WIDTHS.map((w) => (
               <option key={w} value={w}>{w}</option>
@@ -128,13 +129,13 @@ export function AlignmentView({ ids, aligned, conservation, width = 60, referenc
           </select>
         </label>
         {downloadable && (
-          <button type="button" className="btn btn-sm btn-ghost" onClick={download} title="Scarica l'allineamento in formato FASTA (con i gap)">
+          <button type="button" className="btn btn-sm btn-ghost" onClick={download} title={T.downloadTheAlignmentInFasta}>
             <Icon name="download" size={14} /> FASTA
           </button>
         )}
         {!big && (
-          <button type="button" className="btn btn-sm" onClick={() => setExpanded(true)} title="Apri l'allineamento a tutto schermo" aria-haspopup="dialog">
-            <Icon name="maximize" size={14} /> Espandi
+          <button type="button" className="btn btn-sm" onClick={() => setExpanded(true)} title={T.openTheAlignmentInFull} aria-haspopup="dialog">
+            <Icon name="maximize" size={14} /> {T.expand}
           </button>
         )}
       </span>
@@ -162,7 +163,7 @@ export function AlignmentView({ ids, aligned, conservation, width = 60, referenc
       {body(false)}
       {legend}
       {expanded && (
-        <Modal size="full" title="Allineamento" onClose={() => setExpanded(false)}>
+        <Modal size="full" title={T.alignment2} onClose={() => setExpanded(false)}>
           <div className="stack-sm">
             {controls(true)}
             {summary}
@@ -243,7 +244,7 @@ const AlnBody = memo(function AlnBody({ ids, aligned, conservation, block, ends,
     const [from, to] = span(b);
     return (
       <div className="aln-row aln-cons" key={key}>
-        <div className="aln-name">consenso</div>
+        <div className="aln-name">{T.consensus}</div>
         <div className="aln-seq">
           {(conservation ?? "").slice(from, to).split("").map((c, i) => (
             <span key={i}>{c}</span>
@@ -294,7 +295,7 @@ const AlnBody = memo(function AlnBody({ ids, aligned, conservation, block, ends,
     : virtual.active ? { maxHeight: "70vh", overflowY: "auto" } : undefined;
   return (
     <>
-      {virtual.active && <span className="tiny text-2">{aligned.length} sequenze: nel riquadro si disegnano solo le righe visibili (scorri per le altre).</span>}
+      {virtual.active && <span className="tiny text-2">{T.sequencesTheBoxOnlyDraws(aligned.length)}</span>}
       <div ref={virtual.ref} onScroll={virtual.onScroll} className="aln aln-readable" style={style} onMouseMove={onMove} onMouseLeave={() => onHover(null)}>
         {blocks}
       </div>
@@ -313,20 +314,20 @@ function CellInfo({ ids, aligned, conservation, identical, confidence, reference
   hover: { r: number; c: number } | null;
 }) {
   if (!hover || !aligned[hover.r]) {
-    return <div className="aln-status">Passa sull'allineamento per i dettagli di una posizione.</div>;
+    return <div className="aln-status">{T.hoverOverTheAlignmentFor}</div>;
   }
   const { r, c } = hover;
   const ch = aligned[r][c] ?? "";
   const number = residueNumberAt(aligned[r], c);
   const cls = residueClass(ch);
   const symbol = conservation?.[c];
-  const column = symbol && symbol !== " " ? CONSERVATION_TEXT[symbol] : identical[c] ? CONSERVATION_TEXT["*"] : "colonna non conservata";
+  const column = symbol && symbol !== " " ? CONSERVATION_TEXT[symbol] : identical[c] ? CONSERVATION_TEXT["*"] : T.columnNotConserved;
   const local = confidence ? (r === reference ? confidence.columns[c]?.best : confidence.rows[r]?.[c]) : undefined;
   return (
     <div className="aln-status">
-      Colonna <b>{c + 1}</b> · <b>{ids[r]}</b>: {number === null ? "gap" : <><b>{residueText(ch)}</b> {number}{cls ? ` · ${cls.one}` : ""}</>}
+      {T.column} <b>{c + 1}</b> · <b>{ids[r]}</b>: {number === null ? "gap" : <><b>{residueText(ch)}</b> {number}{cls ? ` · ${cls.one}` : ""}</>}
       {" · "}{column}
-      {local !== undefined && <> · identità locale {local === null ? "—" : `${fmtNum(local, 0)}%`}{r === reference ? " (miglior template)" : ""}</>}
+      {local !== undefined && <> {T.localIdentity(local === null ? "—" : `${fmtNum(local, 0)}%`, r === reference ? T.bestTemplate : "")}</>}
     </div>
   );
 }
@@ -337,7 +338,7 @@ function ClassLegend() {
       {RESIDUE_CLASSES.map((c) => (
         <span key={c.letters}><i style={{ background: c.color }} />{c.label} <span className="mono">{c.letters}</span></span>
       ))}
-      <span className="text-2">colore pieno: colonna identica in tutte le sequenze · tenue: le altre</span>
+      <span className="text-2">{T.fullColorColumnIdenticalIn}</span>
     </div>
   );
 }
@@ -351,34 +352,32 @@ const ConfidenceSummary = memo(function ConfidenceSummary({ confidence, ids, ref
   const uncovered = confidence.regions.filter((r) => r.kind === "uncovered");
   return (
     <div className="stack-sm">
-      <div className="aln-track" title={`Miglior identità locale per colonna (finestra ${CONFIDENCE_WINDOW})`}>
+      <div className="aln-track" title={T.bestLocalIdentityPerColumn(CONFIDENCE_WINDOW)}>
         {confidence.columns.map((c, i) => (
           <div key={i} style={{ background: !c.residue ? "transparent" : c.uncovered ? "var(--err)" : c.best !== null ? colorFor(IDENTITY_SCALE, c.best) : "var(--panel-3)" }} />
         ))}
       </div>
       <div className="small text-2">
-        Identità locale su {CONFIDENCE_WINDOW} colonne rispetto a <b>{ids[reference]}</b>: media {fmtNum(confidence.summary.meanIdentity, 0)}% sui {confidence.summary.covered} residui coperti.
-        {" "}Zona crepuscolare (&lt; {TWILIGHT_IDENTITY}%): {confidence.summary.twilight ? <b>{confidence.summary.twilight} residui ({twilight.map(regionLabel).join(", ")})</b> : "nessun residuo"}.
-        {" "}Non coperti dal template: {confidence.summary.uncovered ? <b>{confidence.summary.uncovered} residui ({uncovered.map(regionLabel).join(", ")})</b> : "nessuno"}.
+        {T.localIdentityOverColumnsWith(CONFIDENCE_WINDOW)} <b>{ids[reference]}</b>{T.meanPercentOverTheCovered(fmtNum(confidence.summary.meanIdentity, 0), confidence.summary.covered, TWILIGHT_IDENTITY)} {confidence.summary.twilight ? <b>{T.residues(confidence.summary.twilight, twilight.map(regionLabel).join(", "))}</b> : T.noResidues}{T.notCoveredByTheTemplate} {confidence.summary.uncovered ? <b>{T.residues2(confidence.summary.uncovered, uncovered.map(regionLabel).join(", "))}</b> : T.none}.
       </div>
     </div>
   );
 });
 
 function ConfidenceLegend({ canColor }: { canColor: boolean }) {
-  const idLegend = legendFor(IDENTITY_SCALE, "Identità locale");
+  const idLegend = legendFor(IDENTITY_SCALE, T.localIdentity2);
   if (idLegend.kind !== "gradient") return null;
   return (
     <div className="legend aln-legend">
       <span className="cmp-scale">
-        Identità locale
+        {T.localIdentity2}
         <span className="cmp-scale-bar" style={{ background: idLegend.css }} />
         {idLegend.ticks.map((t) => t.label).join(" · ")}
       </span>
-      <span><i style={{ background: "rgba(248, 113, 113, 0.35)" }} />gap del template</span>
-      <span><i style={{ background: "var(--err)" }} />bersaglio non coperto</span>
-      <span><i style={{ background: "var(--warn)" }} />zona crepuscolare (sottolineato)</span>
-      {!canColor && <span className="text-2">allineamento troppo grande per colorare le celle: resta la traccia riassuntiva</span>}
+      <span><i style={{ background: "rgba(248, 113, 113, 0.35)" }} />{T.templateGap}</span>
+      <span><i style={{ background: "var(--err)" }} />{T.targetNotCovered}</span>
+      <span><i style={{ background: "var(--warn)" }} />{T.twilightZoneUnderlined}</span>
+      {!canColor && <span className="text-2">{T.alignmentTooLargeToColor}</span>}
     </div>
   );
 }

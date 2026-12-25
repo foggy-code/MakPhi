@@ -57,63 +57,63 @@ function checked(html: string, text: string): boolean | undefined {
 describe("dialogo della pulizia dei job", () => {
   it("valori predefiniti: falliti e annullati, non i completati; stella ed etichette conservate; oltre 7 giorni", () => {
     const html = render();
-    expect(checked(html, "Falliti")).toBe(true);
-    expect(checked(html, "Annullati")).toBe(true);
-    expect(checked(html, "Completati")).toBe(false);
-    expect(checked(html, "I job con la stella")).toBe(true);
-    expect(checked(html, "I job con etichette")).toBe(true);
-    expect(checked(html, "Includi anche le pipeline riprendibili")).toBe(false);
-    expect(html).toContain('<option value="7" selected="">oltre 7 giorni</option>');
-    expect(html).toContain('<option value="project" selected="">Questo progetto (Chinasi)</option>');
-    expect(html).toContain('<option value="" selected="">Tutti i tipi</option>');
+    expect(checked(html, "Failed")).toBe(true);
+    expect(checked(html, "Cancelled")).toBe(true);
+    expect(checked(html, "Completed")).toBe(false);
+    expect(checked(html, "Starred jobs")).toBe(true);
+    expect(checked(html, "Jobs with tags")).toBe(true);
+    expect(checked(html, "Also include resumable pipelines")).toBe(false);
+    expect(html).toContain('<option value="7" selected="">older than 7 days</option>');
+    expect(html).toContain('<option value="project" selected="">This project (Chinasi)</option>');
+    expect(html).toContain('<option value="" selected="">All types</option>');
     // gruppi con la legenda visibile
     expect(html.match(/role="group" aria-labelledby="[^"]+"/g)).toHaveLength(2);
-    expect(html).toContain("Stati da eliminare");
-    expect(html).toContain("Conserva comunque");
-    expect(html).toContain("Le etichette contano solo come «conserva»");
-    expect(html).not.toContain("Ho capito");
+    expect(html).toContain("Statuses to delete");
+    expect(html).toContain("Keep anyway");
+    expect(html).toContain("Tags only count as &quot;keep&quot;");
+    expect(html).not.toContain("I understand");
     expect(html).not.toContain("alert-warn");
     // nome accessibile del dialogo dal titolo
     const labelledby = /role="dialog" aria-modal="true" aria-labelledby="([^"]+)"/.exec(html);
     expect(labelledby).not.toBeNull();
-    expect(html).toContain(`<h2 id="${labelledby![1]}">Pulisci job</h2>`);
+    expect(html).toContain(`<h2 id="${labelledby![1]}">Clean up jobs</h2>`);
   });
 
   it("conferma attiva solo con l'anteprima pronta dei criteri attuali, con il numero e lo spazio", () => {
     const html = render({ loop: ready(42) });
     expect(confirmButton(html)).not.toContain("disabled");
     expect(confirmButton(html)).not.toContain("autofocus");
-    expect(html).toContain("Elimina 42 job (42 KB)");
-    expect(html).toContain("42 job, 42 KB");
-    expect(html).toContain("1 pipeline riprendibile esclusa");
-    expect(html).toContain("2 conservati per la stella o le etichette");
+    expect(html).toContain("Delete 42 jobs (42 KB)");
+    expect(html).toContain("42 jobs, 42 KB");
+    expect(html).toContain("1 resumable pipeline excluded");
+    expect(html).toContain("2 jobs kept because of a star or tags");
     expect(html).toContain("Modello di prova");
     expect(html).toMatch(/aria-busy="false"/);
     // conteggi per stato con il singolare
     const mixed = (key: string): PreviewState => ({ status: "ready", key, data: { ...preview(3), by_status: { failed: 2, cancelled: 1 } } });
-    expect(render({ loop: mixed })).toContain("2 falliti · 1 annullato");
+    expect(render({ loop: mixed })).toContain("2 failed · 1 cancelled");
   });
 
   it("conferma disattivata con anteprima superata (attenuata), vuota, in errore, senza progetto o completati senza «Ho capito»", () => {
     const stale = render({ loop: (key) => ({ status: "loading", key }), lastReady: { status: "ready", key: "criteri-di-prima", data: preview(9) } });
     expect(confirmButton(stale)).toContain('disabled=""');
-    expect(stale).toContain("9 job, 9 KB"); // l'anteprima di prima resta visibile, attenuata
+    expect(stale).toContain("9 jobs, 9 KB"); // l'anteprima di prima resta visibile, attenuata
     expect(stale).toMatch(/aria-busy="true"[^>]*style="opacity:0.55/);
-    expect(stale).toContain("</svg> Elimina i job</button>");
+    expect(stale).toContain("</svg> Delete the jobs</button>");
 
     const empty = render({ loop: ready(0) });
     expect(confirmButton(empty)).toContain('disabled=""');
-    expect(empty).toContain("Nessun job corrisponde: prova con «qualsiasi età»");
+    expect(empty).toContain("No matching jobs: try &quot;any age&quot;");
 
     const failed = render({ loop: (key) => ({ status: "error", key, message: "Errore 500" }) });
     expect(confirmButton(failed)).toContain('disabled=""');
-    expect(failed).toContain("Anteprima non disponibile: Errore 500");
-    expect(failed).toContain("Riprova");
+    expect(failed).toContain("Preview not available: Errore 500");
+    expect(failed).toContain("Try again");
 
     const noProject = render({ projectKnown: false, loop: ready(5) });
     expect(confirmButton(noProject)).toContain('disabled=""');
-    expect(noProject).toContain('<option value="project" disabled="" selected="">Questo progetto (nessuno attivo)</option>');
-    expect(noProject).toContain("Nessun progetto attivo: scegli «Tutti i progetti»");
+    expect(noProject).toContain('<option value="project" disabled="" selected="">This project (none active)</option>');
+    expect(noProject).toContain("No active project: choose &quot;All projects&quot;");
 
     const completed = toggleStatus(defaultCriteria(), "completed");
     expect(confirmButton(render({ criteria: completed, loop: ready(5) }))).toContain('disabled=""');
@@ -124,9 +124,9 @@ describe("dialogo della pulizia dei job", () => {
 
   it("progetto attivo cambiato dopo l'apertura: «Questo progetto» disattivato col nome di prima, nota breve, conferma disattivata", () => {
     const html = render({ projectKnown: false, projectChanged: true, loop: ready(5) });
-    expect(html).toContain('<option value="project" disabled="" selected="">Questo progetto (Chinasi, non più attivo)</option>');
-    expect(html).toContain("Il progetto attivo è cambiato dopo l&#x27;apertura: chiudi e riapri il dialogo per pulire quello nuovo");
-    expect(html).not.toContain("Nessun progetto attivo");
+    expect(html).toContain('<option value="project" disabled="" selected="">This project (Chinasi, no longer active)</option>');
+    expect(html).toContain("The active project changed after the dialog was opened: close and reopen the dialog to clean the new one");
+    expect(html).not.toContain("Nessun project active");
     expect(confirmButton(html)).toContain('disabled=""');
     // con «Tutti i progetti» la nota non serve e la conferma torna possibile
     const all = render({ criteria: defaultCriteria({ scope: "all" }), projectKnown: false, projectChanged: true, loop: ready(5) });
@@ -136,38 +136,38 @@ describe("dialogo della pulizia dei job", () => {
 
   it("avviso e «Ho capito» solo con i completati", () => {
     const html = render({ criteria: toggleStatus(defaultCriteria(), "completed"), loop: ready(5) });
-    expect(checked(html, "Completati")).toBe(true);
+    expect(checked(html, "Completed")).toBe(true);
     expect(html).toContain("alert-warn");
     expect(html).toContain(
-      "Include i job completati: modelli e risultati verranno eliminati per sempre; i job che li usano come sorgente non potranno più essere",
+      "Include completed jobs: models and results will be permanently deleted; the jobs that use them as a source can no longer be resumed or opened",
     );
-    expect(checked(html, "Ho capito")).toBe(false);
+    expect(checked(html, "I understand")).toBe(false);
   });
 
   it("in esecuzione: barra di avanzamento accessibile, testo annunciato e «Interrompi»", () => {
     const totals: CleanupTotals = { ...emptyTotals(), deleted: 120, total: 840, remaining: 720, freedBytes: 2048, calls: 2 };
     const html = render({ phase: "running", totals });
-    expect(html).toMatch(/role="progressbar" aria-label="Avanzamento della pulizia" aria-valuemin="0" aria-valuemax="100" aria-valuenow="14"/);
-    expect(html).toMatch(/<div class="small" aria-live="polite"><div>Eliminati 120 di 840 job · liberati 2 KB<\/div>/);
-    expect(html).toMatch(/<button type="button" class="btn" autofocus="">.*Interrompi<\/button>/);
+    expect(html).toMatch(/role="progressbar" aria-label="Cleanup progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="14"/);
+    expect(html).toMatch(/<div class="small" aria-live="polite"><div>Deleted 120 of 840 jobs · 2 KB freed<\/div>/);
+    expect(html).toMatch(/<button type="button" class="btn" autofocus="">.*Stop<\/button>/);
     expect(html).not.toContain("btn-danger");
     // prima della prima risposta: barra indeterminata
-    expect(render({ phase: "running" })).toContain("Avvio della pulizia…");
+    expect(render({ phase: "running" })).toContain("Starting the cleanup…");
   });
 
   it("interruzione chiesta: «Interruzione in corso…» e «Interrompi» disattivato", () => {
     const html = render({ phase: "stopping", totals: { ...emptyTotals(), deleted: 10, total: 100, remaining: 90, calls: 1 } });
-    expect(html).toContain("Interruzione in corso…");
-    expect(html).toMatch(/<button type="button" class="btn" disabled="" autofocus="">.*Interrompi<\/button>/);
+    expect(html).toContain("Stopping…");
+    expect(html).toMatch(/<button type="button" class="btn" disabled="" autofocus="">.*Stop<\/button>/);
   });
 
   it("riepilogo: errore come alert, gli altri esiti come stato", () => {
     const done = render({ phase: "done", totals: { ...emptyTotals(), deleted: 3, total: 3, remaining: 0, freedBytes: 1024, calls: 1, outcome: "done" } });
     expect(done).toContain('<div role="status"><div class="alert alert-ok">');
-    expect(done).toContain("Eliminati 3 job, liberati 1 KB.");
-    expect(done).toContain(">Chiudi</button>");
+    expect(done).toContain("Deleted 3 jobs, 1 KB freed.");
+    expect(done).toContain(">Close</button>");
     const failed = render({ phase: "done", totals: { ...emptyTotals(), deleted: 3, calls: 1, outcome: "error", error: "Errore 500" } });
     expect(failed).toContain('<div role="alert"><div class="alert alert-err">');
-    expect(failed).toContain("La pulizia si è interrotta per un errore: Errore 500");
+    expect(failed).toContain("The cleanup was interrupted by an error: Errore 500");
   });
 });

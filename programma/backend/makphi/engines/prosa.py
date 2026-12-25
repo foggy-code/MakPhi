@@ -61,7 +61,7 @@ def _read(path: Path) -> str:
 def run(pdb_path: Path, ctx: JobContext, workdir: Path) -> dict:
     exe = tools.find("prosa")
     if not exe:
-        raise ToolUnavailable("ProSA II non è installato in questa immagine.")
+        raise ToolUnavailable("ProSA II is not installed in this image.")
     workdir.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(pdb_path, workdir / "model.pdb")
     (workdir / "prosa.cmd").write_text(COMMANDS, encoding="ascii")
@@ -73,12 +73,12 @@ def run(pdb_path: Path, ctx: JobContext, workdir: Path) -> dict:
     lowered = output.lower()
     # es. "No line for 'ProSa2003' and system '...' in licence file" oppure "Cannot open licence file"
     if "licence file" in lowered or "license file" in lowered:
-        raise ToolUnavailable("ProSA: licenza assente o non valida per questo computer. Carica il file LicenseDB "
-                              "(Impostazioni → Licenze) e avvia MakPhi dall'avviatore, che imposta il MAC richiesto.")
+        raise ToolUnavailable("ProSA: license missing or not valid for this computer. Upload the LicenseDB file "
+                              "(Settings → Licenses) and start MakPhi with the launcher, which sets the required MAC.")
     zscores = parse_zscores(_read(workdir / "model.slp"))
     if zscores is None:
         tail = "\n".join(output.strip().splitlines()[-8:])
-        raise AppError(f"ProSA non ha calcolato lo z-score (codice {result.returncode}).\n{tail}", code="prosa_error")
+        raise AppError(f"ProSA did not compute the z-score (code {result.returncode}).\n{tail}", code="prosa_error")
     raw = parse_energy_profile(_read(workdir / "model_w1.ana"))
     smooth = {r["index"]: r["combined"] for r in parse_energy_profile(_read(workdir / "model_w10.ana"))}
     profile = [{"index": r["index"], "energy": r["combined"], "energy_w10": smooth.get(r["index"])} for r in raw]

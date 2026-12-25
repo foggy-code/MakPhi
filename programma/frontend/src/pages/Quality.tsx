@@ -40,6 +40,7 @@ import { followedJob } from "../lib/predict";
 import { qmeanRoute } from "../lib/status";
 import type { ToolJobMemory } from "../lib/toolJobs";
 import "../styles/quality.css";
+import { QUALITY as T } from "../text/pages/quality";
 
 type Tab = "rama" | "profiles" | "clashes" | "residues" | "3d" | "interactions" | "pockets" | "electrostatics"
   | "mutations"; // mutagenesi e scansione di alanina (F9.2)
@@ -71,14 +72,14 @@ function QmeanPanel({ source, onDone }: { source: StructureSource; onDone?: (job
     if (jobId && done) onDone?.(jobId); // il consenso si ricalcola includendo QMEAN
     // eslint-disable-next-line react-hooks/exhaustive-deps -- si avvisa una volta per job completato; onDone può cambiare a ogni disegno del genitore
   }, [jobId, done]);
-  if (!settings || !dbs) return <p className="small text-2">Controllo della disponibilità di QMEAN…</p>;
+  if (!settings || !dbs) return <p className="small text-2">{T.checkingWhetherQmeanIsAvailable}</p>;
   const useFallback = fallback ?? settings.qmean_fallback_remote;
   const route = qmeanRoute({ ...settings, qmean_fallback_remote: useFallback }, dbs.qmean);
   const r = job?.status === "completed" ? job.result : null;
   const fallbackToggle = route.canFallback && settings.qmean_mode === "local" && (
     <label className="check tiny">
       <input type="checkbox" checked={useFallback} onChange={(e) => setFallback(e.target.checked)} />
-      Se QMEAN locale non è disponibile o non riesce, usa SWISS-MODEL (il modello lascia il computer)
+      {T.ifLocalQmeanIsNot}
     </label>
   );
   if (!route.source && (!jobId || ended)) {
@@ -109,27 +110,27 @@ function QmeanPanel({ source, onDone }: { source: StructureSource; onDone?: (job
         </>
       )}
       {jobId && !r && <JobPanel summary={summary} onCancel={cancel} compact />}
-      {auto && <p className="small text-2">QMEAN avviato in automatico alla fine del calcolo che ha prodotto il modello.</p>}
-      {r?.fallback && <Alert tone="warn">QMEAN locale non riuscito ({r.fallback.reason}): calcolato su SWISS-MODEL.</Alert>}
+      {auto && <p className="small text-2">{T.qmeanStartedAutomaticallyAtThe}</p>}
+      {r?.fallback && <Alert tone="warn">{T.localQmeanFailedComputedOn(r.fallback.reason)}</Alert>}
       {r && (
         <div className="grid grid-3">
-          <Stat label="QMEAN4 Z-score" value={fmtNum(r.qmean4_z, 2)} tone={qmeanTone(r.qmean4_z)} note="≥ −4: qualità paragonabile a strutture sperimentali"
+          <Stat label="QMEAN4 Z-score" value={fmtNum(r.qmean4_z, 2)} tone={qmeanTone(r.qmean4_z)} note={T.n4QualityComparableToExperimental}
             detail={(
               <>
-                <span>Distanza, in deviazioni standard, dalle strutture sperimentali di pari dimensione: vicino a 0 accordo, −4 o meno bassa qualità.</span>
+                <span>{T.distanceInStandardDeviationsFrom}</span>
                 {r.qmean6_z != null && <DetailGrid items={[{ label: "QMEAN6 Z-score", value: fmtNum(r.qmean6_z, 2) }]} />}
               </>
             )} />
-          <Stat label="QMEAN4" value={fmtNum(r.qmean4, 3)} note={r.source === "local" ? `locale · ${r.method ?? "QMEAN"}` : "SWISS-MODEL"}
+          <Stat label="QMEAN4" value={fmtNum(r.qmean4, 3)} note={r.source === "local" ? T.local(r.method ?? "QMEAN") : "SWISS-MODEL"}
             detail={components.length ? (
               <>
-                <span>Componenti del punteggio (potenziali statistici).</span>
+                <span>{T.componentsOfTheScoreStatistical}</span>
                 <DetailGrid items={components.map(([k, v]) => ({ label: k, value: fmtNum(v, 3) }))} />
               </>
             ) : undefined} />
-          <Stat label={r.method === "QMEAN" ? "Media locale" : "QMEANDisCo"} value={fmtNum(r.qmeandisco, 3)}
-            note={reportUrl ? <a href={reportUrl} target="_blank" rel="noreferrer">rapporto completo</a> : r.uniclust ? `${r.uniclust}${r.uniclust_version ? ` (${r.uniclust_version})` : ""}` : undefined}
-            detail={<span>Qualità locale media da 0 a 1; per residuo sotto {fmtNum(QMEAN_LOCAL_THRESHOLD, 1)} qualità bassa attesa (profilo nella scheda «Profili per residuo»).</span>} />
+          <Stat label={r.method === "QMEAN" ? T.localMean : "QMEANDisCo"} value={fmtNum(r.qmeandisco, 3)}
+            note={reportUrl ? <a href={reportUrl} target="_blank" rel="noreferrer">{T.fullReport}</a> : r.uniclust ? `${r.uniclust}${r.uniclust_version ? ` (${r.uniclust_version})` : ""}` : undefined}
+            detail={<span>{T.meanLocalQualityFrom0(fmtNum(QMEAN_LOCAL_THRESHOLD, 1))}</span>} />
         </div>
       )}
     </div>
@@ -146,12 +147,12 @@ function CompareLinks({ source }: { source: StructureSource }) {
   return (
     <div className="row" style={{ gap: 6 }}>
       {templates.map((t) => (
-        <Link key={t.code} className="btn btn-sm" to={compareLink({ type: "template", id: t.id, chain: t.chains[0] }, source)} title="GDT, lDDT e deviazione per residuo rispetto al template">
-          <Icon name="compare" size={13} /> Confronta con {t.code}
+        <Link key={t.code} className="btn btn-sm" to={compareLink({ type: "template", id: t.id, chain: t.chains[0] }, source)} title={T.gdtLDDTAndDeviationPer}>
+          <Icon name="compare" size={13} /> {T.compareWith(t.code)}
         </Link>
       ))}
-      <Link className="btn btn-sm" to={compareLink(null, source)} title="Sovrapponi questa struttura a un riferimento a scelta">
-        <Icon name="compare" size={13} /> {templates.length ? "Con un'altra struttura" : "Confronta con un'altra struttura"}
+      <Link className="btn btn-sm" to={compareLink(null, source)} title={T.superposeThisStructureOnA}>
+        <Icon name="compare" size={13} /> {templates.length ? T.withAnotherStructure : T.compareWithAnotherStructure}
       </Link>
     </div>
   );
@@ -160,7 +161,7 @@ function CompareLinks({ source }: { source: StructureSource }) {
 function ColorBySelect({ options, value, onChange }: { options: ColorOption[]; value: ColorBy; onChange: (v: ColorBy) => void }) {
   return (
     <label className="check">
-      Colora per
+      {T.colorBy}
       <select className="input input-sm" style={{ width: 220 }} value={value} onChange={(e) => onChange(e.target.value as ColorBy)}>
         {options.map((o) => (
           <option key={o.value} value={o.value} disabled={!o.available}>{o.label}{!o.available && o.note ? ` (${o.note})` : ""}</option>
@@ -221,7 +222,7 @@ function Report({ report, source, consensusRef }: { report: QualityReport; sourc
         setConsensus(c);
         setConsensusError(null);
       })
-      .catch((e) => !stop && setConsensusError(`Consenso non aggiornato: ${e instanceof Error ? e.message : String(e)}`));
+      .catch((e) => !stop && setConsensusError(T.consensusNotUpdated(e instanceof Error ? e.message : String(e))));
     return () => {
       stop = true;
     };
@@ -282,14 +283,14 @@ function Report({ report, source, consensusRef }: { report: QualityReport; sourc
     <div className="stack">
       <Card className="quality-hero">
         <div className="quality-hero-main">
-          <Grade grade={g.grade} large title={`Voto MakPhi ${g.grade}: punteggio ${fmtNum(g.score, 1)}/100`} />
+          <Grade grade={g.grade} large title={T.makPhiGradeScore100(g.grade, fmtNum(g.score, 1))} />
           <div className="quality-hero-text">
             <h2>{report.structure.title || report.structure.file}</h2>
             {report.structure.title && report.structure.file !== report.structure.title && <span className="small text-2 mono">{report.structure.file}</span>}
             <StructureMeta report={report} consensus={consensus} />
           </div>
           <div className="quality-hero-score">
-            <span>Punteggio</span>
+            <span>{T.score}</span>
             <b>{fmtNum(g.score, 1)}<small>/100</small></b>
           </div>
         </div>
@@ -300,7 +301,7 @@ function Report({ report, source, consensusRef }: { report: QualityReport; sourc
             {consensusRef && (
               <div className="row small" style={{ gap: 8 }}>
                 <ReportButton jobId={consensusRef.job} model={consensusRef.model} qmeanJob={qmeanJob} predictJob={predictJob} viewer={viewer} />
-                <span className="text-2">{tab === "3d" ? "Include la vista 3D corrente" : "Apri la scheda 3D per includere la vista nel report"}{qmeanJob ? " e il QMEAN calcolato qui" : ""}{predictJob ? " e il confronto con la predizione" : ""}.</span>
+                <span className="text-2">{tab === "3d" ? T.includesTheCurrent3dView : T.openThe3dTabTo}{qmeanJob ? T.andTheQmeanComputedHere : ""}{predictJob ? T.andTheComparisonWithThe : ""}.</span>
               </div>
             )}
           </div>
@@ -310,7 +311,7 @@ function Report({ report, source, consensusRef }: { report: QualityReport; sourc
       <SummaryStats report={report} />
       <ExternalValidation report={report} selected={selected} onSelect={pick} />
       {source && (
-        <Card title="QMEAN" icon="shield" sub="qualità globale e locale rispetto a strutture sperimentali (Benkert et al. 2011)">
+        <Card title="QMEAN" icon="shield" sub={T.globalAndLocalQualityWith}>
           <QmeanPanel source={source} onDone={onQmean} />
         </Card>
       )}
@@ -322,17 +323,17 @@ function Report({ report, source, consensusRef }: { report: QualityReport; sourc
       )}
       {report.ligands && <LigandsPanel report={report.ligands} selected={ligand} onSelect={pickLigand} />}
       <SecondaryStructureCard report={report} />
-      <Card title="Analisi dettagliate" icon="search" sub="clic su un residuo per i dettagli; «Mostra nel 3D» lo evidenzia nella struttura">
+      <Card title={T.detailedAnalyses} icon="search" sub={T.clickAResidueForThe}>
         <Tabs value={tab} onChange={setTab} tabs={[
-          { value: "rama", label: <TabLabel text="Ramachandran" count={rs.outlier} tone="err" title="Outlier di Ramachandran" /> },
-          { value: "profiles", label: "Profili per residuo" },
-          { value: "clashes", label: <TabLabel text="Contatti sterici" count={report.clashes.count} tone="warn" title="Contatti sterici gravi" /> },
-          { value: "residues", label: <TabLabel text="Residui" count={problems.length} tone="warn" title="Residui problematici" /> },
+          { value: "rama", label: <TabLabel text="Ramachandran" count={rs.outlier} tone="err" title={T.ramachandranOutliers} /> },
+          { value: "profiles", label: T.perResidueProfiles },
+          { value: "clashes", label: <TabLabel text={T.stericClashes} count={report.clashes.count} tone="warn" title={T.seriousStericClashes} /> },
+          { value: "residues", label: <TabLabel text={T.residues} count={problems.length} tone="warn" title={T.problemResidues} /> },
           { value: "3d", label: "3D" },
-          { value: "interactions", label: "Interazioni" },
-          { value: "pockets", label: "Tasche" },
-          { value: "electrostatics", label: "Elettrostatica" },
-          { value: "mutations", label: "Mutagenesi" },
+          { value: "interactions", label: T.interactions },
+          { value: "pockets", label: T.pockets },
+          { value: "electrostatics", label: T.electrostatics },
+          { value: "mutations", label: T.mutagenesis },
         ]} />
         {tab === "rama" && <RamaTab report={report} consensus={consensus} selected={selected} onSelect={select} onShow3d={showSelected} onTable={() => setTab("residues")} />}
         {tab === "profiles" && (
@@ -341,7 +342,7 @@ function Report({ report, source, consensusRef }: { report: QualityReport; sourc
               <div className="stack-sm">
                 <div className="row small">
                   <ColorBySelect options={options} value={shownBy} onChange={setColorBy} />
-                  <span className="text-2">Striscia per residuo: {coloring.title}. Clic su un residuo per selezionarlo nei profili.</span>
+                  <span className="text-2">{T.perResidueStripClickA(coloring.title)}</span>
                 </div>
                 {/* qui non c'è il 3D accanto (con la sua legenda): la striscia porta la legenda della scala */}
                 <ResidueStrip residues={report.residues} coloring={coloring} selected={selected} onSelect={select} legend />
@@ -349,25 +350,24 @@ function Report({ report, source, consensusRef }: { report: QualityReport; sourc
             )}
             {hasDope ? (
               <ResidueProfile residues={report.residues} metric="dope" onSelect={select} selected={selected}
-                threshold={per?.dope_threshold != null ? { value: per.dope_threshold, label: "picchi segnalati (media + 1 DS)" } : null} />
+                threshold={per?.dope_threshold != null ? { value: per.dope_threshold, label: T.markedPeaksMean1Sd } : null} />
             ) : (
               <p className="small text-2" role="note">
-                <b>Energia DOPE per residuo</b>: non calcolata in questa analisi. Spunta «Calcola il profilo DOPE (MODELLER)» in
-                «Nuova analisi», in cima alla pagina, e rianalizza la struttura (serve MODELLER).
+                <b>{T.dopeEnergyPerResidue}</b>{T.notComputedInThisAnalysis}
               </p>
             )}
             {per?.values.qmean && (
-              <ResidueProfile residues={report.residues} values={per.values.qmean} label="QMEAN locale per residuo" hint="Da 0 a 1; sotto 0,6 qualità bassa attesa (SWISS-MODEL)." onSelect={select} selected={selected} height={150}
-                threshold={{ value: QMEAN_LOCAL_THRESHOLD, label: "0,6" }} filename="profilo_qmean_locale" />
+              <ResidueProfile residues={report.residues} values={per.values.qmean} label={T.localQmeanPerResidue} hint={T.from0To1Below} onSelect={select} selected={selected} height={150}
+                threshold={{ value: QMEAN_LOCAL_THRESHOLD, label: "0.6" }} filename="local_qmean_profile" />
             )}
             {per?.values.prosa && (
-              <ResidueProfile residues={report.residues} values={per.values.prosa} label="Energia ProSA (finestra 10)" hint="Valori positivi: parti potenzialmente problematiche (Wiederstein & Sippl 2007)." onSelect={select} selected={selected} height={150}
-                threshold={{ value: 0, label: "0" }} filename="profilo_prosa" />
+              <ResidueProfile residues={report.residues} values={per.values.prosa} label={T.proSAEnergyWindow10} hint={T.positiveValuesPotentiallyProblematicParts} onSelect={select} selected={selected} height={150}
+                threshold={{ value: 0, label: "0" }} filename="prosa_profile" />
             )}
             <ResidueProfile residues={report.residues} metric="rsa" onSelect={select} selected={selected} height={150} />
             <ResidueProfile residues={report.residues} metric={plddt ? "plddt" : "bfactor"} onSelect={select} selected={selected} height={150} />
             {/* sotto i profili: aprendosi non sposta i grafici sotto il puntatore */}
-            {detail({ onShow3d: showSelected, onTable: () => setTab("residues") }) || <p className="small text-2">Clic su un residuo per i dettagli.</p>}
+            {detail({ onShow3d: showSelected, onTable: () => setTab("residues") }) || <p className="small text-2">{T.clickAResidueForTheDetails}</p>}
           </div>
         )}
         {tab === "clashes" && (
@@ -379,7 +379,7 @@ function Report({ report, source, consensusRef }: { report: QualityReport; sourc
         {tab === "residues" && (
           <div className="stack">
             <ResidueTable residues={report.residues} onPick={select} selected={selected} consensus={consensus} plddt={plddt} />
-            {detail({ onShow3d: showSelected }) || <p className="small text-2">Clic su una riga per i dettagli del residuo.</p>}
+            {detail({ onShow3d: showSelected }) || <p className="small text-2">{T.clickARowForThe}</p>}
           </div>
         )}
         {tab === "3d" && (
@@ -387,31 +387,31 @@ function Report({ report, source, consensusRef }: { report: QualityReport; sourc
             <div className="stack-sm">
               <div className="row small">
                 <ColorBySelect options={options} value={shownBy} onChange={setColorBy} />
-                <button type="button" className="btn btn-sm" onClick={() => show(residuesHighlight(problems, selected))}>Evidenzia tutti i residui problematici ({problems.length})</button>
-                <button type="button" className="btn btn-sm btn-ghost" onClick={() => show(residuesHighlight([]), false)}>Nessuna evidenza</button>
-                <span className="text-2">Evidenziati a bastoncini arancioni · clic su un residuo per selezionarlo.{lines.length > 0 && ligand && ` Linee tratteggiate: coordinazione di ${ligand.resname} ${ligand.chain}${ligand.resnum}.`}</span>
+                <button type="button" className="btn btn-sm" onClick={() => show(residuesHighlight(problems, selected))}>{T.highlightAllTheProblemResidues(problems.length)}</button>
+                <button type="button" className="btn btn-sm btn-ghost" onClick={() => show(residuesHighlight([]), false)}>{T.noHighlight}</button>
+                <span className="text-2">{T.highlightedAsOrangeSticksClick}{lines.length > 0 && ligand && T.dashedLinesCoordinationOf(ligand.resname, ligand.chain, ligand.resnum)}</span>
               </div>
               <Viewer3D url={url} highlight={focus} format={url.endsWith(".cif") ? "cif" : "pdb"} coloring={coloring} onPickResidue={pick3d} centerKey={centerKey} handle={viewer} lines={lines} centerZoom={!!ligand} />
               {coloring && <ResidueStrip residues={report.residues} coloring={coloring} selected={selected} onSelect={pick} />}
               {detail({ onTable: () => setTab("residues") })}
             </div>
-          ) : <p className="small text-2">Struttura non disponibile per la visualizzazione 3D.</p>
+          ) : <p className="small text-2">{T.structureNotAvailableForThe}</p>
         )}
         {/* analisi strutturale (F7): interazioni, interfacce, conservazione della stessa struttura */}
         {tab === "interactions" && (
           reportSource ? <StructuralAnalysisPanel source={reportSource} url={url} memory={analysisMemory} onMemory={setAnalysisMemory} />
-            : <p className="small text-2">Struttura del rapporto non disponibile: rilancia l'analisi di qualità.</p>
+            : <p className="small text-2">{T.structureOfTheReportNot}</p>
         )}
         {/* tasche (fpocket) ed elettrostatica (PDB2PQR + APBS) della stessa struttura (F7b) */}
         {(tab === "pockets" || tab === "electrostatics") && !reportSource && (
-          <p className="small text-2">Struttura del rapporto non disponibile: rilancia l'analisi di qualità.</p>
+          <p className="small text-2">{T.structureOfTheReportNot}</p>
         )}
         {tab === "pockets" && reportSource && <PocketsPanel source={reportSource} url={url} memory={pocketsMemory} onMemory={setPocketsMemory} />}
         {tab === "electrostatics" && reportSource && <ElectrostaticsPanel source={reportSource} url={url} memory={electroMemory} onMemory={setElectroMemory} />}
         {/* mutagenesi in silico e scansione di alanina della stessa struttura (F9.2) */}
         {tab === "mutations" && (reportSource
           ? <MutagenesisPanel source={reportSource} memory={mutationMemory} onMemory={setMutationMemory} />
-          : <p className="small text-2">Struttura del rapporto non disponibile: rilancia l'analisi di qualità.</p>)}
+          : <p className="small text-2">{T.structureOfTheReportNot}</p>)}
       </Card>
     </div>
   );
@@ -472,24 +472,24 @@ export default function Quality() {
   const picker = (
     <div className="stack">
       <StructurePicker value={source} onChange={setSource} />
-      <label className="check"><input type="checkbox" checked={dope} onChange={(e) => setDope(e.target.checked)} /> Calcola il profilo DOPE (MODELLER)</label>
-      <label className="check"><input type="checkbox" checked={extended} onChange={(e) => setExtended(e.target.checked)} /> PROCHECK e ProSA II (se installati)</label>
-      <button type="button" className="btn btn-primary" disabled={!source} onClick={() => run(source)}><Icon name="shield" size={14} /> Analizza</button>
+      <label className="check"><input type="checkbox" checked={dope} onChange={(e) => setDope(e.target.checked)} /> {T.computeTheDopeProfileModeller}</label>
+      <label className="check"><input type="checkbox" checked={extended} onChange={(e) => setExtended(e.target.checked)} /> {T.procheckAndProSAIiIf}</label>
+      <button type="button" className="btn btn-primary" disabled={!source} onClick={() => run(source)}><Icon name="shield" size={14} /> {T.analyze}</button>
       <hr className="sep" />
-      <DropZone accept=".pdb,.ent,.cif,.mmcif" onFile={upload} label={<>Oppure carica un file <b>.pdb</b> / <b>.cif</b> da analizzare</>} />
+      <DropZone accept=".pdb,.ent,.cif,.mmcif" onFile={upload} label={<>{T.orUploadAFile} <b>.pdb</b> / <b>.cif</b> {T.toAnalyze}</>} />
     </div>
   );
   const howto = (
     <div className="stack-sm small text-2">
-      <div className="row"><Grade grade="A" /> ≥ 85: modello affidabile per analisi strutturali.</div>
-      <div className="row"><Grade grade="B" /> ≥ 70: buono; controlla le regioni segnalate.</div>
-      <div className="row"><Grade grade="C" /> ≥ 55: da rifinire (loop, allineamento).</div>
-      <div className="row"><Grade grade="D" /> &lt; 55: problematico; rivedi template e allineamento.</div>
-      <p>Punteggio = 100 − penalità Ramachandran (outlier oltre lo 0,5%) − penalità clashscore − penalità zDOPE (se &gt; −1).</p>
-      <p>Il consenso (0–100) combina voto, z-DOPE, GA341, QMEAN, ProSA e PROCHECK, quando disponibili, e indica i metodi che discordano e le regioni segnalate da più metodi.</p>
+      <div className="row"><Grade grade="A" /> {T.n85ReliableModelForStructural}</div>
+      <div className="row"><Grade grade="B" /> {T.n70GoodCheckTheMarked}</div>
+      <div className="row"><Grade grade="C" /> {T.n55ToBeRefinedLoops}</div>
+      <div className="row"><Grade grade="D" /> {T.n55ProblematicReviewTemplateAnd}</div>
+      <p>{T.score100RamachandranPenaltyOutliers}</p>
+      <p>{T.theConsensus0100Combines}</p>
     </div>
   );
-  const head = <PageHead title="Qualità strutturale" lead="Validazione di modelli e template: Ramachandran, contatti sterici, energia DOPE per residuo, struttura secondaria, accessibilità al solvente e voto complessivo A–D." />;
+  const head = <PageHead title={T.structuralQuality} lead={T.validationOfModelsAndTemplates} />;
 
   // con un rapporto aperto la pagina è a una colonna: grafici e tabelle usano tutta la larghezza, la scelta di
   // un'altra struttura e la guida al voto restano in alto, richiudibili
@@ -506,29 +506,29 @@ export default function Quality() {
         {head}
         <div className="grid grid-2" style={{ alignItems: "start" }}>
           <Card
-            title="Nuova analisi"
-            sub={savedModel ? "rianalizza questo modello, scegline un altro o carica un file" : "rianalizza questa struttura, scegline un'altra o carica un file"}
+            title={T.newAnalysis}
+            sub={savedModel ? T.analyzeThisModelAgainChoose : T.analyzeThisStructureAgainChoose}
             icon="upload"
             collapsible
             defaultOpen={savedModel}
             storageKey={savedModel ? "quality.new.model" : "quality.new"}
             right={reportSource && (
               <button type="button" className="btn btn-sm" onClick={() => run(reportSource)}
-                title={`Rilancia l'analisi della struttura mostrata${options ? ` con ${options} (se installati)` : ""}`}>
-                <Icon name="refresh" size={13} /> Rianalizza
+                title={T.runsTheAnalysisOfThe(options ? T.withIfInstalled(options) : "")}>
+                <Icon name="refresh" size={13} /> {T.analyzeAgain}
               </button>
             )}
           >
             <div className="stack-sm">
               {missing.length > 0 && (
                 <p className="small text-2">
-                  {savedModel ? "Il rapporto salvato del modello" : "Questo rapporto"} non ha {andList(missing)}: «Rianalizza» {missing.length > 1 ? "li aggiunge, se installati" : "lo aggiunge, se installato"}.
+                  {T.doesNotIncludeAnalyzeAgain(savedModel ? T.theSavedReportOfThe : T.thisReport, andList(missing), missing.length > 1 ? T.addsThemIfInstalled : T.addsItIfInstalled)}
                 </p>
               )}
               {picker}
             </div>
           </Card>
-          <Card title="Come leggere il voto" sub={GRADE_RULE} icon="info" collapsible defaultOpen={false} storageKey="quality.howto.report">{howto}</Card>
+          <Card title={T.howToReadTheGrade} sub={GRADE_RULE} icon="info" collapsible defaultOpen={false} storageKey="quality.howto.report">{howto}</Card>
         </div>
         {qjob && <JobPanel summary={summary} log={log} onCancel={cancel} />}
         <Report key={qjob ?? `${modelJob}/${modelFile}`} report={report} source={reportSource} consensusRef={consensusRef} />
@@ -542,8 +542,8 @@ export default function Quality() {
       {head}
       <div className="split">
         <div className="stack">
-          <Card title="Struttura da analizzare" icon="upload">{picker}</Card>
-          <Card title="Come leggere il voto" sub={GRADE_RULE} icon="info" collapsible storageKey="quality.howto">{howto}</Card>
+          <Card title={T.structureToAnalyze} icon="upload">{picker}</Card>
+          <Card title={T.howToReadTheGrade} sub={GRADE_RULE} icon="info" collapsible storageKey="quality.howto">{howto}</Card>
         </div>
         <div className="stack">
           {qjob && <JobPanel summary={summary} log={log} onCancel={cancel} />}
@@ -554,10 +554,10 @@ export default function Quality() {
           {!qjob && !ajob && !pjob && !ejob && !prjob && (
             <Card>
               {modelJob ? (
-                <Empty icon="shield" title="Analisi non ancora calcolata per questo modello">
-                  <button type="button" className="btn btn-primary" onClick={() => run(source)}>Analizza ora</button>
+                <Empty icon="shield" title={T.analysisNotComputedYetFor}>
+                  <button type="button" className="btn btn-primary" onClick={() => run(source)}>{T.analyzeNow}</button>
                 </Empty>
-              ) : <Empty icon="shield" title="Scegli una struttura o carica un file" />}
+              ) : <Empty icon="shield" title={T.chooseAStructureOrUpload} />}
             </Card>
           )}
           <CompareAnalyses />

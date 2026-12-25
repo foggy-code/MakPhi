@@ -54,7 +54,7 @@ from . import comparison, structure
 
 # ------------------------------------------------------------------------------------------ protocollo
 FORCEFIELD = "AMBER ff14SB (amber14-all.xml)"
-SOLVENT = "OBC2 (GBSAOBCForce nativa, raggi mbondi2, dielettrici 1/78,5, ACE)"
+SOLVENT = "OBC2 (native GBSAOBCForce, mbondi2 radii, dielectrics 1/78.5, ACE)"
 PH = 7.0
 BACKBONE = ("N", "CA", "C", "O")
 RESTRAINT_KCAL_A2 = 10.0
@@ -99,7 +99,7 @@ def md_steps(md_ps: float) -> int:
 def validate_md(md_ps: float) -> float:
     md_ps = float(md_ps or 0.0)
     if md_ps < 0 or md_ps > MD_MAX_PS:
-        raise ValueError(f"la dinamica dura da 0 a {MD_MAX_PS:g} ps")
+        raise ValueError(f"the dynamics lasts 0 to {MD_MAX_PS:g} ps")
     return md_ps
 
 
@@ -149,7 +149,7 @@ def clean_input(model) -> tuple[str, dict]:
                 starts.add((chain.id.strip(), structure._resid(res)))
             prev = res
     if not keep:
-        raise ValueError("nessun residuo amminoacidico da rifinire")
+        raise ValueError("no amino acid residue to refine")
 
     class _Clean(Select):
         def accept_model(self, m) -> bool:
@@ -233,9 +233,9 @@ def backbone_rmsd(before, after) -> dict:
 # metriche del confronto: chiave in quality.summary_metrics, etichetta, verso del miglioramento (+1 = più alto è
 # meglio), cifre decimali
 COMPARED = (
-    ("grade_score", "Punteggio MakPhi", 1, 1),
-    ("rama_favored", "Ramachandran favorite (%)", 1, 1),
-    ("rama_outliers", "Ramachandran outlier (%)", -1, 1),
+    ("grade_score", "MakPhi score", 1, 1),
+    ("rama_favored", "Ramachandran favored (%)", 1, 1),
+    ("rama_outliers", "Ramachandran outliers (%)", -1, 1),
     ("clashscore", "Clashscore", -1, 2),
     ("dope", "DOPE", -1, 0),
     ("zdope", "zDOPE", -1, 2),
@@ -255,9 +255,9 @@ def compare(before: dict, after: dict) -> list[dict]:
         if delta is None:
             verdict: Optional[str] = None
         elif abs(delta) <= UNCHANGED[key]:
-            verdict = "invariato"
+            verdict = "unchanged"
         else:
-            verdict = "meglio" if delta * sign > 0 else "peggio"
+            verdict = "better" if delta * sign > 0 else "worse"
         rows.append({"key": key, "label": label, "before": b, "after": a, "delta": delta, "verdict": verdict,
                      "higher_is_better": sign > 0})
     return rows

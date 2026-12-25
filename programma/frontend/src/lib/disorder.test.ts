@@ -29,33 +29,33 @@ const domain = (start: number, end: number, name = "Ubiquitin-like domain"): Tar
 describe("tracce della mappa delle caratteristiche", () => {
   it("disordine e bassa complessità sempre, domini solo se noti, GOR con il colore dello stato", () => {
     const tracks = featureTracks({ disorder: prediction(), domains: null, gor: [{ type: "helix", start: 5, end: 20 }, { type: "strand", start: 40, end: 45 }] });
-    expect(tracks.map((t) => t.label)).toEqual(["Disordine (FoldIndex)", "Bassa complessità (SEG)", "Str. secondaria (GOR)"]);
+    expect(tracks.map((t) => t.label)).toEqual(["Disorder (FoldIndex)", "Low complexity (SEG)", "Sec. structure (GOR)"]);
     expect(tracks.every((t) => t.label.length <= 24)).toBe(true); // FeatureMap taglia le etichette a 24 caratteri
     const [dis, lcr, gor] = tracks;
-    expect(dis.items).toEqual([{ start: 98, end: 140, title: "Regione disordinata predetta 98–140 (43 residui, FoldIndex medio -0,38)" }]);
+    expect(dis.items).toEqual([{ start: 98, end: 140, title: "Predicted disordered region 98–140 (43 residues, mean FoldIndex -0.38)" }]);
     expect(dis.color).toBe(TRACK_COLOR.disorder);
-    expect(lcr.items.map((i) => [i.start, i.end, i.title])).toEqual([[10, 23, "Bassa complessità 10–23: A 4, K 4, E 2"], [63, 78, "Bassa complessità 63–78: V 6, A 3, G 3"]]);
+    expect(lcr.items.map((i) => [i.start, i.end, i.title])).toEqual([[10, 23, "Low complexity 10–23: A 4, K 4, E 2"], [63, 78, "Low complexity 63–78: V 6, A 3, G 3"]]);
     expect(gor.items.map((i) => i.color)).toEqual([TRACK_COLOR.helix, TRACK_COLOR.strand]);
-    expect(gor.items[1].title).toBe("Filamento β predetto 40–45");
+    expect(gor.items[1].title).toBe("Predicted β-strand 40–45");
   });
   it("tracce vuote con il loro testo; i domini con tutte le voci InterPro fuse", () => {
     const tracks = featureTracks({ disorder: ubiquitin(), domains: [domain(1, 76)] });
     expect(tracks.map((t) => [t.label, t.items.length, t.empty])).toEqual([
-      ["Disordine (FoldIndex)", 0, "nessuna regione di almeno 30 residui"],
-      ["Bassa complessità (SEG)", 0, "nessuna"],
-      ["Domini (InterPro)", 1, "nessun dominio annotato"],
+      ["Disorder (FoldIndex)", 0, "no region of at least 30 residues"],
+      ["Low complexity (SEG)", 0, "none"],
+      ["Domains (InterPro)", 1, "no annotated domains"],
     ]);
     expect(tracks[2].items[0].title).toBe("Ubiquitin-like domain (IPR000626, IPR019956)");
-    expect(featureTracks({ disorder: null, domains: [], gor: null }).map((t) => t.label)).toEqual(["Domini (InterPro)"]);
+    expect(featureTracks({ disorder: null, domains: [], gor: null }).map((t) => t.label)).toEqual(["Domains (InterPro)"]);
     expect(featureTracks({})).toEqual([]);
   });
   it("sintesi leggibili", () => {
-    expect(disorderSummary(prediction())).toBe("Regione disordinata predetta: 98–140 (31% dei residui).");
-    expect(disorderSummary(ubiquitin())).toBe("Nessuna regione disordinata lunga (almeno 30 residui con FoldIndex < 0).");
+    expect(disorderSummary(prediction())).toBe("Predicted disordered region: 98–140 (31% of the residues).");
+    expect(disorderSummary(ubiquitin())).toBe("No long disordered region (at least 30 residues with FoldIndex < 0).");
     const two = prediction({ regions: [{ start: 1, end: 40, length: 40, disordered: 38, mean_score: -0.2 }, { start: 98, end: 140, length: 43, disordered: 43, mean_score: -0.38 }], fraction: 0.593 });
-    expect(disorderSummary(two)).toBe("2 regioni disordinate predette: 1–40, 98–140 (59% dei residui).");
-    expect(lowComplexitySummary(prediction())).toBe("Bassa complessità: 10–23 (A 4, K 4, E 2), 63–78 (V 6, A 3, G 3).");
-    expect(lowComplexitySummary(ubiquitin())).toBe("Nessuna regione a bassa complessità.");
+    expect(disorderSummary(two)).toBe("2 predicted disordered regions: 1–40, 98–140 (59% of the residues).");
+    expect(lowComplexitySummary(prediction())).toBe("Low complexity: 10–23 (A 4, K 4, E 2), 63–78 (V 6, A 3, G 3).");
+    expect(lowComplexitySummary(ubiquitin())).toBe("No low-complexity region.");
     expect(span(5, 5)).toBe("5");
   });
 });
@@ -124,7 +124,7 @@ describe("avvisi di copertura", () => {
     expect(sortedWarnings(null)).toEqual([]);
   });
   it("etichetta breve per la riga dell'hit, senza ripetizioni; nulla con le sole informazioni", () => {
-    expect(coverageBadge(assessment)).toEqual({ label: "dominio in parte · disordine scoperto · dominio scoperto", tone: "warn", title: "in parte\nscoperta\ndominio scoperto\naltro dominio" });
+    expect(coverageBadge(assessment)).toEqual({ label: "partly covered domain · uncovered disorder · uncovered domain", tone: "warn", title: "in parte\nscoperta\ndominio scoperto\naltro dominio" });
     expect(coverageBadge({ warnings: [assessment.warnings[0]] })).toBeNull();
     expect(coverageBadge(undefined)).toBeNull();
   });
@@ -142,7 +142,7 @@ describe("avvisi di copertura", () => {
     expect([...map.keys()]).toEqual(["1XQ8_A"]);
     expect(map.get("1XQ8_A")).toBe(hitAssessment(check, "1XQ8_A"));
     expect(assessmentMap(null).size).toBe(0);
-    expect(coverageFootnote(check)).toBe("Regione disordinata predetta: 98–140 (31% dei residui). Metodo: FoldIndex (Prilusky et al. 2005), dalla sola sequenza (indicativo). Domini da InterPro (P37840): Ubiquitin-like domain 1–76.");
+    expect(coverageFootnote(check)).toBe("Predicted disordered region: 98–140 (31% of the residues). Method: FoldIndex (Prilusky et al. 2005), from the sequence alone (indicative). Domains from InterPro (P37840): Ubiquitin-like domain 1–76.");
     const noAcc = { ...check, domains: [], domains_info: { source: null, accession: null, available: false, note: "Nessuna accessione UniProt: i domini non sono noti." } };
     expect(coverageFootnote(noAcc)).toContain("Nessuna accessione UniProt");
   });

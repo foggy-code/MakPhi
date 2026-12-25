@@ -13,12 +13,13 @@ import { favoritesFirst, FILTER_ALL, filterParams, type LabelFilter } from "../l
 import { Icon } from "./Icon";
 import { FavoriteStar, LabelFilterSelect, TagChips } from "./Labels";
 import { Alert, Empty, Field, Modal, Spinner } from "./ui";
+import { PROJECTS_DIALOG as T } from "../text/components/projectsDialog";
 
 /** Cestino della riga di un progetto: apre la conferma senza selezionare la riga. */
 export function ProjectDeleteButton({ name, onClick }: { name: string; onClick: () => void }) {
   return (
-    <button type="button" className="btn btn-sm btn-ghost" aria-label={`Elimina il progetto ${name}`}
-      title="Elimina il progetto con sequenze, documenti, job e file"
+    <button type="button" className="btn btn-sm btn-ghost" aria-label={T.deleteTheProject(name)}
+      title={T.deleteTheProjectWithIts}
       onClick={(e: MouseEvent) => { e.stopPropagation(); onClick(); }}>
       <Icon name="trash" size={13} />
     </button>
@@ -48,13 +49,13 @@ export interface ProjectDeleteViewProps {
 /** Cosa si elimina, oltre al contenuto: job con stella, con etichette e pipeline riprendibili (nessuno si salva). */
 function includedNote(u: ProjectUsage): string | null {
   const parts = [
-    u.jobs.starred > 0 ? plural(u.jobs.starred, "job con la stella", "job con la stella") : "",
-    u.jobs.tagged > 0 ? plural(u.jobs.tagged, "job con etichette", "job con etichette") : "",
-    u.jobs.resumable > 0 ? plural(u.jobs.resumable, "pipeline riprendibile", "pipeline riprendibili") : "",
+    u.jobs.starred > 0 ? plural(u.jobs.starred, T.starredJob, T.starredJobs) : "",
+    u.jobs.tagged > 0 ? plural(u.jobs.tagged, T.jobWithTags, T.jobsWithTags) : "",
+    u.jobs.resumable > 0 ? plural(u.jobs.resumable, T.resumablePipeline, T.resumablePipelines) : "",
   ].filter(Boolean);
   if (!parts.length) return null;
-  const list = parts.length > 1 ? `${parts.slice(0, -1).join(", ")} e ${parts[parts.length - 1]}` : parts[0];
-  return `Compresi ${list}.`;
+  const list = parts.length > 1 ? T.listAnd(parts.slice(0, -1).join(", "), parts[parts.length - 1]) : parts[0];
+  return T.including(list);
 }
 
 /**
@@ -75,39 +76,38 @@ export function ProjectDeleteView(p: ProjectDeleteViewProps) {
     <form className="stack" onSubmit={submit}>
       <div>
         <div style={{ fontWeight: 650, fontSize: 15 }}>{p.project.name}</div>
-        <div className="tiny muted">Creato {relTime(p.project.created_at)} · modificato {relTime(p.project.updated_at)}</div>
+        <div className="tiny muted">{T.createdModified(relTime(p.project.created_at), relTime(p.project.updated_at))}</div>
       </div>
       {!u ? (
-        p.usageError ? <Alert tone="err">{p.usageError}</Alert> : <div className="row small muted"><Spinner /> Lettura del contenuto del progetto…</div>
+        p.usageError ? <Alert tone="err">{p.usageError}</Alert> : <div className="row small muted"><Spinner /> {T.readingTheContentsOfThe}</div>
       ) : (
         <div className="stack-sm">
           <div>
-            {plural(u.sequences, "sequenza", "sequenze")}, {plural(u.documents, "documento", "documenti")}, {plural(u.jobs.total, "job", "job")},{" "}
+            {plural(u.sequences, T.sequence, T.sequences)}, {plural(u.documents, T.document, T.documents)}, {plural(u.jobs.total, T.job, T.jobs2)},{" "}
             {bytesText(u.bytes, u.bytes_complete)}
           </div>
           <p className="small text-2">
-            Verranno eliminati per sempre il progetto, le sue sequenze e i suoi documenti, i suoi job con tutti i file (modelli, risultati, log),
-            le etichette e le stelle. Non si può annullare.
+            {T.theProjectItsSequencesAnd}
           </p>
           {includedNote(u) && <p className="small text-2">{includedNote(u)}</p>}
           <p className="tiny muted">
-            I file caricati per l'analisi non appartengono ai progetti: si eliminano da soli dopo i giorni scelti nelle Impostazioni.
+            {T.theFilesUploadedForAnalysis}
           </p>
         </div>
       )}
-      {p.isLast && <Alert tone="info">È l'ultimo progetto: MakPhi ne creerà uno vuoto, perché ne serve sempre almeno uno.</Alert>}
+      {p.isLast && <Alert tone="info">{T.itIsTheLastProject}</Alert>}
       {blocked && (
         <Alert tone="warn">
           <div className="stack-sm">
             <span>{blocked}</span>
             <button type="button" className="btn btn-sm" style={{ justifySelf: "start" }} onClick={p.onGoToJobs} autoFocus>
-              <Icon name="activity" size={13} /> Vai ai job
+              <Icon name="activity" size={13} /> {T.goToTheJobs}
             </button>
           </div>
         </Alert>
       )}
       {typedNeeded && (
-        <Field label="Scrivi il nome del progetto" hint={<>Per confermare scrivi «{p.project.name}».</>}>
+        <Field label={T.typeTheProjectName} hint={<>{T.toConfirmType(p.project.name)}</>}>
           <input className="input" value={p.typed} onChange={(e) => p.onTyped(e.target.value)} disabled={p.busy}
             autoFocus autoComplete="off" spellCheck={false} />
         </Field>
@@ -115,17 +115,17 @@ export function ProjectDeleteView(p: ProjectDeleteViewProps) {
       {p.error && <div role="alert"><Alert tone="err">{p.error}</Alert></div>}
       {p.busy && (
         <div className="row small" aria-live="polite">
-          <Spinner /> <span>{p.progress ?? "Eliminazione in corso…"}</span>
+          <Spinner /> <span>{p.progress ?? T.deleting}</span>
         </div>
       )}
       <div className="row" style={{ justifyContent: "flex-end" }}>
         {p.busy && p.onStop && (
-          <button type="button" className="btn" onClick={p.onStop}><Icon name="stop" size={12} /> Interrompi</button>
+          <button type="button" className="btn" onClick={p.onStop}><Icon name="stop" size={12} /> {T.stop}</button>
         )}
         {/* focus iniziale su «Annulla»; il campo del nome o «Vai ai job», quando compaiono, lo prendono loro */}
-        <button type="button" className="btn" onClick={p.onCancel} disabled={p.busy} autoFocus={!typedNeeded && !blocked}>Annulla</button>
+        <button type="button" className="btn" onClick={p.onCancel} disabled={p.busy} autoFocus={!typedNeeded && !blocked}>{T.cancel}</button>
         <button type="submit" className="btn btn-danger" disabled={!canConfirm}>
-          <Icon name="trash" size={14} /> {p.busy ? "Eliminazione…" : "Elimina il progetto"}
+          <Icon name="trash" size={14} /> {p.busy ? T.deleting : T.deleteTheProject2}
         </button>
       </div>
     </form>
@@ -241,7 +241,7 @@ export function ProjectsDialog({ onClose }: { onClose: () => void }) {
     } catch (e) {
       // deleteProjectFlow non rilancia: rete di sicurezza; non si sa se il DELETE sia partito, quindi si verifica
       const text = (e instanceof Error ? e.message : String(e)).trim().replace(/[.\s]+$/, "");
-      r = { kind: "unknown", message: `Non so se il progetto sia stato eliminato: ${text}.`, totals: null };
+      r = { kind: "unknown", message: T.itIsNotKnownWhether(text), totals: null };
     } finally {
       // il dialogo esce sempre da «busy», qualunque cosa accada
       running.current = false;
@@ -267,10 +267,10 @@ export function ProjectsDialog({ onClose }: { onClose: () => void }) {
         still = undefined; // ancora irraggiungibile
       }
       if (still === null) {
-        toast.push(`Progetto «${project.name}» eliminato.`);
+        toast.push(T.projectDeleted(project.name));
         await afterGone(wasActive);
       } else if (mounted.current) {
-        setError(still ? `${r.message} Il progetto è ancora presente: puoi riprovare.` : `${r.message} Ricontrolla l'elenco quando il server risponde.`);
+        setError(still ? T.theProjectIsStillThere(r.message) : T.checkTheListAgainWhen(r.message));
       }
       return;
     }
@@ -286,7 +286,7 @@ export function ProjectsDialog({ onClose }: { onClose: () => void }) {
     reload();
     const still = await loadUsage(project.id).catch(() => undefined);
     if (still === null) {
-      toast.push(`Il progetto «${project.name}» non esiste più.`, "info"); // eliminato altrove nel frattempo
+      toast.push(T.theProjectNoLongerExists(project.name), "info"); // eliminato altrove nel frattempo
       await afterGone(wasActive);
     }
   };
@@ -294,7 +294,7 @@ export function ProjectsDialog({ onClose }: { onClose: () => void }) {
   const stop = () => {
     stopRef.current = true;
     setDraining(false);
-    setProgress((text) => (text ? `${text} · interruzione in corso…` : "Interruzione in corso…"));
+    setProgress((text) => (text ? T.stopping(text) : T.stopping2));
   };
 
   // Esc, X e sfondo: durante lo svuotamento chiedono l'interruzione, durante il DELETE non fanno nulla
@@ -306,7 +306,7 @@ export function ProjectsDialog({ onClose }: { onClose: () => void }) {
   if (view.kind === "delete") {
     const project = view.project;
     return (
-      <Modal title="Elimina il progetto" onClose={requestClose}>
+      <Modal title={T.deleteTheProject2} onClose={requestClose}>
         <ProjectDeleteView
           project={project}
           usage={usage}
@@ -327,35 +327,35 @@ export function ProjectsDialog({ onClose }: { onClose: () => void }) {
   }
 
   return (
-    <Modal title="Progetti" size="wide" onClose={requestClose}>
+    <Modal title={T.projects} size="wide" onClose={requestClose}>
       <div className="stack">
         <div className="shell-list-tools">
-          <input className="input" style={{ width: 240, minHeight: 30 }} placeholder="Cerca per nome o descrizione" aria-label="Cerca un progetto" autoFocus
+          <input className="input" style={{ width: 240, minHeight: 30 }} placeholder={T.searchByNameOrDescription} aria-label={T.searchForAProject} autoFocus
             value={query} onChange={(e) => setQuery(e.target.value)} />
           <LabelFilterSelect type="project" value={filter} onChange={setFilter} />
-          <span className="count">{data ? `${rows.length} di ${data.length}` : ""}</span>
+          <span className="count">{data ? T.of(rows.length, data.length) : ""}</span>
         </div>
-        <p className="small text-2">Preferiti in cima · clic su un progetto per renderlo attivo · etichette e stella anche nella Panoramica · cestino per eliminarlo con sequenze, documenti e job.</p>
-        {loading && !data ? <div className="empty"><Spinner label="Caricamento dei progetti" /></div> : !rows.length ? (
-          <Empty icon="folder" title="Nessun progetto con questo filtro" />
+        <p className="small text-2">{T.favoritesAtTheTopClick}</p>
+        {loading && !data ? <div className="empty"><Spinner label={T.loadingTheProjects} /></div> : !rows.length ? (
+          <Empty icon="folder" title={T.noProjectsWithThisFilter} />
         ) : (
           <div className="table-wrap" style={{ maxHeight: "60vh", overflowY: "auto" }}>
             <table className="table">
-              <thead><tr><th style={{ width: 30 }} aria-label="Preferito" /><th>Progetto</th><th>Etichette</th><th className="num">Sequenze</th><th className="num">Documenti</th><th className="num">Job</th><th>Modificato</th><th style={{ width: 40 }} aria-label="Elimina" /></tr></thead>
+              <thead><tr><th style={{ width: 30 }} aria-label={T.favorite} /><th>{T.project}</th><th>{T.tags}</th><th className="num">{T.sequences2}</th><th className="num">{T.documents2}</th><th className="num">{T.jobs}</th><th>{T.modified}</th><th style={{ width: 40 }} aria-label={T.delete} /></tr></thead>
               <tbody>
                 {rows.map((p) => (
                   <tr key={p.id} className={`clickable${p.id === projectId ? " selected" : ""}`}
                     onClick={() => { select(p.id); onClose(); navigate("/"); }}>
                     <td><FavoriteStar type="project" id={p.id} value={!!p.favorite} onChange={patch} /></td>
                     <td>
-                      <b>{p.name}</b> {p.id === projectId && <span className="badge badge-accent">attivo</span>}
+                      <b>{p.name}</b> {p.id === projectId && <span className="badge badge-accent">{T.active}</span>}
                       {p.description && <div className="shell-sub ellipsis" style={{ maxWidth: 380 }} title={p.description}>{p.description}</div>}
                     </td>
                     <td><TagChips tags={p.tags} onPick={(t) => setFilter({ kind: "tag", tag: t })} /></td>
                     <td className="num">{p.sequences ?? "—"}</td>
                     <td className="num">{p.documents ?? "—"}</td>
                     <td className="num">{p.jobs ?? "—"}</td>
-                    <td className="shell-sub nowrap" title={`Creato ${fmtDate(p.created_at)} · modificato ${fmtDate(p.updated_at)}`}>{relTime(p.updated_at)}</td>
+                    <td className="shell-sub nowrap" title={T.createdModified(fmtDate(p.created_at), fmtDate(p.updated_at))}>{relTime(p.updated_at)}</td>
                     <td><ProjectDeleteButton name={p.name} onClick={() => openDelete(p)} /></td>
                   </tr>
                 ))}
@@ -363,7 +363,7 @@ export function ProjectsDialog({ onClose }: { onClose: () => void }) {
             </table>
           </div>
         )}
-        <p className="small text-2"><Icon name="info" size={12} /> Le etichette del progetto attivo si modificano nella Panoramica.</p>
+        <p className="small text-2"><Icon name="info" size={12} /> {T.theTagsOfTheActive}</p>
       </div>
     </Modal>
   );

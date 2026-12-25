@@ -13,7 +13,7 @@
 #   La chiave di MODELLER, se configurata come secret MODELLER_KEY, abilita i test di MODELLER.
 #   I test nell'immagine misurano anche la copertura del backend (pytest-cov): il totale va nel riepilogo del job.
 #   L'impronta salvata nell'immagine (/app/IMPRONTA) deve essere quella del codice da cui è costruita.
-#   Poi l'avviatore vero (avvio, salute, arresto) e la copia portatile (prepara), avviata dal file in immagini/ dopo
+#   Poi l'avviatore vero (avvio, salute, arresto) e la copia portatile (prepare), avviata dal file in immagini/ dopo
 #   aver tolto l'immagine da Docker, e l'avviatore dei server senza compose (launcher/makphi-podman.sh) con il Podman
 #   del runner, senza root. Infine l'interfaccia servita da MakPhi in Chromium (Playwright): ogni pagina in tema scuro
 #   e chiaro senza errori in console e senza violazioni WCAG 2.1 gravi secondo axe-core (frontend/e2e/).
@@ -131,8 +131,8 @@ jobs:
       - name: shellcheck (script sh e .command)
         run: |
           shellcheck --version | head -n2
-          shellcheck -S warning programma/launcher/*.sh avvia-makphi.sh programma/docker/*.sh programma/scripts/*.sh \
-            programma/docker/qmean/tests/*.sh "Avvia MakPhi.command" "Arresta MakPhi.command"
+          shellcheck -S warning programma/launcher/*.sh start-makphi.sh programma/docker/*.sh programma/scripts/*.sh \
+            programma/docker/qmean/tests/*.sh "Start MakPhi.command" "Stop MakPhi.command"
       - name: PSScriptAnalyzer (script PowerShell, solo errori)
         shell: pwsh
         run: |
@@ -199,30 +199,30 @@ jobs:
         env:
           VERSIONE: ${{ steps.version.outputs.version }}
         run: |
-          # i test non devono aver toccato il codice: con un'impronta diversa "prepara" ricostruirebbe l'immagine
+          # i test non devono aver toccato il codice: con un'impronta diversa "prepare" ricostruirebbe l'immagine
           test "$(sh programma/docker/impronta.sh programma)" = "$(docker run --rm --entrypoint cat "makphi:$VERSIONE" /app/IMPRONTA)"
-          ./avvia-makphi.sh --no-menu --no-browser
+          ./start-makphi.sh --no-menu --no-browser
           curl -fsS http://127.0.0.1:8765/api/health
           echo
-          ./avvia-makphi.sh arresta
-      - name: Copia portatile (prepara, avvio dal file in immagini/, arresto)
+          ./start-makphi.sh stop
+      - name: Copia portatile (prepare, avvio dal file in immagini/, arresto)
         timeout-minutes: 30
         env:
           VERSIONE: ${{ steps.version.outputs.version }}
         run: |
           copia="$RUNNER_TEMP/copia MakPhi"
-          ./avvia-makphi.sh prepara "$copia" --no-menu --senza-qmean --senza-dati
+          ./start-makphi.sh prepare "$copia" --no-menu --no-qmean --no-data
           ls -l "$copia/immagini"
           test -s "$copia/immagini/makphi-$VERSIONE.tar"
           # senza l'immagine in Docker la copia deve caricarla dal file in immagini/
           docker image rm "makphi-test:makphi-$VERSIONE" >/dev/null 2>&1 || true
           docker image rm "makphi:$VERSIONE"
           if docker image inspect "makphi:$VERSIONE" >/dev/null 2>&1; then echo "makphi:$VERSIONE non tolta"; exit 1; fi
-          "$copia/avvia-makphi.sh" --no-menu --no-browser
+          "$copia/start-makphi.sh" --no-menu --no-browser
           docker image inspect "makphi:$VERSIONE" >/dev/null
           curl -fsS http://127.0.0.1:8765/api/health
           echo
-          "$copia/avvia-makphi.sh" arresta
+          "$copia/start-makphi.sh" stop
       - name: Avviatore per Podman (avvio, salute, arresto)
         # come sul server senza compose (launcher/makphi-podman.sh), con il Podman del runner, senza root: l'immagine
         # è quella appena provata, passata da Docker a Podman (la costruzione con Podman rifarebbe tutto)
@@ -233,9 +233,9 @@ jobs:
           podman --version
           docker save "makphi:$VERSIONE" | podman load
           # il primo avvio crea server.env (dati in data/, solo 127.0.0.1) e si ferma, il secondo avvia
-          programma/launcher/makphi-podman.sh avvia --no-menu
+          programma/launcher/makphi-podman.sh start --no-menu
           test -f server.env
-          programma/launcher/makphi-podman.sh avvia --no-menu
+          programma/launcher/makphi-podman.sh start --no-menu
           ok=0
           for _ in $(seq 1 60); do
             if curl -fsS http://127.0.0.1:8765/api/health; then ok=1; break; fi
@@ -244,7 +244,7 @@ jobs:
           echo
           podman ps -a --filter name=makphi
           test "$ok" = 1
-          programma/launcher/makphi-podman.sh arresta --no-menu
+          programma/launcher/makphi-podman.sh stop --no-menu
           test -z "$(podman ps -q --filter name=makphi)"
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
@@ -256,14 +256,14 @@ jobs:
         timeout-minutes: 20
         run: |
           (cd programma/frontend && npm ci --no-audit --no-fund && npx playwright install --with-deps chromium)
-          ./avvia-makphi.sh --no-menu --no-browser
+          ./start-makphi.sh --no-menu --no-browser
           curl -fsS http://127.0.0.1:8765/api/health
           echo
           set +e
           (cd programma/frontend && npm run e2e)
           esito=$?
           set -e
-          ./avvia-makphi.sh arresta
+          ./start-makphi.sh stop
           exit "$esito"
       - name: Container e log (se un passo non è riuscito)
         if: failure()

@@ -96,7 +96,7 @@ def test_second_identical_search_does_not_run_the_engine(client, fake_rcsb):
     datetime.fromisoformat(res["cached_at"])
     assert res["hits"] == first["result"]["hits"] and res["best"] == "1UBQ_A"
     assert res["query"] == first["result"]["query"]
-    assert "Risultato dalla cache del" in _log(client, second["id"])
+    assert "Result from the cache of" in _log(client, second["id"])
     assert len(_entries(client, "search")) == 1
 
 
@@ -119,7 +119,7 @@ def test_use_cache_false_recomputes_and_replaces_the_entry(client, fake_rcsb):
     forced = _search(client, use_cache=False)
     assert forced["status"] == "completed" and not forced["result"].get("cached")
     assert len(fake_rcsb) == 2
-    assert "ignorata su richiesta" in _log(client, forced["id"])
+    assert "ignored on request" in _log(client, forced["id"])
     replaced = json.loads(entry.read_text(encoding="utf-8"))["created"]
     assert replaced > created
     again = _search(client)
@@ -154,7 +154,7 @@ def test_corrupted_entry_is_ignored_and_rewritten(client, fake_rcsb):
 
 def test_failed_search_is_not_cached(client, monkeypatch):
     def unavailable(*_a, **_k):
-        raise RemoteServiceError("RCSB Search ha risposto con errore 500.")
+        raise RemoteServiceError("RCSB Search answered with error 500.")
 
     monkeypatch.setattr(remote, "rcsb_sequence_search", unavailable)
     done = _search(client)
@@ -222,7 +222,7 @@ def test_partial_result_without_metadata_is_not_cached(client, local_blast):
     local_blast["meta"]["fail"] = True
     done = _search(client, engine="local")
     assert done["status"] == "completed"
-    assert "Metadati RCSB non disponibili" in _log(client, done["id"])
+    assert "RCSB metadata not available" in _log(client, done["id"])
     assert not _entries(client, "search")
     local_blast["meta"]["fail"] = False
     _search(client, engine="local")
@@ -465,7 +465,7 @@ def test_pipeline_reuses_the_search_cache(client, monkeypatch):
     assert all(datetime.fromisoformat(i["metrics"]["search_cached_at"]) for i in items)
     assert all(i["template"] == "1UBQ_A" and i["identity"] == 20.0 for i in items)
     log = _log(client, second["id"])
-    assert "Risultato dalla cache del" in log and "2 ricerche di template riusate" in log
+    assert "Result from the cache of" in log and "2 template searches reused" in log
     # ricerca forzata
     third = _pipeline(client, {**body, "use_cache": False})
     assert len(calls) == 4 and third["result"]["search_cache_hits"] == 0
@@ -475,8 +475,8 @@ def test_pipeline_reuses_the_search_cache(client, monkeypatch):
     single = _pipeline(client, {**body, "fasta": f">a\n{HUMAN_UB}\n"})
     assert len(calls) == 4 and single["result"]["search_cache_hits"] == 1
     log = _log(client, single["id"])
-    assert "1 ricerca di template riusata dalla cache dei calcoli" in log and "Pipeline di 1 sequenza," in log
-    assert single["title"] == "Pipeline di 1 sequenza"
+    assert "1 template search reused from the computation cache" in log and "Pipeline of 1 sequence," in log
+    assert single["title"] == "Pipeline of 1 sequence"
 
 
 def test_pipeline_concurrent_identical_searches_leave_a_valid_entry(client, monkeypatch):
@@ -631,7 +631,7 @@ def test_files_written_by_the_computation_are_restored_byte_for_byte(tmp_path):
     assert (second.workdir / "sub" / "out.txt").read_bytes() == "riga\r\nè\n".encode("utf-8")
     assert sorted(p.relative_to(second.workdir).as_posix() for p in second.workdir.rglob("*") if p.is_file()) \
         == ["sub/out.txt"]
-    assert any("Risultato dalla cache del" in m for m in second.logs)
+    assert any("Result from the cache of" in m for m in second.logs)
 
 
 def test_large_or_binary_outputs_are_not_cached(tmp_path, monkeypatch):
@@ -650,7 +650,7 @@ def test_large_or_binary_outputs_are_not_cached(tmp_path, monkeypatch):
     monkeypatch.setattr(cache, "MAX_FILES_BYTES", 10)
     assert cache.run_cached(ctx, "search", {"a": 2}, large) == {"x": 2}
     assert not list((tmp_path / "cache").rglob("*.json"))
-    assert sum("non salvato nella cache" in m for m in ctx.logs) == 2
+    assert sum("not saved in the computation cache" in m for m in ctx.logs) == 2
 
 
 def test_cancelled_or_incomplete_results_are_not_stored(tmp_path):
@@ -678,7 +678,7 @@ def test_cache_errors_never_fail_the_computation(tmp_path, monkeypatch):
 
     monkeypatch.setattr(cache, "atomic_write_text", disk_full)
     assert cache.run_cached(ctx, "search", {"a": 1}, lambda: {"x": 1}) == {"x": 1}
-    assert any("non aggiornata" in m for m in ctx.logs)
+    assert any("not updated" in m for m in ctx.logs)
     # voce con percorsi fuori dalla cartella di lavoro: non ripristinata, si ricalcola
     monkeypatch.undo()
     key = cache.make_key("search", {"b": 1})

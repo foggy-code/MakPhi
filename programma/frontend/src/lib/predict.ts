@@ -7,6 +7,7 @@ import type {
 } from "../api/types";
 import { compareLink } from "./compare";
 import { fmtNum } from "./format";
+import { PREDICT as T } from "../text/lib/predict";
 
 /** Limiti della sequenza per ESMFold, come engines/remote.ESMFOLD_MAX_LENGTH e ESMFOLD_MIN_LENGTH (il servizio pubblico
  *  risponde 413 oltre 400 residui). */
@@ -18,14 +19,14 @@ export const ESMFOLD_PUBLIC_URL = "https://api.esmatlas.com/foldSequence/v1/pdb/
 export const PREDICTOR_LABEL: Record<PredictorName, string> = { esmfold: "ESMFold", alphafold: "AlphaFold DB" };
 
 export const STATUS_TONE: Record<PlausibilityStatus, PlausibilityTone> = {
-  concordano: "ok", "divergenze locali": "warn", "ripiegamento diverso": "err", "non conclusivo": "info",
+  agree: "ok", "local divergences": "warn", "different fold": "err", "inconclusive": "info",
 };
 
 const STATUS_TITLE: Record<PlausibilityStatus, string> = {
-  concordano: "Il modello concorda con la predizione",
-  "divergenze locali": "Il modello diverge dalla predizione dove questa è sicura",
-  "ripiegamento diverso": "Il modello ha un ripiegamento diverso dalla predizione",
-  "non conclusivo": "Confronto non conclusivo",
+  agree: T.theModelAgreesWithThe,
+  "local divergences": T.theModelDivergesFromThe,
+  "different fold": T.theModelHasADifferent,
+  "inconclusive": T.inconclusiveComparison,
 };
 
 /** Indirizzo effettivo del servizio ESMFold: quello delle Impostazioni o il servizio pubblico. */
@@ -41,8 +42,8 @@ export function needsConsent(predictor: PredictorName, settings: Pick<Settings, 
 
 /** Testo della richiesta di consenso: che cosa lascia il computer, verso dove e che cosa no. */
 export function consentText(service: string, residues: number | null): string {
-  const what = residues ? `la sequenza della catena (${residues} residui)` : "la sequenza della catena";
-  return `Per la predizione ${what} viene inviata al servizio ESMFold (${service}). Le coordinate del modello non lasciano il computer; la predizione resta in cache su questo computer per 30 giorni. Il consenso vale per tutte le predizioni successive e si revoca in Impostazioni → Generale.`;
+  const what = residues ? T.theSequenceOfTheChain(residues) : T.theSequenceOfTheChain2;
+  return T.forThePredictionIsSent(what, service);
 }
 
 /** Sequenza incollata nella finestra di avvio (testo o FASTA): lettere senza intestazione, spazi né '*' finale, in
@@ -58,16 +59,16 @@ export function predictRequest(
   source: StructureSource | null | undefined,
   opts: { accession?: string; projectId?: string | null; chain?: string | null; sequence?: string | null; name?: string } = {},
 ): { body: PredictRequest | null; error: string | null } {
-  if (!source) return { body: null, error: "Scegli la struttura da confrontare." };
+  if (!source) return { body: null, error: T.chooseTheStructureToCompare };
   const accession = (opts.accession ?? "").trim();
-  if (predictor === "alphafold" && !accession) return { body: null, error: "Indica l'accessione UniProt del modello di AlphaFold DB." };
+  if (predictor === "alphafold" && !accession) return { body: null, error: T.specifyTheUniProtAccessionOf };
   const chain = (opts.chain ?? source.chain ?? "").trim() || null;
   const sequence = predictor === "esmfold" ? pastedSequence(opts.sequence) : "";
   return {
     body: {
       ...(opts.projectId ? { project_id: opts.projectId } : {}),
       predictor, source, chain, ...(predictor === "alphafold" ? { accession } : {}),
-      ...(sequence ? { sequence: { name: opts.name?.trim() || "sequenza", sequence } } : {}),
+      ...(sequence ? { sequence: { name: opts.name?.trim() || T.sequence, sequence } } : {}),
     },
     error: null,
   };
@@ -105,15 +106,15 @@ export function verdictTitle(p: Pick<Plausibility, "status">): string {
 /** Riga di sintesi delle metriche: "TM-score 0,927 · lDDT 0,878 (0,872 dove la predizione è sicura)". */
 export function metricsLine(p: Pick<Plausibility, "tm_score" | "lddt" | "lddt_confident" | "confident_residues" | "pairs">): string {
   return `TM-score ${fmtNum(p.tm_score, 3)} · lDDT ${fmtNum(p.lddt, 3)}`
-    + (p.lddt_confident != null ? ` (${fmtNum(p.lddt_confident, 3)} sui ${p.confident_residues} residui su ${p.pairs} dove la predizione è sicura)` : "");
+    + (p.lddt_confident != null ? T.overTheResiduesOutOf(fmtNum(p.lddt_confident, 3), p.confident_residues, p.pairs) : "");
 }
 
 /** Origine della predizione: servizio, cache, scala del pLDDT. */
 export function originText(result: Pick<PredictResult, "predictor" | "origin" | "accession">): string {
-  if (result.predictor === "alphafold") return `AlphaFold DB, modello ${result.origin.entry ?? result.accession ?? "—"} (a EBI va solo l'accessione)`;
-  const parts = [`servizio ${result.origin.service}`];
-  if (result.origin.cached) parts.push("dalla cache di questo computer");
-  if (result.origin.scale === "0-1") parts.push("pLDDT del servizio su 0–1, riportato a 0–100");
+  if (result.predictor === "alphafold") return T.alphaFoldDbModelOnlyThe(result.origin.entry ?? result.accession ?? "—");
+  const parts = [T.service(result.origin.service)];
+  if (result.origin.cached) parts.push(T.fromTheCacheOfThis);
+  if (result.origin.scale === "0-1") parts.push(T.pLDDTFromTheServiceOn);
   return parts.join(" · ");
 }
 

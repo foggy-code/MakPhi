@@ -1,20 +1,20 @@
-# Avvisi di terze parti
+# Third-party notices
 
-MakPhi è © 2026 Francesco Fogagnolo e ha licenza MIT ([LICENSE](LICENSE)): il codice in `programma/` (backend,
-interfaccia web, avviatori, script, Dockerfile e worker di QMEAN in `programma/docker/qmean/`), la guida e gli avviatori
-nella cartella principale.
+MakPhi is © 2026 Francesco Fogagnolo and has the MIT license ([LICENSE](LICENSE)): the code in `programma/` (backend,
+web interface, launchers, scripts, Dockerfile and the QMEAN worker in `programma/docker/qmean/`), the guide and the
+launchers in the main folder.
 
-MakPhi distribuisce anche software di terzi: nelle immagini Docker `makphi` e `makphi-qmean` (costruite
-dall'avviatore o salvate in `immagini/` nella copia portatile) e nell'interfaccia web. Ogni componente resta sotto la
-propria licenza, che qui è solo riassunta: fa fede il testo del componente. Le licenze sono indicate con gli
-identificativi [SPDX](https://spdx.org/licenses/); `LicenseRef-…` indica una licenza senza identificativo SPDX.
+MakPhi also distributes third-party software: in the Docker images `makphi` and `makphi-qmean` (built by the launcher or
+saved in `immagini/` in the portable copy) and in the web interface. Each component stays under its own license, which is
+only summarized here: the text of the component prevails. Licenses are given with their
+[SPDX](https://spdx.org/licenses/) identifiers; `LicenseRef-…` marks a license without an SPDX identifier.
 
-Le versioni dei pacchetti Python, dei programmi compilati e dell'interfaccia sono fissate (Dockerfile,
-`requirements*.lock`, `package-lock.json`); quelle dei pacchetti di Ubuntu no: sono le versioni rilevate il 10 ottobre
-2026 in un'immagine costruita con lo stesso Dockerfile (cambiano solo versione e impronta) e la revisione Ubuntu può
-cambiare a ogni ricostruzione. L'elenco esatto di un'immagine si ottiene così (dalla cartella di MakPhi; su Git Bash
-per Windows anteporre `MSYS_NO_PATHCONV=1` ai comandi `docker`; `tr` toglie l'a capo e il CR che `VERSION` ha in una
-cartella venuta da Windows):
+The versions of the Python packages, of the compiled programs and of the interface are pinned (Dockerfile,
+`requirements*.lock`, `package-lock.json`); those of the Ubuntu packages are not: they are the versions found on 10
+October 2026 in an image built with the same Dockerfile (only version and fingerprint change), and the Ubuntu revision may
+change at every rebuild. This is how to get the exact list of an image (from the MakPhi folder; on Git Bash for Windows
+put `MSYS_NO_PATHCONV=1` before the `docker` commands; `tr` removes the line break and the CR that `VERSION` has in a
+folder that comes from Windows):
 
 ```bash
 V=$(tr -d '[:space:]' < programma/launcher/VERSION)
@@ -23,88 +23,90 @@ docker run --rm --platform linux/amd64 --entrypoint /opt/venv/bin/pip "makphi:$V
 docker run --rm --platform linux/amd64 --entrypoint rpm "makphi-qmean:$V" -qa --qf '%{NAME} %{VERSION}-%{RELEASE} %{LICENSE} %{SOURCERPM}\n'
 ```
 
-1. [Software non open source](#1-software-non-open-source)
-2. [Immagine makphi](#2-immagine-makphi)
-3. [Immagine makphi-qmean](#3-immagine-makphi-qmean)
-4. [Interfaccia web](#4-interfaccia-web)
-5. [Software GPL e LGPL: sorgente corrispondente](#5-software-gpl-e-lgpl-sorgente-corrispondente)
-6. [Testi delle licenze](#6-testi-delle-licenze)
+1. [Software that is not open source](#1-software-that-is-not-open-source)
+2. [makphi image](#2-makphi-image)
+3. [makphi-qmean image](#3-makphi-qmean-image)
+4. [Web interface](#4-web-interface)
+5. [GPL and LGPL software: corresponding source](#5-gpl-and-lgpl-software-corresponding-source)
+6. [License texts](#6-license-texts)
 
-## 1. Software non open source
+## 1. Software that is not open source
 
-Programmi con licenze accademiche o proprietarie: MakPhi li usa, ma non può concederli in licenza ad altri.
+Programs with academic or proprietary licenses: MakPhi uses them, but cannot license them to others.
 
-| Programma | Dove | Licenza | Condizioni principali |
+| Program | Where | License | Main conditions |
 |---|---|---|---|
-| MODELLER 10.8 | `makphi`, sempre (pacchetto degli autori scaricato alla costruzione) | `LicenseRef-MODELLER-Academic` | gratuita per istituzioni accademiche senza scopo di lucro, solo per ricerca interna non commerciale, con chiave personale; vietato distribuire o trasferire il programma senza il permesso scritto del licenziante. <https://salilab.org/modeller/> |
-| PROCHECK 3.5.4 | `makphi`, solo se alla costruzione c'era `programma/docker/vendor/procheck/procheck.tar.gz` | `LicenseRef-PROCHECK` | gratuito per uso accademico (R. Laskowski, EBI); oggi è su GitHub senza una licenza dichiarata: condizioni da verificare con l'autore. <https://github.com/RomanLas/PROCHECK> |
-| ProSA II 2003 | `makphi`, solo se c'era `programma/docker/vendor/prosa/prosa2003.linux.tar.gz` | `LicenseRef-ProSA` | didattica e ricerca di base, non commerciale; una chiave (`LicenseDB`) per ogni computer; vietato modificare la licenza o la configurazione del computer per aggirarla. Il pacchetto contiene anche Python 2.2, Tcl/Tk 8.4 e BLT 2.4 forniti dagli autori. <https://www.came.sbg.ac.at/prosa_license.html> |
-| PSIPRED 3.5 | `makphi-qmean` (immagine ufficiale di QMEAN) | `LicenseRef-PSIPRED` | © 2000 D.T. Jones, tutti i diritti riservati; uso libero per ricerca, con citazione; non in servizi a pagamento senza permesso (termini della licenza di PSIPRED: da verificare per la 3.5). <http://bioinf.cs.ucl.ac.uk/psipred/> |
-| SSpro/ACCpro 4 | `makphi-qmean` (immagine ufficiale di QMEAN) | `LicenseRef-SCRATCH` | gratuito per ricerca accademica non commerciale; altri usi su accordo con gli autori (UC Irvine). <https://download.igb.uci.edu> |
+| MODELLER 10.8 | `makphi`, always (package of the authors downloaded at build time) | `LicenseRef-MODELLER-Academic` | free for non-profit academic institutions, only for non-commercial internal research, with a personal key; distributing or transferring the program without the written permission of the licensor is forbidden. <https://salilab.org/modeller/> |
+| PROCHECK 3.5.4 | `makphi`, only if `programma/docker/vendor/procheck/procheck.tar.gz` was there at build time | `LicenseRef-PROCHECK` | free for academic use (R. Laskowski, EBI); today it is on GitHub without a declared license: conditions to be checked with the author. <https://github.com/RomanLas/PROCHECK> |
+| ProSA II 2003 | `makphi`, only if `programma/docker/vendor/prosa/prosa2003.linux.tar.gz` was there | `LicenseRef-ProSA` | teaching and basic research, non-commercial; one key (`LicenseDB`) for each computer; changing the license or the configuration of the computer to get around it is forbidden. The package also contains Python 2.2, Tcl/Tk 8.4 and BLT 2.4 supplied by the authors. <https://www.came.sbg.ac.at/prosa_license.html> |
+| PSIPRED 3.5 | `makphi-qmean` (official QMEAN image) | `LicenseRef-PSIPRED` | © 2000 D.T. Jones, all rights reserved; free use for research, with citation; not in paid services without permission (terms of the PSIPRED license: to be checked for 3.5). <http://bioinf.cs.ucl.ac.uk/psipred/> |
+| SSpro/ACCpro 4 | `makphi-qmean` (official QMEAN image) | `LicenseRef-SCRATCH` | free for non-commercial academic research; other uses by agreement with the authors (UC Irvine). <https://download.igb.uci.edu> |
 
-- **Pacchetti e chiavi.** I pacchetti di PROCHECK e ProSA (`programma/docker/vendor/`) e le chiavi (`data/licenses/`:
-  chiave di MODELLER, `LicenseDB` di ProSA) sono di chi ha ottenuto la licenza: non vanno pubblicati né dati ad altri.
-  Sono esclusi da git e dalla copia portatile, che contiene le chiavi solo con `--con-licenze` / `-ConLicenze`.
-- **Immagini.** Le immagini, anche i file in `immagini/` della copia portatile, contengono MODELLER e, se costruite con
-  i pacchetti, PROCHECK e ProSA già installati (le chiavi no). Servono a chi ha diritto a queste licenze e non vanno
-  date ad altri senza il permesso dei titolari: chi vuole MakPhi ottiene programmi e chiavi per conto proprio.
-- **ProSA, un computer alla volta.** L'avviatore assegna al container il MAC della licenza solo sul computer a cui è
-  legata (`data/licenses/prosa/computer`); su un altro computer serve una chiave per quel computer, oppure la licenza
-  va spostata (e il primo computer la perde).
+- **Packages and keys.** The PROCHECK and ProSA packages (`programma/docker/vendor/`) and the keys (`data/licenses/`:
+  MODELLER key, ProSA `LicenseDB`) belong to whoever obtained the license: they must not be published or given to others.
+  They are excluded from git and from the portable copy, which contains the keys only with `--with-licenses` /
+  `-WithLicenses`.
+- **Images.** The images, including the files in `immagini/` of the portable copy, contain MODELLER and, if built with the
+  packages, PROCHECK and ProSA already installed (not the keys). They are for people entitled to these licenses and must
+  not be given to others without the permission of the rights holders: whoever wants MakPhi obtains programs and keys on
+  their own.
+- **ProSA, one computer at a time.** The launcher assigns the MAC of the license to the container only on the computer it
+  is tied to (`data/licenses/prosa/computer`); another computer needs a key for that computer, or the license has to be
+  moved (and the first computer loses it).
 
-## 2. Immagine makphi
+## 2. makphi image
 
-Base: **Ubuntu 24.04 LTS** (immagine ufficiale `ubuntu:24.04`, 24.04.5 del 2026-09-17, fissata per digest:
-`ubuntu@sha256:534baea6a22c03a63003dbc8dbe78fe34bc0d7e595d9a9dc9834884ff530eb55`) con Python 3.12 di Ubuntu. La
-licenza di ogni pacchetto Ubuntu è nell'immagine in `/usr/share/doc/<pacchetto>/copyright` (testi completi in
+Base: **Ubuntu 24.04 LTS** (official image `ubuntu:24.04`, 24.04.5 of 2026-09-17, pinned by digest:
+`ubuntu@sha256:534baea6a22c03a63003dbc8dbe78fe34bc0d7e595d9a9dc9834884ff530eb55`) with the Python 3.12 of Ubuntu. The
+license of each Ubuntu package is in the image in `/usr/share/doc/<package>/copyright` (full texts in
 `/usr/share/common-licenses/`).
 
-### 2.1 Pacchetti Ubuntu installati dal Dockerfile
+### 2.1 Ubuntu packages installed by the Dockerfile
 
-| Pacchetto | Versione rilevata | Licenza principale | Sito |
+| Package | Version found | Main license | Site |
 |---|---|---|---|
 | `python3` | 3.12.3-0ubuntu2.1 | `PSF-2.0` | <https://www.python.org> |
-| `python3-venv` | 3.12.3-0ubuntu2.1 | `PSF-2.0`; porta le ruote di pip 24.0 e setuptools 68.1.2 (`MIT`) | <https://www.python.org> |
-| `ca-certificates` | 20260601~24.04.1 | `MPL-2.0` (certificati di Mozilla) e `GPL-2.0-or-later` (script) | <https://launchpad.net/ubuntu/+source/ca-certificates> |
-| `wget` | 1.21.4-1ubuntu4.5 | `GPL-3.0-or-later` (con eccezione per OpenSSL) | <https://www.gnu.org/software/wget/> |
+| `python3-venv` | 3.12.3-0ubuntu2.1 | `PSF-2.0`; carries the wheels of pip 24.0 and setuptools 68.1.2 (`MIT`) | <https://www.python.org> |
+| `ca-certificates` | 20260601~24.04.1 | `MPL-2.0` (Mozilla certificates) and `GPL-2.0-or-later` (scripts) | <https://launchpad.net/ubuntu/+source/ca-certificates> |
+| `wget` | 1.21.4-1ubuntu4.5 | `GPL-3.0-or-later` (with an exception for OpenSSL) | <https://www.gnu.org/software/wget/> |
 | `csh` | 20230828-1 | `BSD-3-Clause` | <https://www.openbsd.org> |
 | `dssp` (mkdssp) | 4.2.2-2 | `BSD-2-Clause` | <https://github.com/PDB-REDO/dssp> |
-| `ncbi-blast+` | 2.12.0+ds-4build2 | `NCBI-PD` (parti con licenze permissive) | <https://blast.ncbi.nlm.nih.gov> |
+| `ncbi-blast+` | 2.12.0+ds-4build2 | `NCBI-PD` (parts under permissive licenses) | <https://blast.ncbi.nlm.nih.gov> |
 | `clustalo` | 1.2.4-8build1 | `GPL-2.0-or-later` | <http://www.clustal.org/omega/> |
-| `mafft` | 7.505-1 | `BSD-3-Clause` (senza le estensioni non libere) | <https://mafft.cbrc.jp/alignment/software/> |
+| `mafft` | 7.505-1 | `BSD-3-Clause` (without the non-free extensions) | <https://mafft.cbrc.jp/alignment/software/> |
 | `muscle` | 1:5.1.0-1 | `GPL-3.0-only` | <https://github.com/rcedgar/muscle> |
-| `mmseqs2` | 15-6f452+ds-2 | `GPL-3.0-only` (questa versione; le più recenti sono `MIT`) | <https://github.com/soedinglab/MMseqs2> |
-| `tm-align` | 20190822+dfsg-2build1 | `LicenseRef-TM-align` (permissiva: uso, modifica e distribuzione con gli avvisi degli autori) | <https://zhanggroup.org/TM-align/> |
+| `mmseqs2` | 15-6f452+ds-2 | `GPL-3.0-only` (this version; the most recent ones are `MIT`) | <https://github.com/soedinglab/MMseqs2> |
+| `tm-align` | 20190822+dfsg-2build1 | `LicenseRef-TM-align` (permissive: use, modification and distribution with the notices of the authors) | <https://zhanggroup.org/TM-align/> |
 | `libc6:i386` | 2.39-0ubuntu8.9 | `LGPL-2.1-or-later` | <https://www.gnu.org/software/libc/> |
 | `libstdc++6:i386`, `libgcc-s1:i386`, `libgfortran5` | 14.2.0-4ubuntu2~24.04.1 | `GPL-3.0-or-later WITH GCC-exception-3.1` | <https://gcc.gnu.org> |
 | `zlib1g:i386` | 1:1.3.dfsg-3.1ubuntu2.2 | `Zlib` | <https://zlib.net> |
 | `libglib2.0-0` (in Ubuntu 24.04 `libglib2.0-0t64`) | 2.80.0-6ubuntu3.9 | `LGPL-2.1-or-later` | <https://gitlab.gnome.org/GNOME/glib> |
-| `util-linux` | 2.39.3-9ubuntu6.6 | `GPL-2.0-or-later` (librerie LGPL e BSD) | <https://github.com/util-linux/util-linux> |
+| `util-linux` | 2.39.3-9ubuntu6.6 | `GPL-2.0-or-later` (LGPL and BSD libraries) | <https://github.com/util-linux/util-linux> |
 
-Le librerie a 32 bit servono a ProSA II; le stesse librerie a 64 bit ci sono comunque, come dipendenze.
+The 32-bit libraries are for ProSA II; the same libraries in 64 bits are there anyway, as dependencies.
 
-### 2.2 Programmi scaricati o compilati
+### 2.2 Downloaded or compiled programs
 
-| Programma | Versione | Licenza | Sito |
+| Program | Version | License | Site |
 |---|---|---|---|
-| US-align (compilato dai sorgenti) | 20260527 | `LicenseRef-USalign` (permissiva, stesso testo di TM-align) | <https://github.com/pylelab/USalign> |
-| fpocket (compilato dalla release) | 4.2.3 | `MIT`; include Qhull (`Qhull`) e il plugin molfile di VMD (`NCSA`, da verificare) | <https://github.com/Discngine/fpocket> |
-| APBS (binario ufficiale, verificato con SHA-256) | 3.4.1 | `BSD-3-Clause`; il binario include FETK (`LGPL-2.1-or-later`) e Geoflow, PB-AM, TABI-PB (licenze da verificare) | <https://github.com/Electrostatics/apbs> |
-| MODELLER (pacchetto .deb degli autori) | 10.8 | vedi [§1](#1-software-non-open-source) | <https://salilab.org/modeller/> |
-| PROCHECK, ProSA II (solo con i pacchetti in `vendor/`) | 3.5.4, 2003 | vedi [§1](#1-software-non-open-source) | |
+| US-align (compiled from source) | 20260527 | `LicenseRef-USalign` (permissive, same text as TM-align) | <https://github.com/pylelab/USalign> |
+| fpocket (compiled from the release) | 4.2.3 | `MIT`; includes Qhull (`Qhull`) and the molfile plugin of VMD (`NCSA`, to be checked) | <https://github.com/Discngine/fpocket> |
+| APBS (official binary, verified with SHA-256) | 3.4.1 | `BSD-3-Clause`; the binary includes FETK (`LGPL-2.1-or-later`) and Geoflow, PB-AM, TABI-PB (licenses to be checked) | <https://github.com/Electrostatics/apbs> |
+| MODELLER (.deb package of the authors) | 10.8 | see [§1](#1-software-that-is-not-open-source) | <https://salilab.org/modeller/> |
+| PROCHECK, ProSA II (only with the packages in `vendor/`) | 3.5.4, 2003 | see [§1](#1-software-that-is-not-open-source) | |
 
-### 2.3 Pacchetti Python
+### 2.3 Python packages
 
-Nella venv `/opt/venv`, con i testi delle licenze in `/opt/venv/lib/python3.12/site-packages/*.dist-info/`.
+In the venv `/opt/venv`, with the license texts in `/opt/venv/lib/python3.12/site-packages/*.dist-info/`.
 
 `programma/backend/requirements.lock`:
 
-| Pacchetto | Versione | Licenza | Sito |
+| Package | Version | License | Site |
 |---|---|---|---|
 | annotated-doc | 0.0.5 | `MIT` | <https://github.com/fastapi/annotated-doc> |
 | annotated-types | 0.8.0 | `MIT` | <https://github.com/annotated-types/annotated-types> |
 | anyio | 4.15.1 | `MIT` | <https://github.com/agronholm/anyio> |
-| biopython | 1.88 | `LicenseRef-Biopython-License-Agreement` (parti anche `BSD-3-Clause`) | <https://biopython.org> |
+| biopython | 1.88 | `LicenseRef-Biopython-License-Agreement` (parts also `BSD-3-Clause`) | <https://biopython.org> |
 | certifi | 2026.7.22 | `MPL-2.0` | <https://github.com/certifi/python-certifi> |
 | click | 8.5.0 | `BSD-3-Clause` | <https://click.palletsprojects.com> |
 | fastapi | 0.141.1 | `MIT` | <https://github.com/fastapi/fastapi> |
@@ -112,7 +114,7 @@ Nella venv `/opt/venv`, con i testi delle licenze in `/opt/venv/lib/python3.12/s
 | httpcore | 1.0.9 | `BSD-3-Clause` | <https://github.com/encode/httpcore> |
 | httpx | 0.28.1 | `BSD-3-Clause` | <https://github.com/encode/httpx> |
 | idna | 3.20 | `BSD-3-Clause` | <https://github.com/kjd/idna> |
-| numpy | 2.5.3 | `BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0`, più le librerie della ruota (sotto) | <https://numpy.org> |
+| numpy | 2.5.3 | `BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0`, plus the libraries of the wheel (below) | <https://numpy.org> |
 | psutil | 7.2.2 | `BSD-3-Clause` | <https://github.com/giampaolo/psutil> |
 | pydantic | 2.13.5 | `MIT` | <https://github.com/pydantic/pydantic> |
 | pydantic_core | 2.46.5 | `MIT` | <https://github.com/pydantic/pydantic> |
@@ -122,169 +124,170 @@ Nella venv `/opt/venv`, con i testi delle licenze in `/opt/venv/lib/python3.12/s
 | typing_extensions | 4.16.0 | `PSF-2.0` | <https://github.com/python/typing_extensions> |
 | uvicorn | 0.53.0 | `BSD-3-Clause` | <https://uvicorn.dev> |
 
-`programma/backend/requirements-tools.lock` e pip della venv:
+`programma/backend/requirements-tools.lock` and the pip of the venv:
 
-| Pacchetto | Versione | Licenza | Sito |
+| Package | Version | License | Site |
 |---|---|---|---|
 | charset-normalizer | 3.5.2 | `MIT` | <https://github.com/jawah/charset_normalizer> |
 | mmcif-pdbx | 2.1.0 | `CC0-1.0` | <https://github.com/Electrostatics/mmcif_pdbx> |
-| openmm | 8.6.1 | `MIT AND LGPL-3.0-or-later` (sotto) | <https://openmm.org> |
+| openmm | 8.6.1 | `MIT AND LGPL-3.0-or-later` (below) | <https://openmm.org> |
 | pdb2pqr | 3.8.0 | `BSD-3-Clause` | <https://github.com/Electrostatics/pdb2pqr> |
 | pdbfixer | 1.12.0 | `MIT` | <https://github.com/openmm/pdbfixer> |
 | propka | 3.5.1 | `LGPL-2.1-only` | <https://github.com/jensengroup/propka> |
 | requests | 2.34.2 | `Apache-2.0` | <https://requests.readthedocs.io> |
 | urllib3 | 2.8.0 | `MIT` | <https://github.com/urllib3/urllib3> |
-| pip (da `python3 -m venv`) | 24.0 | `MIT` (sotto) | <https://pip.pypa.io> |
+| pip (from `python3 -m venv`) | 24.0 | `MIT` (below) | <https://pip.pypa.io> |
 
-- La ruota di **numpy** include OpenBLAS (`BSD-3-Clause`), LAPACK (`BSD-3-Clause-Open-MPI`), libgfortran
-  (`GPL-3.0-or-later WITH GCC-exception-3.1`) e libquadmath (`LGPL-2.1-or-later`): dettagli in
+- The **numpy** wheel includes OpenBLAS (`BSD-3-Clause`), LAPACK (`BSD-3-Clause-Open-MPI`), libgfortran
+  (`GPL-3.0-or-later WITH GCC-exception-3.1`) and libquadmath (`LGPL-2.1-or-later`): details in
   `numpy-2.5.3.dist-info/licenses/LICENSE.txt`.
-- **OpenMM**: API e piattaforme Reference e CPU `MIT`; i plugin della piattaforma OpenCL, presenti nella ruota ma non
-  usati da MakPhi, `LGPL-3.0-or-later`. Licenze ricavate dalle intestazioni dei sorgenti: i metadati della ruota
-  indicano «Python Software Foundation License», che non vi corrisponde.
-- **pip** è quello di Ubuntu (`python3-pip-whl`) e incorpora librerie con licenze `MIT`, `Apache-2.0`, BSD, `MPL-2.0` e
-  `LGPL-2.1-or-later` (chardet).
+- **OpenMM**: API and the Reference and CPU platforms `MIT`; the plugins of the OpenCL platform, present in the wheel but
+  not used by MakPhi, `LGPL-3.0-or-later`. Licenses taken from the headers of the sources: the metadata of the wheel says
+  "Python Software Foundation License", which does not match them.
+- **pip** is the one of Ubuntu (`python3-pip-whl`) and bundles libraries with `MIT`, `Apache-2.0`, BSD, `MPL-2.0` and
+  `LGPL-2.1-or-later` (chardet) licenses.
 
-### 2.4 Altri pacchetti Ubuntu: dipendenze e sistema di base
+### 2.4 Other Ubuntu packages: dependencies and base system
 
-Altri 80 pacchetti sorgente, raggruppati per licenza principale (eccezioni e parti con altre licenze in
+Another 80 source packages, grouped by main license (exceptions and parts under other licenses in
 `/usr/share/doc/*/copyright`):
 
-- **GPL** (versione 2 o 3, spesso «o successive»): apt, base-files, base-passwd, bash, coreutils, debianutils,
-  diffutils, dpkg, e2fsprogs (librerie anche LGPL e MIT), findutils, gdbm, gnupg2 (`gpgv`), grep, gzip, hostname, mawk,
+- **GPL** (version 2 or 3, often "or later"): apt, base-files, base-passwd, bash, coreutils, debianutils,
+  diffutils, dpkg, e2fsprogs (libraries also LGPL and MIT), findutils, gdbm, gnupg2 (`gpgv`), grep, gzip, hostname, mawk,
   netbase, procps (`libproc2`: `LGPL-2.1-or-later`), readline, sed, sensible-utils, sysvinit, tar, ubuntu-keyring,
   unminimize.
-- **LGPL** (librerie): acl, argtable2, attr, audit, gnutls28, libassuan, libcap-ng, libgcrypt20, libgpg-error,
+- **LGPL** (libraries): acl, argtable2, attr, audit, gnutls28, libassuan, libcap-ng, libgcrypt20, libgpg-error,
   libgzstream, libseccomp, libsemanage, libsepol, libtasn1-6, libxcrypt, npth, systemd (`libsystemd0`, `libudev1`);
-  gmp, libidn2, libunistring e nettle a scelta fra `LGPL-3.0-or-later` e `GPL-2.0-or-later`.
-- **A scelta fra una licenza permissiva e la GPL**: libcap2 e libzstd (`BSD-3-Clause` o `GPL-2.0-only`), mbedtls
-  (`Apache-2.0` o `GPL-2.0-or-later`), pam (`BSD-3-Clause` o GPL), perl (`GPL-1.0-or-later` o `Artistic-1.0-Perl`).
-- **Permissive**: bzip2 (`bzip2-1.0.6`), cdebconf e debconf (`BSD-2-Clause`), dash (`BSD-3-Clause`, parti
-  `GPL-2.0-or-later`), expat (`MIT`), init-system-helpers (`BSD-3-Clause`), libbsd e libmd (BSD e ISC), libcifpp
-  (`BSD-2-Clause`), libffi (`MIT`), libpsl (`MIT`), lmdb (`OLDAP-2.8`), lz4 (`BSD-2-Clause`, programmi
+  gmp, libidn2, libunistring and nettle under a choice of `LGPL-3.0-or-later` and `GPL-2.0-or-later`.
+- **Choice of a permissive license or the GPL**: libcap2 and libzstd (`BSD-3-Clause` or `GPL-2.0-only`), mbedtls
+  (`Apache-2.0` or `GPL-2.0-or-later`), pam (`BSD-3-Clause` or GPL), perl (`GPL-1.0-or-later` or `Artistic-1.0-Perl`).
+- **Permissive**: bzip2 (`bzip2-1.0.6`), cdebconf and debconf (`BSD-2-Clause`), dash (`BSD-3-Clause`, parts
+  `GPL-2.0-or-later`), expat (`MIT`), init-system-helpers (`BSD-3-Clause`), libbsd and libmd (BSD and ISC), libcifpp
+  (`BSD-2-Clause`), libffi (`MIT`), libpsl (`MIT`), lmdb (`OLDAP-2.8`), lz4 (`BSD-2-Clause`, programs
   `GPL-2.0-or-later`), ncurses (`X11`), openssl (`Apache-2.0`), p11-kit (`BSD-3-Clause`), pcre2 (`BSD-3-Clause`),
-  python-pip (ruota di pip 24.0, `MIT`), python3.12 (`PSF-2.0`), setuptools (ruota 68.1.2, `MIT`), shadow
-  (`BSD-3-Clause`, parti `GPL-2.0-or-later`), xxhash (`BSD-2-Clause`).
-- **Pubblico dominio**: libselinux, media-types, ncbi-tools6 (`ncbi-data`), sqlite3, tzdata, xz-utils (`liblzma`).
-- **Sleepycat**: db5.3 (Berkeley DB), che chiede di indicare come ottenere il sorgente ([§5](#5-software-gpl-e-lgpl-sorgente-corrispondente)).
+  python-pip (pip 24.0 wheel, `MIT`), python3.12 (`PSF-2.0`), setuptools (68.1.2 wheel, `MIT`), shadow
+  (`BSD-3-Clause`, parts `GPL-2.0-or-later`), xxhash (`BSD-2-Clause`).
+- **Public domain**: libselinux, media-types, ncbi-tools6 (`ncbi-data`), sqlite3, tzdata, xz-utils (`liblzma`).
+- **Sleepycat**: db5.3 (Berkeley DB), which asks to state how to obtain the source
+  ([§5](#5-gpl-and-lgpl-software-corresponding-source)).
 
-### 2.5 Codice e dati di MakPhi nell'immagine
+### 2.5 MakPhi code and data in the image
 
-- `/app/backend`, `/app/frontend/dist`, `/entrypoint.sh`: MakPhi (`MIT`); l'interfaccia compilata contiene le librerie
-  del [§4](#4-interfaccia-web).
-- `/app/backend/makphi/assets/1UBQ.pdb`: struttura PDB 1UBQ (ubiquitina; Vijay-Kumar, Bugg e Cook, 1987) per la prova
-  degli strumenti, dati dell'archivio wwPDB (`CC0-1.0`).
+- `/app/backend`, `/app/frontend/dist`, `/entrypoint.sh`: MakPhi (`MIT`); the compiled interface contains the libraries
+  of [§4](#4-web-interface).
+- `/app/backend/makphi/assets/1UBQ.pdb`: PDB structure 1UBQ (ubiquitin; Vijay-Kumar, Bugg and Cook, 1987) for the check
+  of the tools, data of the wwPDB archive (`CC0-1.0`).
 
-### 2.6 Usati solo per costruire (non distribuiti)
+### 2.6 Used only for building (not distributed)
 
-- Stadio `tools-build` (Ubuntu 24.04): g++, gcc, gfortran, make, ca-certificates, wget, unzip, per compilare US-align,
-  fpocket e PROCHECK. Nell'immagine finale restano i programmi compilati e le librerie di esecuzione di GCC del §2.1.
-- Stadio `frontend` (`node:22-slim` fissata per digest,
-  `node@sha256:c3de60bf2f9dd0ac6370e6117950ff62d6e339527e7472301c9c78a017978392`, con Node.js 22.23.3 e npm) con le
-  dipendenze di sviluppo typescript 5.9.3 (`Apache-2.0`), vite 7.3.6, @vitejs/plugin-react 5.2.0, vitest 3.2.7,
-  @types/react e @types/react-dom 19.3.0 (`MIT`). Nell'immagine resta solo l'interfaccia compilata, in cui Vite può
-  aggiungere piccole funzioni di supporto (`MIT`).
-- Stadio `impronta` (calcolo dell'impronta dei sorgenti) e immagine di prova `makphi-test` di
-  `programma/scripts/test.sh` (aggiunge pytest, pytest-timeout e ruff).
+- Stage `tools-build` (Ubuntu 24.04): g++, gcc, gfortran, make, ca-certificates, wget, unzip, to compile US-align,
+  fpocket and PROCHECK. The final image keeps the compiled programs and the GCC runtime libraries of §2.1.
+- Stage `frontend` (`node:22-slim` pinned by digest,
+  `node@sha256:c3de60bf2f9dd0ac6370e6117950ff62d6e339527e7472301c9c78a017978392`, with Node.js 22.23.3 and npm) with the
+  development dependencies typescript 5.9.3 (`Apache-2.0`), vite 7.3.6, @vitejs/plugin-react 5.2.0, vitest 3.2.7,
+  @types/react and @types/react-dom 19.3.0 (`MIT`). Only the compiled interface stays in the image, where Vite may add
+  small helper functions (`MIT`).
+- Stage `impronta` (computes the fingerprint of the sources) and the test image `makphi-test` of
+  `programma/scripts/test.sh` (adds pytest, pytest-timeout and ruff).
 
-## 3. Immagine makphi-qmean
+## 3. makphi-qmean image
 
-Base: immagine ufficiale di QMEAN del gruppo Schwede (SIB e Biozentrum, Università di Basilea),
-`registry.scicore.unibas.ch/schwede/qmean@sha256:640916f8714d79601ce5883f72e725d3bcf1856e930c8cb7ce7d972efe08c7b8`, su
-**CentOS Linux 7.9.2009**. MakPhi vi aggiunge solo i propri script in `/qmean/makphi/` (`MIT`). Versioni dalle
-variabili e dalle etichette dell'immagine:
+Base: official QMEAN image of the Schwede group (SIB and Biozentrum, University of Basel),
+`registry.scicore.unibas.ch/schwede/qmean@sha256:640916f8714d79601ce5883f72e725d3bcf1856e930c8cb7ce7d972efe08c7b8`, on
+**CentOS Linux 7.9.2009**. MakPhi only adds its own scripts to it, in `/qmean/makphi/` (`MIT`). Versions from the
+variables and labels of the image:
 
-| Componente | Versione | Licenza | Sito |
+| Component | Version | License | Site |
 |---|---|---|---|
 | QMEAN | 4.3.0 | `Apache-2.0` | <https://git.scicore.unibas.ch/schwede/QMEAN> |
-| OpenStructure (con lddt, molck, chemdict_tool) | 2.3.0 | `LGPL-3.0-or-later` | <https://openstructure.org> |
-| Libreria dei composti `/qmtl/compounds.chemlib` | dal Chemical Component Dictionary del wwPDB | `CC0-1.0` | <https://www.wwpdb.org/data/ccd> |
+| OpenStructure (with lddt, molck, chemdict_tool) | 2.3.0 | `LGPL-3.0-or-later` | <https://openstructure.org> |
+| Compound library `/qmtl/compounds.chemlib` | from the Chemical Component Dictionary of the wwPDB | `CC0-1.0` | <https://www.wwpdb.org/data/ccd> |
 | HH-suite (hhblits, hhsearch, ffindex…) | 3.3.0 | `GPL-3.0-or-later` | <https://github.com/soedinglab/hh-suite> |
 | BLAST legacy (blastall, blastpgp, makemat…) | 2.2.26 | `NCBI-PD` | <https://ftp.ncbi.nlm.nih.gov/blast/executables/legacy.NOTSUPPORTED/> |
-| PSIPRED | 3.5 | `LicenseRef-PSIPRED` ([§1](#1-software-non-open-source)) | <http://bioinf.cs.ucl.ac.uk/psipred/> |
-| SSpro/ACCpro | 4 (4.01 secondo il readme, 4.03 secondo l'immagine) | `LicenseRef-SCRATCH` ([§1](#1-software-non-open-source)) | <https://download.igb.uci.edu> |
+| PSIPRED | 3.5 | `LicenseRef-PSIPRED` ([§1](#1-software-that-is-not-open-source)) | <http://bioinf.cs.ucl.ac.uk/psipred/> |
+| SSpro/ACCpro | 4 (4.01 according to the readme, 4.03 according to the image) | `LicenseRef-SCRATCH` ([§1](#1-software-that-is-not-open-source)) | <https://download.igb.uci.edu> |
 | Boost | 1.68.0 | `BSL-1.0` | <https://www.boost.org> |
-| Eigen (intestazioni) | 3.3.1 | `MPL-2.0` | <https://eigen.tuxfamily.org> |
-| CMake | 3.17.3 | `BSD-3-Clause` (incorpora curl, libuv, libarchive, liblzma, rhash, zstd) | <https://cmake.org> |
-| Python (pacchetto CentOS) | 3.6.8 | `PSF-2.0` | <https://www.python.org> |
-| numpy, scipy | 1.17.4, 1.4.0 | `BSD-3-Clause`; le ruote includono OpenBLAS 0.3.7 (`BSD-3-Clause`) e libgfortran (`GPL-3.0-or-later WITH GCC-exception-3.1`) | <https://numpy.org>, <https://scipy.org> |
-| matplotlib | 3.1.2 | `LicenseRef-Matplotlib` (basata sulla licenza PSF) | <https://matplotlib.org> |
+| Eigen (headers) | 3.3.1 | `MPL-2.0` | <https://eigen.tuxfamily.org> |
+| CMake | 3.17.3 | `BSD-3-Clause` (bundles curl, libuv, libarchive, liblzma, rhash, zstd) | <https://cmake.org> |
+| Python (CentOS package) | 3.6.8 | `PSF-2.0` | <https://www.python.org> |
+| numpy, scipy | 1.17.4, 1.4.0 | `BSD-3-Clause`; the wheels include OpenBLAS 0.3.7 (`BSD-3-Clause`) and libgfortran (`GPL-3.0-or-later WITH GCC-exception-3.1`) | <https://numpy.org>, <https://scipy.org> |
+| matplotlib | 3.1.2 | `LicenseRef-Matplotlib` (based on the PSF license) | <https://matplotlib.org> |
 | cycler, kiwisolver | 0.11.0, 1.3.1 | `BSD-3-Clause` | <https://github.com/matplotlib/cycler>, <https://github.com/nucleic/kiwi> |
 | pyparsing, six | 3.0.6, 1.16.0 | `MIT` | <https://github.com/pyparsing/pyparsing>, <https://github.com/benjaminp/six> |
 | python-dateutil | 2.8.2 | `Apache-2.0 AND BSD-3-Clause` | <https://github.com/dateutil/dateutil> |
 | pip, setuptools | 21.3.1, 39.2.0 | `MIT` | <https://pip.pypa.io> |
 
-Sistema: 189 pacchetti RPM di CentOS 7 (fra cui glibc anche a 32 bit, compat-libstdc++-33, bash, coreutils, Perl 5.16,
-Python 2.7.5 per yum, FFTW 3.3.3, libpng, libtiff, SQLite) con licenze GPL, LGPL, MIT, BSD, MPL e altre: `rpm` le
-riporta per ciascun pacchetto (terzo comando in alto); testi in `/usr/share/licenses/` e `/usr/share/doc/`.
+System: 189 RPM packages of CentOS 7 (among them glibc, also in 32 bits, compat-libstdc++-33, bash, coreutils, Perl 5.16,
+Python 2.7.5 for yum, FFTW 3.3.3, libpng, libtiff, SQLite) with GPL, LGPL, MIT, BSD, MPL and other licenses: `rpm` reports
+them for each package (third command at the top); texts in `/usr/share/licenses/` and `/usr/share/doc/`.
 
-## 4. Interfaccia web
+## 4. Web interface
 
-Dipendenze di produzione di `programma/frontend/package.json` e quelle che richiedono, alle versioni di
-`package-lock.json`, compilate in `/app/frontend/dist`:
+Production dependencies of `programma/frontend/package.json` and the ones they require, at the versions of
+`package-lock.json`, compiled into `/app/frontend/dist`:
 
-| Pacchetto | Versione | Licenza | Copyright | Sito |
+| Package | Version | License | Copyright | Site |
 |---|---|---|---|---|
-| react, react-dom | 19.3.0 | `MIT` | Meta Platforms, Inc. e affiliate | <https://react.dev> |
-| scheduler (di react-dom) | 0.28.0 | `MIT` | Meta Platforms, Inc. e affiliate | <https://react.dev> |
+| react, react-dom | 19.3.0 | `MIT` | Meta Platforms, Inc. and affiliates | <https://react.dev> |
+| scheduler (from react-dom) | 0.28.0 | `MIT` | Meta Platforms, Inc. and affiliates | <https://react.dev> |
 | react-router-dom, react-router | 7.18.8 | `MIT` | React Training LLC 2015-2019, Remix Software Inc. 2020-2021 | <https://reactrouter.com> |
-| cookie (di react-router) | 1.1.1 | `MIT` | 2012-2014 Roman Shtylman, 2015 Douglas Christopher Wilson | <https://github.com/jshttp/cookie> |
-| set-cookie-parser (di react-router) | 2.7.3 | `MIT` | 2015 Nathan Friedly | <https://github.com/nfriedly/set-cookie-parser> |
-| 3dmol | 2.5.5 | `BSD-3-Clause` | 2014 University of Pittsburgh e collaboratori; incorpora codice di GLmol (`MIT` o `LGPL-3.0`, qui `MIT`), Three.js e jQuery (`MIT`) e lo shader FXAA di Simon Rodriguez (`MIT`) | <https://3dmol.org> |
-| iobuffer (di 3dmol) | 5.4.0 | `MIT` | 2015 Michaël Zasso | <https://github.com/image-js/iobuffer> |
-| netcdfjs (di 3dmol) | 3.0.0 | `MIT` | 2016 cheminfo | <https://github.com/cheminfo/netcdfjs> |
-| pako (di 3dmol) | 2.2.0 | `MIT AND Zlib` | 2014-2017 Vitaly Puzrin e Andrei Tuputcyn | <https://github.com/nodeca/pako> |
-| upng-js (di 3dmol) | 2.1.0 | `MIT` | 2017 Photopea | <https://github.com/photopea/UPNG.js> |
-| pako (di upng-js) | 1.0.11 | `MIT AND Zlib` | 2014-2017 Vitaly Puzrin e Andrei Tuputcyn | <https://github.com/nodeca/pako> |
+| cookie (from react-router) | 1.1.1 | `MIT` | 2012-2014 Roman Shtylman, 2015 Douglas Christopher Wilson | <https://github.com/jshttp/cookie> |
+| set-cookie-parser (from react-router) | 2.7.3 | `MIT` | 2015 Nathan Friedly | <https://github.com/nfriedly/set-cookie-parser> |
+| 3dmol | 2.5.5 | `BSD-3-Clause` | 2014 University of Pittsburgh and contributors; incorporates code from GLmol (`MIT` or `LGPL-3.0`, here `MIT`), Three.js and jQuery (`MIT`) and the FXAA shader by Simon Rodriguez (`MIT`) | <https://3dmol.org> |
+| iobuffer (from 3dmol) | 5.4.0 | `MIT` | 2015 Michaël Zasso | <https://github.com/image-js/iobuffer> |
+| netcdfjs (from 3dmol) | 3.0.0 | `MIT` | 2016 cheminfo | <https://github.com/cheminfo/netcdfjs> |
+| pako (from 3dmol) | 2.2.0 | `MIT AND Zlib` | 2014-2017 Vitaly Puzrin and Andrei Tuputcyn | <https://github.com/nodeca/pako> |
+| upng-js (from 3dmol) | 2.1.0 | `MIT` | 2017 Photopea | <https://github.com/photopea/UPNG.js> |
+| pako (from upng-js) | 1.0.11 | `MIT AND Zlib` | 2014-2017 Vitaly Puzrin and Andrei Tuputcyn | <https://github.com/nodeca/pako> |
 | html-to-image | 1.11.13 | `MIT` | 2017-2025 W.Y. | <https://github.com/bubkoo/html-to-image> |
-| @fontsource-variable/inter (font Inter, file .woff2) | 5.3.0 | `OFL-1.1` | 2016 The Inter Project Authors | <https://github.com/rsms/inter>, <https://fontsource.org/fonts/inter> |
+| @fontsource-variable/inter (Inter font, .woff2 files) | 5.3.0 | `OFL-1.1` | 2016 The Inter Project Authors | <https://github.com/rsms/inter>, <https://fontsource.org/fonts/inter> |
 
-L'icona `favicon.svg` e gli stili sono di MakPhi.
+The `favicon.svg` icon and the styles are MakPhi's.
 
-## 5. Software GPL e LGPL: sorgente corrispondente
+## 5. GPL and LGPL software: corresponding source
 
-Le immagini contengono software sotto GPL o LGPL (e Berkeley DB, la cui licenza Sleepycat chiede le stesse
-indicazioni), in particolare:
+The images contain software under the GPL or the LGPL (and Berkeley DB, whose Sleepycat license asks for the same
+information), in particular:
 
-- `makphi`: molti pacchetti di Ubuntu (§2.1 e §2.4, fra cui bash, coreutils, glibc, le librerie di esecuzione di GCC,
-  Clustal Omega, MUSCLE, MMseqs2, wget, util-linux); PROPKA; i plugin OpenCL di OpenMM; FETK nel binario di APBS;
-  libgfortran e libquadmath nella ruota di numpy; chardet in pip.
-- `makphi-qmean`: OpenStructure, HH-suite, molti pacchetti di CentOS 7, libgfortran nelle ruote di numpy e scipy.
+- `makphi`: many Ubuntu packages (§2.1 and §2.4, among them bash, coreutils, glibc, the GCC runtime libraries, Clustal
+  Omega, MUSCLE, MMseqs2, wget, util-linux); PROPKA; the OpenCL plugins of OpenMM; FETK in the APBS binary; libgfortran
+  and libquadmath in the numpy wheel; chardet in pip.
+- `makphi-qmean`: OpenStructure, HH-suite, many CentOS 7 packages, libgfortran in the numpy and scipy wheels.
 
-**Dove si trova il sorgente**, alle versioni contenute nell'immagine:
+**Where the source is**, at the versions contained in the image:
 
-- Pacchetti Ubuntu: `apt-get source <pacchetto>=<versione>` (con le sorgenti `deb-src` attive) oppure Launchpad, che
-  conserva tutte le versioni pubblicate: `https://launchpad.net/ubuntu/+source/<pacchetto>/<versione>`. Nomi e versioni
-  dei pacchetti sorgente con il primo comando in alto.
-- Pacchetti CentOS 7: archivio <https://vault.centos.org/7.9.2009/> (`os/Source/SPackages/` e
-  `updates/Source/SPackages/`); il pacchetto sorgente di ciascuno con il terzo comando in alto.
-- Programmi e librerie di MakPhi, alle versioni fissate nel Dockerfile e nei lock: US-align `20260527` (commit
-  `177cc8a2bbd3e2a6e9c5faaaa4ff5dfa1e6048f7`) e fpocket `4.2.3` (commit `4bb0d8447f62fee77e2c3c29f54b5fcaf5e2c066`),
-  scaricati per commit del tag e verificati con SHA-256, APBS `v3.4.1` con i sottomoduli (fra cui FETK), OpenMM
-  `8.6.1` (<https://github.com/openmm/openmm>), PROPKA `v3.5.1` (<https://github.com/jensengroup/propka>), pip 24.0
-  (pacchetto sorgente Ubuntu `python-pip`), libgfortran e libquadmath da GCC (<https://gcc.gnu.org/git/>, come indicato
-  nel `LICENSE.txt` della ruota di numpy). Le istruzioni di costruzione sono in `programma/docker/Dockerfile`.
+- Ubuntu packages: `apt-get source <package>=<version>` (with the `deb-src` sources enabled) or Launchpad, which keeps
+  all the published versions: `https://launchpad.net/ubuntu/+source/<package>/<version>`. Names and versions of the source
+  packages with the first command at the top.
+- CentOS 7 packages: archive <https://vault.centos.org/7.9.2009/> (`os/Source/SPackages/` and
+  `updates/Source/SPackages/`); the source package of each one with the third command at the top.
+- Programs and libraries of MakPhi, at the versions pinned in the Dockerfile and in the lock files: US-align `20260527`
+  (commit `177cc8a2bbd3e2a6e9c5faaaa4ff5dfa1e6048f7`) and fpocket `4.2.3` (commit
+  `4bb0d8447f62fee77e2c3c29f54b5fcaf5e2c066`), downloaded by the commit of the tag and verified with SHA-256, APBS
+  `v3.4.1` with its submodules (among them FETK), OpenMM `8.6.1` (<https://github.com/openmm/openmm>), PROPKA `v3.5.1`
+  (<https://github.com/jensengroup/propka>), pip 24.0 (Ubuntu source package `python-pip`), libgfortran and libquadmath
+  from GCC (<https://gcc.gnu.org/git/>, as stated in the `LICENSE.txt` of the numpy wheel). The build instructions are in
+  `programma/docker/Dockerfile`.
 - QMEAN: OpenStructure `2.3.0` (<https://git.scicore.unibas.ch/schwede/openstructure>), HH-suite `v3.3.0`
-  (<https://github.com/soedinglab/hh-suite>) e QMEAN `4.3.0`, con la ricetta dell'immagine nella cartella `docker/` del
-  repository di QMEAN.
+  (<https://github.com/soedinglab/hh-suite>) and QMEAN `4.3.0`, with the recipe of the image in the `docker/` folder of
+  the QMEAN repository.
 
-**Offerta scritta.** Le immagini Docker di MakPhi passano da una persona all'altra solo come file in `immagini/` di
-una copia portatile; chi le costruisce da sé riceve i pacchetti direttamente dagli archivi indicati sopra. Chi dà ad
-altri una copia con le immagini, a cominciare da Francesco Fogagnolo per le copie che distribuisce, offre a chiunque ne
-faccia richiesta, per almeno tre anni dall'ultima volta in cui distribuisce quella versione, il codice sorgente
-corrispondente completo, in forma leggibile da una macchina, del software sotto GPL o LGPL che contiene: gratuitamente
-da un server, oppure su un supporto fisico durevole al solo costo ragionevole del supporto e della spedizione. La
-richiesta va quindi a chi ti ha dato la copia, indicando la versione di MakPhi e l'identificativo dell'immagine
-(`docker image inspect --format '{{.Id}}' makphi:<versione>`).
+**Written offer.** The Docker images of MakPhi pass from one person to another only as files in `immagini/` of a portable
+copy; whoever builds them receives the packages directly from the archives given above. Whoever gives others a copy with
+the images, starting with Francesco Fogagnolo for the copies distributed by the author, offers anyone who requests it, for at least
+three years from the last time they distribute that version, the complete corresponding source code, in machine-readable
+form, of the GPL or LGPL software it contains: free of charge from a server, or on a durable physical medium at no more
+than the reasonable cost of the medium and of shipping. The request therefore goes to whoever gave you the copy, stating
+the MakPhi version and the identifier of the image (`docker image inspect --format '{{.Id}}' makphi:<version>`).
 
-## 6. Testi delle licenze
+## 6. License texts
 
-- Pacchetti Ubuntu: `/usr/share/doc/<pacchetto>/copyright` e `/usr/share/common-licenses/` nell'immagine `makphi`;
-  pacchetti CentOS: `/usr/share/licenses/` e `/usr/share/doc/` in `makphi-qmean`.
-- Pacchetti Python: cartelle `*.dist-info/` accanto a ciascun pacchetto.
-- Interfaccia web: le librerie `MIT` hanno lo stesso testo di [LICENSE](LICENSE), con i titolari indicati nel
-  [§4](#4-interfaccia-web). L'interfaccia compilata non contiene i testi delle licenze: qui sotto quelli di 3Dmol.js
-  (con GLmol, Three.js e jQuery) e del font Inter, copiati dai pacchetti.
+- Ubuntu packages: `/usr/share/doc/<package>/copyright` and `/usr/share/common-licenses/` in the `makphi` image; CentOS
+  packages: `/usr/share/licenses/` and `/usr/share/doc/` in `makphi-qmean`.
+- Python packages: `*.dist-info/` folders next to each package.
+- Web interface: the `MIT` libraries have the same text as [LICENSE](LICENSE), with the copyright holders given in
+  [§4](#4-web-interface). The compiled interface does not contain the license texts: below are those of 3Dmol.js (with
+  GLmol, Three.js and jQuery) and of the Inter font, copied from the packages.
 
 <details>
 <summary>3Dmol.js 2.5.5 (<code>node_modules/3dmol/LICENSE</code>)</summary>

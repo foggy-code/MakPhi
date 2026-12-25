@@ -38,9 +38,9 @@ def normalize_tag(raw: object) -> str:
     text = unicodedata.normalize("NFC", str(raw or "")).strip().lower().lstrip("#").strip()
     text = _DASHES.sub("-", _SPACES.sub("-", text)).strip(EDGE_SEPARATORS)
     if not text:
-        raise AppError("Etichetta vuota.", code="invalid_tag")
+        raise AppError("Empty tag.", code="invalid_tag")
     if len(text) > TAG_MAX_LENGTH:
-        raise AppError(f"Etichetta troppo lunga: al massimo {TAG_MAX_LENGTH} caratteri.", code="invalid_tag")
+        raise AppError(f"Tag too long: at most {TAG_MAX_LENGTH} characters.", code="invalid_tag")
     if not _VALID.match(text):
-        raise AppError("Etichetta non valida: usa lettere, cifre e i caratteri - _ . : +", code="invalid_tag")
+        raise AppError("Invalid tag: use letters, digits and the characters - _ . : +", code="invalid_tag")
     return text

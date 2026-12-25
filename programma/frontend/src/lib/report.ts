@@ -4,6 +4,8 @@
  */
 
 /** Limite del server per l'immagine (domain/report.MAX_IMAGE_BYTES): oltre, il report si genera senza. */
+import { REPORT as T } from "../text/lib/common";
+
 export const REPORT_IMAGE_MAX_BYTES = 3 * 1024 * 1024;
 const PNG_PREFIX = "data:image/png;base64,";
 
@@ -29,10 +31,10 @@ export interface ReportImage {
 export function reportImage(dataUri: string | null | undefined): ReportImage {
   if (!dataUri) return { image: null, note: null };
   if (!dataUri.startsWith(PNG_PREFIX) || dataUri.length === PNG_PREFIX.length) {
-    return { image: null, note: "la vista 3D non è disponibile come PNG" };
+    return { image: null, note: T.the3dViewIsNot };
   }
   if (base64Bytes(dataUri.slice(PNG_PREFIX.length)) > REPORT_IMAGE_MAX_BYTES) {
-    return { image: null, note: "la vista 3D supera 3 MB (riduci la finestra del viewer)" };
+    return { image: null, note: T.the3dViewExceeds3 };
   }
   return { image: dataUri, note: null };
 }
@@ -43,9 +45,9 @@ export function reportImage(dataUri: string | null | undefined): ReportImage {
  * mancante non si annuncia prima della richiesta.
  */
 export function reportSavedMessage({ image, note }: ReportImage): { text: string; tone: "ok" | "warn" } {
-  if (image) return { text: "Report scaricato, con la vista 3D corrente", tone: "ok" };
-  if (note) return { text: `Report scaricato senza la vista 3D: ${note}.`, tone: "warn" };
-  return { text: "Report scaricato", tone: "ok" };
+  if (image) return { text: T.reportDownloadedWithTheCurrent, tone: "ok" };
+  if (note) return { text: T.reportDownloadedWithoutThe3d(note), tone: "warn" };
+  return { text: T.reportDownloaded, tone: "ok" };
 }
 
 /**

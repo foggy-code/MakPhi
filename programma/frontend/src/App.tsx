@@ -5,6 +5,7 @@ import { ErrorBoundary } from "./components/ErrorBoundary";
 import { Layout } from "./components/Layout";
 import { Spinner } from "./components/ui";
 import { ProjectProvider, ToastProvider } from "./lib/context";
+import { APP as T } from "./text/app";
 
 const Dashboard = lazy(() => import("./pages/Dashboard"));
 const Sequences = lazy(() => import("./pages/Sequences"));
@@ -26,8 +27,8 @@ const Rerun = lazy(() => import("./pages/Rerun")); // riesecuzione da pacchetto 
 function Loading() {
   return (
     <div className="shell-loading">
-      <Spinner label="Caricamento della pagina" />
-      <span aria-hidden="true">Caricamento…</span>
+      <Spinner label={T.loadingThePage} />
+      <span aria-hidden="true">{T.loading}</span>
     </div>
   );
 }

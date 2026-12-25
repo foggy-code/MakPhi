@@ -9,6 +9,7 @@ import { Icon } from "./Icon";
 import { ReproButton } from "./ReproButton";
 import { Alert, Chevron, CopyButton, Modal, Progress, StatusBadge } from "./ui";
 import "../styles/job.css";
+import { JOB_PANEL as T } from "../text/components/jobPanel";
 
 interface Props {
   summary: JobSummary | null;
@@ -30,12 +31,12 @@ function LogText({ log, full = false }: { log: string; full?: boolean }) {
     if (el && follow.current) el.scrollTop = el.scrollHeight;
   }, [log]);
   return (
-    <pre ref={ref} className={`log${full ? " job-log-full" : ""}`} tabIndex={0} aria-label="Log del job"
+    <pre ref={ref} className={`log${full ? " job-log-full" : ""}`} tabIndex={0} aria-label={T.jobLog}
       onScroll={(e) => {
         const el = e.currentTarget;
         follow.current = el.scrollHeight - el.scrollTop - el.clientHeight < 32;
       }}>
-      {log || "Nessun output ancora."}
+      {log || T.noOutputYet}
     </pre>
   );
 }
@@ -48,9 +49,9 @@ function JobLog({ log, title, defaultOpen }: { log: string; title: string; defau
   const download = () => downloadText(safeFilename(`log_${title}`, "log"), log);
   const tools = (
     <>
-      <CopyButton text={log} label="Copia" />
-      <button type="button" className="btn btn-sm btn-ghost" disabled={!log} onClick={download} title="Scarica il log come file di testo">
-        <Icon name="download" size={13} /> Scarica
+      <CopyButton text={log} label={T.copy} />
+      <button type="button" className="btn btn-sm btn-ghost" disabled={!log} onClick={download} title={T.downloadTheLogAsA}>
+        <Icon name="download" size={13} /> {T.download}
       </button>
     </>
   );
@@ -60,12 +61,12 @@ function JobLog({ log, title, defaultOpen }: { log: string; title: string; defau
         <button type="button" className="job-log-toggle" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
           <Chevron open={open} />
           <Icon name="fileText" size={14} /> Log
-          <span className="small">{lines ? plural(lines, "riga", "righe") : "vuoto"}</span>
+          <span className="small">{lines ? plural(lines, T.line, T.lines) : T.empty}</span>
         </button>
         <div className="right">
           {tools}
-          <button type="button" className="btn btn-sm" onClick={() => setFull(true)} title="Apri il log a tutta altezza" aria-haspopup="dialog">
-            <Icon name="maximize" size={13} /> Espandi
+          <button type="button" className="btn btn-sm" onClick={() => setFull(true)} title={T.openTheLogAtFull} aria-haspopup="dialog">
+            <Icon name="maximize" size={13} /> {T.expand}
           </button>
         </div>
       </div>
@@ -108,13 +109,13 @@ export function JobPanel({ summary, log, onCancel, resume, onResume, compact = f
         <div className="right">
           {!compact && <ReproButton jobId={summary.id} kind={summary.kind} status={summary.status} />}
           {!compact && (
-            <Link className="btn btn-sm btn-ghost" to={`/jobs?id=${summary.id}`} title="Parametri, file e log completo del job">
-              <Icon name="list" size={13} /> Pagina del job
+            <Link className="btn btn-sm btn-ghost" to={`/jobs?id=${summary.id}`} title={T.parametersFilesAndFullLog}>
+              <Icon name="list" size={13} /> {T.jobPage}
             </Link>
           )}
           {running && onCancel && (
             <button type="button" className="btn btn-sm btn-danger" onClick={onCancel} disabled={summary.status === "cancelling"}>
-              <Icon name="stop" size={12} /> Annulla
+              <Icon name="stop" size={12} /> {T.cancel}
             </button>
           )}
         </div>
@@ -126,9 +127,9 @@ export function JobPanel({ summary, log, onCancel, resume, onResume, compact = f
         <div className="job-progress">
           <Progress value={summary.progress} indeterminate={indeterminate} />
           <div className="job-progress-line">
-            <span className="stage">{summary.stage || (summary.status === "queued" ? "In attesa di uno slot di calcolo" : "In preparazione")}</span>
-            {queue && <span title="I calcoli interattivi brevi partono prima di modellazioni e pipeline; a parità, in ordine di creazione">{queue}</span>}
-            {eta && <span title="Stima dal ritmo del calcolo finora">{eta}</span>}
+            <span className="stage">{summary.stage || (summary.status === "queued" ? T.waitingForAComputeSlot : T.beingPrepared)}</span>
+            {queue && <span title={T.shortInteractiveComputationsStartBefore}>{queue}</span>}
+            {eta && <span title={T.estimateFromThePaceOf}>{eta}</span>}
             {!indeterminate && <span className="pct">{Math.round(summary.progress * 100)}%</span>}
           </div>
         </div>
@@ -136,9 +137,9 @@ export function JobPanel({ summary, log, onCancel, resume, onResume, compact = f
       {summary.status === "failed" && summary.error && (
         <Alert tone="err">
           <div className="stack-sm">
-            <b>Il calcolo non è riuscito</b>
+            <b>{T.theComputationFailed}</b>
             <pre className="job-error">{summary.error}</pre>
-            {log !== undefined && <span className="small text-2">Il log qui sotto riporta i passaggi fino all'errore.</span>}
+            {log !== undefined && <span className="small text-2">{T.theLogBelowReportsThe}</span>}
           </div>
         </Alert>
       )}
@@ -151,8 +152,8 @@ export function JobPanel({ summary, log, onCancel, resume, onResume, compact = f
             </button>
             {options.failedOnly && (
               <button type="button" className="btn btn-sm" disabled={resuming} onClick={() => doResume("failed")}
-                title="Rielabora solo le sequenze fallite; le annullate restano da riprendere">
-                <Icon name="refresh" size={12} /> Riprova solo i falliti
+                title={T.reprocessesOnlyTheFailedSequences}>
+                <Icon name="refresh" size={12} /> {T.retryOnlyTheFailedOnes}
               </button>
             )}
           </div>

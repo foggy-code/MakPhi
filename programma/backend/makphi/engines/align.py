@@ -31,7 +31,8 @@ def _aligner(mode: str, matrix: str, gap_open: float, gap_extend: float, kind: s
     name = matrix or ("NUC.4.4" if kind == "nucleic" else "BLOSUM62")
     allowed = NUCLEIC_MATRICES if kind == "nucleic" else PROTEIN_MATRICES
     if name not in allowed:
-        raise AppError(f"Matrice {name} non valida per sequenze {kind}. Disponibili: {', '.join(allowed)}")
+        raise AppError(f"Matrix {name} is not valid for {kind} sequences. Available: {', '.join(allowed)}",
+                       code="unknown_substitution_matrix")
     aligner.substitution_matrix = substitution_matrices.load(name)
     aligner.open_gap_score = -abs(float(gap_open))
     aligner.extend_gap_score = -abs(float(gap_extend))
@@ -50,12 +51,12 @@ def pairwise(a: SeqRecord, b: SeqRecord, *, mode: str = "global", matrix: str = 
     try:
         aln = aligner.align(seq_a, seq_b)[0]
     except ValueError as exc:
-        raise AppError(f"Allineamento non riuscito: {exc}")
+        raise AppError(f"Alignment failed: {exc}", code="alignment_failed")
     aligned = [str(aln[0]), str(aln[1])]
     if kind == "nucleic":
         aligned = [_restore(aligned[0], a.sequence), _restore(aligned[1], b.sequence)]
     matrix_name = matrix or ("NUC.4.4" if kind == "nucleic" else "BLOSUM62")
-    algorithm = "Smith-Waterman (locale)" if mode == "local" else "Needleman-Wunsch (globale)"
+    algorithm = "Smith-Waterman (local)" if mode == "local" else "Needleman-Wunsch (global)"
     blocks = aln.aligned
     # tratto allineato di ciascuna sequenza (1-based, estremi compresi): nel locale solo la regione allineata
     ranges = [[int(blocks[k][0][0]) + 1, int(blocks[k][-1][1])] for k in (0, 1)] if len(blocks[0]) else None
@@ -141,10 +142,10 @@ def multiple(records: list[SeqRecord], ctx: JobContext, tool: str = "auto", kind
              use_cache: bool = True) -> dict:
     """MSA con il programma scelto (o il migliore installato); `use_cache=False` ricalcola."""
     if len(records) < 2:
-        raise AppError("Servono almeno due sequenze.")
+        raise AppError("At least two sequences are required.", code="too_few_sequences")
     names = [r.name for r in records]
     if len(set(names)) != len(names):
-        raise AppError("I nomi delle sequenze devono essere univoci.")
+        raise AppError("The sequence names must be unique.", code="duplicate_sequence_names")
     chosen = tool
     if tool == "auto":
         chosen = next((t for t in ("clustalo", "mafft", "muscle") if tools.find(t)), "builtin")
@@ -152,7 +153,7 @@ def multiple(records: list[SeqRecord], ctx: JobContext, tool: str = "auto", kind
     if chosen != "builtin":
         exe = tools.find(chosen)
         if not exe:
-            raise ToolUnavailable(f"{tools.TOOLS[chosen]['label']} non è installato.")
+            raise ToolUnavailable(f"{tools.TOOLS[chosen]['label']} is not installed.")
     # nomi e ordine delle sequenze fanno parte del risultato; il programma effettivo e il suo eseguibile
     # (percorso, dimensione, data) distinguono i risultati di versioni diverse
     descriptor = {"records": [[r.name, r.sequence] for r in records], "kind": kind, "tool": chosen,
@@ -160,11 +161,11 @@ def multiple(records: list[SeqRecord], ctx: JobContext, tool: str = "auto", kind
 
     def run() -> dict:
         if chosen == "builtin":
-            ctx.progress(0.2, "Allineamento center-star integrato")
+            ctx.progress(0.2, "Built-in center-star alignment")
             aligned = center_star(records, kind, ctx)
-            method = "Center-star progressivo (integrato MakPhi)"
+            method = "Progressive center-star (built into MakPhi)"
         else:
-            ctx.progress(0.2, f"Esecuzione di {tools.TOOLS[chosen]['label']}")
+            ctx.progress(0.2, f"Running {tools.TOOLS[chosen]['label']}")
             aligned = _run_cli_msa(ctx, chosen, exe, records, kind)
             method = tools.TOOLS[chosen]["label"]
         return {"method": method, "ids": names, "aligned": aligned,
@@ -197,7 +198,7 @@ def _run_cli_msa(ctx: JobContext, tool: str, exe: str, records: list[SeqRecord],
         if result.returncode == 0:
             out_path.write_text(result.output, encoding="utf-8")
     if result.returncode != 0 or not out_path.exists():
-        raise AppError(f"{tool} non ha prodotto un allineamento (codice {result.returncode}).")
+        raise AppError(f"{tool} did not produce an alignment (code {result.returncode}).", code="alignment_failed")
     aln = AlignIO.read(str(out_path), "fasta")
     by_id = {rec.id: str(rec.seq).upper() for rec in aln}
     return [by_id[f"s{i}"] for i in range(len(records))]
@@ -248,7 +249,7 @@ def structural(path_a: Path, chain_a: Optional[str], path_b: Path, chain_b: Opti
     if chosen != "builtin":
         exe = tools.find(chosen)
         if not exe:
-            raise ToolUnavailable(f"{tools.TOOLS[chosen]['label']} non è installato.")
+            raise ToolUnavailable(f"{tools.TOOLS[chosen]['label']} is not installed.")
     descriptor = structural_descriptor(path_a, chain_a, path_b, chain_b, chosen, exe)
 
     def run() -> dict:
@@ -272,7 +273,7 @@ def _chain_ca(path: Path, chain: Optional[str], label: str):
     model = structure.first_model(st)
     trace = structure.ca_trace(model, chain or None)
     if not trace:
-        raise AppError(f"Nessun C-alfa trovato in {label}{' catena ' + chain if chain else ''}.")
+        raise AppError(f"No C-alpha found in {label}{' chain ' + chain if chain else ''}.", code="no_ca_atoms")
     if not chain:
         first_chain = trace[0]["chain"]
         trace = [t for t in trace if t["chain"] == first_chain]
@@ -307,36 +308,37 @@ def _superposed_pdb(st_a, chain_a: str, st_b, chain_b: str, rot: np.ndarray, tra
 
 
 def _builtin_structural(path_a, chain_a, path_b, chain_b, ctx, names) -> dict:
-    ctx.progress(0.1, "Lettura delle strutture")
+    ctx.progress(0.1, "Reading the structures")
     st_a, ca_a = _chain_ca(path_a, chain_a, names[0])
     st_b, ca_b = _chain_ca(path_b, chain_b, names[1])
     seq_a = "".join(t["aa"] for t in ca_a)
     seq_b = "".join(t["aa"] for t in ca_b)
-    ctx.progress(0.3, "Allineamento di sequenza delle catene")
+    ctx.progress(0.3, "Sequence alignment of the chains")
     aln = pairwise(SeqRecord(names[0], seq_a), SeqRecord(names[1], seq_b), gap_open=10, gap_extend=0.5)
     al_a, al_b = aln["aligned"]
     pairs = _alignment_pairs(al_a, al_b)
     if len(pairs) < 5:
-        raise AppError("Troppe poche posizioni allineate per una sovrapposizione affidabile.")
+        raise AppError("Too few aligned positions for a reliable superposition.",
+                       code="too_few_aligned_positions")
     target = np.array([ca_a[i]["coord"] for i, _ in pairs])
     mobile = np.array([ca_b[j]["coord"] for _, j in pairs])
-    ctx.progress(0.5, "Ricerca della sovrapposizione ottimale (TM-score)")
+    ctx.progress(0.5, "Searching for the optimal superposition (TM-score)")
     res = geometry.tm_score_search(mobile, target, norm_length=len(ca_a))
     res_b = geometry.tm_score_search(mobile, target, norm_length=len(ca_b))
     rot, trans = res["rotation"], res["translation"]
-    ctx.progress(0.7, "Confronto per residuo (distanze, GDT, lDDT)")
+    ctx.progress(0.7, "Per-residue comparison (distances, GDT, lDDT)")
     # distanze sulla sovrapposizione del TM-score normalizzato su A; il GDT prova anche quella normalizzata su B
     comp = comparison.compare(ca_a, ca_b, pairs, rot, trans, transforms=[(res_b["rotation"], res_b["translation"])])
     superposed = _superposed_pdb(st_a, ca_a[0]["chain"], st_b, ca_b[0]["chain"], rot, trans)
     return {
-        "method": "Sovrapposizione Kabsch + TM-score su allineamento di sequenza (integrato MakPhi)",
+        "method": "Kabsch superposition + TM-score on a sequence alignment (built into MakPhi)",
         "ids": list(names), "aligned": [al_a, al_b],
         # RMSD di tutte le coppie dopo la loro sovrapposizione di Kabsch, come lo riportano TM-align e US-align
         "tm_score": res["tm_score"], "tm_score_b": res_b["tm_score"], "rmsd": comparison.kabsch_rmsd(mobile, target),
         "aligned_length": len(pairs), "lengths": [len(ca_a), len(ca_b)], "stats": aln["stats"],
         **comp,
         "superposed_pdb": superposed,
-        "note": "Allineamento dipendente dalla sequenza: per proteine con bassa identità usare TM-align/US-align.",
+        "note": "Sequence-dependent alignment: for proteins with low identity use TM-align/US-align.",
     }
 
 
@@ -380,7 +382,7 @@ def _same_residues(row: str, trace: list[dict]) -> bool:
 
 def _run_tmalign(ctx, tool, exe, path_a, chain_a, path_b, chain_b, names) -> dict:
     label = tools.TOOLS[tool]["label"]
-    ctx.progress(0.2, f"Esecuzione di {label}")
+    ctx.progress(0.2, f"Running {label}")
     # Un file per struttura con la sola catena da allineare (quella indicata o la prima con Cα, come il percorso
     # integrato): TM-align e US-align leggono la prima catena, e la mappatura si ricostruisce dagli stessi file.
     written = {}
@@ -394,7 +396,8 @@ def _run_tmalign(ctx, tool, exe, path_a, chain_a, path_b, chain_b, names) -> dic
     result = ctx.run([exe, str(written["mobile"]), str(written["target"]), "-o", str(prefix), "-m", str(matrix)],
                      env=default_env())
     if result.returncode != 0:
-        raise AppError(f"{tool} è terminato con errore (codice {result.returncode}).")
+        raise AppError(f"{tool} ended with an error (code {result.returncode}).",
+                       code="structural_alignment_failed")
     out = result.output
     tms = [float(x) for x in re.findall(r"TM-score=\s*([0-9.]+)", out)]
     rmsd = re.search(r"RMSD=\s*([0-9.]+)", out)
@@ -417,16 +420,16 @@ def _run_tmalign(ctx, tool, exe, path_a, chain_a, path_b, chain_b, names) -> dic
         "superposed_pdb": None,
     }
     if not rows or len(rows[0]) != len(rows[2]):
-        res["note"] = f"Uscita di {label} non riconosciuta: confronto per residuo non disponibile."
+        res["note"] = f"Output of {label} not recognized: per-residue comparison not available."
         return res
-    ctx.progress(0.7, "Confronto per residuo (distanze, GDT, lDDT)")
+    ctx.progress(0.7, "Per-residue comparison (distances, GDT, lDDT)")
     st_a, ca_a = _chain_ca(written["target"], None, names[0])
     st_b, ca_b = _chain_ca(written["mobile"], None, names[1])
     res["lengths"] = [len(ca_a), len(ca_b)]
     transform = _read_matrix(matrix)
     if not (_same_residues(rows[2], ca_a) and _same_residues(rows[0], ca_b)):
-        res["note"] = (f"I residui dell'allineamento di {label} non corrispondono a quelli letti dai file: confronto "
-                       "per residuo non disponibile.")
+        res["note"] = (f"The residues in the alignment of {label} do not match those read from the files: per-residue "
+                       "comparison not available.")
         if transform is not None:  # la sovrapposizione del programma vale comunque per il viewer
             res["superposed_pdb"] = _superposed_pdb(st_a, ca_a[0]["chain"], st_b, ca_b[0]["chain"], *transform)
         return res
@@ -438,12 +441,12 @@ def _run_tmalign(ctx, tool, exe, path_a, chain_a, path_b, chain_b, names) -> dic
         mobile = np.array([ca_b[j]["coord"] for _, j in pairs]).reshape(-1, 3)
         fit = geometry.tm_score_search(mobile, target, norm_length=len(ca_a))
         transform = (fit["rotation"], fit["translation"])
-        notes.append(f"Matrice di rotazione di {label} non disponibile: distanze sulla sovrapposizione del TM-score "
-                     "ricalcolata da MakPhi sulle stesse coppie.")
+        notes.append(f"Rotation matrix of {label} not available: distances are computed on the TM-score superposition "
+                     "recomputed by MakPhi on the same pairs.")
     comp = comparison.compare(ca_a, ca_b, pairs, *transform)
     if res["aligned_length"] is not None and res["aligned_length"] != len(pairs):
-        notes.append(f"{label} riporta {res['aligned_length']} coppie allineate, l'allineamento ne mostra "
-                     f"{len(pairs)}: il confronto per residuo usa quelle dell'allineamento.")
+        notes.append(f"{label} reports {res['aligned_length']} aligned pairs, the alignment shows {len(pairs)}: the "
+                     "per-residue comparison uses those of the alignment.")
     res.update(comp)
     res["superposed_pdb"] = _superposed_pdb(st_a, ca_a[0]["chain"], st_b, ca_b[0]["chain"], *transform)
     if notes:

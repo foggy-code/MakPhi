@@ -21,23 +21,23 @@ const result = (over: Partial<AlignResult> = {}): AlignResult => ({
 describe("confronto strutturale", () => {
   it("metriche con tono, dettagli e soglie per GDT", () => {
     const html = renderToStaticMarkup(<StructuralComparison jobId="j1" result={result()} />);
-    expect(html).toContain("Metriche del confronto");
-    expect(html).toContain("A = 1UBQ (riferimento) · B = model_1");
+    expect(html).toContain("Comparison metrics");
+    expect(html).toContain("A = 1UBQ (reference) · B = model_1");
     expect(html).toContain("stat stat-ok"); // TM-score 0,81
-    expect(html).toContain("Dettagli");
-    expect(html).toContain("0,812");
-    expect(html).toContain("Cα di A entro ogni soglia (GDT)");
+    expect(html).toContain("Details");
+    expect(html).toContain("0.812");
+    expect(html).toContain("Cα of A within each threshold (GDT)");
     expect(html).toContain("GDT-TS, GDT-HA"); // le soglie 1, 2, 4 Å entrano in entrambi
   });
 
   it("profilo nella cornice: titolo, zoom sulle coppie, PNG, CSV, Espandi", () => {
     const html = renderToStaticMarkup(<StructuralComparison jobId="j1" result={result()} />);
-    expect(html).toContain('class="chart-frame-title">Deviazione per posizione<');
-    expect(html).toContain("tratti che deviano: almeno 3 coppie oltre 2 Å");
-    expect(html).toContain("A: 1–40 · 40 coppie");
+    expect(html).toContain('class="chart-frame-title">Deviation per position<');
+    expect(html).toContain("deviating stretches (over 2 Å)");
+    expect(html).toContain("A: 1–40 · 40 pairs");
     expect(html).toContain("PNG");
     expect(html).toContain("CSV");
-    expect(html).toContain("Espandi");
+    expect(html).toContain("Expand");
     expect(html).toContain('class="chart zoomable"');
     expect(html).toContain("<clipPath");
     expect(html).toContain('fill="var(--warn-soft)"'); // il tratto che devia, evidenziato nel grafico
@@ -47,26 +47,26 @@ describe("confronto strutturale", () => {
     const html = renderToStaticMarkup(<StructuralComparison jobId="j1" result={result()} />);
     // il chip non premuto, senza legarsi all'ordine degli attributi né all'elenco esatto delle classi
     expect(html).toMatch(/<button(?=[^>]*\bclass="[^"]*\bchip\b)(?=[^>]*\baria-pressed="false")[^>]*>/);
-    expect(html).toContain("11–14 (catena A): fino a 3,2 Å");
-    expect(html).toContain("Coppie allineate");
-    expect(html).toContain(">simile<"); // K → R, stessa classe
-    expect(html).toContain("Seleziona una coppia");
+    expect(html).toContain("11–14 (chain A): up to 3.2 Å");
+    expect(html).toContain("Aligned pairs");
+    expect(html).toContain(">similar<"); // K → R, stessa classe
+    expect(html).toContain("Select a pair");
   });
 
   it("risultato di una versione precedente: niente profilo né tabella", () => {
     const html = renderToStaticMarkup(<StructuralComparison jobId="j1" result={result({ pairs: [], comparison_version: undefined, gdt_ts: undefined, gdt: [] })} />);
-    expect(html).toContain("Confronto per residuo non disponibile");
-    expect(html).not.toContain("Deviazione per posizione");
-    expect(html).not.toContain("Coppie allineate");
+    expect(html).toContain("Per-residue comparison not available");
+    expect(html).not.toContain("Deviation per position");
+    expect(html).not.toContain("Aligned pairs");
   });
 });
 
 describe("confronto strutturale: esiti, tastiera e soglia", () => {
   it("TM-score con l'esito a parole della metrica; ordinamento e righe da tastiera; soglia con l'alone", () => {
     const html = renderToStaticMarkup(<StructuralComparison jobId="j1" result={result()} />);
-    expect(html).toMatch(/class="stat-verdict">.*stesso ripiegamento/);
+    expect(html).toMatch(/class="stat-verdict">.*same fold/);
     // intestazioni: un pulsante per ordinare, aria-sort sulla colonna ordinata
-    expect(html).toMatch(/<th(?=[^>]*\baria-sort="ascending")[^>]*><button(?=[^>]*\bclass="th-sort")[^>]*>Posizione/);
+    expect(html).toMatch(/<th(?=[^>]*\baria-sort="ascending")[^>]*><button(?=[^>]*\bclass="th-sort")[^>]*>Position/);
     expect(html.match(/class="th-sort"/g)).toHaveLength(3);
     expect(html).toMatch(/<tr(?=[^>]*\btabindex="0")(?=[^>]*\bclass="clickable)[^>]*>/);
     expect(html).toContain('class="ref-label"');

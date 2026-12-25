@@ -158,13 +158,14 @@ def test_configuration_comes_only_from_the_file_and_never_returns_the_password(c
     assert client.get("/api/notify").json()["host"] == "127.0.0.1"
 
 
-@pytest.mark.parametrize("values,field", [({"host": "a b"}, "Server SMTP"), ({"port": "0"}, "Porta"),
-                                          ({"security": "tls"}, "Sicurezza"), ({"sender": "non-email"}, "Mittente"),
-                                          ({"public_url": "ftp://x"}, "Indirizzo di MakPhi")])
+@pytest.mark.parametrize("values,field", [({"host": "a b"}, "SMTP server"), ({"port": "0"}, "Port"),
+                                          ({"security": "tls"}, "Security"), ({"sender": "non-email"}, "Sender"),
+                                          ({"public_url": "ftp://x"}, "MakPhi address")])
 def test_invalid_file_is_explained_in_italian(client, values, field):
     write_config(client, **{"host": "smtp.example.org", "sender": "makphi@example.org", **values})
     status = client.get("/api/notify").json()
-    assert status["configured"] is False and field in status["error"] and status["error"].startswith("Configurazione")
+    assert status["configured"] is False and field in status["error"] and status["error"].startswith("Invalid mail "
+                                                                                                     "configuration")
 
 
 # ------------------------------------------------------------------------------------------ invio
@@ -174,18 +175,18 @@ def test_test_email_is_delivered(client, smtp):
     assert r.status_code == 200, r.text
     msg = until(lambda: smtp.messages)[0]
     assert smtp.logins == [(USER, PASSWORD)] and "<utente@example.org>" in msg["rcpt"][0]
-    assert msg["subject"] == "MakPhi: email di prova" and "Auto-Submitted: auto-generated" in msg["data"]
-    assert "I risultati restano su MakPhi e non sono allegati" in msg["body"]
+    assert msg["subject"] == "MakPhi: test email" and "Auto-Submitted: auto-generated" in msg["data"]
+    assert "The results stay in MakPhi and are not attached" in msg["body"]
 
 
 def test_wrong_password_and_refused_recipient_are_explained(client, smtp):
     without_test_limit(client)
     configure(client, smtp, password="sbagliata")
     r = client.post("/api/notify/test", json={"to": "utente@example.org"})
-    assert r.status_code == 400 and "rifiutato utente o password" in r.json()["error"]["message"]
+    assert r.status_code == 400 and "rejected the user or the password" in r.json()["error"]["message"]
     configure(client, smtp)
     r = client.post("/api/notify/test", json={"to": "rifiuta@example.org"})
-    assert r.status_code == 400 and "rifiutato il destinatario" in r.json()["error"]["message"]
+    assert r.status_code == 400 and "rejected the recipient" in r.json()["error"]["message"]
     assert client.post("/api/notify/test", json={"to": "non-email"}).status_code == 400
 
 
@@ -206,7 +207,7 @@ def test_temporary_errors_are_retried(client, smtp):
     assert len(calls) == 3 and len(smtp.messages) == 1
     calls.clear()
     service._connect = lambda cfg: (_ for _ in ()).throw(TimeoutError("scaduto"))
-    with pytest.raises(AppError, match="server non raggiungibile"):
+    with pytest.raises(AppError, match="server unreachable"):
         service.send_test("utente@example.org")
 
 
@@ -231,13 +232,13 @@ def test_pipeline_end_sends_one_notice_without_results(client, smtp, notices):
     job = wait_job(client, job_id)
     msg = until(lambda: smtp.messages)[0]
     data = msg["body"]
-    status_word = {"completed": "completata", "failed": "fallita"}[job["status"]]
-    assert msg["subject"] == f"MakPhi: pipeline «Prova avviso» {status_word}"
-    assert data.startswith(f"La pipeline «Prova avviso» è {status_word}.") and "Elementi: 1 (falliti 1)" in data
-    assert f"https://makphi.example.org/pipeline?job={job_id}" in data and f"Identificativo del job: {job_id}" in data
+    status_word = {"completed": "completed", "failed": "failed"}[job["status"]]
+    assert msg["subject"] == f"MakPhi: pipeline \"Prova avviso\" {status_word}"
+    assert data.startswith(f'The pipeline "Prova avviso" {status_word}.') and "Items: 1 (failed 1)" in data
+    assert f"https://makphi.example.org/pipeline?job={job_id}" in data and f"Job identifier: {job_id}" in data
     assert "proteina_riservata" not in msg["data"] and HUMAN_UB[:20] not in msg["data"]  # niente sequenze né nomi
-    log = until(lambda: "Email di avviso" in (t := client.get(f"/api/jobs/{job_id}/log").json()["text"]) and t)
-    assert "Email di avviso inviata a utente@example.org" in log
+    log = until(lambda: "Notice email" in (t := client.get(f"/api/jobs/{job_id}/log").json()["text"]) and t)
+    assert "Notice email sent to utente@example.org" in log
     until(lambda: job_id in notices.finished)
     for thread in notices.threads:
         thread.join(30)
@@ -259,8 +260,8 @@ def test_failed_delivery_is_written_in_the_job_log(client, smtp):
     client.app.state.core.notify._connect = lambda cfg: (_ for _ in ()).throw(ConnectionRefusedError("giù"))
     job_id = client.post("/api/pipeline", json={**PIPELINE, "notify_email": "utente@example.org"}).json()["id"]
     wait_job(client, job_id)
-    log = until(lambda: "Email di avviso" in (t := client.get(f"/api/jobs/{job_id}/log").json()["text"]) and t)
-    assert "Email di avviso a utente@example.org non inviata: Invio dell'email non riuscito" in log
+    log = until(lambda: "Notice email" in (t := client.get(f"/api/jobs/{job_id}/log").json()["text"]) and t)
+    assert "Notice email to utente@example.org not sent" in log
 
 
 # ------------------------------------------------------------------------------------------ modalità server

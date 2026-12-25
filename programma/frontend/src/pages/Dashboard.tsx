@@ -10,13 +10,14 @@ import { fmtBytes, fmtEta, isActive, KIND_LABEL, relTime } from "../lib/format";
 import { useAsync, useLiveJobList, useVisibleInterval } from "../lib/hooks";
 import { flowProgress, greeting, jobCounts, kindBreakdown, nextFlowStep, plural, type JobCounts, type JobGroup } from "../lib/shellView";
 import { itemLabels } from "../lib/tags";
+import { DASHBOARD as T } from "../text/pages/dashboard";
 
 const FLOW = [
-  { to: "/sequences", icon: "dna", title: "Sequenza", text: "Importa la proteina bersaglio da UniProt o FASTA." },
-  { to: "/search", icon: "search", title: "Template", text: "Cerca strutture omologhe nel PDB e scaricale.", viaPipeline: "Pipeline completate: cercano i template solo in modalità automatica o con più template." },
-  { to: "/alignment", icon: "align", title: "Allineamento", text: "Confronta sequenze e strutture, rifinisci il PIR." },
-  { to: "/modeling", icon: "cube", title: "Modello", text: "Costruisci i modelli 3D con MODELLER." },
-  { to: "/quality", icon: "shield", title: "Qualità", text: "Valida con Ramachandran, clash, DOPE, DSSP.", viaPipeline: "Pipeline completate: analizzano il modello migliore solo se l'analisi di qualità è attiva." },
+  { to: "/sequences", icon: "dna", title: T.sequence, text: T.importTheTargetProteinFrom },
+  { to: "/search", icon: "search", title: "Template", text: T.searchForHomologousStructuresIn, viaPipeline: T.completedPipelinesTheySearchFor },
+  { to: "/alignment", icon: "align", title: T.alignment, text: T.compareSequencesAndStructuresRefine },
+  { to: "/modeling", icon: "cube", title: T.model, text: T.buildThe3dModelsWith },
+  { to: "/quality", icon: "shield", title: T.quality, text: T.validateWithRamachandranClashesDope, viaPipeline: T.completedPipelinesTheyAnalyzeThe },
 ];
 
 /** job letti per gli indicatori (i più recenti del progetto); i job recenti mostrati sono i primi */
@@ -38,9 +39,9 @@ function GroupDetail({ counts, group, capped }: { counts: JobCounts; group: JobG
   const kinds = kindBreakdown(counts, group);
   return (
     <>
-      {kinds.length ? kinds.map((k) => <span key={k.kind}>{k.label}: <b>{k.count}</b></span>) : <span>Nessun job completato.</span>}
-      {counts.failed[group] > 0 && <span>Non riusciti: <b>{counts.failed[group]}</b></span>}
-      {capped && <span>Conteggio sugli ultimi {JOB_LIMIT} job del progetto.</span>}
+      {kinds.length ? kinds.map((k) => <span key={k.kind}>{k.label}: <b>{k.count}</b></span>) : <span>{T.noCompletedJobs}</span>}
+      {counts.failed[group] > 0 && <span>{T.failed} <b>{counts.failed[group]}</b></span>}
+      {capped && <span>{T.countOverTheLastJobs(JOB_LIMIT)}</span>}
     </>
   );
 }
@@ -72,7 +73,7 @@ export default function Dashboard() {
     try {
       let added: Sequence | null = null;
       if (ex.sequence) {
-        added = await api.addSequence(projectId, ex.name, ex.sequence, "esempio");
+        added = await api.addSequence(projectId, ex.name, ex.sequence, T.example);
       } else if (ex.accession) {
         const entry = await api.uniprot(ex.accession);
         added = await api.addSequence(projectId, entry.entry_name || ex.name, entry.sequence, "uniprot", { accession: entry.accession, reviewed: entry.reviewed, protein: entry.protein_name });
@@ -81,11 +82,11 @@ export default function Dashboard() {
       if (ex.template && added) {
         // esempio con template: scaricato nella libreria e preselezionato, con il trasferimento dei ligandi attivo
         await api.fetchTemplate(ex.template.id);
-        toast.push(`${ex.title} aggiunta al progetto, template ${ex.template.id} nella libreria`);
+        toast.push(T.addedToTheProjectTemplate(ex.title, ex.template.id));
         navigate(`/modeling?seq=${encodeURIComponent(added.id)}&t=${encodeURIComponent(`${ex.template.id}:${ex.template.chains.join("")}`)}&lig=1`);
         return;
       }
-      toast.push(`${ex.title} aggiunta al progetto`);
+      toast.push(T.addedToTheProject(ex.title));
       navigate("/sequences");
     } catch (e) {
       toast.error(e);
@@ -99,23 +100,22 @@ export default function Dashboard() {
   const toolsReady = tools.filter(([, t]) => t.available).length;
   return (
     <div className="page">
-      <section className="shell-hero" aria-label="Benvenuto">
+      <section className="shell-hero" aria-label={T.welcome}>
         <div>
-          <span className="shell-eyebrow">{greeting(new Date().getHours())} · Panoramica del progetto</span>
+          <span className="shell-eyebrow">{T.projectOverview(greeting(new Date().getHours()))}</span>
           <h1>{project ? project.name : "MakPhi"}</h1>
           <p className="lead">
-            Modellazione di proteine per omologia: dalla sequenza al modello 3D validato. Ogni calcolo gira in background e resta consultabile
-            nella sezione Job.
+            {T.homologyModelingOfProteinsFrom}
           </p>
           {/* stella ed etichette del progetto attivo (F8b) */}
           {projectId && <LabelEditor key={projectId} type="project" id={projectId} initial={itemLabels(project)} onChange={() => reloadProjects().catch(() => undefined)} />}
         </div>
         <div className="actions">
-          <Link className="btn btn-primary" to="/wizard" title="Procedura guidata: sequenza, template, allineamento, opzioni con i controlli, risultati">
-            <Icon name="wand" /> Nuovo modello guidato
+          <Link className="btn btn-primary" to="/wizard" title={T.guidedProcedureSequenceTemplateAlignment}>
+            <Icon name="wand" /> {T.guidedNewModel}
           </Link>
           <Link className="btn" to="/modeling">
-            <Icon name="cube" /> Nuovo modello
+            <Icon name="cube" /> {T.newModel}
           </Link>
           <Link className="btn btn-ghost" to="/pipeline">
             <Icon name="layers" /> Pipeline
@@ -124,25 +124,25 @@ export default function Dashboard() {
       </section>
 
       <div className="grid grid-4">
-        <Stat label="Job attivi" tone={activeJobs.length ? "accent" : undefined}
+        <Stat label={T.activeJobs} tone={activeJobs.length ? "accent" : undefined}
           value={counts ? activeJobs.length : "—"}
-          note={stats ? `${plural(stats.active_jobs, "attivo", "attivi")} in tutti i progetti` : "nel progetto"}
+          note={stats ? T.inAllProjects(plural(stats.active_jobs, T.active, T.active)) : T.inTheProject}
           detail={activeJobs.length ? (
             <>
               {activeJobs.slice(0, 5).map((j) => (
                 <span key={j.id}><Link to={`/jobs?id=${j.id}`}>{j.title || KIND_LABEL[j.kind]}</Link>{j.stage ? ` · ${j.stage}` : ""}</span>
               ))}
-              {activeJobs.length > 5 && <span>e altri {activeJobs.length - 5}: vedi Job.</span>}
+              {activeJobs.length > 5 && <span>{T.andMoreSeeJobs(activeJobs.length - 5)}</span>}
             </>
           ) : undefined} />
-        <Stat label="Modellazioni" tone={counts?.done.model ? "ok" : undefined} value={counts ? counts.done.model : "—"}
-          note={counts?.failed.model ? plural(counts.failed.model, "non riuscita", "non riuscite") : "completate nel progetto"}
+        <Stat label={T.modelingJobs} tone={counts?.done.model ? "ok" : undefined} value={counts ? counts.done.model : "—"}
+          note={counts?.failed.model ? plural(counts.failed.model, T.failed2, T.failed2) : T.completedInTheProject}
           detail={counts ? <GroupDetail counts={counts} group="model" capped={capped} /> : undefined} />
-        <Stat label="Analisi" tone={counts?.done.analysis ? "info" : undefined} value={counts ? counts.done.analysis : "—"}
-          note="qualità, tasche, elettrostatica, predizioni"
+        <Stat label={T.analyses} tone={counts?.done.analysis ? "info" : undefined} value={counts ? counts.done.analysis : "—"}
+          note={T.qualityPocketsElectrostaticsPredictions}
           detail={counts ? <GroupDetail counts={counts} group="analysis" capped={capped} /> : undefined} />
-        <Stat label="Sequenze" value={project?.sequences ?? "—"}
-          note={project ? `${plural(project.documents ?? 0, "documento", "documenti")} · ${plural(project.jobs ?? 0, "job", "job")}` : "nel progetto"} />
+        <Stat label={T.sequences} value={project?.sequences ?? "—"}
+          note={project ? `${plural(project.documents ?? 0, T.document, T.documents)} · ${plural(project.jobs ?? 0, T.job, T.jobs2)}` : T.inTheProject} />
       </div>
 
       <div className="grid grid-5">
@@ -159,8 +159,8 @@ export default function Dashboard() {
               <p>{f.text}</p>
               {step && (
                 <div className="shell-step-foot">
-                  {step.count > 0 ? <Badge tone="ok">{step.label}</Badge> : i === next ? <Badge tone="accent">Prossimo passo</Badge> : <Badge>da fare</Badge>}
-                  {step.pipelines > 0 && <Badge title={f.viaPipeline}>{plural(step.pipelines, "pipeline", "pipeline")}</Badge>}
+                  {step.count > 0 ? <Badge tone="ok">{step.label}</Badge> : i === next ? <Badge tone="accent">{T.nextStep}</Badge> : <Badge>{T.toDo}</Badge>}
+                  {step.pipelines > 0 && <Badge title={f.viaPipeline}>{plural(step.pipelines, T.pipeline, T.pipelines)}</Badge>}
                 </div>
               )}
             </Link>
@@ -169,9 +169,9 @@ export default function Dashboard() {
       </div>
 
       <div className="grid grid-2">
-        <Card icon="activity" title="Job recenti del progetto" right={<Link className="btn btn-sm btn-ghost" to="/jobs">Tutti i job <Icon name="chevron" size={13} /></Link>}>
+        <Card icon="activity" title={T.recentJobsOfTheProject} right={<Link className="btn btn-sm btn-ghost" to="/jobs">{T.allJobs} <Icon name="chevron" size={13} /></Link>}>
           {!jobs?.length ? (
-            <Empty icon="activity" title="Nessun job ancora">Avvia una ricerca di template o una modellazione.</Empty>
+            <Empty icon="activity" title={T.noJobsYet}>{T.startATemplateSearchOr}</Empty>
           ) : (
             <div className="shell-job-list">
               {jobs.slice(0, RECENT).map((j) => (
@@ -186,7 +186,7 @@ export default function Dashboard() {
           )}
         </Card>
 
-        <Card icon="flask" title="Inizia da un esempio" sub="Aggiunge la sequenza al progetto attivo">
+        <Card icon="flask" title={T.startFromAnExample} sub={T.addsTheSequenceToThe}>
           <div className="stack-sm">
             {examples?.map((ex) => (
               <div key={ex.name} className="row card flat" style={{ padding: "10px 12px" }}>
@@ -195,8 +195,8 @@ export default function Dashboard() {
                   <div className="small text-2">{ex.note}</div>
                   {ex.template && <div className="small text-2">Template: {ex.template.note}.</div>}
                 </div>
-                <button type="button" className="btn btn-sm" disabled={busy !== null} onClick={() => addExample(ex)} aria-label={`Usa l'esempio ${ex.title}`}>
-                  {busy === ex.name ? "…" : "Usa"}
+                <button type="button" className="btn btn-sm" disabled={busy !== null} onClick={() => addExample(ex)} aria-label={T.exampleAction(ex.title)}>
+                  {busy === ex.name ? "…" : T.verbUse}
                 </button>
               </div>
             ))}
@@ -205,7 +205,7 @@ export default function Dashboard() {
       </div>
 
       <div className="grid grid-2">
-        <Card icon="settings" title="Motori disponibili" right={<Link className="btn btn-sm btn-ghost" to="/settings?tab=tools">Configura</Link>}>
+        <Card icon="settings" title={T.availableEngines} right={<Link className="btn btn-sm btn-ghost" to="/settings?tab=tools">{T.configure}</Link>}>
           {!info ? (
             <Progress value={0} indeterminate />
           ) : (
@@ -217,45 +217,44 @@ export default function Dashboard() {
                 <div style={{ minWidth: 0 }}>
                   <b>MODELLER {info.modeller.version ?? ""}</b>
                   <div className="small text-2">
-                    {info.modeller.available ? `Interprete: ${info.modeller.python}` : "Non trovato: la modellazione e il DOPE non sono disponibili. Configura l'interprete nelle Impostazioni."}
+                    {info.modeller.available ? T.interpreter(info.modeller.python) : T.notFoundModelingAndDope}
                   </div>
                 </div>
               </div>
-              <Disclosure title="Strumenti esterni" extra={`${toolsReady} di ${tools.length} installati`}>
+              <Disclosure title={T.externalTools} extra={T.ofInstalled(toolsReady, tools.length)}>
                 <div className="stack-sm">
                   <div className="shell-tools">
                     {tools.map(([key, t]) => (
-                      <div key={key} className={`row${t.available ? "" : " off"}`} title={t.path ?? "Non installato"}>
+                      <div key={key} className={`row${t.available ? "" : " off"}`} title={t.path ?? T.notInstalled}>
                         <span className="dot" style={{ color: t.available ? "var(--ok)" : "var(--muted)" }} />
                         <span>{t.label}</span>
                       </div>
                     ))}
                   </div>
                   <p className="small text-2">
-                    Senza strumenti esterni MakPhi usa i motori integrati: DSSP (Kabsch-Sander), allineamento multiplo center-star, sovrapposizione
-                    Kabsch con TM-score e ricerca RCSB.
+                    {T.withoutExternalToolsMakPhiUses}
                   </p>
                 </div>
               </Disclosure>
             </div>
           )}
         </Card>
-        <Card icon="monitor" title="Risorse del computer" sub="aggiornate ogni 5 secondi">
+        <Card icon="monitor" title={T.computerResources} sub={T.updatedEvery5Seconds}>
           {!stats ? (
             <Progress value={0} indeterminate />
           ) : (
             <div className="grid grid-2">
               <Stat label="CPU" value={<>{stats.cpu_percent.toFixed(0)}<small>%</small></>}
-                note={<><Meter percent={stats.cpu_percent} />{stats.cpu_count} core · {info?.workers ?? "?"} job paralleli</>} />
-              <Stat label="Memoria" value={<>{stats.memory.percent.toFixed(0)}<small>%</small></>}
-                note={<><Meter percent={stats.memory.percent} />{fmtBytes(stats.memory.used)} di {fmtBytes(stats.memory.total)}</>}
-                detail={<span>Server MakPhi: <b>{fmtBytes(stats.process_memory)}</b></span>} />
-              <Stat label="Disco dati" value={<>{stats.disk.percent.toFixed(0)}<small>%</small></>}
-                note={<><Meter percent={stats.disk.percent} />{fmtBytes(stats.disk.free)} liberi di {fmtBytes(stats.disk.total)}</>}
-                detail={<span>File temporanei e cache si liberano in <Link to="/settings?tab=storage">Impostazioni → Spazio</Link>.</span>} />
-              <Stat label="Slot di calcolo" value={slots ? <>{Math.min(slots.used, slots.total)}<small> di {slots.total}</small></> : "—"}
-                note={slots ? <><Meter percent={(Math.min(slots.used, slots.total) / slots.total) * 100} />{slots.waiting ? plural(slots.waiting, "processo in attesa", "processi in attesa") : "nessun processo in attesa"}</> : "non riportati dal server"}
-                detail={<span>I programmi di calcolo di tutti i job (MODELLER, PROCHECK, BLAST…) condividono questi slot; il numero di job in parallelo si imposta in <Link to="/settings">Impostazioni</Link>.</span>} />
+                note={<><Meter percent={stats.cpu_percent} />{T.coresParallelJobs(stats.cpu_count, info?.workers ?? "?")}</>} />
+              <Stat label={T.memory} value={<>{stats.memory.percent.toFixed(0)}<small>%</small></>}
+                note={<><Meter percent={stats.memory.percent} />{T.of(fmtBytes(stats.memory.used), fmtBytes(stats.memory.total))}</>}
+                detail={<span>{T.makPhiServer} <b>{fmtBytes(stats.process_memory)}</b></span>} />
+              <Stat label={T.dataDisk} value={<>{stats.disk.percent.toFixed(0)}<small>%</small></>}
+                note={<><Meter percent={stats.disk.percent} />{T.freeOf(fmtBytes(stats.disk.free), fmtBytes(stats.disk.total))}</>}
+                detail={<span>{T.temporaryFilesAndCachesAre} <Link to="/settings?tab=storage">{T.settingsSpace}</Link>.</span>} />
+              <Stat label={T.computeSlots} value={slots ? <>{Math.min(slots.used, slots.total)}<small> {T.of2(slots.total)}</small></> : "—"}
+                note={slots ? <><Meter percent={(Math.min(slots.used, slots.total) / slots.total) * 100} />{slots.waiting ? plural(slots.waiting, T.processWaiting, T.processesWaiting) : T.noProcessWaiting}</> : T.notReportedByTheServer}
+                detail={<span>{T.theComputingProgramsOfAll} <Link to="/settings">{T.settings}</Link>.</span>} />
             </div>
           )}
         </Card>

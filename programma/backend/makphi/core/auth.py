@@ -118,23 +118,23 @@ class AuthConfig:
                 self._save_epoch(path)
                 return
             except OSError as exc:
-                text, reason = None, f"illeggibile ({exc})"
+                text, reason = None, f"unreadable ({exc})"
             else:
-                reason = f"non valida ({text.strip()[:40]!r})"
+                reason = f"not valid ({text.strip()[:40]!r})"
             value = _parse_epoch(text) if text is not None else None
             if value is not None:
                 self.epoch = value
                 return
             self.epoch = _random_epoch()
-            print(f"[MakPhi] epoca delle sessioni in {path} {reason}: ne è stata scelta una nuova, quindi tutte le "
-                  "sessioni aperte sono chiuse e nei browser va inserita di nuovo la chiave d'accesso.", flush=True)
+            print(f"[MakPhi] session epoch in {path} {reason}: a new one was chosen, so all open sessions are closed "
+                  "and the access key must be entered again in browsers.", flush=True)
             self._save_epoch(path)
 
     def _save_epoch(self, path: Path) -> None:
         try:
             atomic_write_text(path, f"{self.epoch}\n")
         except OSError as exc:
-            print(f"[MakPhi] epoca delle sessioni non salvata in {path}: {exc}", flush=True)
+            print(f"[MakPhi] session epoch not saved in {path}: {exc}", flush=True)
 
     def revoke_all(self) -> int:
         """Invalida tutti i cookie di sessione emessi finora (logout-all): incrementa l'epoca e la salva prima di
@@ -191,11 +191,11 @@ def load(data_dir: Path) -> AuthConfig:
     if key:
         if len(key) < MIN_KEY_LENGTH:
             raise AccessKeyError(
-                f"MAKPHI_ACCESS_KEY è troppo corta: {len(key)} caratteri, ne servono almeno {MIN_KEY_LENGTH} "
-                "(una chiave corta si indovina per tentativi). Scrivi in server.env una chiave più lunga, per esempio "
-                "di 24 lettere e cifre a caso come quelle create dall'avviatore (es. openssl rand -hex 12), oppure "
-                "lascia vuota MAKPHI_ACCESS_KEY: MakPhi ne genera una in data/access_key e la stampa nel log. "
-                "Poi riavvia MakPhi.")
+                f"MAKPHI_ACCESS_KEY is too short: {len(key)} characters, at least {MIN_KEY_LENGTH} are required (a "
+                "short key can be guessed by brute force). Write a longer key in server.env, for example 24 random "
+                "letters and digits like the ones the launcher creates (e.g. openssl rand -hex 12), or leave "
+                "MAKPHI_ACCESS_KEY empty: MakPhi generates one in data/access_key and prints it in the log. Then "
+                "restart MakPhi.")
         cfg = AuthConfig(enabled=True, key=key)
         cfg.attach(data_dir)
         return cfg
@@ -368,9 +368,9 @@ def trusted_proxies(value: Optional[str] = None) -> tuple:
             out.append(ipaddress.ip_network(item.strip("[]"), strict=False))
         except ValueError:
             raise AccessKeyError(
-                f"MAKPHI_TRUSTED_PROXIES contiene «{item[:60]}», che non è un indirizzo IP né una rete (es. 172.18.0.1 "
-                "o 172.16.0.0/12). Correggila in server.env, o lasciala vuota se MakPhi non è dietro un reverse proxy, "
-                "poi riavvia MakPhi.") from None
+                f"MAKPHI_TRUSTED_PROXIES contains \"{item[:60]}\", which is neither an IP address nor a network (e.g. "
+                "172.18.0.1 or 172.16.0.0/12). Fix it in server.env, or leave it empty if MakPhi is not behind a "
+                "reverse proxy, then restart MakPhi.") from None
     return tuple(out)
 
 

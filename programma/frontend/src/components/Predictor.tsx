@@ -23,6 +23,7 @@ import { StructuralComparison } from "./StructuralComparison";
 import { ExpandAll } from "./ToolParts";
 import { ValueBars } from "./ValueBars";
 import { Alert, Badge, Card, DetailGrid, Disclosure, ExpandButton, Field, Modal, rowActivate, Segmented, Spinner, Stat, useExpanded } from "./ui";
+import { PREDICTOR as T } from "../text/components/predictor";
 
 /** Finestra di avvio: predittore, consenso all'invio (solo ESMFold e solo se non è già dato), controlli, avvio. */
 export function PredictDialog({ source, label, residues, onClose, onLaunched }: {
@@ -55,7 +56,7 @@ export function PredictDialog({ source, label, residues, onClose, onLaunched }: 
     setSaving(true);
     try {
       setSettings(await api.saveSettings({ esmfold_remote: true }));
-      toast.push("Consenso all'invio a ESMFold salvato (si revoca in Impostazioni → Generale)");
+      toast.push(T.consentToSendToESMFold);
     } catch (e) {
       toast.error(e);
     } finally {
@@ -65,66 +66,64 @@ export function PredictDialog({ source, label, residues, onClose, onLaunched }: 
   const launch = async () => {
     if (!req.body) return;
     const job = await api.predict(req.body);
-    toast.push(`${predictor === "esmfold" ? "Predizione ESMFold" : "Modello di AlphaFold DB"} avviato`);
+    toast.push(T.started(predictor === "esmfold" ? T.eSMFoldPrediction : T.alphaFoldDbModel));
     onLaunched(job.id);
     onClose();
   };
   return (
-    <Modal title={`Confronta ${label} con una predizione`} onClose={onClose}>
+    <Modal title={T.compareWithAPrediction(label)} onClose={onClose}>
       <div className="stack">
         <p className="small text-2">
-          Una predizione indipendente della stessa sequenza fa da controllo di plausibilità: dove il modello per omologia
-          diverge da una predizione sicura (pLDDT ≥ 70) conviene ricontrollare allineamento e template; dove anche la
-          predizione è incerta la differenza non dice molto. Una predizione non è una struttura sperimentale.
+          {T.anIndependentPredictionOfThe}
         </p>
-        <Segmented label="Predittore" value={predictor} onChange={setPredictor} options={[
-          { value: "esmfold", label: "ESMFold (servizio esterno)" },
-          { value: "alphafold", label: "AlphaFold DB (accessione)" },
+        <Segmented label={T.predictor} value={predictor} onChange={setPredictor} options={[
+          { value: "esmfold", label: T.eSMFoldExternalService },
+          { value: "alphafold", label: T.alphaFoldDbAccession },
         ]} />
         {predictor === "alphafold" && (
-          <Field label="Accessione UniProt" hint="Es. P0CG48, oppure AF-<ACC>-F2 per un frammento: a EBI va solo l'accessione; il modello si salva anche nella libreria dei template.">
+          <Field label={T.uniProtAccession} hint={T.eGP0cg48OrAf}>
             <input className="input mono" style={{ width: 220 }} value={accession} maxLength={40} onChange={(e) => setAccession(e.target.value.trim())} />
           </Field>
         )}
         {predictor === "esmfold" && (
-          <Field label="Sequenza (facoltativa)" hint="Vuota = la sequenza della catena del modello. Se la catena ha residui mancanti, incolla qui la sequenza completa (SEQRES o UniProt): unire i tratti darebbe una proteina che non esiste.">
-            <textarea className="input mono" rows={2} value={sequence} maxLength={12000} placeholder="sequenza della catena" onChange={(e) => setSequence(e.target.value)} />
-            {own && <span className="tiny text-2">{own.length} residui</span>}
+          <Field label={T.sequenceOptional} hint={T.emptyTheSequenceOfThe}>
+            <textarea className="input mono" rows={2} value={sequence} maxLength={12000} placeholder={T.sequenceOfTheChain} onChange={(e) => setSequence(e.target.value)} />
+            {own && <span className="tiny text-2">{T.residues(own.length)}</span>}
           </Field>
         )}
         {blocked ? (
           <>
-            <Alert tone="warn">ESMFold accetta al più {ESMFOLD_MAX_LENGTH} residui ({own ? "la sequenza indicata" : "questa catena"} ne ha {own ? own.length : residues}): confronta con AlphaFold DB indicando l'accessione, oppure incolla un dominio alla volta.</Alert>
-            <div className="row"><button type="button" className="btn" onClick={onClose}>Annulla</button></div>
+            <Alert tone="warn">{T.eSMFoldAcceptsAtMostResidues(ESMFOLD_MAX_LENGTH, own ? T.theGivenSequence : T.thisChain)} {own ? own.length : residues}{T.compareWithAlphaFoldDbBy}</Alert>
+            <div className="row"><button type="button" className="btn" onClick={onClose}>{T.cancel}</button></div>
           </>
         ) : !ready ? (settingsError && !settingsLoading ? (
           <Alert tone="err">
             <div className="stack-sm">
-              <span>Impostazioni non lette: {settingsError.message}</span>
+              <span>{T.settingsNotRead(settingsError.message)}</span>
               <div className="row" style={{ gap: 8 }}>
-                <button type="button" className="btn btn-sm" onClick={reloadSettings}><Icon name="refresh" size={13} /> Riprova</button>
-                <button type="button" className="btn btn-sm" onClick={onClose}>Annulla</button>
+                <button type="button" className="btn btn-sm" onClick={reloadSettings}><Icon name="refresh" size={13} /> {T.tryAgain}</button>
+                <button type="button" className="btn btn-sm" onClick={onClose}>{T.cancel}</button>
               </div>
             </div>
           </Alert>
         ) : <Spinner />) : predictor === "esmfold" && consent ? (
           <Alert tone="warn">
             <div className="stack-sm">
-              <b>Consenso all'invio della sequenza</b>
+              <b>{T.consentToSendTheSequence}</b>
               <span>{consentText(esmfoldService(current), own ? own.length : residues ?? null)}</span>
               <div className="row" style={{ gap: 8 }}>
-                <button type="button" className="btn btn-primary btn-sm" disabled={saving} onClick={giveConsent}>{saving ? <Spinner /> : <Icon name="check" size={13} />} Acconsento e continua</button>
-                <button type="button" className="btn btn-sm" onClick={onClose}>Annulla</button>
+                <button type="button" className="btn btn-primary btn-sm" disabled={saving} onClick={giveConsent}>{saving ? <Spinner /> : <Icon name="check" size={13} />} {T.iAgreeContinue}</button>
+                <button type="button" className="btn btn-sm" onClick={onClose}>{T.cancel}</button>
               </div>
             </div>
           </Alert>
         ) : (
           <>
-            {predictor === "esmfold" && <p className="small text-2">La sequenza va a {esmfoldService(current)} (consenso dato in Impostazioni → Generale).</p>}
+            {predictor === "esmfold" && <p className="small text-2">{T.theSequenceGoesToConsent(esmfoldService(current))}</p>}
             <PreflightPanel state={preflight} />
             <div className="row" style={{ gap: 8, alignItems: "start" }}>
-              <LaunchButton preflight={preflight} disabled={!req.body} onLaunch={launch}>Avvia il confronto</LaunchButton>
-              <button type="button" className="btn" onClick={onClose}>Annulla</button>
+              <LaunchButton preflight={preflight} disabled={!req.body} onLaunch={launch}>{T.startTheComparison}</LaunchButton>
+              <button type="button" className="btn" onClick={onClose}>{T.cancel}</button>
             </div>
             {req.error && <span className="small text-2">{req.error}</span>}
           </>
@@ -144,16 +143,16 @@ function RegionTable({ regions, band, onBand }: { regions: PlausibilityRegion[];
   return (
     <div className="stack-sm">
       <div className="tools-bar">
-        <h4>Regioni che divergono</h4>
-        <span className="small text-2">clic su una riga: il tratto nel grafico; di nuovo per toglierlo</span>
+        <h4>{T.divergingRegions}</h4>
+        <span className="small text-2">{T.clickARowTheStretch}</span>
         {regions.length > 1 && <div className="right"><ExpandAll allOpen={allOpen} onExpand={() => open.expandAll(regions.map(regionKey))} onCollapse={open.collapseAll} /></div>}
       </div>
       <div className="table-wrap">
         <table className="table">
           <thead>
             <tr>
-              <th style={{ width: 34 }} aria-label="Dettagli" />
-              <th>Regione</th><th className="num">Residui</th><th className="num">lDDT medio</th><th className="num">pLDDT medio</th><th>Predizione</th><th>Indicazione</th>
+              <th style={{ width: 34 }} aria-label={T.details} />
+              <th>{T.region}</th><th className="num">{T.residues2}</th><th className="num">{T.meanLDDT}</th><th className="num">{T.meanPLDDT}</th><th>{T.prediction}</th><th>{T.advice}</th>
             </tr>
           </thead>
           <tbody>
@@ -164,12 +163,12 @@ function RegionTable({ regions, band, onBand }: { regions: PlausibilityRegion[];
               return (
                 <Fragment key={key}>
                   <tr className={`clickable${sel ? " selected" : isOpen ? " row-open" : ""}`} aria-selected={sel} {...rowActivate(() => onBand(r))}>
-                    <td><ExpandButton open={isOpen} onClick={() => open.toggle(key)} label={`dettagli della regione ${r.start}-${r.end}`} /></td>
-                    <td className="nowrap"><b>{r.start}–{r.end}</b> <span className="text-2">catena {r.chain}</span></td>
+                    <td><ExpandButton open={isOpen} onClick={() => open.toggle(key)} label={T.detailsOfTheRegion(r.start, r.end)} /></td>
+                    <td className="nowrap"><b>{r.start}–{r.end}</b> <span className="text-2">{T.chain(r.chain)}</span></td>
                     <td className="num">{r.divergent}/{r.length}</td>
                     <td className="num">{fmtNum(r.lddt_mean, 2)}</td>
                     <td className="num">{fmtNum(r.plddt_mean, 0)}</td>
-                    <td><Badge tone={r.confidence === "sicura" ? "warn" : "info"}>{r.confidence ?? "pLDDT assente"}</Badge></td>
+                    <td><Badge tone={r.confidence === "confident" ? "warn" : "info"}>{r.confidence ?? T.noPLDDT}</Badge></td>
                     <td className="small" style={{ minWidth: 260 }}>{r.text}</td>
                   </tr>
                   {isOpen && (
@@ -177,17 +176,17 @@ function RegionTable({ regions, band, onBand }: { regions: PlausibilityRegion[];
                       <td colSpan={REGION_COLUMNS}>
                         <div className="stack-sm">
                           <DetailGrid items={[
-                            { label: "Dove", value: r.where },
-                            { label: "Residui divergenti", value: `${r.divergent} su ${r.length}` },
-                            { label: "lDDT medio", value: fmtNum(r.lddt_mean, 3) },
-                            { label: "pLDDT medio della predizione", value: fmtNum(r.plddt_mean, 1) },
+                            { label: T.where, value: r.where },
+                            { label: T.divergingResidues, value: T.of(r.divergent, r.length) },
+                            { label: T.meanLDDT, value: fmtNum(r.lddt_mean, 3) },
+                            { label: T.meanPLDDTOfThePrediction, value: fmtNum(r.plddt_mean, 1) },
                           ]} />
                           {r.consensus.length > 0 ? (
                             <>
-                              <h4>Regioni problematiche del consenso che vi cadono</h4>
+                              <h4>{T.problemRegionsOfTheConsensus}</h4>
                               <ul className="tools-list">{r.consensus.map((c, i) => <li key={i}>{c}</li>)}</ul>
                             </>
-                          ) : <span className="small text-2">Nessuna regione problematica del consenso in questo tratto.</span>}
+                          ) : <span className="small text-2">{T.noProblemRegionOfThe}</span>}
                         </div>
                       </td>
                     </tr>
@@ -216,45 +215,43 @@ export function PredictionResults({ jobId, result }: { jobId: string; result: Pr
         <Alert tone={STATUS_TONE[p.status]}>
           <b>{verdictTitle(p)}.</b> {p.summary}
         </Alert>
-      ) : <Alert tone="info">Predizione senza confronto: nessuna struttura indicata.</Alert>}
+      ) : <Alert tone="info">{T.predictionWithoutComparisonNoStructure}</Alert>}
       <div className="grid grid-4">
-        {p && <Stat label="TM-score (sul modello)" value={fmtNum(p.tm_score, 3)} note="da 0,5 stesso ripiegamento (Xu & Zhang 2010)" tone={STATUS_TONE[p.status]}
+        {p && <Stat label={T.tmScoreOnTheModel} value={fmtNum(p.tm_score, 3)} note={T.from05SameFold} tone={STATUS_TONE[p.status]}
           detail={<DetailGrid items={[
             { label: "GDT-TS", value: fmtNum(p.gdt_ts, 1) },
             { label: "RMSD", value: p.rmsd != null ? `${fmtNum(p.rmsd, 2)} Å` : "—" },
-            { label: "Coppie di residui", value: String(p.pairs) },
+            { label: T.pairsOfResidues, value: String(p.pairs) },
           ]} />} />}
-        {p && <Stat label="lDDT" value={fmtNum(p.lddt, 3)} note={p.lddt_confident != null ? `${fmtNum(p.lddt_confident, 3)} dove la predizione è sicura` : "predizione mai sicura"} />}
-        <Stat label="pLDDT della predizione" value={fmtNum(result.plddt.mean, 1)} note={p ? `${p.confident_residues} residui su ${p.pairs} con pLDDT ≥ 70` : `${result.plddt.residues} residui`}
-          detail={fractions ? <span>Residui per fascia: {fractions}.</span> : undefined} />
-        {p && <Stat label="Residui che divergono" value={p.divergent_residues} note="lDDT sotto 0,5 rispetto alla predizione" tone={p.divergent_residues ? "warn" : "ok"} />}
+        {p && <Stat label="lDDT" value={fmtNum(p.lddt, 3)} note={p.lddt_confident != null ? T.whereThePredictionIsConfident(fmtNum(p.lddt_confident, 3)) : T.predictionNeverConfident} />}
+        <Stat label={T.pLDDTOfThePrediction} value={fmtNum(result.plddt.mean, 1)} note={p ? T.residuesOfWithPLDDT70(p.confident_residues, p.pairs) : T.residues3(result.plddt.residues)}
+          detail={fractions ? <span>{T.residuesByBand(fractions)}</span> : undefined} />
+        {p && <Stat label={T.divergingResidues} value={p.divergent_residues} note={T.lDDTBelow05With} tone={p.divergent_residues ? "warn" : "ok"} />}
       </div>
       {p && series && series.items.length > 0 && (
         <ValueBars
-          title="Accordo per residuo con la predizione"
-          subtitle={metric === "lddt" ? "lDDT-Cα del modello rispetto alla predizione: sotto 0,5 il residuo diverge" : "pLDDT della predizione per residuo, con i colori di AlphaFold DB"}
-          filename={`predizione_${result.label}_${metric}`}
+          title={T.agreementPerResidueWithThe}
+          subtitle={metric === "lddt" ? T.lDDTCOfTheModel : T.pLDDTOfThePredictionPer}
+          filename={`prediction_${result.label}_${metric}`}
           series={series}
           data={() => lddtData(p)}
-          noun="residui"
+          noun={T.residues4}
           band={band}
           describe={(i) => {
             const r = p.residues[i];
             return (
               <div className="text-2">
-                lDDT {fmtNum(r.lddt, 2)} · pLDDT {fmtNum(r.plddt, 1)}
-                {r.divergent ? (r.confident ? " · diverge dove la predizione è sicura" : " · diverge, predizione incerta") : ""}
-                {r.junction ? " · vicino a una giunzione" : ""}
+                {T.lDDTPLDDT(fmtNum(r.lddt, 2), fmtNum(r.plddt, 1), r.divergent ? (r.confident ? T.divergesWhereThePredictionIs : T.divergesUncertainPrediction) : "", r.junction ? T.nearAJunction : "")}
               </div>
             );
           }}
-          controls={<Segmented label="Metrica" value={metric} onChange={setMetric} options={[{ value: "lddt", label: "lDDT" }, { value: "plddt", label: "pLDDT" }]} />}
+          controls={<Segmented label={T.metric} value={metric} onChange={setMetric} options={[{ value: "lddt", label: "lDDT" }, { value: "plddt", label: "pLDDT" }]} />}
           legend={metric === "lddt" ? (
             <div className="legend">
-              <span><i style={{ background: "var(--accent)" }} />Concorda</span>
-              <span><i style={{ background: "var(--warn)" }} />Diverge dove la predizione è sicura</span>
-              <span><i style={{ background: "var(--coil)" }} />Diverge con predizione incerta, o giunzione</span>
-              {band && <span><i style={{ background: "var(--warn-soft)", boxShadow: "inset 0 0 0 1px var(--warn)" }} />Regione scelta</span>}
+              <span><i style={{ background: "var(--accent)" }} />{T.agrees}</span>
+              <span><i style={{ background: "var(--warn)" }} />{T.divergesWhereThePredictionIsConfident}</span>
+              <span><i style={{ background: "var(--coil)" }} />{T.divergesWithAnUncertainPrediction}</span>
+              {band && <span><i style={{ background: "var(--warn-soft)", boxShadow: "inset 0 0 0 1px var(--warn)" }} />{T.chosenRegion}</span>}
             </div>
           ) : (
             <div className="legend">
@@ -267,21 +264,21 @@ export function PredictionResults({ jobId, result }: { jobId: string; result: Pr
         <RegionTable regions={p.regions} band={band} onBand={(r) => setBand((b) => (b && b.lo === r.start_index && b.hi === r.end_index ? null : { lo: r.start_index, hi: r.end_index }))} />
       )}
       <div className="row small" style={{ gap: 8 }}>
-        <Badge tone="info" title={result.recognized_as ? "Riconosciuta come modello predetto: la pagina Qualità mostra il pLDDT" : undefined}>{result.label}</Badge>
+        <Badge tone="info" title={result.recognized_as ? T.recognizedAsAPredictedModel : undefined}>{result.label}</Badge>
         <span className="text-2">{originText(result)}{p ? ` · ${metricsLine(p)}` : ""}</span>
       </div>
       <div className="row" style={{ gap: 6 }}>
-        <Link className="btn btn-sm" to={predictionQualityLink(jobId, result)}><Icon name="shield" size={13} /> Qualità della predizione</Link>
-        {result.source && <Link className="btn btn-sm" to={predictionCompareLink(jobId, result)} title="Pagina Confronto con il modello come riferimento (A), per altre opzioni (TM-align)"><Icon name="compare" size={13} /> Apri in Confronto</Link>}
-        <a className="btn btn-sm" href={api.jobFileUrl(jobId, result.prediction_file, true)}><Icon name="download" size={13} /> PDB della predizione</a>
+        <Link className="btn btn-sm" to={predictionQualityLink(jobId, result)}><Icon name="shield" size={13} /> {T.qualityOfThePrediction}</Link>
+        {result.source && <Link className="btn btn-sm" to={predictionCompareLink(jobId, result)} title={T.comparisonPageWithTheModel}><Icon name="compare" size={13} /> {T.openInComparison}</Link>}
+        <a className="btn btn-sm" href={api.jobFileUrl(jobId, result.prediction_file, true)}><Icon name="download" size={13} /> {T.pdbOfThePrediction}</a>
       </div>
       {result.comparison && <StructuralComparison jobId={jobId} result={result.comparison} />}
       {p && (
-        <Disclosure title="Regole, note e limiti" extra={p.notes.length ? `${p.notes.length} note` : undefined}>
+        <Disclosure title={T.rulesNotesAndLimits} extra={p.notes.length ? T.notes(p.notes.length) : undefined}>
           <ul className="tools-list">
-            <li>Residui abbinati per sequenza (stessa proteina); A = modello (riferimento), B = predizione. lDDT-Cα per residuo del modello (Mariani et al. 2013): sotto 0,5 il residuo diverge; regioni di almeno 3 residui divergenti.</li>
-            <li>Predizione sicura dove il pLDDT medio della regione è almeno 70 (fasce di AlphaFold DB, valide per ESMFold); con meno di 30 residui sicuri il confronto non è conclusivo.</li>
-            <li>Nel consenso di qualità l'accordo (lDDT sui residui sicuri) entra con peso 0,25, il più basso, solo con questo confronto.</li>
+            <li>{T.residuesPairedBySequenceSame}</li>
+            <li>{T.confidentPredictionWhereTheMean}</li>
+            <li>{T.inTheQualityConsensusThe}</li>
             {p.notes.map((n, i) => <li key={i}>{n}</li>)}
             <li className="text-2">{p.limits}</li>
           </ul>
@@ -315,24 +312,22 @@ export function PredictionPanel({ source, label, residues, onResult }: {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- si avvisa solo il cambio di risultato; onResult può cambiare a ogni disegno del genitore
   }, [completedId]);
   return (
-    <Card icon="compare" title="Confronto con una predizione" sub="controllo di plausibilità con ESMFold o AlphaFold DB"
+    <Card icon="compare" title={T.comparisonWithAPrediction} sub={T.plausibilityCheckWithESMFoldOr}
       right={
         <button type="button" className="btn btn-sm" onClick={() => setOpen(true)} disabled={job?.status === "running" || job?.status === "queued"}>
-          <Icon name="compare" size={13} /> {done ? "Ripeti il confronto" : "Confronta con una predizione (ESMFold)"}
+          <Icon name="compare" size={13} /> {done ? T.repeatTheComparison : T.compareWithAPredictionESMFold}
         </button>
       }>
       <div className="stack">
         {!jobId && (
           <p className="small text-2">
-            Confronta {label} con una predizione indipendente della stessa sequenza: TM-score, lDDT per residuo e regioni in
-            cui i due divergono, incrociate con la confidenza della predizione (pLDDT) e con le regioni problematiche del
-            consenso. Con ESMFold la sequenza lascia il computer, solo con il tuo consenso.
+            {T.comparesWithAnIndependentPrediction(label)}
           </p>
         )}
         {jobId && !done && <JobPanel summary={summary} onCancel={cancel} compact />}
         {done?.result && (
           <>
-            <span className="small text-2">Confronto {relTime(done.finished_at)} · {done.title}</span>
+            <span className="small text-2">{T.comparison(relTime(done.finished_at), done.title)}</span>
             <PredictionResults key={done.id} jobId={done.id} result={done.result} />
           </>
         )}
@@ -345,12 +340,12 @@ export function PredictionPanel({ source, label, residues, onResult }: {
 /** Vista di un job `predict` dal suo link (/quality?prjob=<id>), senza un'analisi di qualità. */
 export function PredictionJobCard({ jobId }: { jobId: string }) {
   const { job, summary, cancel, error } = useJob<PredictResult>(jobId);
-  const title = useMemo(() => (job ? job.title : "Confronto con una predizione"), [job]);
+  const title = useMemo(() => (job ? job.title : T.comparisonWithAPrediction), [job]);
   const done = job?.status === "completed" && job.kind === "predict" ? (job as Job<PredictResult>) : null;
   return (
     <Card icon="compare" title={title}>
-      {error ? <Alert tone="err">Confronto non trovato: {error}</Alert>
-        : job && job.kind !== "predict" ? <Alert tone="warn">Il job {jobId} non è un confronto con una predizione.</Alert>
+      {error ? <Alert tone="err">{T.comparisonNotFound(error)}</Alert>
+        : job && job.kind !== "predict" ? <Alert tone="warn">{T.jobIsNotAComparison(jobId)}</Alert>
           : done?.result ? <PredictionResults jobId={done.id} result={done.result} />
             : summary ? <JobPanel summary={summary} onCancel={cancel} compact /> : <Spinner />}
       {done?.result?.predictor && <p className="small text-2" style={{ marginTop: 8 }}>{PREDICTOR_LABEL[done.result.predictor]} · {originText(done.result)}</p>}

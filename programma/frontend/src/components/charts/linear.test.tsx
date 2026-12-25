@@ -16,8 +16,8 @@ describe("barre di composizione", () => {
   it("senza titolo: la barra semplice di sempre, senza cornice", () => {
     expect(renderToStaticMarkup(<StackBar parts={parts} />)).toBe(
       '<div class="stack-sm"><div style="display:flex;height:12px;border-radius:6px;overflow:hidden;background:var(--panel-3)">'
-      + '<div title="Elica: 23,7%" style="width:23.68%;background:red"></div><div title="Coil: 76,3%" style="width:76.32%;background:gray"></div></div>'
-      + '<div class="legend"><span><i style="background:red"></i>Elica 23,7%</span><span><i style="background:gray"></i>Coil 76,3%</span></div></div>',
+      + '<div title="Elica: 23.7%" style="width:23.68%;background:red"></div><div title="Coil: 76.3%" style="width:76.32%;background:gray"></div></div>'
+      + '<div class="legend"><span><i style="background:red"></i>Elica 23.7%</span><span><i style="background:gray"></i>Coil 76.3%</span></div></div>',
     );
   });
   it("con titolo: cornice con PNG, CSV, Espandi e la legenda nell'immagine", () => {
@@ -25,9 +25,9 @@ describe("barre di composizione", () => {
     expect(html).toContain('class="chart-frame-title">Struttura secondaria<');
     expect(html).toContain("PNG");
     expect(html).toContain("CSV");
-    expect(html).toContain("Espandi");
-    expect(html).toContain('title="Elica: 23,7%"');
-    expect(html).toContain("Coil 76,3%</span>");
+    expect(html).toContain("Expand");
+    expect(html).toContain('title="Elica: 23.7%"');
+    expect(html).toContain("Coil 76.3%</span>");
   });
 });
 
@@ -35,11 +35,11 @@ describe("profilo per residuo", () => {
   it("cornice con CSV, zoom sui residui e struttura secondaria nell'SVG", () => {
     const html = renderToStaticMarkup(<ResidueProfile residues={residues} metric="dope" selected={{ chain: "A", resnum: "5" }}
       threshold={{ value: -0.2, label: "soglia" }} />);
-    expect(html).toContain('class="chart-frame-title">Energia DOPE per residuo<');
-    expect(html).toContain("Media mobile calcolata da MODELLER");
+    expect(html).toContain('class="chart-frame-title">DOPE energy per residue<');
+    expect(html).toContain("Moving average computed by MODELLER");
     expect(html).toContain("CSV");
-    expect(html).toContain("Espandi");
-    expect(html).toContain("residui 1–40 (40 in tutto)");
+    expect(html).toContain("Expand");
+    expect(html).toContain("residues 1–40 (40 in total)");
     expect(html).toContain('class="chart zoomable"');
     expect(html).toContain("<clipPath");
     expect(html).toContain('fill="var(--helix)"'); // un tratto di elica (1–30), non un rettangolo per residuo
@@ -63,13 +63,13 @@ describe("profilo per residuo", () => {
     expect(html).toContain('class="chart-frame-title">QMEAN locale per residuo<');
     expect(html).toContain("Da 0 a 1");
     const empty = renderToStaticMarkup(<ResidueProfile residues={residues} values={residues.map(() => null)} label="X" />);
-    expect(empty).toContain('<b class="text-2">X</b>: dato non disponibile per questa struttura.');
+    expect(empty).toContain('<b class="text-2">X</b>: data not available for this structure.');
     expect(empty).not.toContain("chart-frame");
   });
   it("profilo DOPE non calcolato: il nome del grafico e come ottenerlo", () => {
     const html = renderToStaticMarkup(<ResidueProfile residues={residues.map((r) => ({ ...r, dope: null }))} metric="dope" />);
-    expect(html).toContain("Energia DOPE per residuo</b>: non calcolato");
-    expect(html).toContain("«Calcola il profilo DOPE (MODELLER)»");
+    expect(html).toContain("DOPE energy per residue</b>: not computed");
+    expect(html).toContain('&quot;Compute the DOPE profile (MODELLER)&quot;');
   });
 });
 
@@ -91,12 +91,12 @@ describe("segnalazioni per residuo", () => {
   } as unknown as ConsensusResult;
   it("cornice con legenda, righe leggibili e tratti uniti", () => {
     const html = renderToStaticMarkup(<ConsensusTracks residues={residues} consensus={consensus} />);
-    expect(html).toContain('class="chart-frame-title">Segnalazioni per residuo<');
+    expect(html).toContain('class="chart-frame-title">Flags per residue<');
     expect(html).toContain(">Ramachandran (4)<");
     expect(html).toContain("outlier di Ramachandran");
-    expect(html).toContain("Regione problematica");
+    expect(html).toContain("Problem region");
     expect(html).toContain("CSV");
-    expect(html).toContain(`residui 1–${n} (${n} in tutto)`);
+    expect(html).toContain(`residues 1–${n} (${n} in total)`);
     // colori per tema (--sig-*, ≥ 3:1 anche nel tema chiaro)
     expect((html.match(/fill="var\(--sig-rama\)"/g) ?? []).length).toBe(1); // 4 residui segnalati di fila: un rettangolo
     expect((html.match(/fill="var\(--sig-clash\)"/g) ?? []).length).toBe(2); // clash: 11–14 e 21
@@ -111,19 +111,19 @@ describe("segnalazioni per residuo", () => {
     const html = renderToStaticMarkup(<ConsensusTracks residues={residues} consensus={expected} />);
     expect(html).toMatch(/fill="var\(--warn-soft\)" stroke="var\(--warn\)" stroke-width="1.5" stroke-dasharray="4 2"/);
     expect(html).not.toContain('fill="var(--err)"');
-    expect(html).toContain("Regione in disordine predetto (attesa, tratteggiata)");
+    expect(html).toContain("Region in predicted disorder (expected, dashed)");
     expect(html).toContain("border:1.5px dashed var(--warn)");
   });
   it("conteggi non allineati ai residui: avviso", () => {
     const html = renderToStaticMarkup(<ConsensusTracks residues={residues.slice(0, 5)} consensus={consensus} />);
-    expect(html).toContain("Consenso per residuo non disponibile");
+    expect(html).toContain("Per-residue consensus not available");
   });
 });
 
 describe("matrice di identità e mappa delle regioni", () => {
   it("Heatmap: titolo predefinito, legenda 0–100% e valori leggibili", () => {
     const html = renderToStaticMarkup(<Heatmap ids={["seq1", "seq2"]} values={[[100, 42.4], [42.4, 100]]} />);
-    expect(html).toContain('class="chart-frame-title">Identità di sequenza a coppie<');
+    expect(html).toContain('class="chart-frame-title">Pairwise sequence identity<');
     expect(html).toContain("CSV");
     expect(html).toContain(">0%<");
     expect(html).toContain(">100%<");
@@ -148,8 +148,8 @@ describe("matrice di identità e mappa delle regioni", () => {
   it("FeatureMap: titolo predefinito o dato, zoom sulle posizioni", () => {
     const tracks = [{ label: "Domini", color: "#60a5fa", items: [{ start: 5, end: 60, title: "Pfam PF00001" }] }];
     const html = renderToStaticMarkup(<FeatureMap length={121} tracks={tracks} />);
-    expect(html).toContain('class="chart-frame-title">Mappa delle regioni<');
-    expect(html).toContain("posizioni 1–121 (121 in tutto)");
+    expect(html).toContain('class="chart-frame-title">Region map<');
+    expect(html).toContain("positions 1–121 (121 in all)");
     expect(html).toContain(">Domini<");
     // tratti pieni con il bordo: visibili anche i chiari e quelli di 1–2 residui sul bianco
     expect(html).toMatch(/fill="#60a5fa" stroke="var\(--chart-axis\)"/);
@@ -178,6 +178,6 @@ describe("striscia per residuo", () => {
     const html = renderToStaticMarkup(<ResidueStrip residues={residues} coloring={coloring} legend />);
     expect(html).toContain("Accessibilità (RSA)");
     expect(html).toContain("heat-bar");
-    expect(html).toContain(">senza valore<");
+    expect(html).toContain(">no value<");
   });
 });

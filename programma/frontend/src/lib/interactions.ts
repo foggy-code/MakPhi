@@ -12,18 +12,19 @@ import type {
 import { CONTEXT_COLOR, fmtScaleValue, type BinnedScale, type ContinuousScale } from "./colorscale";
 import { plural } from "./format";
 import { resiNumber, type ResidueColoring, type ResidueRef } from "./residueColoring";
+import { INTERACTIONS as T } from "../text/lib/interactions";
 
 export type InteractionKind = "hbonds" | "salt_bridges" | "disulfides" | "aromatic";
 
 export const INTERACTION_LABEL: Record<InteractionKind, string> = {
-  hbonds: "Legami idrogeno",
-  salt_bridges: "Ponti salini",
-  disulfides: "Ponti disolfuro",
-  aromatic: "Aromatiche",
+  hbonds: T.hydrogenBonds,
+  salt_bridges: T.saltBridges,
+  disulfides: T.disulfideBridges,
+  aromatic: T.aromatic,
 };
 
-const HBOND_KIND: Record<string, string> = { backbone: "scheletro–scheletro", mixed: "scheletro–catena laterale", sidechain: "catene laterali" };
-const AROMATIC_TYPE: Record<string, string> = { pi_parallel: "π-stacking parallelo", pi_tshaped: "π-stacking a T", cation_pi: "catione-π" };
+const HBOND_KIND: Record<string, string> = { backbone: T.backboneBackbone, mixed: T.backboneSideChain, sidechain: T.sideChains };
+const AROMATIC_TYPE: Record<string, string> = { pi_parallel: T.parallelStacking, pi_tshaped: T.tShapedStacking, cation_pi: T.cation };
 
 /** Riga uniforme delle tabelle delle interazioni. */
 export interface InteractionRow {
@@ -58,14 +59,14 @@ export function interactionRows(result: AnalysisResult | null | undefined, kind:
         key: rowKey(kind, h.a, h.b), kind, a: h.a, b: h.b, distance: h.distance, interChain: h.inter_chain,
         type: HBOND_KIND[h.kind] ?? h.kind,
         detail: h.angle != null && h.ha_distance != null
-          ? `H…A ${ang(h.ha_distance)} · D–H…A ${deg(h.angle)}${h.hydrogen === "placed" ? " (H posizionato)" : ""}`
-          : `senza H: AA–D…A ${h.donor_angle != null ? deg(h.donor_angle) : "—"}`,
+          ? `H…A ${ang(h.ha_distance)} · D–H…A ${deg(h.angle)}${h.hydrogen === "placed" ? T.hPlaced : ""}`
+          : T.withoutHAaDA(h.donor_angle != null ? deg(h.donor_angle) : "—"),
       }));
     case "salt_bridges":
       return inter.salt_bridges.map((s) => ({
         key: rowKey(kind, s.a, s.b), kind, a: s.a, b: s.b, distance: s.distance, interChain: s.inter_chain,
-        type: s.his ? "con istidina" : "ionico",
-        detail: `${plural(s.pairs, "coppia", "coppie")} N–O entro 4 Å${s.his ? " · His carica solo se protonata" : ""}`,
+        type: s.his ? T.withHistidine : T.ionic,
+        detail: T.nOWithin4(plural(s.pairs, T.pair, T.pairs), s.his ? T.hisChargedOnlyIfProtonated : ""),
       }));
     case "disulfides":
       return inter.disulfides.map((d) => ({
@@ -76,7 +77,7 @@ export function interactionRows(result: AnalysisResult | null | undefined, kind:
       return inter.aromatic.map((e) => ({
         key: rowKey(kind, e.a, e.b, e.type), kind, a: e.a, b: e.b, distance: e.distance, interChain: e.inter_chain,
         type: AROMATIC_TYPE[e.type] ?? e.type,
-        detail: `${e.type === "cation_pi" ? "angolo con la normale" : "angolo fra i piani"} ${deg(e.angle)} · spostamento ${ang(e.offset)}`,
+        detail: T.offset(e.type === "cation_pi" ? T.angleWithTheNormal : T.angleBetweenThePlanes, deg(e.angle), ang(e.offset)),
       }));
   }
 }
@@ -92,9 +93,9 @@ export function interactionCounts(result: AnalysisResult | null | undefined): Re
 export type ChainFilter = string;
 
 export function chainFilterOptions(chains: string[]): { value: ChainFilter; label: string }[] {
-  const out = [{ value: "all", label: "Tutte le catene" }];
-  if (chains.length > 1) out.push({ value: "inter", label: "Solo fra catene diverse" });
-  return out.concat(chains.map((c) => ({ value: `chain:${c}`, label: `Catena ${c}` })));
+  const out = [{ value: "all", label: T.allChains }];
+  if (chains.length > 1) out.push({ value: "inter", label: T.onlyBetweenDifferentChains });
+  return out.concat(chains.map((c) => ({ value: `chain:${c}`, label: T.chain(c) })));
 }
 
 const THREE_TO_ONE: Record<string, string> = {
@@ -175,7 +176,7 @@ export function interfaceHighlight(pair: InterfacePair): { chain: string; resi: 
   return pair.chains.flatMap((c) => (pair.residues[c] ?? []).map((r) => ({ chain: c, resi: resiNumber(r.resnum) })));
 }
 
-export const PLAUSIBILITY_TONE: Record<PlausibilityLevel, "ok" | "warn" | "err"> = { compatibile: "ok", incerta: "warn", bassa: "err" };
+export const PLAUSIBILITY_TONE: Record<PlausibilityLevel, "ok" | "warn" | "err"> = { compatible: "ok", uncertain: "warn", low: "err" };
 
 // ---------------------------------------------------------------------------------- colorazioni
 /**
@@ -191,7 +192,7 @@ export const CONSERVATION_SCALE: ContinuousScale = {
     { value: 0.75, color: "#fac9de" },
     { value: 1, color: "#a02560" },
   ],
-  ticks: [{ value: 0, label: "0 variabile" }, { value: 0.5, label: "0,5" }, { value: 1, label: "1 conservato" }],
+  ticks: [{ value: 0, label: T.n0Variable }, { value: 0.5, label: "0.5" }, { value: 1, label: T.n1Conserved }],
   digits: 2,
 };
 
@@ -202,7 +203,7 @@ export const INTERFACE_SCALE: BinnedScale = {
     { gt: 40, color: "#b91c1c", label: "ΔSASA > 40 Å²" },
     { gt: 10, color: "#f97316", label: "10–40 Å²" },
     { gt: 1, color: "#facc15", label: "1–10 Å²" },
-    { color: CONTEXT_COLOR, label: "≤ 1 Å² (fuori dall'interfaccia)" },
+    { color: CONTEXT_COLOR, label: T.n1OutsideTheInterface },
   ],
   digits: 1,
   unit: "Å²",
@@ -213,9 +214,9 @@ export type AnalysisColorBy = "none" | "interface" | "conservation";
 export function analysisColorOptions(result: AnalysisResult | null | undefined): { value: AnalysisColorBy; label: string; available: boolean; note?: string }[] {
   const pairs = result?.interfaces.pairs.length ?? 0;
   return [
-    { value: "none", label: "Schemi del viewer", available: true },
-    { value: "interface", label: "Residui d'interfaccia (ΔSASA)", available: pairs > 0, note: "nessuna interfaccia fra catene" },
-    { value: "conservation", label: "Conservazione", available: !!result?.conservation?.residues.length, note: "serve un allineamento multiplo" },
+    { value: "none", label: T.viewerSchemes, available: true },
+    { value: "interface", label: T.interfaceResiduesSasa, available: pairs > 0, note: T.noInterfaceBetweenChains },
+    { value: "conservation", label: T.conservation, available: !!result?.conservation?.residues.length, note: T.aMultipleAlignmentIsNeeded },
   ];
 }
 
@@ -223,10 +224,10 @@ export function conservationColoring(cons: ConservationResult | null | undefined
   if (!cons?.residues.length) return null;
   return {
     key: "conservation",
-    title: "Conservazione (1 − entropia normalizzata, penalità dei gap)",
+    title: T.conservation1NormalizedEntropyGap,
     values: cons.residues.map((r) => ({
       chain: r.chain, resnum: r.resnum, value: r.score,
-      note: r.column == null ? "non allineato alla riga" : r.score == null ? `colonna ${r.column}: oltre il ${Math.round(cons.gap_cutoff * 100)}% di gap` : `colonna ${r.column}${r.row_aa && r.row_aa !== r.aa ? `, ${r.row_aa} nella riga` : ""}`,
+      note: r.column == null ? T.notAlignedToTheRow : r.score == null ? T.columnMoreThanPercentGaps(r.column, Math.round(cons.gap_cutoff * 100)) : T.column(r.column, r.row_aa && r.row_aa !== r.aa ? T.inTheRow(r.row_aa) : ""),
     })),
     scale: CONSERVATION_SCALE,
     describe: (v) => (typeof v === "number" ? fmtScaleValue(v, 2) : "—"),
@@ -237,10 +238,10 @@ export function interfaceColoring(iface: InterfacesResult | null | undefined): R
   if (!iface?.pairs.length || !iface.residues.length) return null;
   return {
     key: "interface",
-    title: "Superficie sepolta nel complesso (ΔSASA)",
+    title: T.surfaceBuriedInTheComplex,
     values: iface.residues.map((r) => ({ chain: r.chain, resnum: r.resnum, value: r.delta })),
     scale: INTERFACE_SCALE,
-    describe: (v) => (typeof v === "number" ? `ΔSASA ${fmtScaleValue(v, 1, "Å²")}${v > iface.min_delta ? " · interfaccia" : ""}` : "—"),
+    describe: (v) => (typeof v === "number" ? T.sasa(fmtScaleValue(v, 1, "Å²"), v > iface.min_delta ? T.interface : "") : "—"),
   };
 }
 
@@ -292,11 +293,11 @@ export function followedAnalysis(current: string | null, latest: { job_id: strin
 /** Allineamento della richiesta, oppure il motivo per cui non si può ancora lanciare. */
 export function msaRequest(mode: MsaMode, jobId: string, text: string, row: string): { msa: AnalysisRequest["msa"]; error: string | null } {
   const r = row.trim() || undefined;
-  if (mode === "job") return jobId ? { msa: { job_id: jobId, row: r }, error: null } : { msa: null, error: "Scegli un job di allineamento." };
+  if (mode === "job") return jobId ? { msa: { job_id: jobId, row: r }, error: null } : { msa: null, error: T.chooseAnAlignmentJob };
   if (mode === "text") {
     const records = (text.match(/^>/gm) ?? []).length;
-    if (!text.trim()) return { msa: null, error: "Incolla o carica l'allineamento (o le sequenze)." };
-    if (text.trim().startsWith(">") && records < 2) return { msa: null, error: "Servono almeno due sequenze." };
+    if (!text.trim()) return { msa: null, error: T.pasteOrUploadTheAlignment };
+    if (text.trim().startsWith(">") && records < 2) return { msa: null, error: T.atLeastTwoSequencesAre };
     return { msa: { text, row: r }, error: null };
   }
   return { msa: null, error: null };

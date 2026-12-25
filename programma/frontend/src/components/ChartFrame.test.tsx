@@ -16,7 +16,7 @@ describe("cornice dei grafici", () => {
     expect(html).toContain('data-export-ignore=""');
     expect(html).toContain("PNG");
     expect(html).toContain("CSV");
-    expect(html).toContain("Espandi");
+    expect(html).toContain("Expand");
     expect(html).toContain('class="chart-caption"');
     expect(html).toContain('data-expanded="false"');
     expect(html).toContain("legenda");
@@ -24,16 +24,16 @@ describe("cornice dei grafici", () => {
   it("senza dati niente CSV; senza espansione niente Espandi", () => {
     const html = renderToStaticMarkup(<ChartFrame title="T" filename="t" expandable={false}><svg /></ChartFrame>);
     expect(html).not.toContain("CSV");
-    expect(html).not.toContain("Espandi");
+    expect(html).not.toContain("Expand");
   });
   it("tabella dei dati: intestazioni e numeri all'italiana", () => {
     const html = renderToStaticMarkup(
       <DataTable data={{ columns: [{ key: "r", label: "Residuo" }, { key: "v", label: "Valore", num: true }], rows: [{ r: "ALA A1", v: -1.2345 }, { r: "GLY A2", v: null }] }} />,
     );
     expect(html).toContain("Residuo");
-    expect(html).toContain("-1,235");
+    expect(html).toContain("-1.235");
     expect(html).toContain("—");
-    expect(html).toContain("2 di 2 righe");
+    expect(html).toContain("2 of 2 rows");
   });
 });
 
@@ -55,7 +55,7 @@ describe("sezioni espandibili", () => {
   it("Stat con dettagli e tono", () => {
     const html = renderToStaticMarkup(<Stat label="Clashscore" value="2,1" detail="spiegazione" tone="ok" />);
     expect(html).toContain("stat stat-ok");
-    expect(html).toContain("Dettagli");
+    expect(html).toContain("Details");
     expect(html).not.toContain("spiegazione"); // chiuso all'inizio
   });
 });

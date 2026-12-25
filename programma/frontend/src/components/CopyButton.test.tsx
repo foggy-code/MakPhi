@@ -31,10 +31,10 @@ describe("CopyButton", () => {
     setClipboard({ writeText });
     setExecCommand(exec);
     render(<CopyButton text="MKTAYIAK" />);
-    await userEvent.click(screen.getByRole("button", { name: /Copia/ }));
+    await userEvent.click(screen.getByRole("button", { name: /Copy/ }));
     expect(writeText).toHaveBeenCalledWith("MKTAYIAK");
     expect(exec).not.toHaveBeenCalled();
-    expect(await screen.findByRole("button", { name: /Copiato/ })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: /Copied/ })).toBeTruthy();
   });
 
   it("senza Clipboard API: textarea temporanea con il testo, execCommand('copy'), poi rimossa; il focus torna al pulsante", async () => {
@@ -52,7 +52,7 @@ describe("CopyButton", () => {
     expect(copied).toBe("riga 1\nriga 2");
     expect(document.querySelector("textarea")).toBeNull();
     expect(document.activeElement).toBe(button);
-    expect(await screen.findByRole("button", { name: /Copiato/ })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: /Copied/ })).toBeTruthy();
   });
 
   it("writeText rifiutato: ripiego con execCommand", async () => {
@@ -61,10 +61,10 @@ describe("CopyButton", () => {
     setClipboard({ writeText });
     setExecCommand(exec);
     render(<CopyButton text="ACGT" />);
-    await userEvent.click(screen.getByRole("button", { name: /Copia/ }));
+    await userEvent.click(screen.getByRole("button", { name: /Copy/ }));
     expect(writeText).toHaveBeenCalled();
     expect(exec).toHaveBeenCalledWith("copy");
-    expect(await screen.findByRole("button", { name: /Copiato/ })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: /Copied/ })).toBeTruthy();
   });
 
   it("niente riesce: «Non copiato» con la spiegazione, notifica d'errore nell'app, poi torna «Copia»", async () => {
@@ -72,12 +72,12 @@ describe("CopyButton", () => {
     setClipboard({ writeText: vi.fn().mockRejectedValue(new Error("negato")) });
     setExecCommand(() => false);
     render(<ToastProvider><CopyButton text="ACGT" /></ToastProvider>);
-    await userEvent.click(screen.getByRole("button", { name: /Copia/ }));
-    const failed = await screen.findByRole("button", { name: /Non copiato/ });
+    await userEvent.click(screen.getByRole("button", { name: /Copy/ }));
+    const failed = await screen.findByRole("button", { name: /Not copied/ });
     expect(failed.getAttribute("title")).toBe(COPY_FAILED);
     expect(screen.getByRole("status").textContent).toContain(COPY_FAILED);
     await act(() => vi.advanceTimersByTimeAsync(4100));
-    expect(screen.getByRole("button", { name: /^Copia$/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^Copy$/ })).toBeTruthy();
   });
 
   it("fuori dall'app (senza ToastProvider) l'errore resta sul pulsante, senza eccezioni", async () => {
@@ -85,7 +85,7 @@ describe("CopyButton", () => {
       throw new Error("execCommand non disponibile");
     });
     render(<CopyButton text="ACGT" />);
-    await userEvent.click(screen.getByRole("button", { name: /Copia/ }));
-    expect(await screen.findByRole("button", { name: /Non copiato/ })).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: /Copy/ }));
+    expect(await screen.findByRole("button", { name: /Not copied/ })).toBeTruthy();
   });
 });

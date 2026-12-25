@@ -11,6 +11,7 @@ import { useProject } from "../lib/context";
 import { fmtDate, fmtInt, KIND_LABEL, STATUS_LABEL as JOB_STATUS_LABEL } from "../lib/format";
 import { Icon } from "./Icon";
 import { Alert, Field, Modal, Progress, Spinner } from "./ui";
+import { JOB_CLEANUP_DIALOG as T } from "../text/components/jobCleanupDialog";
 
 /** Fasi del dialogo: criteri e anteprima, pulizia in corso, interruzione chiesta, riepilogo. */
 export type CleanupPhase = "form" | "running" | "stopping" | "done";
@@ -40,7 +41,7 @@ const legendStyle = { fontSize: 12.5, fontWeight: 550, color: "var(--text-2)" } 
 
 /** Etichetta del bottone di conferma: «Elimina 42 job (1,4 MB)» con l'anteprima dei criteri attuali. */
 function runLabel(data: CleanupPreview | null): string {
-  return data && data.matched > 0 ? `Elimina ${fmtInt(data.matched)} job (${bytesText(data.bytes, data.bytes_complete)})` : "Elimina i job";
+  return data && data.matched > 0 ? T.deleteJobs(fmtInt(data.matched), bytesText(data.bytes, data.bytes_complete)) : T.deleteTheJobs;
 }
 
 /** Avanzamento della pulizia: barra accessibile e testo in una regione annunciata. */
@@ -48,12 +49,12 @@ export function CleanupProgress({ totals, stopping }: { totals: CleanupTotals | 
   const t = totals ?? emptyTotals();
   return (
     <div className="stack-sm">
-      <Progress value={progressFraction(t)} indeterminate={t.total === null} label="Avanzamento della pulizia" />
+      <Progress value={progressFraction(t)} indeterminate={t.total === null} label={T.cleanupProgress} />
       <div className="small" aria-live="polite">
         <div>{progressText(t)}</div>
-        {stopping && <div className="muted">Interruzione in corso…</div>}
+        {stopping && <div className="muted">{T.stopping}</div>}
       </div>
-      <p className="tiny muted">La pulizia procede a blocchi di pochi secondi: «Interrompi» la ferma alla fine del blocco in corso.</p>
+      <p className="tiny muted">{T.theCleanupProceedsInBlocks}</p>
     </div>
   );
 }
@@ -63,11 +64,11 @@ function PreviewBody({ preview, criteria: c, projectKnown, projectChanged, onRet
   Pick<CleanupDialogViewProps, "preview" | "criteria" | "projectKnown" | "projectChanged" | "onRetry">) {
   if (preview.status === "idle") {
     const hint = !c.statuses.length
-      ? "Scegli almeno uno stato da eliminare."
+      ? T.chooseAtLeastOneStatus
       : c.scope === "project" && projectChanged
-        ? "Il progetto attivo è cambiato dopo l'apertura: chiudi e riapri il dialogo per pulire quello nuovo, oppure scegli «Tutti i progetti»."
+        ? T.theActiveProjectChangedAfter
         : c.scope === "project" && !projectKnown
-          ? "Nessun progetto attivo: scegli «Tutti i progetti» o un progetto nella barra in alto."
+          ? T.noActiveProjectChooseAll
           : "";
     return <p className="small muted">{hint}</p>;
   }
@@ -75,14 +76,14 @@ function PreviewBody({ preview, criteria: c, projectKnown, projectChanged, onRet
     return (
       <Alert tone="err">
         <div className="row" style={{ justifyContent: "space-between" }}>
-          <span>Anteprima non disponibile: {preview.message}</span>
-          <button type="button" className="btn btn-sm" onClick={onRetry}><Icon name="refresh" size={13} /> Riprova</button>
+          <span>{T.previewNotAvailable(preview.message)}</span>
+          <button type="button" className="btn btn-sm" onClick={onRetry}><Icon name="refresh" size={13} /> {T.tryAgain}</button>
         </div>
       </Alert>
     );
   }
   if (preview.status !== "ready") {
-    return <div className="row small muted"><Spinner /> Calcolo dell'anteprima…</div>;
+    return <div className="row small muted"><Spinner /> {T.computingThePreview}</div>;
   }
   const d = preview.data;
   const byStatus = CLEANUP_STATUSES.filter((s) => d.by_status?.[s])
@@ -90,16 +91,16 @@ function PreviewBody({ preview, criteria: c, projectKnown, projectChanged, onRet
   return (
     <div className="stack-sm">
       <div style={{ fontWeight: 650 }}>
-        {d.matched ? previewLine(d) : c.olderThanDays !== null ? "Nessun job corrisponde: prova con «qualsiasi età»" : "Nessun job corrisponde ai criteri"}
+        {d.matched ? previewLine(d) : c.olderThanDays !== null ? T.noMatchingJobsTryAny : T.noJobsMatchTheCriteria}
       </div>
       {d.matched > 0 && byStatus.length > 1 && <div className="small text-2">{byStatus.join(" · ")}</div>}
       {d.resumable > 0 && (
-        <div className="small text-2">{plural(d.resumable, "pipeline riprendibile esclusa", "pipeline riprendibili escluse")}</div>
+        <div className="small text-2">{plural(d.resumable, T.resumablePipelineExcluded, T.resumablePipelinesExcluded)}</div>
       )}
-      {d.protected > 0 && <div className="small text-2">{plural(d.protected, "conservato", "conservati")} per la stella o le etichette</div>}
+      {d.protected > 0 && <div className="small text-2">{T.becauseOfAStarOr(plural(d.protected, T.jobKept, T.jobsKept))}</div>}
       {d.matched > 0 && d.sample.length > 0 && (
         <div>
-          <div className="tiny muted">I primi da eliminare, dal più vecchio:</div>
+          <div className="tiny muted">{T.theFirstToBeDeleted}</div>
           <ul className="small" style={{ margin: "4px 0 0", paddingLeft: 18 }}>
             {d.sample.map((s) => (
               <li key={s.id}>
@@ -110,7 +111,7 @@ function PreviewBody({ preview, criteria: c, projectKnown, projectChanged, onRet
               </li>
             ))}
           </ul>
-          {d.matched > d.sample.length && <div className="tiny muted">… e altri {fmtInt(d.matched - d.sample.length)}</div>}
+          {d.matched > d.sample.length && <div className="tiny muted">{T.andMore(fmtInt(d.matched - d.sample.length))}</div>}
         </div>
       )}
     </div>
@@ -135,34 +136,34 @@ export function CleanupDialogView(p: CleanupDialogViewProps) {
     body = (
       <div className="stack">
         <p className="small text-2">
-          Elimina per sempre i job terminati che corrispondono ai criteri, con tutti i loro file. I job in coda o in esecuzione non si toccano.
+          {T.permanentlyDeletesTheFinishedJobs}
         </p>
-        <Field label="Ambito">
+        <Field label={T.scope}>
           <select className="input" value={c.scope} onChange={(e) => set({ ...c, scope: e.target.value as CleanupScope })}>
             <option value="project" disabled={!p.projectKnown}>
-              {p.projectKnown && p.projectName ? `Questo progetto (${p.projectName})`
-                : p.projectChanged ? `Questo progetto (${p.projectName ? `${p.projectName}, non più attivo` : "cambiato dopo l'apertura"})`
-                : "Questo progetto (nessuno attivo)"}
+              {p.projectKnown && p.projectName ? T.thisProject(p.projectName)
+                : p.projectChanged ? T.thisProject2(p.projectName ? T.noLongerActive(p.projectName) : T.changedAfterOpening)
+                : T.thisProjectNoneActive}
             </option>
-            <option value="all">Tutti i progetti</option>
+            <option value="all">{T.allProjects}</option>
           </select>
         </Field>
         <div className="grid grid-2">
-          <Field label="Età">
+          <Field label={T.age}>
             <select className="input" value={c.olderThanDays === null ? "" : String(c.olderThanDays)}
               onChange={(e) => set({ ...c, olderThanDays: e.target.value ? Number(e.target.value) : null })}>
               {AGE_OPTIONS.map((o) => <option key={o.label} value={o.value === null ? "" : String(o.value)}>{o.label}</option>)}
             </select>
           </Field>
-          <Field label="Tipo">
+          <Field label={T.type}>
             <select className="input" value={c.kind ?? ""} onChange={(e) => set({ ...c, kind: e.target.value || null })}>
-              <option value="">Tutti i tipi</option>
+              <option value="">{T.allTypes}</option>
               {Object.entries(KIND_LABEL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
             </select>
           </Field>
         </div>
         <div role="group" aria-labelledby={statusLegend} className="stack-sm">
-          <div id={statusLegend} style={legendStyle}>Stati da eliminare</div>
+          <div id={statusLegend} style={legendStyle}>{T.statusesToDelete}</div>
           <div className="row">
             {CLEANUP_STATUSES.map((s) => (
               <label key={s} className="check">
@@ -172,34 +173,33 @@ export function CleanupDialogView(p: CleanupDialogViewProps) {
           </div>
           <label className="check">
             <input type="checkbox" checked={c.includeResumable} onChange={(e) => set({ ...c, includeResumable: e.target.checked })} />
-            Includi anche le pipeline riprendibili
+            {T.alsoIncludeResumablePipelines}
           </label>
           <span className="tiny muted">
-            Pipeline fallite o annullate con elementi già completati: escluse, se non le includi, perché si possono ancora riprendere.
+            {T.failedOrCancelledPipelinesWith}
           </span>
         </div>
         <div role="group" aria-labelledby={keepLegend} className="stack-sm">
-          <div id={keepLegend} style={legendStyle}>Conserva comunque</div>
+          <div id={keepLegend} style={legendStyle}>{T.keepAnyway}</div>
           <label className="check">
-            <input type="checkbox" checked={c.keepFavorites} onChange={(e) => set({ ...c, keepFavorites: e.target.checked })} /> I job con la stella
+            <input type="checkbox" checked={c.keepFavorites} onChange={(e) => set({ ...c, keepFavorites: e.target.checked })} /> {T.starredJobs}
           </label>
           <label className="check">
-            <input type="checkbox" checked={c.keepTagged} onChange={(e) => set({ ...c, keepTagged: e.target.checked })} /> I job con etichette
+            <input type="checkbox" checked={c.keepTagged} onChange={(e) => set({ ...c, keepTagged: e.target.checked })} /> {T.jobsWithTags}
           </label>
-          <span className="tiny muted">Le etichette contano solo come «conserva»: il filtro per etichetta della pagina Job qui non vale.</span>
+          <span className="tiny muted">{T.tagsOnlyCountAsKeep}</span>
         </div>
         {completedIncluded(c) && (
           <div className="stack-sm">
             <Alert tone="warn">
-              Include i job completati: modelli e risultati verranno eliminati per sempre; i job che li usano come sorgente non potranno più essere
-              ripresi né aperti nel visualizzatore.
+              {T.includeCompletedJobsModelsAnd}
             </Alert>
             <label className="check">
-              <input type="checkbox" checked={c.understood} onChange={(e) => set({ ...c, understood: e.target.checked })} /> Ho capito
+              <input type="checkbox" checked={c.understood} onChange={(e) => set({ ...c, understood: e.target.checked })} /> {T.iUnderstand}
             </label>
           </div>
         )}
-        <section className="card flat" aria-label="Anteprima della pulizia" aria-busy={loading || stale} aria-live="polite"
+        <section className="card flat" aria-label={T.previewOfTheCleanup} aria-busy={loading || stale} aria-live="polite"
           style={{ opacity: stale ? 0.55 : 1, transition: "opacity 0.1s" }}>
           <PreviewBody preview={p.preview} criteria={c} projectKnown={p.projectKnown} projectChanged={p.projectChanged} onRetry={p.onRetry} />
         </section>
@@ -207,7 +207,7 @@ export function CleanupDialogView(p: CleanupDialogViewProps) {
     );
     footer = (
       <>
-        <button type="button" className="btn" onClick={p.onClose}>Annulla</button>
+        <button type="button" className="btn" onClick={p.onClose}>{T.cancel}</button>
         <button type="button" className="btn btn-danger" disabled={!p.canRun} onClick={p.onRun}>
           <Icon name="trash" size={14} /> {runLabel(ready)}
         </button>
@@ -220,18 +220,18 @@ export function CleanupDialogView(p: CleanupDialogViewProps) {
         <Alert tone={summaryTone(t)}>{cleanupSummary(t)}</Alert>
       </div>
     );
-    footer = <button type="button" className="btn btn-primary" onClick={p.onClose} autoFocus>Chiudi</button>;
+    footer = <button type="button" className="btn btn-primary" onClick={p.onClose} autoFocus>{T.close}</button>;
   } else {
     body = <CleanupProgress totals={p.totals} stopping={p.phase === "stopping"} />;
     // «Interrompi» prende il posto della conferma: il secondo clic di un doppio clic su «Elimina» (detail 2) non lo preme
     footer = (
       <button type="button" className="btn" onClick={(e) => e.detail <= 1 && p.onStop()} disabled={p.phase === "stopping"} autoFocus>
-        <Icon name="stop" size={12} /> Interrompi
+        <Icon name="stop" size={12} /> {T.stop}
       </button>
     );
   }
   return (
-    <Modal title="Pulisci job" onClose={p.onClose} footer={footer}>
+    <Modal title={T.cleanUpJobs} onClose={p.onClose} footer={footer}>
       {body}
     </Modal>
   );

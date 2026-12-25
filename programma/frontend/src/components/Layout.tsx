@@ -6,6 +6,7 @@ import { useProject, useToast } from "../lib/context";
 import { SYSTEM_CHANGED, useJobsFeed, useVisibleInterval } from "../lib/hooks";
 import { isMacPlatform, NAV_SHORTCUTS, PENDING_MS, shortcutFor } from "../lib/shortcuts";
 import { THEME_OPTIONS, useThemePreference } from "../lib/theme";
+import { LAYOUT } from "../text";
 import { GlobalSearch } from "./GlobalSearch";
 import { Icon } from "./Icon";
 import { ProjectsDialog } from "./ProjectsDialog";
@@ -47,29 +48,29 @@ function useGlobalShortcuts(handlers: { search: () => void; help: () => void; na
 }
 
 const NAV: { section: string; items: { to: string; label: string; icon: string }[] }[] = [
-  { section: "", items: [{ to: "/", label: "Panoramica", icon: "home" }] },
+  { section: "", items: [{ to: "/", label: LAYOUT.overview, icon: "home" }] },
   {
-    section: "Flusso di lavoro",
+    section: LAYOUT.sectionWorkflow,
     items: [
-      { to: "/wizard", label: "Nuovo modello guidato", icon: "wand" },
-      { to: "/sequences", label: "Sequenze", icon: "dna" },
-      { to: "/search", label: "Ricerca template", icon: "search" },
-      { to: "/templates", label: "Libreria template", icon: "library" },
-      { to: "/alignment", label: "Allineamenti", icon: "align" },
-      { to: "/pir", label: "Editor PIR", icon: "file" },
-      { to: "/modeling", label: "Modellazione", icon: "cube" },
-      { to: "/quality", label: "Qualità", icon: "shield" },
-      { to: "/compare", label: "Confronto", icon: "compare" },
+      { to: "/wizard", label: LAYOUT.guidedModel, icon: "wand" },
+      { to: "/sequences", label: LAYOUT.sequences, icon: "dna" },
+      { to: "/search", label: LAYOUT.templateSearch, icon: "search" },
+      { to: "/templates", label: LAYOUT.templateLibrary, icon: "library" },
+      { to: "/alignment", label: LAYOUT.alignments, icon: "align" },
+      { to: "/pir", label: LAYOUT.pirEditor, icon: "file" },
+      { to: "/modeling", label: LAYOUT.modeling, icon: "cube" },
+      { to: "/quality", label: LAYOUT.quality, icon: "shield" },
+      { to: "/compare", label: LAYOUT.comparison, icon: "compare" },
     ],
   },
   {
-    section: "Automazione",
+    section: LAYOUT.sectionAutomation,
     items: [
-      { to: "/pipeline", label: "Pipeline batch", icon: "layers" },
-      { to: "/jobs", label: "Job", icon: "activity" },
+      { to: "/pipeline", label: LAYOUT.batchPipeline, icon: "layers" },
+      { to: "/jobs", label: LAYOUT.jobs, icon: "activity" },
     ],
   },
-  { section: "Sistema", items: [{ to: "/settings", label: "Impostazioni", icon: "settings" }] },
+  { section: LAYOUT.sectionSystem, items: [{ to: "/settings", label: LAYOUT.settings, icon: "settings" }] },
 ];
 
 /** Lettera della scorciatoia `g` + lettera di ogni pagina, mostrata al passaggio del mouse. */
@@ -83,9 +84,9 @@ function SystemStatus({ info, active }: { info: SystemInfo | null; active: numbe
     <div className="shell-status" title={info?.modeller.python ?? undefined}>
       <span className="dot" style={{ color }} />
       <b>MODELLER {ready ? info?.modeller.version : ""}</b>
-      {info && !ready && <Link className="btn btn-sm btn-ghost" to="/settings?tab=licenses">Licenza</Link>}
+      {info && !ready && <Link className="btn btn-sm btn-ghost" to="/settings?tab=licenses">{LAYOUT.license}</Link>}
       <span className="small">
-        {!info ? "Verifica in corso…" : ready ? `${info.workers} job in parallelo · ${active ? `${active} attivi` : "nessuno attivo"}` : "Non disponibile: serve la licenza"}
+        {!info ? LAYOUT.checking : ready ? LAYOUT.parallelJobs(info.workers, active) : LAYOUT.unavailableLicense}
       </span>
     </div>
   );
@@ -159,13 +160,13 @@ export function Layout() {
           <span className="shell-mark"><img src="/favicon.svg" alt="" /></span>
           <div>
             <b>MakPhi<span className="shell-version">v{info?.version ?? "4"}</span></b>
-            <small>Modellazione per omologia</small>
+            <small>{LAYOUT.tagline}</small>
           </div>
-          <button type="button" className="btn btn-ghost btn-icon nav-close" onClick={() => setNavOpen(false)} aria-label="Chiudi il menu" title="Chiudi il menu (Esc)">
+          <button type="button" className="btn btn-ghost btn-icon nav-close" onClick={() => setNavOpen(false)} aria-label={LAYOUT.closeMenu} title={LAYOUT.closeMenuHint}>
             <Icon name="x" size={16} />
           </button>
         </div>
-        <nav className="nav" aria-label="Pagine">
+        <nav className="nav" aria-label={LAYOUT.pagesNav}>
           {NAV.map((group) => (
             <div key={group.section || "root"}>
               {group.section && <div className="nav-section">{group.section}</div>}
@@ -173,7 +174,7 @@ export function Layout() {
                 <NavLink key={item.to} to={item.to} end={item.to === "/"} onClick={() => setNavOpen(false)}>
                   <Icon name={item.icon} />
                   {item.label}
-                  {item.to === "/jobs" && active > 0 && <span className="count" title={`${active} job attivi`}>{active}</span>}
+                  {item.to === "/jobs" && active > 0 && <span className="count" title={LAYOUT.activeJobs(active)}>{active}</span>}
                   {NAV_KEY.has(item.to) && <kbd className="shell-key" aria-hidden="true">g {NAV_KEY.get(item.to)}</kbd>}
                 </NavLink>
               ))}
@@ -182,7 +183,7 @@ export function Layout() {
         </nav>
         <div className="sidebar-foot">
           <SystemStatus info={info} active={active} />
-          <div className="segmented theme-switch" role="radiogroup" aria-label="Tema">
+          <div className="segmented theme-switch" role="radiogroup" aria-label={LAYOUT.theme}>
             {THEME_OPTIONS.map((o) => (
               <button key={o.value} type="button" role="radio" aria-checked={themePref === o.value} className={themePref === o.value ? "on" : ""}
                 title={o.hint} onClick={() => setThemePref(o.value)}>
@@ -191,23 +192,23 @@ export function Layout() {
             ))}
           </div>
           <div className="shell-foot-actions">
-            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setHelpOpen(true)} title="Scorciatoie da tastiera (?)">
-              <Icon name="keyboard" size={14} /> Tasti
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setHelpOpen(true)} title={LAYOUT.keysHint}>
+              <Icon name="keyboard" size={14} /> {LAYOUT.keys}
             </button>
             {info?.runtime?.auth && (
-              <button type="button" className="btn btn-ghost btn-sm" onClick={() => api.logout().finally(() => window.location.reload())} title="Esci dalla sessione">
-                <Icon name="x" size={14} /> Disconnetti
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => api.logout().finally(() => window.location.reload())} title={LAYOUT.signOutHint}>
+                <Icon name="x" size={14} /> {LAYOUT.signOut}
               </button>
             )}
             {info?.runtime?.auth && (
               <button type="button" className="btn btn-ghost btn-sm" onClick={() => setAskLogoutAll(true)}
-                title="Chiude tutte le sessioni aperte con la chiave d'accesso, su ogni computer e browser (anche questa)">
-                <Icon name="shield" size={14} /> Esci da tutti i dispositivi
+                title={LAYOUT.signOutEverywhereHint}>
+                <Icon name="shield" size={14} /> {LAYOUT.signOutEverywhere}
               </button>
             )}
             {info?.runtime?.allow_shutdown !== false && (
-              <button type="button" className="btn btn-ghost btn-sm" onClick={() => setAskShutdown(true)} title="Arresta MakPhi">
-                <Icon name="power" size={14} /> Esci
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => setAskShutdown(true)} title={LAYOUT.quitHint}>
+                <Icon name="power" size={14} /> {LAYOUT.quit}
               </button>
             )}
           </div>
@@ -216,39 +217,39 @@ export function Layout() {
       {navOpen && <div className="nav-backdrop" onClick={() => setNavOpen(false)} />}
       <div className="main">
         <header className="topbar">
-          <button type="button" className="btn btn-ghost btn-icon nav-toggle" onClick={() => setNavOpen((open) => !open)} aria-label="Menu"
-            aria-expanded={navOpen} aria-controls="sidebar" title="Pagine, tema e uscita">
+          <button type="button" className="btn btn-ghost btn-icon nav-toggle" onClick={() => setNavOpen((open) => !open)} aria-label={LAYOUT.menu}
+            aria-expanded={navOpen} aria-controls="sidebar" title={LAYOUT.menuHint}>
             <Icon name="menu" />
           </button>
-          <div className="shell-project" role="group" aria-label="Progetto">
+          <div className="shell-project" role="group" aria-label={LAYOUT.project}>
             <Icon name="folder" />
-            <select className="input" value={projectId ?? ""} onChange={(e) => select(e.target.value)} aria-label="Progetto attivo">
+            <select className="input" value={projectId ?? ""} onChange={(e) => select(e.target.value)} aria-label={LAYOUT.activeProject}>
               {projects.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.name}
                 </option>
               ))}
             </select>
-            <button type="button" className="btn btn-sm" onClick={() => setNewProject("")} title="Crea un nuovo progetto">
-              <Icon name="plus" size={14} /> <span className="shell-label">Nuovo</span>
+            <button type="button" className="btn btn-sm" onClick={() => setNewProject("")} title={LAYOUT.newProjectHint}>
+              <Icon name="plus" size={14} /> <span className="shell-label">{LAYOUT.newProjectShort}</span>
             </button>
-            <button type="button" className="btn btn-sm btn-ghost" onClick={() => setProjectsOpen(true)} title="Tutti i progetti: stella, etichette ed eliminazione">
-              <Icon name="star" size={14} /> <span className="shell-label">Progetti</span>
+            <button type="button" className="btn btn-sm btn-ghost" onClick={() => setProjectsOpen(true)} title={LAYOUT.projectsHint}>
+              <Icon name="star" size={14} /> <span className="shell-label">{LAYOUT.projects}</span>
             </button>
           </div>
-          <button type="button" className="search-trigger" onClick={() => setSearchOpen(true)} title="Ricerca globale">
+          <button type="button" className="search-trigger" onClick={() => setSearchOpen(true)} title={LAYOUT.globalSearch}>
             <Icon name="search" size={14} />
-            <span>Cerca progetti, job, template…</span>
+            <span>{LAYOUT.searchPlaceholder}</span>
             <kbd>{MAC ? "⌘" : "Ctrl"} K</kbd>
           </button>
           <div className="spacer" />
-          {offline && <span className="badge badge-err"><Icon name="alert" size={12} /> Server non raggiungibile</span>}
+          {offline && <span className="badge badge-err"><Icon name="alert" size={12} /> {LAYOUT.serverUnreachable}</span>}
           {active > 0 && (
-            <button type="button" className="btn btn-sm shell-jobs" onClick={() => navigate("/jobs")} title="Apri l'elenco dei job">
-              <span className="spinner" style={{ width: 12, height: 12 }} aria-hidden="true" /> {active} {active === 1 ? "job attivo" : "job attivi"}
+            <button type="button" className="btn btn-sm shell-jobs" onClick={() => navigate("/jobs")} title={LAYOUT.openJobList}>
+              <span className="spinner" style={{ width: 12, height: 12 }} aria-hidden="true" /> {LAYOUT.activeJobs(active)}
             </button>
           )}
-          <a className="btn btn-ghost btn-sm" href="/docs" target="_blank" rel="noreferrer" title="Documentazione delle API (nuova scheda)">
+          <a className="btn btn-ghost btn-sm" href="/docs" target="_blank" rel="noreferrer" title={LAYOUT.apiDocs}>
             API <Icon name="external" size={13} />
           </a>
         </header>
@@ -256,11 +257,11 @@ export function Layout() {
           <div className="banner">
             <Icon name="alert" size={15} />
             {info.runtime?.container
-              ? "MODELLER è installato ma serve la tua chiave di licenza (gratuita per uso accademico)."
-              : "MODELLER non è disponibile: la modellazione non può partire."}
+              ? LAYOUT.modellerNeedsKey
+              : LAYOUT.modellerUnavailable}
             <div className="spacer" />
             <button type="button" className="btn btn-sm btn-primary" onClick={() => navigate("/settings?tab=licenses")}>
-              Inserisci la licenza
+              {LAYOUT.enterLicense}
             </button>
           </div>
         )}
@@ -271,11 +272,11 @@ export function Layout() {
 
       {newProject !== null && (
         <Modal
-          title="Nuovo progetto"
+          title={LAYOUT.newProjectTitle}
           onClose={() => setNewProject(null)}
           footer={
             <>
-              <button type="button" className="btn" onClick={() => setNewProject(null)}>Annulla</button>
+              <button type="button" className="btn" onClick={() => setNewProject(null)}>{LAYOUT.cancel}</button>
               <button
                 type="button"
                 className="btn btn-primary"
@@ -283,20 +284,20 @@ export function Layout() {
                 onClick={() =>
                   create(newProject.trim())
                     .then(() => {
-                      toast.push("Progetto creato");
+                      toast.push(LAYOUT.projectCreated);
                       setNewProject(null);
                     })
                     .catch(toast.error)
                 }
               >
-                Crea
+                {LAYOUT.create}
               </button>
             </>
           }
         >
           <label className="field">
-            Nome del progetto
-            <input className="input" autoFocus value={newProject} onChange={(e) => setNewProject(e.target.value)} placeholder="Es. Chinasi di lievito" />
+            {LAYOUT.projectName}
+            <input className="input" autoFocus value={newProject} onChange={(e) => setNewProject(e.target.value)} placeholder={LAYOUT.projectNamePlaceholder} />
           </label>
         </Modal>
       )}
@@ -305,14 +306,14 @@ export function Layout() {
       {projectsOpen && <ProjectsDialog onClose={() => setProjectsOpen(false)} />}
       {askLogoutAll && (
         <Confirm
-          text="Chiudere tutte le sessioni aperte con la chiave d'accesso, su ogni computer e browser, compresa questa? Chi usa MakPhi dovrà inserire di nuovo la chiave; i calcoli in corso continuano."
-          confirmLabel="Esci da tutti"
+          text={LAYOUT.signOutEverywhereText}
+          confirmLabel={LAYOUT.signOutEverywhereConfirm}
           onCancel={() => setAskLogoutAll(false)}
           onConfirm={() => {
             setAskLogoutAll(false);
             api.logoutAll()
               .then(() => {
-                toast.push("Tutte le sessioni sono state chiuse: inserisci di nuovo la chiave d'accesso.", "info");
+                toast.push(LAYOUT.signedOutEverywhere, "info");
                 notifyAuthRequired(); // schermata di accesso (il cookie di questa scheda è già stato cancellato)
               })
               .catch(toast.error);
@@ -321,12 +322,12 @@ export function Layout() {
       )}
       {askShutdown && (
         <Confirm
-          text={active > 0 ? `Ci sono ${active} job attivi: verranno interrotti. Arrestare MakPhi?` : "Arrestare MakPhi? Potrai riavviarlo con l'avviatore (Avvia MakPhi)."}
-          confirmLabel="Arresta"
+          text={active > 0 ? LAYOUT.shutDownWithJobs(active) : LAYOUT.shutDownText}
+          confirmLabel={LAYOUT.shutDown}
           onCancel={() => setAskShutdown(false)}
           onConfirm={() => {
             setAskShutdown(false);
-            api.shutdown().then(() => toast.push("MakPhi si sta arrestando. Puoi chiudere questa scheda.", "info")).catch(toast.error);
+            api.shutdown().then(() => toast.push(LAYOUT.shuttingDown, "info")).catch(toast.error);
           }}
         />
       )}

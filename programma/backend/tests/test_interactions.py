@@ -268,7 +268,7 @@ def test_pi_stacking_parallel_tshaped_and_rejected(tmp_path):
     assert [(e["type"], e["distance"], e["angle"], e["offset"]) for e in parallel] == [("pi_parallel", 3.8, 0.0, 0.0)]
     tshaped = interactions.aromatic(_model(tmp_path, _phe("A", 1, (0, 0, 0)) + _phe("B", 3, (0, 0, 5.0), "x"), "pt"))
     assert len(tshaped) == 1 and tshaped[0]["type"] == "pi_tshaped" and tshaped[0]["angle"] == pytest.approx(90.0)
-    assert tshaped[0]["inter_chain"] and tshaped[0]["a"]["atom"] == "anello"
+    assert tshaped[0]["inter_chain"] and tshaped[0]["a"]["atom"] == "ring"
     shifted = _phe("A", 1, (0, 0, 0)) + _phe("A", 20, (3.0, 0, 3.6))  # centroidi a 4,7 Å ma spostamento 3,0 Å
     assert interactions.aromatic(_model(tmp_path, shifted, "ps")) == []
     far = _phe("A", 1, (0, 0, 0)) + _phe("A", 20, (0, 0, 5.8))

@@ -1,20 +1,21 @@
 import type { JobKind, JobStatus } from "../api/types";
 import { saveFile } from "./exportImage";
+import { FORMAT as T } from "../text/lib/format";
 
 /** Esito di un valore (statistiche, badge, fasce dei metodi): stesso significato e colore ovunque. */
 export type Tone = "ok" | "info" | "warn" | "err";
 
 export const STATUS_LABEL: Record<string, string> = {
-  queued: "In coda",
-  running: "In esecuzione",
-  cancelling: "Annullamento",
-  completed: "Completato",
-  failed: "Fallito",
-  cancelled: "Annullato",
-  pending: "In attesa",
-  searching: "Ricerca template",
-  modeling: "Modellazione",
-  filtered: "Filtrato",
+  queued: T.queued,
+  running: T.running,
+  cancelling: T.cancelling,
+  completed: T.completed,
+  failed: T.failed,
+  cancelled: T.cancelled,
+  pending: T.pending,
+  searching: T.templateSearch,
+  modeling: T.modeling,
+  filtered: T.filtered,
 };
 
 /**
@@ -35,42 +36,42 @@ export const JOB_STATUS_TONE: Record<string, Tone | "accent"> = {
 };
 
 export const KIND_LABEL: Record<JobKind, string> = {
-  search: "Ricerca template",
-  align: "Allineamento",
-  align2d: "Allineamento MODELLER",
-  model: "Modellazione",
-  loop: "Raffinamento loop",
-  quality: "Analisi qualità",
+  search: T.templateSearch,
+  align: T.alignment,
+  align2d: T.modellerAlignment,
+  model: T.modeling,
+  loop: T.loopRefinement,
+  quality: T.qualityAnalysis,
   qmean: "QMEAN",
-  pipeline: "Pipeline batch",
-  selftest: "Verifica installazione",
-  db_update_pdbaa: "Aggiornamento pdbaa",
-  db_build_mmseqs: "Database MMseqs2",
-  db_index_mmseqs: "Indice MMseqs2",
-  db_convert_uniclust: "Conversione UniClust30",
-  db_local_uniclust: "Copia locale UniClust30",
-  analysis: "Analisi strutturale",
-  pockets: "Tasche (fpocket)",
-  electrostatics: "Elettrostatica (APBS)",
-  refine: "Rifinitura energetica",
-  rerun: "Riesecuzione da pacchetto",
-  mutate: "Mutagenesi",
-  alascan: "Scansione di alanina",
-  predict: "Confronto con una predizione",
-  pipeline_export: "ZIP della pipeline",
+  pipeline: T.batchPipeline,
+  selftest: T.installationCheck,
+  db_update_pdbaa: T.pdbaaUpdate,
+  db_build_mmseqs: T.mMseqs2Database,
+  db_index_mmseqs: T.mMseqs2Index,
+  db_convert_uniclust: T.uniClust30Conversion,
+  db_local_uniclust: T.localCopyOfUniClust30,
+  analysis: T.structuralAnalysis,
+  pockets: T.pocketsFpocket,
+  electrostatics: T.electrostaticsApbs,
+  refine: T.energyRefinement,
+  rerun: T.rerunFromPackage,
+  mutate: T.mutagenesis,
+  alascan: T.alanineScan,
+  predict: T.comparisonWithAPrediction,
+  pipeline_export: T.pipelineZip,
 };
 
 export const ACTIVE_STATUSES: JobStatus[] = ["queued", "running", "cancelling"];
 export const isActive = (s: string) => (ACTIVE_STATUSES as string[]).includes(s);
 
 /**
- * Numero all'italiana (virgola decimale) con `digits` decimali: metà lontano da zero sulla rappresentazione decimale
- * (−22,5 → −23), come `_n` nei testi del server, e senza segno per un valore che arrotonda a zero («0», non «-0»).
+ * Numero con il punto decimale con `digits` decimali: metà lontano da zero sulla rappresentazione decimale
+ * (−22.5 → −23), come `_n` nei testi del server, e senza segno per un valore che arrotonda a zero («0», non «-0»).
  */
 export function fmtNum(v: number | null | undefined, digits = 1): string {
   if (v === null || v === undefined || Number.isNaN(v)) return "—";
-  const text = v.toLocaleString("it-IT", { minimumFractionDigits: digits, maximumFractionDigits: digits });
-  return /^-0(,0*)?$/.test(text) ? text.slice(1) : text;
+  const text = v.toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  return /^-0(\.0*)?$/.test(text) ? text.slice(1) : text;
 }
 
 /** Con segno esplicito e meno tipografico: "+1,2", "−0,8", "0". */
@@ -90,7 +91,7 @@ export function plural(n: number, one: string, many: string): string {
 
 export function fmtInt(v: number | null | undefined): string {
   if (v === null || v === undefined) return "—";
-  return v.toLocaleString("it-IT");
+  return v.toLocaleString("en-US");
 }
 
 export function fmtEvalue(v: number | null | undefined): string {
@@ -108,26 +109,26 @@ export function fmtBytes(n: number | null | undefined): string {
     v /= 1024;
     i++;
   }
-  return `${v.toLocaleString("it-IT", { maximumFractionDigits: v < 10 && i > 0 ? 1 : 0 })} ${units[i]}`;
+  return `${v.toLocaleString("en-US", { maximumFractionDigits: v < 10 && i > 0 ? 1 : 0 })} ${units[i]}`;
 }
 
 export function fmtDate(iso: string | null | undefined): string {
   if (!iso) return "—";
   const d = new Date(iso);
-  return d.toLocaleString("it-IT", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
+  return d.toLocaleString("en-US", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
 }
 
 /** Nota "dalla cache (data)" per un risultato riusato dalla cache dei calcoli; null se calcolato ora. */
 export function cachedLabel(result: { cached?: boolean; cached_at?: string | null } | null | undefined): string | null {
   if (!result?.cached) return null;
   const when = result.cached_at ? new Date(result.cached_at) : null;
-  return when && !Number.isNaN(when.getTime()) ? `dalla cache (${fmtDate(result.cached_at)})` : "dalla cache";
+  return when && !Number.isNaN(when.getTime()) ? T.fromTheCache(fmtDate(result.cached_at)) : T.fromTheCache2;
 }
 
 /** Nota sulle ricerche di template riusate dalla cache in una pipeline; null se nessuna. */
 export function searchCacheHitsLabel(hits: number | null | undefined): string | null {
   if (!hits) return null;
-  return `${hits} ${hits === 1 ? "ricerca" : "ricerche"} di template dalla cache`;
+  return T.templateFromTheCache(hits, hits === 1 ? T.search : T.searches);
 }
 
 export function fmtDuration(start: string | null, end: string | null): string {
@@ -147,14 +148,14 @@ export function fmtDuration(start: string | null, end: string | null): string {
  */
 export function fmtEta(seconds: number | null | undefined): string | null {
   if (seconds === null || seconds === undefined || !Number.isFinite(seconds) || seconds < 0) return null;
-  if (seconds < 60) return "meno di un minuto rimanente";
+  if (seconds < 60) return T.lessThanAMinuteLeft;
   const minutes = Math.round(seconds / 60);
-  if (minutes < 60) return `circa ${minutes} min ${minutes === 1 ? "rimanente" : "rimanenti"}`;
+  if (minutes < 60) return T.aboutMinLeft(minutes);
   // oltre l'ora la stima è a passi di 5 minuti
   const total = Math.round(seconds / 300) * 5;
   const h = Math.floor(total / 60);
   const m = total % 60;
-  return `circa ${h} h${m ? ` ${m} min` : ""} ${h === 1 && !m ? "rimanente" : "rimanenti"}`;
+  return T.aboutHLeft(h, m ? ` ${m} min` : "");
 }
 
 /**
@@ -163,7 +164,7 @@ export function fmtEta(seconds: number | null | undefined): string | null {
  */
 export function fmtQueuePosition(position: number | null | undefined): string | null {
   if (position === null || position === undefined || !Number.isInteger(position) || position < 1) return null;
-  return `${position}° in coda`;
+  return T.inTheQueue(position);
 }
 
 /**
@@ -172,9 +173,9 @@ export function fmtQueuePosition(position: number | null | undefined): string | 
  */
 export function fmtCpuSlots(slots: { total: number; used: number; waiting: number } | null | undefined): string | null {
   if (!slots || !(slots.total > 0)) return null;
-  const used = `${Math.min(slots.used, slots.total)} di ${slots.total} slot di calcolo in uso`;
+  const used = T.ofComputeSlotsInUse(Math.min(slots.used, slots.total), slots.total);
   if (!(slots.waiting > 0)) return used;
-  return `${used}, ${slots.waiting} ${slots.waiting === 1 ? "processo" : "processi"} in attesa`;
+  return T.waiting(used, slots.waiting, slots.waiting === 1 ? T.process : T.processes);
 }
 
 /** Nota della posizione in coda per un riepilogo di job: solo per i job ancora in coda. */
@@ -185,9 +186,9 @@ export function queueLabel(job: { status: string; queue_position?: number | null
 export function relTime(iso: string | null | undefined): string {
   if (!iso) return "—";
   const diff = (Date.now() - new Date(iso).getTime()) / 1000;
-  if (diff < 60) return "adesso";
-  if (diff < 3600) return `${Math.floor(diff / 60)} min fa`;
-  if (diff < 86400) return `${Math.floor(diff / 3600)} h fa`;
+  if (diff < 60) return T.justNow;
+  if (diff < 3600) return T.minAgo(Math.floor(diff / 60));
+  if (diff < 86400) return T.hAgo(Math.floor(diff / 3600));
   return fmtDate(iso);
 }
 

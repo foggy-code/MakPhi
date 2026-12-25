@@ -12,16 +12,16 @@ const models = [model("t.B99990001.pdb", -1200), model("t.B99990002.pdb", -1300,
 describe("punteggi dei modelli", () => {
   it("grafico nella cornice con PNG, CSV ed Espandi; un punto per modello riuscito, il fallito segnato", () => {
     const html = renderToStaticMarkup(<ModelScores models={models} selected="t.B99990002.pdb" onSelect={() => undefined} filename="punteggi" />);
-    expect(html).toContain("Punteggi dei modelli");
-    expect(html).toContain('aria-label="DOPE di 3 modelli"');
-    for (const label of ["PNG", "CSV", "Espandi"]) expect(html).toContain(label);
+    expect(html).toContain("Model scores");
+    expect(html).toContain('aria-label="DOPE of 3 models"');
+    for (const label of ["PNG", "CSV", "Expand"]) expect(html).toContain(label);
     const svg = html.slice(html.indexOf('<svg class="chart shell-scores"'), html.indexOf("</svg>", html.indexOf('<svg class="chart shell-scores"')));
     expect(svg.match(/data-mark="/g)).toHaveLength(2);
     expect(html).toContain("×");
     // metriche con almeno un valore: DOPE, GA341, molpdf (zDOPE e voto assenti)
     expect(html).toContain(">GA341<");
     expect(html).not.toContain(">zDOPE<");
-    expect(html).toContain("mostrato nel 3D: t.B99990002.pdb");
+    expect(html).toContain("shown in 3D: t.B99990002.pdb");
   });
 
   it("il migliore si distingue per forma (rombo), non solo per colore; i loop sono triangoli", () => {
@@ -38,8 +38,8 @@ describe("punteggi dei modelli", () => {
 
   it("gruppi di scelta con un nome (metrica, ordine)", () => {
     const html = renderToStaticMarkup(<ModelScores models={models} selected="" onSelect={() => undefined} filename="p" />);
-    expect(html).toContain('role="radiogroup" aria-label="Metrica"');
-    expect(html).toContain('role="radiogroup" aria-label="Ordine"');
+    expect(html).toContain('role="radiogroup" aria-label="Metric"');
+    expect(html).toContain('role="radiogroup" aria-label="Order"');
   });
 
   it("niente grafico con un solo modello", () => {

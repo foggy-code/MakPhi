@@ -2,14 +2,15 @@
 // verifica (domain/ligands.py). Logica pura, testata in ligands.test.ts.
 import type { HeteroGroup, LigandClass, LigandGroupCheck, LigandRef, LigandStatus, MetalSite, TemplateAnalysis, TemplateRef, WaterSite } from "../api/types";
 import { fmtNum } from "./format";
+import { LIGANDS as T } from "../text/lib/ligands";
 
 export const CLASS_LABEL: Record<LigandClass, string> = {
-  metal: "metallo",
-  cofactor: "cofattore noto",
-  additive: "additivo",
-  ligand: "altro ligando",
-  modified: "residuo modificato",
-  water: "acqua",
+  metal: T.metal,
+  cofactor: T.knownCofactor,
+  additive: T.additive,
+  ligand: T.otherLigand,
+  modified: T.modifiedResidue,
+  water: T.water,
 };
 
 export const CLASS_TONE: Record<LigandClass, "accent" | "info" | "warn" | undefined> = {
@@ -21,7 +22,7 @@ export const CLASS_TONE: Record<LigandClass, "accent" | "info" | "warn" | undefi
   water: "info",
 };
 
-export const STATUS_TONE: Record<LigandStatus, "ok" | "warn" | "err"> = { buono: "ok", "da controllare": "warn", problematico: "err" };
+export const STATUS_TONE: Record<LigandStatus, "ok" | "warn" | "err"> = { good: "ok", "to be checked": "warn", problematic: "err" };
 
 /** Classe di un gruppo; le analisi in cache delle versioni precedenti hanno solo `additive`. */
 export function groupClass(g: HeteroGroup): LigandClass {
@@ -78,9 +79,9 @@ export function isWater(c: LigandCandidate): c is LigandCandidate & { group: Wat
 /** "coordina ZN A262 · Thr A199 OG1 2,71 Å, Glu A106 OE2 2,62 Å · B 6,1" */
 export function waterText(w: WaterSite): string {
   const parts: string[] = [];
-  if (w.metals.length) parts.push(`coordina ${w.metals.join(", ")}`);
-  if (w.partners.length) parts.push(w.partners.slice(0, 4).join(", ") + (w.partners.length > 4 ? ` e altri ${w.partners.length - 4}` : ""));
-  if (w.groups.length) parts.push(`con ${w.groups.join(", ")}`);
+  if (w.metals.length) parts.push(T.coordinates(w.metals.join(", ")));
+  if (w.partners.length) parts.push(w.partners.slice(0, 4).join(", ") + (w.partners.length > 4 ? T.andMore(w.partners.length - 4) : ""));
+  if (w.groups.length) parts.push(T.with(w.groups.join(", ")));
   if (w.bfactor != null) parts.push(`B ${fmtNum(w.bfactor, 1)}`);
   return parts.join(" · ");
 }
@@ -154,31 +155,31 @@ export function selectionSummary(candidates: LigandCandidate[], selection: Recor
   const usable = candidates.filter((c) => isTransferable(c.group) && !isWater(c));
   const chosen = usable.filter((c) => selection[c.key]).length;
   const waters = candidates.filter((c) => isWater(c) && selection[c.key]).length;
-  const watersText = waters ? `; ${waters} ${waters === 1 ? "acqua scelta" : "acque scelte"}` : "";
-  if (!usable.length) return `Nessun ligando, cofattore o metallo nelle catene scelte${watersText}.`;
+  const watersText = waters ? `; ${waters} ${waters === 1 ? T.waterChosen : T.watersChosen}` : "";
+  if (!usable.length) return T.noLigandCofactorOrMetal(watersText);
   const left = usable.filter((c) => !selection[c.key] && !isDefault(c.group)).length;
-  return `${chosen} di ${usable.length} ${usable.length === 1 ? "gruppo scelto" : "gruppi scelti"}${left ? " (additivi e ioni del tampone esclusi per default)" : ""}${watersText}.`;
+  return T.ofChosen(chosen, usable.length, usable.length === 1 ? T.group : T.groups, left ? T.additivesAndBufferIonsExcluded : "", watersText);
 }
 
 // ---------------------------------------------------------------------------------- verifica
 /** "Zn · 3 donatori · piramide a base quadrata (gRMSD 14,1°)" */
 export function coordinationText(m: MetalSite): string {
-  const parts = [m.symbol, `${m.coordination_number} ${m.coordination_number === 1 ? "donatore" : "donatori"}`];
+  const parts = [m.symbol, `${m.coordination_number} ${m.coordination_number === 1 ? T.donor : T.donors}`];
   if (m.geometry) parts.push(`${m.geometry.name} (gRMSD ${fmtNum(m.geometry.grmsd, 1)}°)`);
   return parts.join(" · ");
 }
 
 /** "His A68 NE2 2,10 Å (attesa 2,03)" */
 export function donorText(d: MetalSite["donors"][number]): string {
-  return `${d.label} ${fmtNum(d.distance, 2)} Å${d.expected != null ? ` (attesa ${fmtNum(d.expected, 2)})` : ""}`;
+  return `${d.label} ${fmtNum(d.distance, 2)} Å${d.expected != null ? T.expected(fmtNum(d.expected, 2)) : ""}`;
 }
 
 export const DONOR_COLOR = { ok: "#22c55e", warn: "#f59e0b", err: "#ef4444" } as const;
 
 /** Colore della linea di coordinazione per l'esito della distanza del donatore. */
 export function donorColor(status: MetalSite["donors"][number]["status"]): string {
-  if (status === "nella norma") return DONOR_COLOR.ok;
-  if (status === "troppo corta") return DONOR_COLOR.err;
+  if (status === "normal") return DONOR_COLOR.ok;
+  if (status === "too short") return DONOR_COLOR.err;
   return DONOR_COLOR.warn;
 }
 

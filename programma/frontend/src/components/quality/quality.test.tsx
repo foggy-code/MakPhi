@@ -39,10 +39,10 @@ const REPORT = {
 } as unknown as QualityReport;
 
 const CONSENSUS = {
-  version: 2, score: 64.4, band: "intermedia", methods_used: 2, methods_total: 6,
+  version: 2, score: 64.4, band: "intermediate", methods_used: 2, methods_total: 6,
   methods: [
-    { key: "grade", label: "Voto MakPhi", raw: 79.2, normalized: 79.2, weight: 1, band: "buona", measures: "stereochimica", source: "domain/grading", points: [[0, 0], [55, 40], [70, 70], [100, 100]] },
-    { key: "zdope", label: "z-DOPE", raw: -1.4, normalized: 49.6, weight: 1, band: "intermedia", measures: "energia statistica", source: "Shen & Sali 2006", points: [[-2, 100], [-1, 70], [0, 40], [2, 0]] },
+    { key: "grade", label: "Voto MakPhi", raw: 79.2, normalized: 79.2, weight: 1, band: "good", measures: "stereochimica", source: "domain/grading", points: [[0, 0], [55, 40], [70, 70], [100, 100]] },
+    { key: "zdope", label: "z-DOPE", raw: -1.4, normalized: 49.6, weight: 1, band: "intermediate", measures: "energia statistica", source: "Shen & Sali 2006", points: [[-2, 100], [-1, 70], [0, 40], [2, 0]] },
   ],
   missing: [{ key: "qmean", label: "QMEAN4 Z-score", reason: "non calcolato" }],
   discordances: [],
@@ -57,15 +57,15 @@ const CONSENSUS = {
 describe("intestazione e valori riassuntivi", () => {
   it("metadati in chip, consenso e voto calcolato riga per riga", () => {
     const meta = renderToStaticMarkup(<StructureMeta report={REPORT} consensus={CONSENSUS} />);
-    expect(meta).toContain("<b>4</b> residui");
-    expect(meta).toContain("<b>1</b> catena");
-    expect(meta).toContain("consenso 64/100 · intermedia");
+    expect(meta).toContain("<b>4</b> residues");
+    expect(meta).toContain("<b>1</b> chain");
+    expect(meta).toContain("consensus 64/100 · intermedia");
     const grade = renderToStaticMarkup(<GradeBreakdown report={REPORT} />);
-    expect(grade).toContain("Come è calcolato il voto");
-    expect(grade).toContain("79,2/100 · voto B");
-    expect(grade).toContain("Penalità Ramachandran");
-    expect(grade).toContain("−16,0");
-    expect(grade).toContain("A da 85, B da 70, C da 55, D sotto");
+    expect(grade).toContain("How the grade is computed");
+    expect(grade).toContain("79.2/100 · grade B");
+    expect(grade).toContain("Ramachandran penalty");
+    expect(grade).toContain("−16.0");
+    expect(grade).toContain("A from 85, B from 70, C from 55, D below");
   });
   it("esito colorato e pulsante Dettagli per ogni valore", () => {
     const html = renderToStaticMarkup(<SummaryStats report={REPORT} />);
@@ -76,25 +76,25 @@ describe("intestazione e valori riassuntivi", () => {
   });
   it("struttura secondaria: grafico con PNG ed Espandi, stati DSSP a scomparsa", () => {
     const html = renderToStaticMarkup(<SecondaryStructureCard report={REPORT} />);
-    expect(html).toContain("Composizione della struttura secondaria");
+    expect(html).toContain("Composition of the secondary structure");
     expect(html).toContain("PNG");
-    expect(html).toContain("Espandi");
-    expect(html).toContain("Dettaglio degli stati DSSP");
-    expect(html).toContain("α-elica");
+    expect(html).toContain("Expand");
+    expect(html).toContain("Details of the DSSP states");
+    expect(html).toContain("α-helix");
   });
 });
 
 describe("consenso", () => {
   it("metodi con contributo e righe espandibili, scale e fonti, regioni in tabella", () => {
     const html = renderToStaticMarkup(<ConsensusPanel report={REPORT} consensus={CONSENSUS} error={null} selected={null} onSelect={noop} onRegion={noop} />);
-    expect(html).toContain("Punteggio di consenso");
+    expect(html).toContain("Consensus score");
     expect(html).toContain('class="stat stat-warn"');
-    expect(html).toContain('aria-label="Mostra dettagli di Voto MakPhi"');
-    expect(html).toContain(">39,6<"); // 79,2 × 1 / 2
-    expect(html).toContain("Scale e fonti");
-    expect(html).toContain("Metodi non disponibili");
-    expect(html).toContain("disordine predetto");
-    expect(html).toContain("Mostra nel 3D");
+    expect(html).toContain('aria-label="Show details of Voto MakPhi"');
+    expect(html).toContain(">39.6<"); // 79,2 × 1 / 2
+    expect(html).toContain("Scales and sources");
+    expect(html).toContain("Methods not available");
+    expect(html).toContain("predicted disorder");
+    expect(html).toContain("Show in 3D");
   });
   it("senza consenso: solo l'errore, se c'è", () => {
     expect(renderToStaticMarkup(<ConsensusPanel report={REPORT} consensus={null} error={null} selected={null} onSelect={noop} onRegion={noop} />)).toBe("");
@@ -106,46 +106,46 @@ describe("consenso", () => {
 describe("schede dei residui", () => {
   it("Ramachandran: riepilogo per regione e outlier come chip con angoli e classe", () => {
     const html = renderToStaticMarkup(<RamaTab report={REPORT} consensus={null} selected={{ chain: "A", resnum: "2" }} onSelect={noop} onShow3d={noop} onTable={noop} />);
-    expect(html).toContain("Outlier (1)");
+    expect(html).toContain("Outliers (1)");
     expect(html).toContain('aria-pressed="true"');
     expect(html).toContain("φ 80°, ψ −170°");
-    expect(html).toContain("Glicina");
-    expect(html).toContain("Regioni, classi e colori");
-    expect(html).toContain("Dettagli di GLY A2");
+    expect(html).toContain("Glycine");
+    expect(html).toContain("Regions, classes, and colors");
+    expect(html).toContain("Details of GLY A2");
   });
   it("Ramachandran senza residui valutabili: nessun esito colorato", () => {
     const empty = { ...REPORT, ramachandran: { ...REPORT.ramachandran, points: [],
       summary: { total: 0, favored: 0, allowed: 0, outlier: 0, favored_pct: 0, allowed_pct: 0, outlier_pct: 0, cis_non_proline: 0 } } } as QualityReport;
     const html = renderToStaticMarkup(<RamaTab report={empty} consensus={null} selected={null} onSelect={noop} onShow3d={noop} onTable={noop} />);
-    expect(html).toContain("Nessun residuo con angoli φ/ψ valutabili");
+    expect(html).toContain("No residues with φ/ψ angles that can be evaluated");
     expect(html).not.toContain("stat-err");
-    expect(html).not.toContain("Outlier (0)");
-    expect(renderToStaticMarkup(<SummaryStats report={empty} />)).toContain('<div class="stat"><div class="label">Ramachandran favorite<');
+    expect(html).not.toContain("Outliers (0)");
+    expect(renderToStaticMarkup(<SummaryStats report={empty} />)).toContain('<div class="stat"><div class="label">Ramachandran favored<');
   });
   it("dettaglio del residuo: metriche, segnalazioni del consenso, scontri e pulsanti", () => {
     const html = renderToStaticMarkup(<ResidueDetail report={REPORT} selected={{ chain: "A", resnum: "2" }} consensus={CONSENSUS} onShow3d={noop} onTable={noop} onClose={noop} />);
-    expect(html).toContain("problematico");
-    expect(html).toContain("segnalato da Ramachandran, clash");
-    expect(html).toContain("0,10 · sepolto");
-    expect(html).toContain("CA – A 4 ALA O 2,61 Å");
-    expect(html).toContain("Mostra nel 3D");
-    expect(html).toContain("Mostra nella tabella");
+    expect(html).toContain("problem");
+    expect(html).toContain("flagged by Ramachandran, clash");
+    expect(html).toContain("0.10 · buried");
+    expect(html).toContain("CA – A 4 ALA O 2.61 Å");
+    expect(html).toContain("Show in 3D");
+    expect(html).toContain("Show in the table");
     expect(renderToStaticMarkup(<ResidueDetail report={REPORT} selected={{ chain: "B", resnum: "9" }} consensus={null} />)).toBe("");
   });
   it("tabella dei residui: problematici per impostazione, con la ricerca", () => {
     const html = renderToStaticMarkup(<ResidueTable residues={residues} onPick={noop} selected={null} consensus={CONSENSUS} plddt={false} />);
-    expect(html).toContain("Solo residui problematici (1)");
+    expect(html).toContain("Only problem residues (1)");
     expect(html).toContain("<b>GLY</b> A2");
     expect(html).not.toContain("<b>ALA</b> A1");
-    expect(html).toContain('placeholder="Cerca un residuo (es. A45, GLY)"');
+    expect(html).toContain('placeholder="Search for a residue (e.g. A45, GLY)"');
   });
   it("contatti sterici: righe espandibili, sovrapposizione a barra, 3D", () => {
     const html = renderToStaticMarkup(<ClashTable report={REPORT} onShow={noop} />);
-    expect(html).toContain("1 contatti gravi su 32 atomi pesanti");
-    expect(html).toContain('aria-label="Mostra dettagli dello scontro"');
+    expect(html).toContain("1 severe contact over 32 heavy atoms");
+    expect(html).toContain('aria-label="Show clash details"');
     expect(html).toContain("A 2 GLY CA");
-    expect(html).toContain("0,52");
-    expect(renderToStaticMarkup(<ClashTable report={{ ...REPORT, clashes: { ...REPORT.clashes, clashes: [] } }} onShow={noop} />)).toContain("Nessun contatto sterico grave");
+    expect(html).toContain("0.52");
+    expect(renderToStaticMarkup(<ClashTable report={{ ...REPORT, clashes: { ...REPORT.clashes, clashes: [] } }} onShow={noop} />)).toContain("No severe steric contact");
   });
 });
 
@@ -153,12 +153,12 @@ describe("profilo ProSA", () => {
   const profile = residues.map((_r, i) => ({ index: i + 1, energy: 0.1 * i, energy_w10: i === 0 ? null : i === 2 ? 0.4 : -0.5 }));
   it("cornice con PNG, CSV, Espandi, zoom e i tratti sopra lo zero", () => {
     const html = renderToStaticMarkup(<ProsaProfile profile={profile} residues={residues} selected={{ chain: "A", resnum: "3" }} />);
-    expect(html).toContain('class="chart-frame-title">Profilo di energia ProSA (finestra 10)<');
+    expect(html).toContain('class="chart-frame-title">ProSA energy profile (window 10)<');
     expect(html).toContain("CSV");
-    expect(html).toContain("Espandi");
-    expect(html).toContain("residui 2–4");
-    expect(html).toContain("Tratti sopra lo zero (1)");
-    expect(html).toContain("Residuo selezionato");
+    expect(html).toContain("Expand");
+    expect(html).toContain("residues 2–4");
+    expect(html).toContain("Stretches above zero (1)");
+    expect(html).toContain("Selected residue");
   });
   it("senza almeno due valori niente grafico", () => {
     expect(renderToStaticMarkup(<ProsaProfile profile={[{ index: 1, energy: 0, energy_w10: 0.2 }]} />)).toBe("");
@@ -167,30 +167,30 @@ describe("profilo ProSA", () => {
 
 describe("ligandi", () => {
   const group = {
-    resname: "ZN", chain: "A", resnum: "101", atoms: 1, class: "metal", label: "metallo", status: "da controllare", summary: "1 donatore",
+    resname: "ZN", chain: "A", resnum: "101", atoms: 1, class: "metal", label: "metallo", status: "to be checked", summary: "1 donatore",
     reasons: ["numero di coordinazione basso"], contacts: [{ chain: "A", resnum: "68", resname: "HIS", distance: 2.1 }], clashes: [], links: [],
     metals: [{
       atom: "ZN", element: "ZN", symbol: "Zn", coord: [0, 0, 0], coordination_number: 1, geometry: null, cn_range: [4, 6], reference: true,
       donors: [{ chain: "A", resnum: "68", resname: "HIS", atom: "NE2", protein: true, label: "His A68 NE2", category: "N_his", donor: "N (His)", distance: 2.1,
-        expected: 2.03, deviation: 0.07, status: "nella norma", water: false, same_group: false, coord: [1, 1, 1] }],
+        expected: 2.03, deviation: 0.07, status: "normal", water: false, same_group: false, coord: [1, 1, 1] }],
     }],
   } as unknown as LigandGroupCheck;
-  const report = { version: 1, groups: [group], counts: { buono: 0, "da controllare": 1, problematico: 0 }, status: "da controllare", template_compared: false, thresholds: {}, notes: [] } as LigandReport;
+  const report = { version: 1, groups: [group], counts: { good: 0, "to be checked": 1, problematic: 0 }, status: "to be checked", template_compared: false, thresholds: {}, notes: [] } as LigandReport;
   it("righe espandibili; il gruppo scelto è aperto con donatori, motivazioni e residui vicini", () => {
     const closed = renderToStaticMarkup(<LigandTable report={report} />);
-    expect(closed).toContain('aria-label="Mostra dettagli di ZN A101"');
+    expect(closed).toContain('aria-label="Show details of ZN A101"');
     expect(closed).not.toContain("row-detail");
     const open = renderToStaticMarkup(<LigandTable report={report} selected="A|101|ZN" onSelect={noop} />);
     expect(open).toContain("row-detail");
     expect(open).toContain("numero di coordinazione basso");
     expect(open).toContain("His A68 NE2");
-    expect(open).toContain("+0,07");
-    expect(open).toContain("HIS A68 (2,1 Å)");
+    expect(open).toContain("+0.07");
+    expect(open).toContain("HIS A68 (2.1 Å)");
   });
   it("posizioni libere della geometria come conteggio, non come frazione", () => {
     const metal = { ...group.metals[0], geometry: { key: "square_pyramidal", name: "piramide a base quadrata", positions: 5, grmsd: 14.1, vacancy: 0.4 } };
     const html = renderToStaticMarkup(<LigandTable report={{ ...report, groups: [{ ...group, metals: [metal] }] }} selected="A|101|ZN" onSelect={noop} />);
-    expect(html).toContain("2 su 5 (40%)");
+    expect(html).toContain("2 of 5 (40%)");
     expect(html).not.toContain(">0.4<");
   });
 });
@@ -205,24 +205,24 @@ describe("tastiera, pannelli e comandi comuni", () => {
   it("dettaglio del residuo nel pannello comune, con il nome del pulsante di chiusura", () => {
     const html = renderToStaticMarkup(<ResidueDetail report={REPORT} selected={{ chain: "A", resnum: "2" }} consensus={null} onClose={noop} />);
     expect(html).toContain('class="detail-panel"');
-    expect(html).toContain('aria-label="Chiudi i dettagli del residuo"');
+    expect(html).toContain('aria-label="Close the details of the residue"');
     expect(html).not.toContain("residue-detail");
   });
   it("«Apri tutti» al maschile per contatti e metodi, con il nome completo", () => {
-    expect(renderToStaticMarkup(<ClashTable report={REPORT} onShow={noop} />)).toContain('aria-label="Apri tutti i contatti"');
+    expect(renderToStaticMarkup(<ClashTable report={REPORT} onShow={noop} />)).toContain('aria-label="Expand all contacts"');
     const consensus = renderToStaticMarkup(<ConsensusPanel report={REPORT} consensus={CONSENSUS} error={null} selected={null} onSelect={noop} onRegion={noop} />);
-    expect(consensus).toContain('aria-label="Apri tutti i metodi"');
-    expect(consensus).not.toContain("Espandi tutti");
+    expect(consensus).toContain('aria-label="Expand all methods"');
+    expect(consensus).not.toContain("Expand tutti");
     // l'esito del consenso a parole: la fascia, non solo il colore del bordo
-    expect(consensus).toMatch(/class="stat-verdict">.*fascia intermedia/);
+    expect(consensus).toMatch(/class="stat-verdict">.*band: intermediate/);
   });
   it("struttura secondaria: lo stato E si chiama filamento β, come in DSSP e nel backend", () => {
     const html = renderToStaticMarkup(<SecondaryStructureCard report={REPORT} />);
-    expect(html).toContain("Filamento β");
+    expect(html).toContain("β-strand");
     expect(html).not.toContain("Foglietto");
   });
   it("profilo ProSA: intervallo nello stesso formato dei profili per residuo", () => {
     const profile = residues.map((_r, i) => ({ index: i + 1, energy: 0.1 * i, energy_w10: i === 0 ? null : -0.5 }));
-    expect(renderToStaticMarkup(<ProsaProfile profile={profile} residues={residues} />)).toContain("residui 2–4 (4 in tutto)");
+    expect(renderToStaticMarkup(<ProsaProfile profile={profile} residues={residues} />)).toContain("residues 2–4 (4 in all)");
   });
 });

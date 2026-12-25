@@ -51,17 +51,17 @@ describe("sostituzione di un template dal selettore", () => {
     expect(dialog.textContent).toContain("1ABC.pdb");
     expect(uploads(calls)).toEqual([{ file: "1ABC.pdb", overwrite: null }]);
 
-    await userEvent.click(within(dialog).getByRole("button", { name: "Sostituisci" }));
+    await userEvent.click(within(dialog).getByRole("button", { name: "Replace" }));
     await waitFor(() => expect(onChange).toHaveBeenCalledWith([{ id: "1ABC", chains: ["A"] }]));
     expect(uploads(calls)).toEqual([{ file: "1ABC.pdb", overwrite: null }, { file: "1ABC.pdb", overwrite: "true" }]);
     expect(screen.queryByRole("dialog")).toBeNull();
-    expect(screen.getByRole("status").textContent).toContain("Template 1ABC sostituito nella libreria");
+    expect(screen.getByRole("status").textContent).toContain("Template 1ABC replaced in the library");
   });
 
   it("Annulla: nessun secondo invio, libreria e scelta invariate", async () => {
     const { calls } = server();
     const { onChange, dialog } = await chooseFile();
-    await userEvent.click(within(dialog).getByRole("button", { name: "Annulla" }));
+    await userEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
     expect(screen.queryByRole("dialog")).toBeNull();
     // un eventuale invio partirebbe subito dopo il clic: si lascia passare un giro di eventi
     await new Promise((resolve) => setTimeout(resolve, 20));

@@ -13,6 +13,7 @@ import { AlignmentView } from "./AlignmentView";
 import { Icon } from "./Icon";
 import { JobPanel } from "./JobPanel";
 import { Alert, Badge, Field, Segmented, Spinner } from "./ui";
+import { COMPLEX_INPUT as T } from "../text/components/complexInput";
 
 /** Anteprima dell'allineamento per catena (job align2d con il complesso), in modalità Confidenza. */
 function ComplexPreview({ jobId }: { jobId: string }) {
@@ -20,14 +21,14 @@ function ComplexPreview({ jobId }: { jobId: string }) {
   const result = job?.status === "completed" ? job.result : null;
   const chains = useMemo(() => {
     if (!result) return null;
-    const labels = (result.chains ?? []).map((c) => `Catena ${c.template_chain} del template ← ${c.name}${c.same_as ? ` (stessa della catena ${c.same_as})` : ""} · ${c.length} residui`);
+    const labels = (result.chains ?? []).map((c) => T.chainOfTheTemplateResidues(c.template_chain, c.name, c.same_as ? T.sameAsChain(c.same_as) : "", c.length));
     return splitPirChains(parsePir(result.pir), labels);
   }, [result]);
   if (!result) return <JobPanel summary={summary} log={log} onCancel={cancel} compact />;
   return (
     <div className="stack-sm">
       {result.report.warnings.map((w, i) => <Alert key={i} tone="warn">{w}</Alert>)}
-      {!chains ? <Alert tone="warn">L'allineamento non ha lo stesso numero di catene in tutte le voci.</Alert> : chains.map((c) => (
+      {!chains ? <Alert tone="warn">{T.theAlignmentDoesNotHave}</Alert> : chains.map((c) => (
         <div key={c.label} className="stack-sm">
           <b className="small">{c.label}</b>
           <AlignmentView ids={c.ids} aligned={c.aligned} reference={c.reference} initialMode="confidence" />
@@ -41,8 +42,8 @@ function ChainRow({ row, rows, seqs, onChange }: { row: ComplexRow; rows: Comple
   // "stessa di": solo catene scelte con una sequenza propria
   const refs = rows.filter((r) => r.chain !== row.chain && r.included && r.source !== "same");
   const options: { value: ChainSource; label: string }[] = [
-    { value: "project", label: "Dal progetto" }, { value: "paste", label: "Incolla" },
-    ...(refs.length || row.source === "same" ? [{ value: "same" as ChainSource, label: "Stessa di…" }] : []),
+    { value: "project", label: T.fromTheProject }, { value: "paste", label: T.paste },
+    ...(refs.length || row.source === "same" ? [{ value: "same" as ChainSource, label: T.sameAs }] : []),
   ];
   const length = resolvedSequence(row, rows).length;
   return (
@@ -50,9 +51,9 @@ function ChainRow({ row, rows, seqs, onChange }: { row: ComplexRow; rows: Comple
       <div className="row">
         <label className="check">
           <input type="checkbox" checked={row.included} onChange={(e) => onChange({ included: e.target.checked })} />
-          <b>Catena {row.chain}</b>{row.residues ? <span className="text-2"> ({row.residues} aa nel template)</span> : null}
+          <b>{T.chain(row.chain)}</b>{row.residues ? <span className="text-2"> {T.aaInTheTemplate(row.residues)}</span> : null}
         </label>
-        {row.included && <div className="right"><Segmented label={`Sequenza della catena ${row.chain}`} value={row.source} options={options} onChange={(s) => onChange({ source: s, sameAs: s === "same" ? row.sameAs || refs[0]?.chain || "" : row.sameAs })} /></div>}
+        {row.included && <div className="right"><Segmented label={T.sequenceOfChain(row.chain)} value={row.source} options={options} onChange={(s) => onChange({ source: s, sameAs: s === "same" ? row.sameAs || refs[0]?.chain || "" : row.sameAs })} /></div>}
       </div>
       {row.included && (
         <div className="stack-sm" style={{ marginTop: 6 }}>
@@ -61,19 +62,19 @@ function ChainRow({ row, rows, seqs, onChange }: { row: ComplexRow; rows: Comple
               const s = seqs.find((x) => x.id === e.target.value);
               onChange(s ? { sequenceId: s.id, sequence: s.sequence, name: s.name } : { sequenceId: "", sequence: "", name: "" });
             }}>
-              <option value="">{seqs.length ? "— sequenza del progetto —" : "Nessuna sequenza nel progetto"}</option>
+              <option value="">{seqs.length ? T.projectSequence : T.noSequencesInTheProject}</option>
               {seqs.map((s) => <option key={s.id} value={s.id}>{s.name} · {s.length} aa</option>)}
             </select>
           ) : row.source === "paste" ? (
-            <textarea className="input" rows={2} placeholder="Sequenza del bersaglio per questa catena (testo o FASTA)" value={row.sequence}
+            <textarea className="input" rows={2} placeholder={T.targetSequenceForThisChain} value={row.sequence}
               onChange={(e) => onChange({ sequence: e.target.value, sequenceId: "" })} />
           ) : (
             <select className="input" value={row.sameAs} onChange={(e) => onChange({ sameAs: e.target.value })}>
-              <option value="">— stessa sequenza della catena —</option>
-              {refs.map((r) => <option key={r.chain} value={r.chain}>catena {r.chain}{r.name ? ` (${r.name})` : ""}</option>)}
+              <option value="">{T.sameSequenceAsChain}</option>
+              {refs.map((r) => <option key={r.chain} value={r.chain}>{T.chain2(r.chain, r.name ? ` (${r.name})` : "")}</option>)}
             </select>
           )}
-          <span className="small text-2">{length ? `${length} residui` : "nessuna sequenza"}{row.source === "same" && row.sameAs ? ` · come la catena ${row.sameAs} (omo-oligomero)` : ""}</span>
+          <span className="small text-2">{length ? T.residues(length) : T.noSequence}{row.source === "same" && row.sameAs ? T.sameAsChainHomoOligomer(row.sameAs) : ""}</span>
         </div>
       )}
     </div>
@@ -126,7 +127,7 @@ export function ComplexInput({ value, onChange }: { value: ComplexState; onChang
     setBusy(assemblyId);
     try {
       const t = await api.importAssembly(value.templateId, assemblyId);
-      toast.push(t.cached ? `${t.id} era già in libreria` : `Assemblaggio importato come template ${t.id}`);
+      toast.push(t.cached ? T.wasAlreadyInTheLibrary(t.id) : T.assemblyImportedAsTemplate(t.id));
       reloadLibrary();
       choose(t.id);
     } catch (e) {
@@ -150,74 +151,74 @@ export function ComplexInput({ value, onChange }: { value: ComplexState; onChang
   const others = assemblies?.assemblies.filter((a) => !assemblyImportable(a)) ?? [];
   return (
     <div className="stack">
-      <Field label="Template del complesso" hint="Una struttura con più catene, oppure un assemblaggio biologico importato dalla sua struttura.">
+      <Field label={T.templateOfTheComplex} hint={T.aStructureWithSeveralChains}>
         <div className="stack-sm">
           <select className="input" value={value.templateId} onChange={(e) => choose(e.target.value)}>
-            <option value="">{library?.length ? "— template della libreria —" : "Libreria vuota: scarica un template"}</option>
+            <option value="">{library?.length ? T.templateFromTheLibrary : T.libraryEmptyDownloadATemplate}</option>
             {library?.map((t) => (
               <option key={t.id} value={t.id}>
-                {t.id} · {plural(t.chains.length, "catena", "catene")}{t.assembly ? ` · assemblaggio ${t.assembly.assembly_id} di ${t.assembly.source_id}` : t.title ? ` · ${t.title.slice(0, 50)}` : ""}
+                {t.id} · {plural(t.chains.length, T.chain3, T.chains)}{t.assembly ? T.assemblyOf(t.assembly.assembly_id, t.assembly.source_id) : t.title ? ` · ${t.title.slice(0, 50)}` : ""}
               </option>
             ))}
           </select>
           <div className="row">
-            <input className="input" style={{ width: 170, textTransform: "uppercase" }} placeholder="Codice PDB (es. 4HHB)" aria-label="Codice PDB" maxLength={4} value={pdbId} onChange={(e) => setPdbId(e.target.value)} />
-            <button type="button" className="btn btn-sm" disabled={pdbId.trim().length !== 4 || !!busy} onClick={fetchPdb}>{busy === "fetch" ? <Spinner /> : <Icon name="download" size={13} />} Scarica da RCSB</button>
+            <input className="input" style={{ width: 170, textTransform: "uppercase" }} placeholder={T.pdbCodeEG4hhb} aria-label={T.pdbCode} maxLength={4} value={pdbId} onChange={(e) => setPdbId(e.target.value)} />
+            <button type="button" className="btn btn-sm" disabled={pdbId.trim().length !== 4 || !!busy} onClick={fetchPdb}>{busy === "fetch" ? <Spinner /> : <Icon name="download" size={13} />} {T.downloadFromRcsb}</button>
           </div>
         </div>
       </Field>
       {value.templateId && loading && !analysis && <Spinner />}
       {error && <Alert tone="err">{error.message}</Alert>}
       {chosen?.assembly && (
-        <span className="small text-2">Assemblaggio {chosen.assembly.assembly_id} di {chosen.assembly.source_id}: {chosen.assembly.chains.map((c) => assemblyChainLabel(c)).join(", ")}.</span>
+        <span className="small text-2">{T.assemblyOf2(chosen.assembly.assembly_id, chosen.assembly.source_id, chosen.assembly.chains.map((c) => assemblyChainLabel(c)).join(", "))}</span>
       )}
       {(importable.length > 0 || others.length > 0) && (
         <div className="stack-sm">
-          <span className="small text-2" style={{ fontWeight: 550 }}>Assemblaggi biologici di {value.templateId}</span>
+          <span className="small text-2" style={{ fontWeight: 550 }}>{T.biologicalAssembliesOf(value.templateId)}</span>
           {importable.map((a) => (
             <div key={a.id} className="row small">
               <span className="text-2" style={{ flex: 1 }}>{assemblyLabel(a)}</span>
-              <button type="button" className="btn btn-sm" disabled={!!busy} onClick={() => importAssembly(a.id)}>{busy === a.id ? <Spinner /> : <Icon name="layers" size={13} />} Importa e usa</button>
+              <button type="button" className="btn btn-sm" disabled={!!busy} onClick={() => importAssembly(a.id)}>{busy === a.id ? <Spinner /> : <Icon name="layers" size={13} />} {T.importAndUse}</button>
             </div>
           ))}
           {others.map((a) => (
             <div key={a.id} className="small text-2">
-              {assemblyLabel(a)} · {!a.buildable ? a.note : a.identity_only ? "coincide con le catene del file: usa direttamente il template" : "una sola catena proteica"}
+              {assemblyLabel(a)} · {!a.buildable ? a.note : a.identity_only ? T.sameAsTheChainsOf : T.aSingleProteinChain}
             </div>
           ))}
         </div>
       )}
       {assemblies?.note && !importable.length && value.templateId && <span className="small text-2">{assemblies.note}</span>}
-      <Field label="Nome del complesso"><input className="input" value={value.name} onChange={(e) => onChange({ ...value, name: e.target.value })} /></Field>
+      <Field label={T.nameOfTheComplex}><input className="input" value={value.name} onChange={(e) => onChange({ ...value, name: e.target.value })} /></Field>
       {value.rows.length > 0 && (
         <div className="stack-sm">
-          <span className="small text-2" style={{ fontWeight: 550 }}>Sequenza del bersaglio per ogni catena del template</span>
+          <span className="small text-2" style={{ fontWeight: 550 }}>{T.targetSequenceForEachTemplate}</span>
           {value.rows.map((r, i) => <ChainRow key={r.chain} row={r} rows={value.rows} seqs={seqs ?? []} onChange={(patch) => setRow(i, patch)} />)}
           <span className="small text-2">
-            {check.chains} catene, {check.residues} residui (massimo {MAX_COMPLEX_CHAINS} catene e {MAX_COMPLEX_RESIDUES} residui: il tempo di MODELLER cresce con i residui del modello). Le catene del modello avranno i nomi del template, con i residui numerati da 1.
+            {T.chainsResiduesMaximumChainsAnd(check.chains, check.residues, MAX_COMPLEX_CHAINS, MAX_COMPLEX_RESIDUES)}
           </span>
-          {check.errors.filter((e) => !e.startsWith("Scegli il template")).map((e) => <span key={e} className="small" style={{ color: "var(--warn)" }}>{e}</span>)}
+          {check.errors.filter((e) => !e.startsWith(T.chooseTheTemplate)).map((e) => <span key={e} className="small" style={{ color: "var(--warn)" }}>{e}</span>)}
         </div>
       )}
       {value.rows.length > 0 && (
         <div className="stack-sm">
-          <label className="check" title="Restrizioni di simmetria di MODELLER sui C-alfa: ogni catena uguale è vincolata alla prima del suo gruppo">
+          <label className="check" title={T.modellerSymmetryRestraintsOnThe}>
             <input type="checkbox" checked={value.symmetry} disabled={!check.symmetric.length} onChange={(e) => onChange({ ...value, symmetry: e.target.checked })} />
-            Restrizioni di simmetria fra le catene con la stessa sequenza
-            {check.symmetric.length > 0 ? <Badge tone="info">{check.symmetric.map((g) => g.join(" = ")).join(" · ")}</Badge> : <span className="text-2"> (nessuna coppia di catene uguali)</span>}
+            {T.symmetryRestraintsBetweenChainsWith}
+            {check.symmetric.length > 0 ? <Badge tone="info">{check.symmetric.map((g) => g.join(" = ")).join(" · ")}</Badge> : <span className="text-2"> {T.noPairOfIdenticalChains}</span>}
           </label>
           {value.symmetry && check.symmetric.length > 0 && (
             <div className="row small">
-              <span className="text-2">Peso</span>
-              <input className="input" style={{ width: 90 }} type="number" min={0.1} max={10} step={0.1} aria-label="Peso delle restrizioni di simmetria" value={value.weight} onChange={(e) => onChange({ ...value, weight: Number(e.target.value) || SYMMETRY_WEIGHT })} />
-              <span className="small text-2">predefinito 1, come nel manuale di MODELLER: le catene restano uguali fra loro, la loro disposizione viene dal template.</span>
+              <span className="text-2">{T.weight}</span>
+              <input className="input" style={{ width: 90 }} type="number" min={0.1} max={10} step={0.1} aria-label={T.weightOfTheSymmetryRestraints} value={value.weight} onChange={(e) => onChange({ ...value, weight: Number(e.target.value) || SYMMETRY_WEIGHT })} />
+              <span className="small text-2">{T.default1AsInThe}</span>
             </div>
           )}
         </div>
       )}
       <div className="row">
-        <button type="button" className="btn btn-sm" disabled={!check.request} onClick={preview}><Icon name="align" size={13} /> Anteprima dell'allineamento per catena</button>
-        <span className="small text-2">MODELLER allinea ogni catena del bersaglio sulla sua catena del template (align2d).</span>
+        <button type="button" className="btn btn-sm" disabled={!check.request} onClick={preview}><Icon name="align" size={13} /> {T.previewOfTheAlignmentBy}</button>
+        <span className="small text-2">{T.modellerAlignsEachTargetChain}</span>
       </div>
       {previewJob && <ComplexPreview key={previewJob} jobId={previewJob} />}
     </div>

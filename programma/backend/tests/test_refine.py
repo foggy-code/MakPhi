@@ -132,9 +132,9 @@ def test_compare_rows_and_backbone_rmsd(tmp_path):
     after = {"grade_score": 95.0, "rama_favored": 95.02, "rama_outliers": 2.0, "clashscore": 1.5, "dope": -8200.0,
              "zdope": -1.2}
     rows = {r["key"]: r for r in refinement.compare(before, after)}
-    assert rows["clashscore"]["verdict"] == "meglio" and rows["clashscore"]["delta"] == -6.5
-    assert rows["rama_outliers"]["verdict"] == "peggio" and rows["rama_favored"]["verdict"] == "invariato"
-    assert rows["dope"]["verdict"] == "meglio" and rows["zdope"]["verdict"] is None
+    assert rows["clashscore"]["verdict"] == "better" and rows["clashscore"]["delta"] == -6.5
+    assert rows["rama_outliers"]["verdict"] == "worse" and rows["rama_favored"]["verdict"] == "unchanged"
+    assert rows["dope"]["verdict"] == "better" and rows["zdope"]["verdict"] is None
     same = refinement.backbone_rmsd(_model(DATA / "1UBQ.pdb"), _model(DATA / "1UBQ.pdb"))
     assert same["atoms"] == 76 * 4 and same["rmsd"] == 0.0 and same["max_displacement"] == 0.0
     moved = tmp_path / "moved.pdb"
@@ -162,9 +162,9 @@ def test_python_tools_are_detected_without_importing_them(monkeypatch):
     assert status["assente"] == {"label": "Assente", "use": "prova", "path": None, "available": False}
     assert tools.missing_message(["json"], "Prova") is None
     text = tools.missing_message(["assente", "json"], "Prova")
-    assert text.startswith("Prova non disponibile: manca Assente in questa installazione.") and "Docker" in text
+    assert text.startswith("Prova not available: Assente is missing in this installation.") and "Docker" in text
     monkeypatch.setattr(tools, "find", lambda key: None)
-    assert "mancano fpocket, Assente" in tools.missing_message(["fpocket", "assente"], "Prova")
+    assert "fpocket, Assente are missing" in tools.missing_message(["fpocket", "assente"], "Prova")
     tools.configure(DATA / "inesistente")
 
 
@@ -204,7 +204,7 @@ def test_refine_fixes_a_wrong_rotamer_of_1ubq(client, tmp_path):
     job = wait_job(client, r.json()["id"], timeout=900)
     assert job["status"] == "completed", job.get("error")
     res = job["result"]
-    assert job["title"] == "Rifinitura · UBQROT" and res["refined_file"] == "UBQROT_refined.pdb"
+    assert job["title"] == "Refinement · UBQROT" and res["refined_file"] == "UBQROT_refined.pdb"
     assert res["energy"]["decreased"] and res["energy"]["after"] < res["energy"]["before"]
     assert res["rmsd"]["atoms"] == 304 and res["rmsd"]["rmsd"] < 0.5
     q = res["quality"]
@@ -212,7 +212,7 @@ def test_refine_fixes_a_wrong_rotamer_of_1ubq(client, tmp_path):
     assert q["before"]["clashscore"] == pytest.approx(clash_perturbed, abs=0.01)
     assert q["after"]["rama_favored"] >= q["before"]["rama_favored"] - 2.0
     rows = {row["key"]: row for row in res["comparison"]}
-    assert rows["clashscore"]["verdict"] in ("meglio", "invariato")
+    assert rows["clashscore"]["verdict"] in ("better", "unchanged")
     assert res["openmm"]["platform"] == "CPU" and res["openmm"]["threads"] >= 1
     assert res["added"]["hydrogens"] > 500 and res["protocol"]["md"] is None
     files = {f["path"] for f in job["files"]}
@@ -226,8 +226,8 @@ def test_refine_fixes_a_wrong_rotamer_of_1ubq(client, tmp_path):
     assert report["clashes"]["clashscore"] == q["after"]["clashscore"]
     # report HTML del modello rifinito, dal risultato reale del job
     html = client.get(f"/api/jobs/{job['id']}/report/UBQROT_refined.pdb")
-    assert html.status_code == 200 and "Rifinitura energetica (OpenMM)" in html.text
-    assert f"OpenMM {res['openmm']['openmm']}" in html.text and "Prima e dopo" in html.text
+    assert html.status_code == 200 and "Energy refinement (OpenMM)" in html.text
+    assert f"OpenMM {res['openmm']['openmm']}" in html.text and "Before and after" in html.text
 
 
 @requires_openmm
@@ -242,7 +242,7 @@ def test_refine_with_short_dynamics_hydrogens_and_a_chain_break(client, tmp_path
     res = job["result"]
     assert res["protocol"]["md"]["steps"] == 250 and res["openmm"]["md_steps"] == 250
     assert "after_md" in res["energy"]["components"] and res["energy"]["decreased"]
-    assert any("Catena interrotta" in w for w in res["warnings"])
+    assert any("Interrupted chain" in w for w in res["warnings"])
     refined = _model(client.app.state.core.jobs.file_path(job["id"], "UBQGAP_refined.pdb"))
     assert any(a.element == "H" for a in refined.get_atoms())
     chain = refined["A"]
@@ -264,10 +264,10 @@ def test_cancelling_during_openmm_stops_the_process(client_with_ubq, monkeypatch
     jobs = client_with_ubq.app.state.core.jobs
     job_id = client_with_ubq.post("/api/refine", json={"source": UBQ, "md_ps": 50}).json()["id"]
     deadline = time.time() + 300
-    while time.time() < deadline and "Dinamica" not in (jobs.get(job_id)["stage"] or ""):
+    while time.time() < deadline and "dynamics" not in (jobs.get(job_id)["stage"] or ""):
         assert jobs.get(job_id)["status"] in ("queued", "running"), jobs.get(job_id).get("error")
         time.sleep(0.2)
-    assert "Dinamica" in jobs.get(job_id)["stage"]
+    assert "dynamics" in jobs.get(job_id)["stage"]
     worker = next(p for p in procs if any("refine_worker.py" in str(a) for a in p.args))
     assert worker.poll() is None
     t0 = time.time()

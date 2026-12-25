@@ -18,6 +18,12 @@ Sicurezza: nomi di sequenze e di file, titoli e metadati (RCSB, UniProt, AlphaFo
 fidati. Ogni testo passa da `_e` (`html.escape`, anche le virgolette); gli attributi contengono solo costanti e
 numeri calcolati qui (`_f`, `_num`); nessun URL viene costruito da dati in ingresso: l'unico è il data URI
 dell'immagine, ricodificato in base64 dai byte del PNG verificato (`decode_png`).
+
+Il testo del report è in inglese. Termini fissi, gli stessi dell'interfaccia: bersaglio = target, voto = grade,
+consenso = consensus, fascia = band, discordanze = disagreements, regioni problematiche = problem regions,
+copertura = coverage, zona crepuscolare = twilight zone, vincoli = restraints, rifinitura energetica = energy
+refinement, raffinamento del loop = loop refinement, selvatico = wild type, tasca = pocket, catena principale =
+backbone, sepolto = buried, residui equivalenti = equivalent residues.
 """
 
 from __future__ import annotations
@@ -50,19 +56,19 @@ _B64_MAX = 4 * ((MAX_IMAGE_BYTES + 2) // 3)
 CSP = ("default-src 'none'; img-src data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; "
        "frame-ancestors 'none'")
 
-KIND_LABEL = {"model": "Modellazione", "loop": "Raffinamento di un loop", "pipeline": "Pipeline batch",
-              "quality": "Analisi di qualità", "refine": "Rifinitura energetica"}
-KIND_LABEL.update({"mutate": "Mutagenesi in silico", "alascan": "Scansione di alanina"})  # F9.2
+KIND_LABEL = {"model": "Modeling", "loop": "Loop refinement", "pipeline": "Batch pipeline",
+              "quality": "Quality analysis", "refine": "Energy refinement"}
+KIND_LABEL.update({"mutate": "In silico mutagenesis", "alascan": "Alanine scan"})  # F9.2
 MUTATION_KINDS = ("mutate", "alascan")
 
 
 def _image_error(reason: str) -> AppError:
-    return AppError(f"L'immagine 3D non è un PNG valido: {reason}.", code="report_image_invalid")
+    return AppError(f"The 3D image is not a valid PNG: {reason}.", code="report_image_invalid")
 
 
 def _too_large() -> AppError:
-    return AppError(f"L'immagine 3D supera il limite di {MAX_IMAGE_BYTES // (1024 * 1024)} MB: riduci la finestra "
-                    "del viewer o genera il report senza immagine.", code="report_image_too_large", status=413)
+    return AppError(f"The 3D image exceeds the limit of {MAX_IMAGE_BYTES // (1024 * 1024)} MB: make the viewer window "
+                    "smaller or generate the report without the image.", code="report_image_too_large", status=413)
 
 
 def decode_png(value: str) -> bytes:
@@ -75,15 +81,15 @@ def decode_png(value: str) -> bytes:
     if text[:5].lower() == "data:":
         head, sep, text = text.partition(",")
         if not sep or head.lower() != "data:image/png;base64":
-            raise _image_error("serve un data URI data:image/png;base64")
+            raise _image_error("a data:image/png;base64 data URI is required")
     if not text:
-        raise _image_error("immagine vuota")
+        raise _image_error("empty image")
     if len(text) > _B64_MAX:
         raise _too_large()
     try:
         data = base64.b64decode(text, validate=True)
     except (binascii.Error, ValueError):
-        raise _image_error("il testo non è in base64")
+        raise _image_error("the text is not base64")
     if len(data) > MAX_IMAGE_BYTES:
         raise _too_large()
     png_size(data)
@@ -98,42 +104,42 @@ def png_size(data: bytes) -> tuple[int, int]:
     IEND per ultimo e nessun dato dopo.
     """
     if not data.startswith(PNG_SIGNATURE):
-        raise _image_error("manca la firma PNG")
+        raise _image_error("the PNG signature is missing")
     pos, size, has_idat = len(PNG_SIGNATURE), None, False
     while True:
         if pos + 12 > len(data):
-            raise _image_error("file troncato (manca IEND)")
+            raise _image_error("truncated file (IEND is missing)")
         length = int.from_bytes(data[pos:pos + 4], "big")
         ctype = data[pos + 4:pos + 8]
         end = pos + 12 + length
         if length > 0x7FFFFFFF or end > len(data):
-            raise _image_error("blocco troncato")
+            raise _image_error("truncated chunk")
         if not all(65 <= b <= 90 or 97 <= b <= 122 for b in ctype):
-            raise _image_error("tipo di blocco non valido")
+            raise _image_error("invalid chunk type")
         body = data[pos + 8:pos + 8 + length]
         if zlib.crc32(ctype + body) & 0xFFFFFFFF != int.from_bytes(data[end - 4:end], "big"):
-            raise _image_error(f"CRC errato nel blocco {ctype.decode('ascii')}")
+            raise _image_error(f"wrong CRC in the {ctype.decode('ascii')} chunk")
         if size is None:
             if ctype != b"IHDR" or length != 13:
-                raise _image_error("il primo blocco non è IHDR")
+                raise _image_error("the first chunk is not IHDR")
             width, height = struct.unpack(">II", body[:8])
             depth, color = body[8], body[9]
             if not (0 < width <= MAX_IMAGE_SIDE and 0 < height <= MAX_IMAGE_SIDE):
-                raise _image_error(f"dimensioni {width}×{height} fuori dai limiti")
+                raise _image_error(f"size {width}×{height} out of range")
             if depth not in PNG_DEPTHS.get(color, ()):
-                raise _image_error("tipo di colore o profondità di bit non ammessi")
+                raise _image_error("color type or bit depth not allowed")
             size = (width, height)
         elif ctype == b"IHDR":
-            raise _image_error("IHDR ripetuto")
+            raise _image_error("repeated IHDR")
         elif ctype == b"IDAT":
             has_idat = True
         pos = end
         if ctype == b"IEND":
             break
     if not has_idat:
-        raise _image_error("nessun blocco di dati IDAT")
+        raise _image_error("no IDAT data chunk")
     if pos != len(data):
-        raise _image_error("dati dopo la fine dell'immagine (IEND)")
+        raise _image_error("data after the end of the image (IEND)")
     return size
 
 
@@ -159,7 +165,7 @@ def _num(value: Any, digits: int = 2, suffix: str = "") -> str:
     """Numero all'italiana (virgola decimale, segno meno tipografico); '—' se assente."""
     if not _isnum(value):
         return "—"
-    text = f"{float(value):.{digits}f}".replace(".", ",")
+    text = f"{float(value):.{digits}f}"
     return ("−" + text[1:] if text.startswith("-") else text) + suffix
 
 
@@ -178,7 +184,7 @@ def _sci(value: Any) -> str:
         return "0"
     if abs(value) < 1e-3:
         mant, exp = f"{float(value):.1e}".split("e")
-        return f"{mant.replace('.', ',')}·10^{int(exp)}".replace("-", "−")
+        return f"{mant}·10^{int(exp)}".replace("-", "−")
     return _num(value, 3)
 
 
@@ -195,8 +201,8 @@ def _date(value: Any) -> str:
     except ValueError:
         return _e(value)
     if dt.tzinfo is None:
-        return dt.strftime("%d/%m/%Y %H:%M")
-    return dt.astimezone(timezone.utc).strftime("%d/%m/%Y %H:%M UTC")
+        return dt.strftime("%Y-%m-%d %H:%M")
+    return dt.astimezone(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
 
 
 def _letters(seq: str) -> int:
@@ -287,13 +293,13 @@ REGION_FILL = {"allowed": "#ffff00", "favored": "#ff0000"}
 DISALLOWED_FILL = "#ffffff"
 POINT_FILL = {"favored": "#000000", "allowed": "#000000", "outlier": "#000000"}
 OUTLIER_LABEL = "#c00000"
-REGION_LABEL = {"favored": "favorita", "allowed": "consentita", "outlier": "outlier"}
+REGION_LABEL = {"favored": "favored", "allowed": "allowed", "outlier": "outlier"}
 # Pannelli come nell'interfaccia (frontend/src/components/charts/Ramachandran.tsx): la pre-prolina usa le regioni del caso generale
-RAMA_PANELS = (("general", "Caso generale (anche pre-prolina)"), ("glycine", "Glicina"), ("proline", "Prolina"))
+RAMA_PANELS = (("general", "General case (including pre-proline)"), ("glycine", "Glycine"), ("proline", "Proline"))
 SS_FILL = {"H": "#c0392b", "E": "#d4a106", "C": "#cfd8dc"}
-SS_LABEL = {"H": "elica (H, G, I)", "E": "filamento β (E, B)", "C": "coil"}
-DSSP_STATE = {"H": "H α-elica", "G": "G elica 3₁₀", "I": "I elica π", "E": "E filamento", "B": "B ponte β",
-              "T": "T ripiegamento", "S": "S curva", "-": "– nessuno", "P": "P elica di poliprolina"}
+SS_LABEL = {"H": "helix (H, G, I)", "E": "β-strand (E, B)", "C": "coil"}
+DSSP_STATE = {"H": "H α-helix", "G": "G 3₁₀-helix", "I": "I π-helix", "E": "E strand", "B": "B β-bridge",
+              "T": "T turn", "S": "S bend", "-": "– none", "P": "P polyproline helix"}
 
 
 def _svg_open(width: int, height: int, label: str) -> str:
@@ -335,7 +341,7 @@ def rama_svg(rama: dict, panel: str) -> str:
     regions = rama.get("regions").get(panel) if isinstance(rama.get("regions"), dict) else None
     if not isinstance(regions, dict):  # rapporti senza le regioni: quelle di domain/ramachandran
         regions = ramachandran.REGIONS[panel]
-    out = [_svg_open(width, height, f"Grafico di Ramachandran: {title}"),
+    out = [_svg_open(width, height, f"Ramachandran plot: {title}"),
            f'<text x="{pl}" y="14" font-size="11" font-weight="bold" fill="#1f2933">{_e(title)}</text>',
            f'<rect x="{pl}" y="{pt}" width="{size}" height="{size}" fill="{DISALLOWED_FILL}" stroke="#1f2933"/>']
     for kind in ("allowed", "favored"):
@@ -355,9 +361,9 @@ def rama_svg(rama: dict, panel: str) -> str:
     for v in (-180, -90, 0, 90, 180):
         out.append(f'<text x="{_f(x(v))}" y="{pt + size + 13}" text-anchor="middle" fill="#52606d">{v}</text>')
         out.append(f'<text x="{pl - 5}" y="{_f(y(v) + 3)}" text-anchor="end" fill="#52606d">{v}</text>')
-    out.append(f'<text x="{pl + size / 2:.1f}" y="{height - 4}" text-anchor="middle" fill="#1f2933">φ (gradi)</text>')
-    out.append(f'<text x="11" y="{pt + size / 2:.1f}" text-anchor="middle" fill="#1f2933" '
-               f'transform="rotate(-90 11 {pt + size / 2:.1f})">ψ (gradi)</text>')
+    out.append(f'<text x="{pl + size / 2:.1f}" y="{height - 4}" text-anchor="middle" fill="#1f2933">φ (degrees)</text>')
+    out.append(f'<text x="11" y="{pt + size / 2:.1f}" text-anchor="middle" fill="#1f2933" transform="rotate(-90 11 '
+               f'{pt + size / 2:.1f})">ψ (degrees)</text>')
     points = [p for p in rama.get("points") or []
               if _rama_panel(p) == panel and _isnum(p.get("phi")) and _isnum(p.get("psi"))]
     # outlier sopra gli altri punti
@@ -404,7 +410,7 @@ def _x_axis(residues: list[dict], x, top: float, bottom: float) -> list[str]:
             xm = (x(i - 1) + x(i)) / 2
             out.append(f'<line x1="{_f(xm)}" x2="{_f(xm)}" y1="{_f(top)}" y2="{_f(bottom)}" stroke="#52606d" '
                        'stroke-dasharray="2 2"/>')
-            out.append(f'<text x="{_f(xm + 3)}" y="{_f(top + 9)}" fill="#52606d">catena '
+            out.append(f'<text x="{_f(xm + 3)}" y="{_f(top + 9)}" fill="#52606d">chain '
                        f'{_e(residues[i].get("chain"))}</text>')
     return out
 
@@ -476,7 +482,7 @@ def profile_svg(residues: list[dict], values: list[Optional[float]], *, title: s
     return "".join(out)
 
 
-DISORDER_TITLE = "Disordine predetto (FoldIndex, finestra di 51 residui)"
+DISORDER_TITLE = "Predicted disorder (FoldIndex, 51-residue window)"
 
 
 def disorder_svg(residues: list[dict], scores: list[Optional[float]], flags: list[bool]) -> str:
@@ -485,8 +491,8 @@ def disorder_svg(residues: list[dict], scores: list[Optional[float]], flags: lis
     shade = []
     for a, b in disorder_mod.ranges(flags[:len(residues)]):
         first, last = residues[a].get("resnum"), residues[b].get("resnum")
-        shade.append((a, b, f"regione disordinata predetta {first}-{last} (catena {residues[a].get('chain')})"))
-    return profile_svg(residues, scores, title=DISORDER_TITLE, threshold=0.0, threshold_label="0 (sotto: disordine)",
+        shade.append((a, b, f"predicted disordered region {first}-{last} (chain {residues[a].get('chain')})"))
+    return profile_svg(residues, scores, title=DISORDER_TITLE, threshold=0.0, threshold_label="0 (below: disorder)",
                        flag_above=False, mark=False, shade=shade, digits=2)
 
 
@@ -501,7 +507,7 @@ def ss_strip_svg(residues: list[dict]) -> str:
     def x(i: float) -> float:
         return pl + i * pw / n
 
-    out = [_svg_open(width, height, "Struttura secondaria per residuo")]
+    out = [_svg_open(width, height, "Secondary structure per residue")]
     states = [_choice(r.get("ss3"), SS_FILL, "C") for r in residues]
     i = 0
     while i < n:
@@ -644,7 +650,7 @@ def _runs(flags: list[bool]) -> list[tuple[int, int]]:
 # colori delle segnalazioni del consenso (come --sig-* del tema chiaro dell'interfaccia)
 SIGNAL_FILL = {"rama": "#dc2626", "clash": "#b45309", "dope": "#7c3aed", "qmean": "#0369a1", "prosa": "#047857"}
 DISORDER_FILL, PREDICTOR_FILL = "#64748b", "#be185d"
-TRACKS_TITLE = "Segnalazioni per residuo"
+TRACKS_TITLE = "Flags per residue"
 
 
 def tracks_svg(residues: list[dict], cons: dict) -> str:
@@ -663,10 +669,10 @@ def tracks_svg(residues: list[dict], cons: dict) -> str:
             lanes.append((str(s.get("label") or key), [key in (f or []) for f in flags], SIGNAL_FILL[key]))
     dis = cons.get("disorder") if isinstance(cons.get("disorder"), dict) else {}
     if len(dis.get("flags") or []) == n:
-        lanes.append(("Disordine predetto", [bool(f) for f in dis["flags"]], DISORDER_FILL))
+        lanes.append(("Predicted disorder", [bool(f) for f in dis["flags"]], DISORDER_FILL))
     pred = cons.get("predictor") if isinstance(cons.get("predictor"), dict) else {}
     if len(pred.get("flags") or []) == n:
-        lanes.append(("Diverge dalla predizione", [bool(f) for f in pred["flags"]], PREDICTOR_FILL))
+        lanes.append(("Diverges from the prediction", [bool(f) for f in pred["flags"]], PREDICTOR_FILL))
     width, pl, pr, pt, lane, gap, count_h = 760, 132, 14, 22, 11, 4, 26
     pw = width - pl - pr
     counts = [len(f or []) for f in flags]
@@ -687,17 +693,18 @@ def tracks_svg(residues: list[dict], cons: dict) -> str:
             out.append(f'<rect class="trk" x="{_f(x(a))}" y="{_f(y0)}" width="{_f(max(0.8, x(b + 1) - x(a)))}" '
                        f'height="{lane}" fill="{color}"/>')
         y0 += lane + gap
-    out.append(f'<text x="{pl - 6}" y="{_f(y0 + count_h - 4)}" text-anchor="end" fill="#1f2933">Metodi per residuo</text>')
+    out.append(f'<text x="{pl - 6}" y="{_f(y0 + count_h - 4)}" text-anchor="end" fill="#1f2933">Methods per '
+               'residue</text>')
     out.append(f'<rect x="{pl}" y="{_f(y0)}" width="{pw}" height="{count_h}" fill="#f7f9fb"/>')
     for i, c in enumerate(counts):
         if c:
             h = count_h * min(c, top_count) / top_count
             tone = "#b3261e" if c >= 2 else "#c77700"
             out.append(f'<rect x="{_f(x(i))}" y="{_f(y0 + count_h - h)}" width="{_f(max(0.8, x(i + 1) - x(i)))}" '
-                       f'height="{_f(h)}" fill="{tone}"><title>{_e(_residue_label(residues[i]))}: {c} metodi'
-                       "</title></rect>")
+                       f'height="{_f(h)}" fill="{tone}"><title>{_e(_residue_label(residues[i]))}: {c} '
+                       'methods</title></rect>')
     y0 += count_h + gap
-    out.append(f'<text x="{pl - 6}" y="{_f(y0 + lane - 2)}" text-anchor="end" fill="#1f2933">Regioni problematiche</text>')
+    out.append(f'<text x="{pl - 6}" y="{_f(y0 + lane - 2)}" text-anchor="end" fill="#1f2933">Problem regions</text>')
     out.append(f'<rect x="{pl}" y="{_f(y0)}" width="{pw}" height="{lane}" fill="#f7f9fb"/>')
     for r in cons.get("regions") or []:
         a, b = r.get("start_index"), r.get("end_index")
@@ -718,12 +725,12 @@ def _tracks_legend(cons: dict) -> str:
     parts = [f'<span class="swatch" style="background:{SIGNAL_FILL[s["key"]]}"></span>{_e(s.get("label"))}'
              for s in per.get("signals") or [] if isinstance(s, dict) and s.get("key") in SIGNAL_FILL]
     if isinstance(cons.get("disorder"), dict):
-        parts.append(f'<span class="swatch" style="background:{DISORDER_FILL}"></span>disordine predetto')
+        parts.append(f'<span class="swatch" style="background:{DISORDER_FILL}"></span>predicted disorder')
     if isinstance(cons.get("predictor"), dict):
-        parts.append(f'<span class="swatch" style="background:{PREDICTOR_FILL}"></span>diverge dalla predizione')
-    parts.append('<span class="swatch" style="background:#b3261e"></span>regione problematica (piena) o 2+ metodi')
-    parts.append('<span class="swatch" style="background:#fff6e6;box-shadow:inset 0 0 0 1px #c77700"></span>regione '
-                 "attesa in disordine predetto")
+        parts.append(f'<span class="swatch" style="background:{PREDICTOR_FILL}"></span>diverges from the prediction')
+    parts.append('<span class="swatch" style="background:#b3261e"></span>problem region (solid) or 2+ methods')
+    parts.append('<span class="swatch" style="background:#fff6e6;box-shadow:inset 0 0 0 1px #c77700"></span>region '
+                 'expected from predicted disorder')
     return "".join(parts)
 
 
@@ -876,112 +883,136 @@ REFERENCES = {
 }
 
 LEGEND = {
-    "identity": ("Identità e copertura", "identità = residui identici / colonne in cui bersaglio e template hanno "
-                 "entrambi un residuo, nell'allineamento usato da MODELLER; copertura = quelle colonne / residui del "
-                 "bersaglio. Sotto il 25–30% di identità l'allineamento è in zona crepuscolare (Rost 1999)."),
-    "dope": ("DOPE", "energia statistica di MODELLER (Discrete Optimized Protein Energy, Shen & Sali 2006), in unità "
-             "arbitrarie: più negativa è migliore; si confronta solo tra modelli della stessa sequenza."),
-    "zdope": ("zDOPE", "DOPE normalizzato rispetto alle strutture native: sotto −1 il modello è simile a una "
-              "struttura nativa, valori positivi indicano probabilmente un modello scarso (manuale di MODELLER)."),
-    "ga341": ("GA341", "affidabilità del ripiegamento da 0 a 1 (Melo et al. 2002; John & Sali 2003): sopra 0,7 il "
-              "ripiegamento è considerato affidabile. Dipende anche dall'identità con il template."),
-    "molpdf": ("molpdf", "funzione obiettivo di MODELLER (violazione delle restrizioni spaziali): più bassa significa "
-               "restrizioni meglio soddisfatte; non si confronta tra allineamenti diversi."),
-    "grade": ("Voto MakPhi A–D", "100 − penalità Ramachandran (8 punti per punto percentuale di outlier oltre lo "
-              "0,5%, al massimo 40) − penalità clash (clashscore / 1,5, al massimo 30) − penalità zDOPE (10 punti per "
-              "unità sopra −1, al massimo 20). A ≥ 85, B ≥ 70, C ≥ 55, D sotto 55."),
-    "rama": ("Ramachandran", "diedri φ/ψ dello scheletro (Ramachandran et al. 1963) classificati in regioni "
-             "favorite e consentite calibrate sulle aree di MolProbity (Lovell et al. 2003), distinte per caso "
-             "generale, glicina e prolina; la pre-prolina usa le regioni generali. Le regioni sono un'approssimazione "
-             "dei contorni reali."),
-    "clash": ("Clashscore", "contatti sterici gravi (sovrapposizione dei raggi di van der Waals di Probe, Word et al. "
-              "1999, oltre 0,4 Å; 0,8 Å per le coppie N/O che possono formare un legame idrogeno) ogni 1000 atomi "
-              "pesanti, escluse le coppie entro 3 legami covalenti e le acque. Senza idrogeni espliciti si confronta "
-              "con MolProbity solo come ordine di grandezza."),
-    "consensus": ("Consenso", "ogni metodo disponibile è portato su 0–100 con una scala lineare a tratti costruita "
-                  "sulle soglie della letteratura (70 = soglia di affidabilità, 40 = soglia dei problemi); il consenso "
-                  "è la media pesata dei soli metodi disponibili. Fasce: buona ≥ 70, intermedia 40–70, scarsa < 40. "
-                  "Due metodi discordano quando uno è in fascia buona e l'altro in fascia scarsa."),
-    "regions": ("Regioni problematiche", "tratti di almeno 3 residui segnalati da almeno 2 metodi, con un residuo non "
-                "segnalato tollerato tra due segnalati; un tratto non attraversa catene né interruzioni della "
-                "numerazione."),
-    "dope_profile": ("Profilo DOPE", "energia DOPE per residuo come media mobile su 15 residui calcolata da MODELLER "
-                     "(assess_dope); non ha una soglia assoluta: si segnalano i picchi oltre media + 1 deviazione "
-                     "standard del profilo della stessa struttura."),
-    "qmean": ("QMEAN", "QMEAN4 Z-score (Benkert et al. 2011): vicino a 0 qualità paragonabile alle strutture "
-              "sperimentali di pari dimensione, −4 o meno bassa qualità. Punteggio locale per residuo da 0 a 1: sotto "
-              "0,6 qualità bassa attesa (SWISS-MODEL)."),
-    "prosa": ("ProSA II", "z-score dell'energia di coppia e di superficie rispetto alle strutture native di pari "
-              "lunghezza (Sippl 1993; Wiederstein & Sippl 2007); energia sulla finestra di 10 residui sopra 0 = parti "
-              "potenzialmente problematiche."),
-    "procheck": ("PROCHECK", "percentuale di residui nelle regioni core del grafico di Ramachandran (Laskowski et al. "
-                 "1993): oltre il 90% atteso per strutture a 2 Å o meglio; G-factor globale sopra −0,5 normale, sotto "
-                 "−1 insolito."),
-    "plddt": ("pLDDT", "confidenza locale del predittore (AlphaFold, ESMFold) da 0 a 100 (lDDT-Cα predetto; Jumper et "
-              "al. 2021; Lin et al. 2023; Mariani et al. 2013), nella colonna B-factor. Fasce di AlphaFold DB "
-              "(Tunyasuvunakool et al. 2021): ≥ 90 molto alta, 70–90 confidente, 50–70 bassa, < 50 molto bassa "
-              "(spesso disordine). Un modello predetto è una predizione, non una struttura sperimentale."),
-    "ss": ("Struttura secondaria", "assegnazione DSSP (Kabsch & Sander 1983) ridotta a 3 stati: elica (H, G, I), "
-           "filamento β (E, B), coil (T, S e il resto)."),
-    "disorder": ("Disordine predetto", "FoldIndex (Prilusky et al. 2005) dalla sola sequenza della struttura: "
-                 "2,785·⟨H⟩ − |⟨R⟩| − 1,151 su una finestra di 51 residui, con ⟨H⟩ idropatia media di Kyte-Doolittle "
-                 "su 0–1 e ⟨R⟩ carica netta media (confine carica-idropatia di Uversky et al. 2000); sotto 0 "
-                 "probabilmente disordinato. Regioni di almeno 30 residui (Ward et al. 2004), con al più 3 residui sopra "
-                 "0 tollerati: attese poco affidabili nel modello. Segnale informativo, fuori dal punteggio di "
-                 "consenso. Metodo semplice, molto meno accurato dei predittori moderni (IUPred2A, deep learning): non "
-                 "vede il disordine con composizione da proteina ripiegata né il contesto (partner, cofattori)."),
-    "sasa": ("SASA relativa", "superficie accessibile al solvente (Shrake & Rupley 1973 o mkdssp) divisa per l'area "
-             "massima del residuo (Tien et al. 2013); sepolto sotto il 20%."),
-    "ligands": ("Ligandi e metalli", "per ogni gruppo eteroatomico: residui entro 4 Å, scontri fra atomi pesanti "
-                "sotto 2,2 Å (esclusi coordinazione e legami covalenti del template); per i metalli donatori N, O, S "
-                "entro la distanza attesa + 0,5 Å (Harding 2006), nella norma entro ± 0,25 Å, numero di coordinazione "
-                "rispetto all'intervallo tipico e geometria dagli angoli donatore–metallo–donatore con posizioni "
-                "vacanti (gRMSD oltre 13,5° da controllare, oltre 21,5° anomala; Zheng et al. 2017). Nei modelli, "
-                "confronto con i residui che coordinano il metallo nel template. Il voto A–D non ne tiene conto."),
-    "disulfide": ("Ponti disolfuro", "coppie di cisteine con SG–SG entro 2,0 ± 0,2 Å (legame S–S tipico circa 2,04 Å); "
-                  "χ3 è il diedro CB–SG–SG–CB, di solito vicino a ±90° (Richardson 1981)."),
-    "interface": ("Interfacce", "residui con ΔSASA > 1 Å² fra la catena isolata e la coppia di catene (Shrake & Rupley "
-                  "1973, sonda 1,4 Å, soli amminoacidi); area d'interfaccia = metà dell'area sepolta totale "
-                  "(convenzione di PISA, Krissinel & Henrick 2007). Interazioni attraverso l'interfaccia: legami "
-                  "idrogeno (D…A ≤ 3,5 Å, D–H…A ≥ 120°, Baker & Hubbard 1984) e ponti salini (N–O ≤ 4,0 Å, Barlow & "
-                  "Thornton 1983). Plausibilità dalla sola area: sotto 400 Å² bassa (contatti cristallini, Janin et "
-                  "al. 2008), 400–600 Å² incerta, da 600 Å² compatibile (interfacce standard, Lo Conte et al. 1999): "
-                  "un indicatore semplice, non una classificazione come PISA o EPPIC."),
-    "complex": ("Interfacce del complesso", "ogni interfaccia del template (residui con ΔSASA > 1 Å²) si confronta con "
-                "quella delle catene corrispondenti del modello attraverso l'allineamento: residui d'interfaccia del "
-                "template conservati (il residuo allineato è d'interfaccia anche nel modello), area del modello e del "
-                "template, e DockQ con il template come riferimento (Basu & Wallner 2016): Fnat = frazione dei "
-                "contatti fra residui entro 5 Å (CAPRI, Méndez et al. 2003) presenti nel modello; iRMS = RMSD dello "
-                "scheletro dei residui entro 10 Å dall'altra catena dopo la loro sovrapposizione; LRMS = RMSD dello "
-                "scheletro della catena più corta dopo la sovrapposizione della più lunga; DockQ = (Fnat + 1/(1 + "
-                "(iRMS/1,5)²) + 1/(1 + (LRMS/8,5)²)) / 3. Esito: ≥ 0,80 alta, ≥ 0,49 media, ≥ 0,23 accettabile, sotto "
-                "non riprodotta. Misura la fedeltà all'interfaccia del template, non l'accuratezza rispetto al "
-                "complesso reale. Simmetria: restrizioni di MODELLER sui C-alfa delle catene con la stessa sequenza, "
-                "che rendono uguali le catene (non la disposizione, che viene dal template)."),
-    "refine_energy": ("Energia del campo di forza", "energia potenziale AMBER ff14SB con solvente implicito OBC2 "
-                      "(Maier et al. 2015; Onufriev et al. 2004), in kJ/mol, senza il termine delle restrizioni "
-                      "(riportato a parte): prima della minimizzazione, sulla struttura con gli atomi e gli idrogeni "
-                      "aggiunti da PDBFixer, e alla fine. Vale per confrontare prima e dopo sulla stessa struttura, "
-                      "non fra strutture diverse; un valore iniziale molto alto indica contatti sterici gravi."),
-    "refine_rmsd": ("RMSD della catena principale", "atomi N, CA, C e O in comune fra la struttura di partenza e "
-                    "quella rifinita, dopo la sovrapposizione ottimale (Kabsch 1976) e senza sovrapposizione (le "
-                    "restrizioni tengono le posizioni assolute); spostamento massimo con l'atomo che lo ha. Con le "
-                    "restrizioni armoniche sulla catena principale resta di solito sotto 0,5 Å."),
-    "refine_compare": ("Prima e dopo la rifinitura", "le stesse metriche di qualità calcolate sulla copia data a "
-                       "OpenMM (stessi residui, senza ligandi né idrogeni) e sul modello rifinito; «invariato» per "
-                       "differenze entro l'arrotondamento dei rapporti. La rifinitura migliora soprattutto clash e "
-                       "rotameri; non corregge errori di allineamento né di ripiegamento."),
-    "prediction": ("Confronto con una predizione", "il modello (riferimento) e la predizione di ESMFold (Lin et al. "
-                   "2023) o di AlphaFold DB della stessa sequenza, con i residui abbinati per sequenza. TM-score "
-                   "normalizzato sul modello: da 0,5 stesso ripiegamento (Xu & Zhang 2010; due strutture casuali circa "
-                   "0,17, Zhang & Skolnick 2004). lDDT-Cα di ogni residuo del modello rispetto alla predizione (Mariani "
-                   "et al. 2013): sotto 0,5 il residuo diverge; regioni di almeno 3 residui divergenti (uno non "
-                   "divergente tollerato). La predizione è sicura in una regione se il suo pLDDT medio è almeno 70 "
-                   "(fasce di AlphaFold DB, Tunyasuvunakool et al. 2021): lì una divergenza indica più probabilmente un "
-                   "errore del modello (allineamento, template); dove la predizione è incerta il confronto non è "
-                   "informativo. Con meno di 30 residui a predizione sicura l'esito è non conclusivo. Nel consenso, "
-                   "accordo = lDDT medio sui residui a predizione sicura, scala 0,5 → 40 e 0,7 → 70, peso 0,25 (il più "
-                   "basso). Una predizione non è una misura sperimentale."),
+    "identity": ("Identity and coverage", "identity = identical residues / columns where target and template both have "
+                                         "a residue, in the alignment used by MODELLER; coverage = those columns / "
+                                         "residues of the target. Below 25–30% identity the alignment is in the "
+                                         "twilight zone (Rost 1999)."),
+    "dope": ("DOPE", "statistical energy of MODELLER (Discrete Optimized Protein Energy, Shen & Sali 2006), in "
+                     "arbitrary units: more negative is better; it can be compared only between models of the same "
+                     "sequence."),
+    "zdope": ("zDOPE", "DOPE normalized with respect to native structures: below −1 the model is similar to a native "
+                       "structure, positive values probably indicate a poor model (MODELLER manual)."),
+    "ga341": ("GA341", "reliability of the fold from 0 to 1 (Melo et al. 2002; John & Sali 2003): above 0.7 the fold "
+                       "is considered reliable. It also depends on the identity with the template."),
+    "molpdf": ("molpdf", "objective function of MODELLER (violation of the spatial restraints): lower means better "
+                         "satisfied restraints; it cannot be compared between different alignments."),
+    "grade": ("MakPhi grade A–D", "100 − Ramachandran penalty (8 points per percentage point of outliers above 0.5%, at "
+                                 "most 40) − clash penalty (clashscore / 1.5, at most 30) − zDOPE penalty (10 points "
+                                 "per unit above −1, at most 20). A ≥ 85, B ≥ 70, C ≥ 55, D below 55."),
+    "rama": ("Ramachandran", "backbone φ/ψ dihedrals (Ramachandran et al. 1963) classified into favored and allowed "
+                             "regions calibrated on the MolProbity areas (Lovell et al. 2003), distinct for the "
+                             "general case, glycine and proline; pre-proline uses the general regions. The regions are "
+                             "an approximation of the real contours."),
+    "clash": ("Clashscore", "severe steric contacts (overlap of the Probe van der Waals radii, Word et al. 1999, above "
+                            "0.4 Å; 0.8 Å for the N/O pairs that can form a hydrogen bond) per 1000 heavy atoms, "
+                            "excluding pairs within 3 covalent bonds and waters. Without explicit hydrogens it can be "
+                            "compared with MolProbity only as an order of magnitude."),
+    "consensus": ("Consensus", "each available method is mapped to 0–100 with a piecewise linear scale built on the "
+                              "thresholds of the literature (70 = reliability threshold, 40 = problem threshold); the "
+                              "consensus is the weighted average of the available methods only. Bands: good ≥ 70, "
+                              "intermediate 40–70, poor < 40. Two methods disagree when one is in the good band and "
+                              "the other in the poor band."),
+    "regions": ("Problem regions", "segments of at least 3 residues flagged by at least 2 methods, with one "
+                                         "unflagged residue tolerated between two flagged ones; a segment does not "
+                                         "cross chains or breaks in the numbering."),
+    "dope_profile": ("DOPE profile", "DOPE energy per residue as a moving average over 15 residues computed by "
+                                     "MODELLER (assess_dope); it has no absolute threshold: the peaks above mean + 1 "
+                                     "standard deviation of the profile of the same structure are flagged."),
+    "qmean": ("QMEAN", "QMEAN4 Z-score (Benkert et al. 2011): close to 0 quality comparable to experimental structures "
+                       "of the same size, −4 or less low quality. Local score per residue from 0 to 1: below 0.6 low "
+                       "quality expected (SWISS-MODEL)."),
+    "prosa": ("ProSA II", "z-score of the pair and surface energy compared with native structures of the same length "
+                          "(Sippl 1993; Wiederstein & Sippl 2007); energy over the 10-residue window above 0 = "
+                          "potentially problematic parts."),
+    "procheck": ("PROCHECK", "percentage of residues in the core regions of the Ramachandran plot (Laskowski et al. "
+                             "1993): over 90% expected for structures at 2 Å or better; overall G-factor above −0.5 "
+                             "normal, below −1 unusual."),
+    "plddt": ("pLDDT", "local confidence of the predictor (AlphaFold, ESMFold) from 0 to 100 (predicted lDDT-Cα; "
+                       "Jumper et al. 2021; Lin et al. 2023; Mariani et al. 2013), in the B-factor column. AlphaFold "
+                       "DB bands (Tunyasuvunakool et al. 2021): ≥ 90 very high, 70–90 confident, 50–70 low, < 50 very "
+                       "low (often disorder). A predicted model is a prediction, not an experimental structure."),
+    "ss": ("Secondary structure", "DSSP assignment (Kabsch & Sander 1983) reduced to 3 states: helix (H, G, I), "
+                                   "β-strand (E, B), coil (T, S and the rest)."),
+    "disorder": ("Predicted disorder", "FoldIndex (Prilusky et al. 2005) from the sequence of the structure alone: "
+                                       "2.785·⟨H⟩ − |⟨R⟩| − 1.151 over a 51-residue window, with ⟨H⟩ mean "
+                                       "Kyte-Doolittle hydropathy on 0–1 and ⟨R⟩ mean net charge (charge-hydropathy "
+                                       "boundary of Uversky et al. 2000); below 0 probably disordered. Regions of at "
+                                       "least 30 residues (Ward et al. 2004), with at most 3 residues above 0 "
+                                       "tolerated: expected to be unreliable in the model. Informative signal, outside "
+                                       "the consensus score. A simple method, much less accurate than modern "
+                                       "predictors (IUPred2A, deep learning): it sees neither disorder with the "
+                                       "composition of a folded protein nor the context (partners, cofactors)."),
+    "sasa": ("Relative SASA", "solvent-accessible surface (Shrake & Rupley 1973 or mkdssp) divided by the maximum area "
+                              "of the residue (Tien et al. 2013); buried below 20%."),
+    "ligands": ("Ligands and metals", "for each heteroatom group: residues within 4 Å, clashes between heavy atoms "
+                                     "below 2.2 Å (excluding coordination and covalent bonds of the template); for "
+                                     "metals, N, O, S donors within the expected distance + 0.5 Å (Harding 2006), "
+                                     "normal within ± 0.25 Å, coordination number compared with the typical range and "
+                                     "geometry from the donor–metal–donor angles with vacant positions (gRMSD above "
+                                     "13.5° to be checked, above 21.5° anomalous; Zheng et al. 2017). In models, "
+                                     "comparison with the residues that coordinate the metal in the template. The A–D "
+                                     "grade does not take this into account."),
+    "disulfide": ("Disulfide bridges", "pairs of cysteines with SG–SG within 2.0 ± 0.2 Å (typical S–S bond about 2.04 "
+                                     "Å); χ3 is the CB–SG–SG–CB dihedral, usually close to ±90° (Richardson 1981)."),
+    "interface": ("Interfaces", "residues with ΔSASA > 1 Å² between the isolated chain and the pair of chains (Shrake "
+                                "& Rupley 1973, 1.4 Å probe, amino acids only); interface area = half of the total "
+                                "buried area (PISA convention, Krissinel & Henrick 2007). Interactions across the "
+                                "interface: hydrogen bonds (D…A ≤ 3.5 Å, D–H…A ≥ 120°, Baker & Hubbard 1984) and salt "
+                                "bridges (N–O ≤ 4.0 Å, Barlow & Thornton 1983). Plausibility from the area alone: "
+                                "below 400 Å² low (crystal contacts, Janin et al. 2008), 400–600 Å² uncertain, from "
+                                "600 Å² compatible (standard interfaces, Lo Conte et al. 1999): a simple indicator, "
+                                "not a classification like PISA or EPPIC."),
+    "complex": ("Interfaces of the complex", "each interface of the template (residues with ΔSASA > 1 Å²) is compared "
+                                            "with that of the corresponding chains of the model through the alignment: "
+                                            "conserved template interface residues (the aligned residue is at the "
+                                            "interface in the model too), area of the model and of the template, and "
+                                            "DockQ with the template as reference (Basu & Wallner 2016): Fnat = "
+                                            "fraction of the residue contacts within 5 Å (CAPRI, Méndez et al. 2003) "
+                                            "present in the model; iRMS = backbone RMSD of the residues within 10 Å of "
+                                            "the other chain after their superposition; LRMS = backbone RMSD of the "
+                                            "shorter chain after the superposition of the longer one; DockQ = (Fnat + "
+                                            "1/(1 + (iRMS/1.5)²) + 1/(1 + (LRMS/8.5)²)) / 3. Outcome: ≥ 0.80 high, ≥ "
+                                            "0.49 medium, ≥ 0.23 acceptable, below that not reproduced. It measures "
+                                            "the fidelity to the interface of the template, not the accuracy with "
+                                            "respect to the real complex. Symmetry: MODELLER restraints on the "
+                                            "C-alphas of the chains with the same sequence, which make the chains "
+                                            "equal (not the arrangement, which comes from the template)."),
+    "refine_energy": ("Force field energy", "AMBER ff14SB potential energy with OBC2 implicit solvent (Maier "
+                                                    "et al. 2015; Onufriev et al. 2004), in kJ/mol, without the "
+                                                    "restraint term (reported separately): before the minimization, on "
+                                                    "the structure with the atoms and hydrogens added by PDBFixer, and "
+                                                    "at the end. It is meaningful for comparing before and after on "
+                                                    "the same structure, not between different structures; a very high "
+                                                    "initial value indicates severe steric contacts."),
+    "refine_rmsd": ("Backbone RMSD", "N, CA, C and O atoms shared by the starting structure and the "
+                                                    "refined one, after the optimal superposition (Kabsch 1976) and "
+                                                    "without superposition (the restraints keep the absolute "
+                                                    "positions); maximum displacement with the atom that has it. With "
+                                                    "the harmonic restraints on the backbone it usually stays below "
+                                                    "0.5 Å."),
+    "refine_compare": ("Before and after the "
+                       "refinement", "the same quality metrics computed on the copy given to OpenMM "
+                                                     "(same residues, without ligands or hydrogens) and on the refined "
+                                                     "model; \"unchanged\" for differences within the rounding of the "
+                                                     "reports. The refinement mainly improves clashes and rotamers; it "
+                                                     "does not correct alignment or fold errors."),
+    "prediction": ("Comparison with a prediction", "the model (reference) and the prediction by ESMFold (Lin et al. "
+                                                   "2023) or AlphaFold DB of the same sequence, with the residues "
+                                                   "paired by sequence. TM-score normalized on the model: from 0.5 "
+                                                   "same fold (Xu & Zhang 2010; two random structures about 0.17, "
+                                                   "Zhang & Skolnick 2004). lDDT-Cα of each residue of the model with "
+                                                   "respect to the prediction (Mariani et al. 2013): below 0.5 the "
+                                                   "residue diverges; regions of at least 3 divergent residues (one "
+                                                   "non-divergent residue tolerated). The prediction is confident in a "
+                                                   "region if its mean pLDDT is at least 70 (AlphaFold DB bands, "
+                                                   "Tunyasuvunakool et al. 2021): there a divergence more likely "
+                                                   "indicates an error of the model (alignment, template); where the "
+                                                   "prediction is uncertain the comparison is not informative. With "
+                                                   "fewer than 30 residues with a confident prediction the outcome is "
+                                                   "inconclusive. In the consensus, agreement = mean lDDT over the "
+                                                   "residues with a confident prediction, scale 0.5 → 40 and 0.7 → 70, "
+                                                   "weight 0.25 (the lowest). A prediction is not an experimental "
+                                                   "measurement."),
 }
 
 # mutagenesi in silico e scansione di alanina (F9.2): fonti e voci della legenda delle sezioni "Mutagenesi"
@@ -1009,27 +1040,35 @@ REFERENCES.update({
     "bogan_thorn": "Bogan A.A., Thorn K.S. (1998) Anatomy of hot spots in protein interfaces. J. Mol. Biol. 280:1–9.",
 })
 LEGEND.update({
-    "mutation_class": ("Effetto stimato della mutazione", "classe qualitativa da indicatori dichiarati, ognuno con un peso "
-                       "(forte, moderato, informativo): probabilmente destabilizzante con un segnale forte o almeno due "
-                       "moderati; incerta con un solo segnale moderato, con un residuo sepolto senza segnali o con soli "
-                       "segnali di possibile stabilizzazione; probabilmente neutra senza segnali su un residuo esposto. "
-                       "Non è un ΔΔG: indica la direzione probabile dell'effetto sulla stabilità."),
-    "mutation_dope": ("ΔDOPE della mutazione", "DOPE del mutante meno quello del selvatico riottimizzato con lo stesso "
-                      "protocollo (stessi semi, si tiene il modello migliore di 3 per ciascuno); in residui equivalenti "
-                      "= ΔDOPE / (|DOPE del selvatico| / residui). Locale: coppie di atomi con almeno un atomo nei residui "
-                      "entro 8 Å dai siti; fra le catene: coppie fra la catena mutata e le altre. Da 1 residuo "
-                      "equivalente segnale moderato, da 2 forte."),
-    "mutation_energy": ("ΔΔE con OpenMM", "(E_mutante − E_selvatico) − (E_rif,mutante − E_rif,selvatico): energie "
-                        "potenziali AMBER ff14SB con solvente implicito OBC2 dopo la minimizzazione con restrizioni della "
-                        "rifinitura; il riferimento (tripeptidi i−1..i+1 isolati) toglie la parte che dipende solo dalla "
-                        "composizione. È un'energia senza entropia, non un'energia libera: da 50 kJ/mol segnale "
-                        "moderato, da 100 forte (oltre lo scarto misurato fra due selvatici ottimizzati, fino a 36 "
-                        "kJ/mol)."),
-    "alascan": ("Scansione di alanina", "ogni residuo scelto diventa alanina con lo stesso protocollo della mutagenesi; "
-                "glicina e prolina escluse (Kortemme & Baker 2002). Hot spot d'interfaccia probabile: residuo "
-                "d'interfaccia sepolto nel complesso (RSA < 20%) con contributo al legame (ΔDOPE fra le catene ≥ 0,5 "
-                "residui equivalenti o interazioni fra catene perse); possibile con il solo contributo (definizione "
-                "sperimentale di hot spot: ΔΔG di legame ≥ 2 kcal/mol, Bogan & Thorn 1998)."),
+    "mutation_class": ("Estimated effect of the mutation", "qualitative class from declared indicators, each with a "
+                                                          "weight (strong, moderate, informative): probably "
+                                                          "destabilizing with one strong signal or at least two "
+                                                          "moderate ones; uncertain with a single moderate signal, "
+                                                          "with a buried residue without signals or with only signals "
+                                                          "of possible stabilization; probably neutral without signals "
+                                                          "on an exposed residue. It is not a ΔΔG: it indicates the "
+                                                          "likely direction of the effect on stability."),
+    "mutation_dope": ("ΔDOPE of the mutation", "DOPE of the mutant minus that of the wild type reoptimized with the "
+                                               "same protocol (same seeds, the best of 3 models is kept for each); in "
+                                               "equivalent residues = ΔDOPE / (|DOPE of the wild type| / residues). "
+                                               "Local: pairs of atoms with at least one atom in the residues within 8 "
+                                               "Å of the sites; between the chains: pairs between the mutated chain "
+                                               "and the others. From 1 equivalent residue moderate signal, from 2 "
+                                               "strong."),
+    "mutation_energy": ("ΔΔE with OpenMM", "(E_mutant − E_wild type) − (E_ref,mutant − E_ref,wild type): AMBER ff14SB "
+                                          "potential energies with OBC2 implicit solvent after the minimization with "
+                                          "the refinement restraints; the reference (isolated i−1..i+1 tripeptides) "
+                                          "removes the part that depends only on the composition. It is an energy "
+                                          "without entropy, not a free energy: from 50 kJ/mol moderate signal, from "
+                                          "100 strong (beyond the difference measured between two optimized wild "
+                                          "types, up to 36 kJ/mol)."),
+    "alascan": ("Alanine scan", "each chosen residue becomes alanine with the same protocol as the "
+                                        "mutagenesis; glycine and proline excluded (Kortemme & Baker 2002). Probable "
+                                        "interface hot spot: interface residue buried in the complex (RSA < 20%) with "
+                                        "a contribution to binding (ΔDOPE between the chains ≥ 0.5 equivalent residues "
+                                        "or interactions between chains lost); possible with the contribution alone "
+                                        "(experimental definition of hot spot: binding ΔΔG ≥ 2 kcal/mol, Bogan & Thorn "
+                                        "1998)."),
 })
 
 # interazioni, conservazione, tasche ed elettrostatica (F7, F7b): fonti e voci della legenda
@@ -1059,26 +1098,30 @@ REFERENCES.update({
                "macroscopic solvent models. J. Phys. Chem. 98:1978–1988.",
 })
 LEGEND.update({
-    "interactions": ("Interazioni", "legami idrogeno con D…A ≤ 3,5 Å e D…A–AA ≥ 90°, con l'idrogeno H…A ≤ 2,5 Å e "
-                     "D–H…A ≥ 120° (Baker & Hubbard 1984; McDonald & Thornton 1994), idrogeni del file o posizionati "
-                     "dove la geometria è fissa; ponti salini con un O carico di Asp/Glu entro 4,0 Å da un N di "
-                     "Lys/Arg/His (Barlow & Thornton 1983); π-stacking con centroidi ≤ 5,5 Å e catione-π entro 6,0 Å "
-                     "dal centroide (McGaughey et al. 1998; Gallivan & Dougherty 1999; parametri di PLIP, Salentin et "
-                     "al. 2015). Solo amminoacidi: acque, ligandi e ioni esclusi."),
-    "conservation": ("Conservazione", "punteggio 0–1 per residuo = (1 − entropia di Shannon normalizzata) × (1 − "
-                     "frazione di gap) della colonna dell'allineamento multiplo, con i pesi delle sequenze di Henikoff "
-                     "(Henikoff & Henikoff 1994; Capra & Singh 2007); colonne con troppi gap senza punteggio. 1 = "
-                     "conservato."),
-    "pockets": ("Tasche (fpocket)", "sfere alfa (vuote, tangenti a 4 atomi) con raggio 3,4–6,2 Å raggruppate in tasche "
-                "di almeno 15 sfere (Le Guilloux et al. 2009); druggability 0–1 da regressione logistica sui "
-                "descrittori della tasca (Schmidtke & Barril 2010): da 0,5 probabilmente in grado di legare una piccola "
-                "molecola simile a un farmaco. Indicatore statistico, non una previsione di affinità."),
-    "electrostatics": ("Potenziale elettrostatico", "cariche e raggi di PDB2PQR (Jurrus et al. 2018) con protonazione "
-                       "di PROPKA 3 (Olsson et al. 2011), equazione di Poisson-Boltzmann linearizzata risolta da APBS "
-                       "(Baker et al. 2001); potenziale per residuo = media sugli atomi esposti della mappa interpolata "
-                       "sulla superficie accessibile, in kT/e (1 kT/e ≈ 25,7 mV a 298 K)."),
-    "bfactor": ("B-factor", "fattore di spostamento atomico della struttura sperimentale (Å², colonna B-factor del file): "
-                "valori alti indicano parti mobili o poco definite dalla densità elettronica."),
+    "interactions": ("Interactions", "hydrogen bonds with D…A ≤ 3.5 Å and D…A–AA ≥ 90°, with the hydrogen H…A ≤ 2.5 Å "
+                                    "and D–H…A ≥ 120° (Baker & Hubbard 1984; McDonald & Thornton 1994), hydrogens from "
+                                    "the file or placed where the geometry is fixed; salt bridges with a charged O of "
+                                    "Asp/Glu within 4.0 Å of an N of Lys/Arg/His (Barlow & Thornton 1983); π-stacking "
+                                    "with centroids ≤ 5.5 Å and cation-π within 6.0 Å of the centroid (McGaughey et "
+                                    "al. 1998; Gallivan & Dougherty 1999; PLIP parameters, Salentin et al. 2015). "
+                                    "Amino acids only: waters, ligands and ions excluded."),
+    "conservation": ("Conservation", "0–1 score per residue = (1 − normalized Shannon entropy) × (1 − gap fraction) "
+                                      "of the column of the multiple alignment, with the Henikoff sequence weights "
+                                      "(Henikoff & Henikoff 1994; Capra & Singh 2007); columns with too many gaps have "
+                                      "no score. 1 = conserved."),
+    "pockets": ("Pockets (fpocket)", "alpha spheres (empty, tangent to 4 atoms) with radius 3.4–6.2 Å grouped into "
+                                    "pockets of at least 15 spheres (Le Guilloux et al. 2009); druggability 0–1 from "
+                                    "logistic regression on the pocket descriptors (Schmidtke & Barril 2010): from 0.5 "
+                                    "probably able to bind a drug-like small molecule. A statistical indicator, not an "
+                                    "affinity prediction."),
+    "electrostatics": ("Electrostatic potential", "PDB2PQR charges and radii (Jurrus et al. 2018) with PROPKA 3 "
+                                                    "protonation (Olsson et al. 2011), linearized Poisson-Boltzmann "
+                                                    "equation solved by APBS (Baker et al. 2001); potential per "
+                                                    "residue = mean over the exposed atoms of the map interpolated on "
+                                                    "the accessible surface, in kT/e (1 kT/e ≈ 25.7 mV at 298 K)."),
+    "bfactor": ("B-factor", "atomic displacement factor of the experimental structure (Å², B-factor column of the "
+                            "file): high values indicate parts that are mobile or poorly defined by the electron "
+                            "density."),
 })
 
 
@@ -1189,23 +1232,23 @@ class _Doc:
 
     def section(self, sid: str, title: str, page_break: bool = False) -> None:
         if self.current is not None:
-            raise ReportStructureError(f"sezione «{sid}» aperta mentre «{self.current}» è ancora aperta")
+            raise ReportStructureError(f"section \"{sid}\" opened while \"{self.current}\" is still open")
         if any(sid == s for s, _t in self.toc):
-            raise ReportStructureError(f"sezione «{sid}» ripetuta: gli id del report devono essere univoci")
+            raise ReportStructureError(f"section \"{sid}\" repeated: the ids of the report must be unique")
         self.toc.append((sid, title))
         self.current = sid
         self.add(f'<section id="{sid}"' + (' class="page"' if page_break else "") + f"><h2>{_e(title)}</h2>")
 
     def end(self) -> None:
         if self.current is None:
-            raise ReportStructureError("end() senza una sezione aperta")
+            raise ReportStructureError("end() without an open section")
         self.current = None
         self.add("</section>")
 
     def html(self) -> str:
         """Testo del corpo; solo a sezioni tutte chiuse."""
         if self.current is not None:
-            raise ReportStructureError(f"report finito con la sezione «{self.current}» ancora aperta")
+            raise ReportStructureError(f"report finished with section \"{self.current}\" still open")
         return "".join(self.parts)
 
     def explain(self, *keys: str) -> None:
@@ -1247,12 +1290,12 @@ def _td(value: str, num: bool = False) -> str:
     return f'<td class="num">{value}</td>' if num else f"<td>{value}</td>"
 
 
-BAND_TONE = {"buona": "ok", "intermedia": "warn", "scarsa": "err"}
+BAND_TONE = {"good": "ok", "intermediate": "warn", "poor": "err"}
 REFINEMENT_LABEL = {
-    "very_fast": "rapidissimo (a.very_fast())",
-    "fast": "rapido (predefiniti di AutoModel: autosched.normal, refine.very_fast)",
-    "normal": "standard (autosched.normal, dinamica più lunga refine.fast)",
-    "thorough": "accurato (autosched.slow, 300 iterazioni, refine.slow, 2 ripetizioni)",
+    "very_fast": "very fast (a.very_fast())",
+    "fast": "fast (AutoModel defaults: autosched.normal, refine.very_fast)",
+    "normal": "standard (autosched.normal, longer dynamics refine.fast)",
+    "thorough": "thorough (autosched.slow, 300 iterations, refine.slow, 2 repetitions)",
 }
 LOOP_LEVEL_LABEL = {"very_fast": "refine.very_fast", "fast": "refine.fast", "slow": "refine.slow"}
 
@@ -1269,17 +1312,17 @@ def _raw(method: dict) -> str:
 def _header(data: dict, toc: list[tuple[str, str]]) -> str:
     """Intestazione: titolo del job, progetto, date, strumenti e indice delle sezioni (fuori dalla stampa)."""
     kind = data.get("kind")
-    heading = {"quality": "Report dell'analisi di qualità", "refine": "Report del modello rifinito",
-               "mutate": "Report della mutagenesi", "alascan": "Report della scansione di alanina"}.get(
-        str(kind), "Report del modello")
+    heading = {"quality": "Quality analysis report", "refine": "Refined model report",
+               "mutate": "Mutagenesis report", "alascan": "Alanine scan report"}.get(
+        str(kind), "Model report")
     meta = [("Job", f"{_e(data.get('job_id'))} · {_e(_lookup(KIND_LABEL, kind))}"),
-            ("Progetto", _e(data.get("project")) or "—")]
+            ("Project", _e(data.get("project")) or "—")]
     if data.get("model"):
-        meta.append(("Modello", _e(data.get("model"))))
-    meta += [("Eseguito", _date(data.get("finished_at") or data.get("created_at"))),
-             ("Report generato", _date(data.get("generated_at")))]
+        meta.append(("Model", _e(data.get("model"))))
+    meta += [("Run on", _date(data.get("finished_at") or data.get("created_at"))),
+             ("Report generated on", _date(data.get("generated_at")))]
     tools = " · ".join(f"{_e(name)} {_e(value)}".strip() for name, value in data.get("tools") or [])
-    meta.append(("Strumenti", tools or "—"))
+    meta.append(("Tools", tools or "—"))
     nav = '<nav class="toc">' + "".join(f'<a href="#{sid}">{_e(title)}</a>' for sid, title in toc) + "</nav>"
     return ('<header class="doc">' + f'<div class="brand">MakPhi · {heading}</div>'
             + f"<h1>{_e(data.get('title') or data.get('model') or 'Report')}</h1>" + '<dl class="meta">'
@@ -1293,18 +1336,18 @@ def _summary(doc: _Doc, data: dict) -> None:
     cards = []
     if quality:
         g = quality.get("grade") or {}
-        cards.append(_card("Voto MakPhi", _grade(g.get("grade"), big=True), f"punteggio {_num(g.get('score'), 1)}/100"))
+        cards.append(_card("MakPhi grade", _grade(g.get("grade"), big=True), f"score {_num(g.get('score'), 1)}/100"))
         rs = (quality.get("ramachandran") or {}).get("summary") or {}
         cards.append(_card("Ramachandran", _num(rs.get("favored_pct"), 1, "%"),
-                           f"favorite · {_num(rs.get('outlier_pct'), 1, '%')} outlier"))
+                           f"favored · {_num(rs.get('outlier_pct'), 1, '%')} outliers"))
         cards.append(_card("Clashscore", _num((quality.get("clashes") or {}).get("clashscore"), 2),
-                           "contatti gravi ogni 1000 atomi"))
+                           "severe contacts per 1000 atoms"))
         doc.explain("grade", "rama", "clash")
     if cons and _isnum(cons.get("score")):
         band = cons.get("band")
-        cards.append(_card("Consenso", _num(cons.get("score"), 1, "/100"),
-                           f'fascia <span class="tag {_lookup(BAND_TONE, band, "")}">{_e(band)}</span> · '
-                           f"{_e(cons.get('methods_used'))} metodi"))
+        cards.append(_card("Consensus", _num(cons.get("score"), 1, "/100"),
+                           f'band <span class="tag {_lookup(BAND_TONE, band, "")}">{_e(band)}</span> · '
+                           f'{_e(cons.get("methods_used"))} methods'))
     dope = (quality or {}).get("dope") or {}
     dope_value = dope.get("score") if _isnum(dope.get("score")) else chosen.get("dope")
     zdope = dope.get("zscore") if _isnum(dope.get("zscore")) else chosen.get("zdope")
@@ -1314,57 +1357,57 @@ def _summary(doc: _Doc, data: dict) -> None:
         doc.cite("dope")
     ga341 = chosen.get("ga341") if _isnum(chosen.get("ga341")) else (methods.get("ga341") or {}).get("raw")
     if _isnum(ga341):
-        cards.append(_card("GA341", _num(ga341, 2), "ripiegamento affidabile sopra 0,7"))
+        cards.append(_card("GA341", _num(ga341, 2), "reliable fold above 0.7"))
         doc.explain("ga341")
         doc.cite("ga341", "ga341_b")
     qmean = methods.get("qmean")
     if qmean:
-        cards.append(_card("QMEAN4 Z-score", _num(qmean.get("raw"), 2), "−4 o meno: bassa qualità"))
+        cards.append(_card("QMEAN4 Z-score", _num(qmean.get("raw"), 2), "−4 or less: low quality"))
     refine = data.get("refine") if isinstance(data.get("refine"), dict) else None
     if refine:  # rifinitura: energia e spostamento della catena principale
         energy = refine.get("energy") if isinstance(refine.get("energy"), dict) else {}
         rmsd = refine.get("rmsd") if isinstance(refine.get("rmsd"), dict) else {}
-        cards.append(_card("Energia (kJ/mol)", _num(energy.get("after"), 0),
-                           f"prima {_num(energy.get('before'), 0)} · Δ {_signed(energy.get('delta'), 0)}"))
-        cards.append(_card("RMSD catena principale", _num(rmsd.get("rmsd"), 2, " Å"),
-                           f"{_e(rmsd.get('atoms'))} atomi N, CA, C, O"))
+        cards.append(_card("Energy (kJ/mol)", _num(energy.get("after"), 0),
+                           f"before {_num(energy.get('before'), 0)} · Δ {_signed(energy.get('delta'), 0)}"))
+        cards.append(_card("Backbone RMSD", _num(rmsd.get("rmsd"), 2, " Å"),
+                           f"{_e(rmsd.get('atoms'))} atoms N, CA, C, O"))
         doc.explain("refine_energy", "refine_rmsd")
     cards += _mutation_cards(doc, data)  # mutagenesi e scansione di alanina (F9.2)
     if not cards:
         return
-    doc.section("riepilogo", "Riepilogo")
+    doc.section("summary", "Summary")
     doc.add('<div class="cards">', *cards, "</div>")
     if not quality and data.get("kind") != "alascan":
-        doc.add(_note("Analisi di qualità non calcolata per questo modello: il report riporta solo i risultati "
-                      + ("della rifinitura." if data.get("kind") == "refine" else "di MODELLER."), "warn"))
+        doc.add(_note("Quality analysis not computed for this model: the report contains only the results "
+                      + ("of the refinement." if data.get("kind") == "refine" else "of MODELLER."), "warn"))
     doc.end()
 
 
 def _target(doc: _Doc, data: dict) -> None:
     target = data.get("target") or {}
     structure = data.get("structure")
-    doc.section("bersaglio", {"quality": "Struttura analizzata", "refine": "Struttura rifinita",
-                              "mutate": "Modello mutato", "alascan": "Struttura scandita"}.get(
-        str(data.get("kind")), "Bersaglio"))
+    doc.section("target", {"quality": "Analyzed structure", "refine": "Refined structure",
+                              "mutate": "Mutated model", "alascan": "Scanned structure"}.get(
+        str(data.get("kind")), "Target"))
     chains = [c for c in str(target.get("sequence") or "").split("/") if c]
-    rows = [("Nome", _e(target.get("name"))),
-            ("Lunghezza", f"{sum(len(c) for c in chains)} residui" + (f" in {len(chains)} catene" if len(chains) > 1
+    rows = [("Name", _e(target.get("name"))),
+            ("Length", f"{sum(len(c) for c in chains)} residues" + (f" in {len(chains)} chains" if len(chains) > 1
                                                                        else ""))]
     if structure:
         rows.append(("File", _e(structure.get("file"))))
         if structure.get("title"):
-            rows.append(("Titolo", _e(structure.get("title"))))
+            rows.append(("Title", _e(structure.get("title"))))
         if structure.get("method"):
-            rows.append(("Metodo", _e(structure.get("method"))))
+            rows.append(("Method", _e(structure.get("method"))))
         if _isnum(structure.get("resolution")):
-            rows.append(("Risoluzione", _num(structure.get("resolution"), 2, " Å")))
+            rows.append(("Resolution", _num(structure.get("resolution"), 2, " Å")))
     if data.get("source"):
-        rows.append(("Sorgente", _e(data.get("source"))))
+        rows.append(("Source", _e(data.get("source"))))
     doc.add("<table><tbody>", *(f"<tr><th>{_e(k)}</th><td>{v}</td></tr>" for k, v in rows), "</tbody></table>")
     labels = target.get("chains") or []
     for i, seq in enumerate(chains):
         if len(chains) > 1:
-            doc.add(f"<h3>Catena {_e(labels[i] if i < len(labels) else i + 1)}</h3>")
+            doc.add(f"<h3>Chain {_e(labels[i] if i < len(labels) else i + 1)}</h3>")
         doc.add(f'<div class="blk">{sequence_block(seq)}</div>')
     doc.end()
 
@@ -1372,17 +1415,17 @@ def _target(doc: _Doc, data: dict) -> None:
 def _trim_text(t: dict) -> str:
     trim = t.get("trim")
     if t.get("trim_off"):
-        return "usato senza ritaglio dei residui a basso pLDDT"
+        return "used without trimming the low-pLDDT residues"
     if not trim:
-        return "senza indicazioni sul ritaglio dei residui a basso pLDDT"
-    text = f"con soglia pLDDT {_num(trim.get('threshold'), 0)}: rimossi {_e(trim.get('removed'))} residui"
+        return "without information on the trimming of the low-pLDDT residues"
+    text = f"with pLDDT threshold {_num(trim.get('threshold'), 0)}: {_e(trim.get('removed'))} residues removed"
     if trim.get("removed_fragments"):
-        text += (f" (di cui {_e(trim.get('removed_fragments'))} in frammenti isolati di meno di "
-                 f"{_e(trim.get('min_fragment') or plddt.MIN_FRAGMENT)} residui)")
+        text += (f" (including {_e(trim.get('removed_fragments'))} in isolated fragments of fewer than "
+                 f"{_e(trim.get('min_fragment') or plddt.MIN_FRAGMENT)} residues)")
     if _isnum(trim.get("kept")) and _isnum(trim.get("total")):
-        text += f", restano {_e(trim.get('kept'))} di {_e(trim.get('total'))}"
+        text += f", {_e(trim.get('kept'))} of {_e(trim.get('total'))} left"
     if _isnum(trim.get("mean_before")) and _isnum(trim.get("mean_after")):
-        text += f"; pLDDT medio {_num(trim.get('mean_before'), 1)} → {_num(trim.get('mean_after'), 1)}"
+        text += f"; mean pLDDT {_num(trim.get('mean_before'), 1)} → {_num(trim.get('mean_after'), 1)}"
     where = []
     ranges = trim.get("removed_ranges") or []
     for item in ranges[:12]:
@@ -1392,7 +1435,7 @@ def _trim_text(t: dict) -> str:
             continue
         where.append(f"{a}–{b}:{c}" if a != b else f"{a}:{c}")
     if where:
-        text += f" (tolti {_e(', '.join(where))}{' …' if len(ranges) > 12 else ''})"
+        text += f" (removed {_e(', '.join(where))}{' …' if len(ranges) > 12 else ''})"
     return text
 
 
@@ -1411,7 +1454,7 @@ def _templates(doc: _Doc, data: dict) -> None:
             desc.append(f"{_num(t.get('resolution'), 2)} Å")
         source = _e(t.get("source") or "—")
         if t.get("predicted"):
-            source += ' <span class="tag warn">modello predetto</span>'
+            source += ' <span class="tag warn">predicted model</span>'
         if desc:
             source += f'<div class="small muted">{_e(" · ".join(desc))}</div>'
         name = f"<b>{_e(t.get('code') or t.get('id'))}</b>"
@@ -1420,27 +1463,27 @@ def _templates(doc: _Doc, data: dict) -> None:
         rows.append("<tr>" + _td(name) + _td(_e(chains)) + _td(span) + _td(source)
                     + _td(_num(t.get("identity"), 1, "%"), True) + _td(_num(t.get("coverage"), 1, "%"), True) + "</tr>")
     if rows:
-        doc.add(_table([("Template", False), ("Catene", False), ("Intervallo", False), ("Sorgente", False),
-                        ("Identità", True), ("Copertura", True)], rows))
+        doc.add(_table([("Template", False), ("Chains", False), ("Range", False), ("Source", False),
+                        ("Identity", True), ("Coverage", True)], rows))
         doc.explain("identity")
         doc.cite("rost")
     for t in templates:
         if not t.get("predicted"):
             continue
-        mean = f" pLDDT medio del modello {_num(t.get('plddt_mean'), 1)}." if _isnum(t.get("plddt_mean")) else ""
+        mean = f" Mean pLDDT of the model {_num(t.get('plddt_mean'), 1)}." if _isnum(t.get("plddt_mean")) else ""
         name = str(t.get("id") or t.get("code") or "")
         doc.add(_note(f"<b>{_e(t.get('code') or t.get('id'))}: {_e(plddt.predicted_text(t.get('predictor'), name))}, "
-                      f"non una struttura sperimentale.</b>{mean} Template {_trim_text(t)}. I residui tolti sono "
-                      "costruiti senza vincoli dal template.", "warn"))
+                      f"not an experimental structure.</b>{mean} Template {_trim_text(t)}. The removed residues are "
+                      "built without restraints from the template.", "warn"))
         doc.explain("plddt")
         doc.cite(*(("esmfold",) if t.get("predictor") == "esmfold" else ("alphafold", "afdb")), "lddt")
     if search:
         engine = search.get("engine") or "—"
         if _isnum(search.get("identity")):
-            text = (f"Template scelto dalla ricerca ({_e(engine)}): identità {_num(search.get('identity'), 1, '%')}, "
-                    f"copertura {_num(search.get('coverage'), 1, '%')}, E-value {_sci(search.get('evalue'))}.")
+            text = (f"Template chosen by the search ({_e(engine)}): identity {_num(search.get('identity'), 1, '%')}, "
+                    f"coverage {_num(search.get('coverage'), 1, '%')}, E-value {_sci(search.get('evalue'))}.")
             if search.get("twilight"):
-                text += " <b>Zona crepuscolare</b>: identità o copertura sotto le soglie della pipeline."
+                text += " <b>Twilight zone</b>: identity or coverage below the thresholds of the pipeline."
             doc.add(_note(text, "warn" if search.get("twilight") else ""))
         else:
             doc.add(f'<p class="small muted">Template: {_e(engine)}.</p>')
@@ -1452,17 +1495,17 @@ def _alignment(doc: _Doc, data: dict) -> None:
     entries = sequences.parse_pir(text) if text else []
     if not entries:
         return
-    doc.section("allineamento", "Allineamento (PIR)", page_break=True)
-    doc.add('<p class="small muted">Blocchi di 60 colonne con il righello delle colonne; i numeri indicano il primo e '
-            "l'ultimo residuo della riga nella numerazione della voce; in azzurro i residui del template identici al "
-            "bersaglio. Riga di conservazione: * identico, : gruppo forte, . gruppo debole.</p>")
+    doc.section("alignment", "Alignment (PIR)", page_break=True)
+    doc.add('<p class="small muted">Blocks of 60 columns with the column ruler; the numbers indicate the first and '
+            'last residue of the row in the numbering of the entry; in light blue the template residues identical to '
+            'the target. Conservation row: * identical, : strong group, . weak group.</p>')
     heads = []
     for e in entries:
-        kind = "bersaglio" if e.kind == "sequence" else "template"
+        kind = "target" if e.kind == "sequence" else "template"
         fields = ":".join(e.fields[:4]) if e.fields else ""
         heads.append("<tr>" + _td(f"<b>{_e(e.code)}</b>") + _td(kind) + _td(_e(fields.strip(": ")) or "—")
                      + _td(str(_letters(e.sequence)), True) + "</tr>")
-    doc.add(_table([("Voce", False), ("Tipo", False), ("Intervallo (PIR)", False), ("Residui", True)], heads))
+    doc.add(_table([("Entry", False), ("Type", False), ("Range (PIR)", False), ("Residues", True)], heads))
     doc.add(alignment_blocks(entries))
     doc.end()
 
@@ -1471,61 +1514,61 @@ def _options(doc: _Doc, data: dict) -> None:
     opts, loop, pipe = data.get("options"), data.get("loop"), data.get("pipeline")
     if not opts and not loop:
         return
-    doc.section("parametri", "Parametri di MODELLER")
+    doc.section("parameters", "MODELLER parameters")
     rows: list[tuple[str, str]] = []
     if loop:
-        rows += [("Protocollo", "DOPELoopModel: la regione indicata viene ricostruita, il resto del modello resta "
-                                "fisso; modello migliore = DOPE minimo"),
-                 ("Struttura di partenza", _e(loop.get("source"))),
-                 ("Regione", f"{_e(loop.get('start'))} – {_e(loop.get('end'))}"),
-                 ("Modelli di loop", _e(loop.get("models"))),
-                 ("Dinamica", _e(_lookup(LOOP_LEVEL_LABEL, loop.get("level"))))]
+        rows += [("Protocol", "DOPELoopModel: the specified region is rebuilt, the rest of the model stays fixed; "
+                                "best model = lowest DOPE"),
+                 ("Starting structure", _e(loop.get("source"))),
+                 ("Region", f"{_e(loop.get('start'))} – {_e(loop.get('end'))}"),
+                 ("Loop models", _e(loop.get("models"))),
+                 ("Dynamics", _e(_lookup(LOOP_LEVEL_LABEL, loop.get("level"))))]
     if opts:
-        rows += [("Protocollo", "AutoModel" + (" + DOPELoopModel" if opts.get("loop_refinement") else "")
-                  + "; valutazione DOPE, GA341 e DOPE normalizzato; modello migliore = DOPE minimo"),
-                 ("Modelli", _e(opts.get("models"))),
-                 ("Raffinamento", _e(_lookup(REFINEMENT_LABEL, opts.get("refinement")))),
-                 ("Seme casuale", _e(opts.get("seed"))),
-                 ("Ligandi (HETATM)", _ligand_option(data, opts))]
+        rows += [("Protocol", "AutoModel" + (" + DOPELoopModel" if opts.get("loop_refinement") else "")
+                  + "; DOPE, GA341 and normalized DOPE assessment; best model = lowest DOPE"),
+                 ("Models", _e(opts.get("models"))),
+                 ("Refinement", _e(_lookup(REFINEMENT_LABEL, opts.get("refinement")))),
+                 ("Random seed", _e(opts.get("seed"))),
+                 ("Ligands (HETATM)", _ligand_option(data, opts))]
         if opts.get("loop_refinement"):
             regions = ", ".join(f"{r[0]}–{r[1]}" for r in opts.get("loop_regions") or []
                                 if isinstance(r, (list, tuple)) and len(r) == 2)
-            rows += [("Modelli di loop per modello", _e(opts.get("loop_models"))),
-                     ("Dinamica dei loop", _e(_lookup(LOOP_LEVEL_LABEL, opts.get("loop_level")))),
-                     ("Regioni di loop", _e(regions) or "gap dell'allineamento")]
+            rows += [("Loop models per model", _e(opts.get("loop_models"))),
+                     ("Loop dynamics", _e(_lookup(LOOP_LEVEL_LABEL, opts.get("loop_level")))),
+                     ("Loop regions", _e(regions) or "alignment gaps")]
         restraints = []
         for r in opts.get("restraints") or []:
             if not isinstance(r, dict):
                 continue
             if r.get("type") == "distance":
-                restraints.append(f"distanza {r.get('atom1')} – {r.get('atom2')}: {_num(r.get('mean'), 2)} ± "
+                restraints.append(f"distance {r.get('atom1')} – {r.get('atom2')}: {_num(r.get('mean'), 2)} ± "
                                   f"{_num(r.get('stdev'), 2)} Å")
             else:
-                label = "α-elica" if r.get("type") == "helix" else "filamento β"
+                label = "α-helix" if r.get("type") == "helix" else "β-strand"
                 restraints.append(f"{label} {r.get('start')} – {r.get('end')}")
-        rows.append(("Vincoli aggiuntivi", _e("; ".join(restraints)) or "nessuno"))
+        rows.append(("Additional restraints", _e("; ".join(restraints)) or "none"))
         if opts.get("plddt_trim") is not None:
-            rows.append(("Ritaglio pLDDT (solo template predetti)",
-                         f"sì, soglia {_num(opts.get('plddt_min'), 0)}" if opts.get("plddt_trim") else "no"))
+            rows.append(("pLDDT trimming (predicted templates only)",
+                         f"yes, threshold {_num(opts.get('plddt_min'), 0)}" if opts.get("plddt_trim") else "no"))
         if opts.get("symmetry") or isinstance(data.get("complex"), dict):  # bersaglio a più catene (F5.3)
-            rows.append(("Simmetria fra catene", f"sì, C-alfa delle catene con la stessa sequenza, peso "
+            rows.append(("Symmetry between chains", "yes, C-alphas of the chains with the same sequence, weight "
                                                  f"{_num(opts.get('symmetry_weight'), 1)}" if opts.get("symmetry")
                          else "no"))
     if pipe:
         auto = pipe.get("template_mode") != "fixed"
         tw = pipe.get("twilight") if isinstance(pipe.get("twilight"), dict) else {}
-        choice = "ricerca automatica" if auto else "template fisso"
+        choice = "automatic search" if auto else "fixed template"
         if pipe.get("template_mode") == "multi":
-            choice = f"più template complementari (al massimo {_e(pipe.get('max_templates') or 3)})"
+            choice = f"several complementary templates (at most {_e(pipe.get('max_templates') or 3)})"
         elif not auto and pipe.get("fixed_combination") == "each":
-            choice = ("template fissi, un modello per ogni template (sequenze × template); migliore della sequenza = "
-                      "zDOPE più basso")
-        rows += [("Scelta del template", choice),
-                 ("Motore di ricerca", _e(pipe.get("engine")) if auto else "—"),
-                 ("E-value massimo", _sci(pipe.get("evalue")) if auto else "—"),
-                 ("Zona crepuscolare", f"identità < {_num(tw.get('identity'), 0, '%')} o copertura < "
+            choice = ("fixed templates, one model for each template (sequences × templates); best of the sequence = "
+                      "lowest zDOPE")
+        rows += [("Template choice", choice),
+                 ("Search engine", _e(pipe.get("engine")) if auto else "—"),
+                 ("Maximum E-value", _sci(pipe.get("evalue")) if auto else "—"),
+                 ("Twilight zone", f"identity < {_num(tw.get('identity'), 0, '%')} or coverage < "
                                        f"{_num(tw.get('coverage'), 0, '%')}"
-                                       + (" (elementi filtrati)" if tw.get("filter") else " (solo segnalata)"))]
+                                       + (" (items filtered out)" if tw.get("filter") else " (only flagged)"))]
     doc.add("<table><tbody>", *(f"<tr><th>{_e(k)}</th><td>{v}</td></tr>" for k, v in rows), "</tbody></table>")
     doc.cite("modeller")
     doc.end()
@@ -1535,15 +1578,15 @@ def _models(doc: _Doc, data: dict) -> None:
     models = data.get("models") or []
     if not models:
         return
-    doc.section("modelli", "Modelli")
+    doc.section("models", "Models")
     rows = []
     for m in models:
         cls = " ".join(c for c, on in (("best", m.get("best")), ("chosen", m.get("chosen"))) if on)
         name = f"<b>{_e(m.get('file'))}</b>"
         if m.get("best"):
-            name += ' <span class="tag ok">migliore</span>'
+            name += ' <span class="tag ok">best</span>'
         if m.get("chosen"):
-            name += ' <span class="tag info">in questo report</span>'
+            name += ' <span class="tag info">in this report</span>'
         if m.get("kind") == "loop":
             name += ' <span class="tag info">loop</span>'
         if m.get("failure"):
@@ -1552,29 +1595,29 @@ def _models(doc: _Doc, data: dict) -> None:
         rows.append(f'<tr class="{cls}">' + _td(name) + _td(_num(m.get("dope"), 1), True)
                     + _td(_num(m.get("zdope"), 2), True) + _td(_num(m.get("ga341"), 2), True)
                     + _td(_num(m.get("molpdf"), 1), True) + _td(grade) + "</tr>")
-    doc.add(_table([("Modello", False), ("DOPE", True), ("zDOPE", True), ("GA341", True), ("molpdf", True),
-                    ("Voto", False)], rows))
-    doc.add('<p class="small muted">Il modello migliore ha il DOPE più basso; il voto c\'è solo per i modelli '
-            "analizzati.</p>")
+    doc.add(_table([("Model", False), ("DOPE", True), ("zDOPE", True), ("GA341", True), ("molpdf", True),
+                    ("Grade", False)], rows))
+    doc.add('<p class="small muted">The best model has the lowest DOPE; the grade is present only for the analyzed '
+            'models.</p>')
     figs = []
     if len(models) >= 2:
         color = ["ok" if m.get("best") else "info" if m.get("kind") == "loop" else "accent" for m in models]
         names = [re.sub(r"\.pdb$", "", str(m.get("file") or ""))[-16:] for m in models]
-        for key, label, digits in (("dope", "DOPE per modello (più basso è migliore)", 0),
-                                   ("zdope", "zDOPE per modello (sotto −1 simile a una struttura nativa)", 2),
-                                   ("molpdf", "molpdf per modello (più basso è migliore)", 0),
-                                   ("ga341", "GA341 per modello (sopra 0,7 ripiegamento affidabile)", 2),
-                                   ("grade_score", "Punteggio del voto MakPhi per modello", 1)):
+        for key, label, digits in (("dope", "DOPE per model (lower is better)", 0),
+                                   ("zdope", "zDOPE per model (below −1 similar to a native structure)", 2),
+                                   ("molpdf", "molpdf per model (lower is better)", 0),
+                                   ("ga341", "GA341 per model (above 0.7 reliable fold)", 2),
+                                   ("grade_score", "MakPhi grade score per model", 1)):
             values = [m.get(key) for m in models]
             if sum(1 for v in values if _isnum(v)) >= 2:
                 figs.append(bars_svg(list(zip(names, values, color)), title=label, digits=digits, height=150, dots=True,
                                      y_range=(0.0, 1.0) if key == "ga341" else (0.0, 100.0) if key == "grade_score"
                                      else None, threshold=0.7 if key == "ga341" else -1.0 if key == "zdope" else None))
     if figs:
-        doc.add('<h3 id="punteggi-modelli">Punteggi dei modelli</h3>', *(f"<figure>{f}</figure>" for f in figs if f),
-                f'<p class="small muted"><span class="swatch" style="background:{BAR_COLOR["ok"]}"></span>migliore'
-                f'<span class="swatch" style="background:{BAR_COLOR["info"]}"></span>loop'
-                f'<span class="swatch" style="background:{BAR_COLOR["accent"]}"></span>altri modelli</p>')
+        doc.add('<h3 id="model-scores">Model scores</h3>', *(f"<figure>{f}</figure>" for f in figs if f),
+                f'<p class="small muted"><span class="swatch" style="background:{BAR_COLOR["ok"]}"></span>best<span '
+                f'class="swatch" style="background:{BAR_COLOR["info"]}"></span>loop<span class="swatch" '
+                f'style="background:{BAR_COLOR["accent"]}"></span>other models</p>')
     doc.explain("dope", "zdope", "molpdf", "grade")
     doc.cite("modeller", "dope")
     if any(_isnum(m.get("ga341")) for m in models):
@@ -1586,22 +1629,23 @@ def _models(doc: _Doc, data: dict) -> None:
 def _grade_block(doc: _Doc, quality: dict) -> None:
     g = quality.get("grade") or {}
     pen = g.get("penalties") or {}
-    doc.add('<h3 id="voto">Voto</h3>', '<div class="cards">',
-            _card("Voto MakPhi", _grade(g.get("grade"), big=True), f"punteggio {_num(g.get('score'), 1)}/100"),
-            _card("Penalità Ramachandran", _num(pen.get("ramachandran"), 1), "8 per punto % di outlier oltre 0,5%"),
-            _card("Penalità clash", _num(pen.get("clashes"), 1), "clashscore / 1,5"),
-            _card("Penalità zDOPE", _num(pen.get("dope"), 1), "10 per unità sopra −1"), "</div>")
+    doc.add('<h3 id="grade">Grade</h3>', '<div class="cards">',
+            _card("MakPhi grade", _grade(g.get("grade"), big=True), f"score {_num(g.get('score'), 1)}/100"),
+            _card("Ramachandran penalty", _num(pen.get("ramachandran"), 1), "8 per percentage point of outliers above "
+                                                                             "0.5%"),
+            _card("Clash penalty", _num(pen.get("clashes"), 1), "clashscore / 1.5"),
+            _card("zDOPE penalty", _num(pen.get("dope"), 1), "10 per unit above −1"), "</div>")
     doc.explain("grade")
 
 
 def _consensus_block(doc: _Doc, cons: Optional[dict], residues: Optional[list] = None) -> None:
     if not cons:
         return
-    doc.add('<h3 id="consenso">Consenso tra i metodi</h3>')
+    doc.add('<h3 id="consensus">Consensus between the methods</h3>')
     band = cons.get("band")
-    doc.add(f"<p>Punteggio di consenso <b>{_num(cons.get('score'), 1)}/100</b>, fascia "
-            f'<span class="tag {_lookup(BAND_TONE, band, "")}">{_e(band or "—")}</span>, '
-            f"{_e(cons.get('methods_used'))} metodi su {_e(cons.get('methods_total'))}.</p>")
+    doc.add(f"<p>Consensus score <b>{_num(cons.get('score'), 1)}/100</b>, band <span class=\"tag "
+            f"{_lookup(BAND_TONE, band, '')}\">{_e(band or '—')}</span>, {_e(cons.get('methods_used'))} methods out of "
+            f"{_e(cons.get('methods_total'))}.</p>")
     rows = []
     for m in cons.get("methods") or []:
         label = f"<b>{_e(m.get('label'))}</b>" + f'<div class="small muted">{_e(m.get("measures"))}</div>'
@@ -1609,25 +1653,25 @@ def _consensus_block(doc: _Doc, cons: Optional[dict], residues: Optional[list] =
                     + _td(_num(m.get("weight"), 2), True)
                     + _td(f'<span class="tag {_lookup(BAND_TONE, m.get("band"), "")}">{_e(m.get("band"))}</span>') + "</tr>")
     if rows:
-        doc.add(_table([("Metodo", False), ("Valore", True), ("Normalizzato (0–100)", True), ("Peso", True),
-                        ("Fascia", False)], rows))
+        doc.add(_table([("Method", False), ("Value", True), ("Normalized (0–100)", True), ("Weight", True),
+                        ("Band", False)], rows))
     missing = cons.get("missing") or []
     if missing:
-        doc.add('<p class="small muted">Non disponibili: '
+        doc.add('<p class="small muted">Not available: '
                 + "; ".join(f"{_e(m.get('label'))} ({_e(m.get('reason'))})" for m in missing) + ".</p>")
     disc = cons.get("discordances") or []
     if disc:
-        doc.add("<h3>Discordanze</h3>", *(_note(_e(d.get("text")), "warn") for d in disc))
+        doc.add("<h3>Disagreements</h3>", *(_note(_e(d.get("text")), "warn") for d in disc))
     elif (cons.get("methods_used") or 0) > 1:
-        doc.add(_note("I metodi disponibili concordano: nessuno è in fascia buona mentre un altro è in fascia scarsa.",
+        doc.add(_note("The available methods agree: none is in the good band while another is in the poor band.",
                       "ok"))
     regions = cons.get("regions") or []
-    doc.add("<h3>Regioni problematiche</h3>")
+    doc.add("<h3>Problem regions</h3>")
     if regions:
-        doc.add("<ul>", *(f"<li>{_e(r.get('text'))}: {_e(r.get('flagged'))} residui segnalati su "
+        doc.add("<ul>", *(f"<li>{_e(r.get('text'))}: {_e(r.get('flagged'))} residues flagged out of "
                           f"{_e(r.get('length'))}</li>" for r in regions), "</ul>")
     else:
-        doc.add('<p class="small muted">Nessun tratto di almeno 3 residui segnalato da almeno 2 metodi.</p>')
+        doc.add('<p class="small muted">No segment of at least 3 residues flagged by at least 2 methods.</p>')
     dis = cons.get("disorder") if isinstance(cons.get("disorder"), dict) else {}
     if dis.get("regions"):  # segnale informativo (F5.5): spiega le regioni problematiche, non penalizza
         doc.add(_note(_e(dis.get("text")), "warn"))
@@ -1640,7 +1684,7 @@ def _consensus_block(doc: _Doc, cons: Optional[dict], residues: Optional[list] =
         doc.cite("lddt", "afdb")
     signals = ((cons.get("per_residue") or {}).get("signals")) or []
     if signals:
-        doc.add(_table([("Segnale per residuo", False), ("Regola", False), ("Residui segnalati", True)],
+        doc.add(_table([("Signal per residue", False), ("Rule", False), ("Flagged residues", True)],
                        ["<tr>" + _td(f"<b>{_e(s.get('label'))}</b>") + _td(_e(s.get("rule")))
                         + _td(_e(s.get("flagged")), True) + "</tr>" for s in signals]))
     tracks = tracks_svg([r for r in residues if isinstance(r, dict)] if isinstance(residues, list) else [], cons)
@@ -1662,26 +1706,25 @@ def _rama_block(doc: _Doc, quality: dict) -> None:
     rama = quality.get("ramachandran") or {}
     rs = rama.get("summary") or {}
     doc.add('<h3 id="ramachandran">Ramachandran</h3>',
-            f"<p>{_e(rs.get('total'))} residui con φ e ψ: {_num(rs.get('favored_pct'), 1, '%')} in regioni favorite, "
-            f"{_num(rs.get('allowed_pct'), 1, '%')} consentite, {_num(rs.get('outlier_pct'), 1, '%')} outlier"
-            + (f"; {_e(rs.get('cis_non_proline'))} legami peptidici cis non prolinici" if rs.get("cis_non_proline")
+            f"<p>{_e(rs.get('total'))} residues with φ and ψ: {_num(rs.get('favored_pct'), 1, '%')} in favored "
+            f"regions, {_num(rs.get('allowed_pct'), 1, '%')} allowed, {_num(rs.get('outlier_pct'), 1, '%')} outliers"
+            + (f"; {_e(rs.get('cis_non_proline'))} non-proline cis peptide bonds" if rs.get("cis_non_proline")
                else "") + ".</p>")
     points = [p for p in rama.get("points") or [] if isinstance(p, dict)]
     panels = [p for p, _label in RAMA_PANELS if p == "general" or any(_rama_panel(x) == p for x in points)]
     doc.add('<div class="figs">', *(f"<figure>{rama_svg(rama, p)}</figure>" for p in panels), "</div>")
-    doc.add('<p class="small muted">'
-            f'<span class="swatch" style="background:{REGION_FILL["favored"]}"></span>regione favorita'
-            f'<span class="swatch" style="background:{REGION_FILL["allowed"]}"></span>regione consentita'
-            f'<span class="swatch" style="background:{DISALLOWED_FILL};box-shadow:inset 0 0 0 1px #9aa5b1"></span>'
-            'non consentita'
-            f'<span class="swatch" style="background:{POINT_FILL["favored"]};border-radius:50%"></span>residuo'
-            f'<b style="color:{OUTLIER_LABEL};margin-left:10px">ABC A1</b> outlier (etichettato in rosso)</p>')
+    doc.add(f'<p class="small muted"><span class="swatch" style="background:{REGION_FILL["favored"]}"></span>favored '
+            f'region<span class="swatch" style="background:{REGION_FILL["allowed"]}"></span>allowed region<span '
+            f'class="swatch" style="background:{DISALLOWED_FILL};box-shadow:inset 0 0 0 1px '
+            '#9aa5b1"></span>disallowed<span class="swatch" '
+            f'style="background:{POINT_FILL["favored"]};border-radius:50%"></span>residue<b '
+            f'style="color:{OUTLIER_LABEL};margin-left:10px">ABC A1</b> outlier (labeled in red)</p>')
     outliers = [p for p in points if p.get("region") == "outlier"]
     if outliers:
-        doc.add("<p>Outlier: " + ", ".join(f"{_e(_residue_label(p))} ({_num(p.get('phi'), 0)}°, "
+        doc.add("<p>Outliers: " + ", ".join(f"{_e(_residue_label(p))} ({_num(p.get('phi'), 0)}°, "
                                             f"{_num(p.get('psi'), 0)}°)" for p in outliers) + ".</p>")
     else:
-        doc.add(_note("Nessun residuo in regione non consentita.", "ok"))
+        doc.add(_note("No residue in a disallowed region.", "ok"))
     doc.explain("rama")
     doc.cite("ramachandran", "lovell")
 
@@ -1700,18 +1743,18 @@ def _profiles_block(doc: _Doc, quality: dict, cons: Optional[dict]) -> None:
     if sum(1 for v in dope_values if _isnum(v)) >= 2:
         threshold = per.get("dope_threshold") if aligned and dope_res is residues else \
             consensus_mod.dope_threshold(dope_values)
-        figs.append(profile_svg(dope_res, dope_values, title="Energia DOPE per residuo (media mobile di MODELLER)",
-                                threshold=threshold, threshold_label="media + 1 DS", digits=3))
+        figs.append(profile_svg(dope_res, dope_values, title="DOPE energy per residue (MODELLER moving average)",
+                                threshold=threshold, threshold_label="mean + 1 SD", digits=3))
         doc.explain("dope_profile")
         doc.cite("dope")
     if aligned and values.get("qmean"):
-        figs.append(profile_svg(residues, values["qmean"], title="QMEAN locale per residuo", threshold=0.6,
+        figs.append(profile_svg(residues, values["qmean"], title="Local QMEAN per residue", threshold=0.6,
                                 threshold_label="0,6", flag_above=False, y_range=(0.0, 1.0)))
         doc.explain("qmean")
         doc.cite("qmean")
     prosa_profile = [p for p in ((quality.get("prosa") or {}).get("profile")) or [] if isinstance(p, dict)]
     if aligned and values.get("prosa"):
-        figs.append(profile_svg(residues, values["prosa"], title="Energia ProSA (finestra di 10 residui)",
+        figs.append(profile_svg(residues, values["prosa"], title="ProSA energy (10-residue window)",
                                 threshold=0.0, threshold_label="0"))
         doc.explain("prosa")
         doc.cite("prosa", "prosa_b")
@@ -1720,13 +1763,13 @@ def _profiles_block(doc: _Doc, quality: dict, cons: Optional[dict]) -> None:
         same = len(prosa_profile) == len(residues)
         rows = residues if same else [{"chain": "", "resnum": str(p.get("index")), "resname": ""} for p in prosa_profile]
         figs.append(profile_svg(rows, [p.get("energy_w10") for p in prosa_profile],
-                                title="Energia ProSA (finestra di 10 residui)", threshold=0.0, threshold_label="0"))
+                                title="ProSA energy (10-residue window)", threshold=0.0, threshold_label="0"))
         doc.explain("prosa")
         doc.cite("prosa", "prosa_b")
     if any(_isnum(r.get("rsa")) for r in residues):
         figs.append(profile_svg(residues, [100 * float(r["rsa"]) if _isnum(r.get("rsa")) else None for r in residues],
-                                title="Superficie accessibile relativa (RSA, %)", threshold=20.0,
-                                threshold_label="20% (sotto: sepolto)", flag_above=False, mark=False,
+                                title="Relative accessible surface (RSA, %)", threshold=20.0,
+                                threshold_label="20% (below: buried)", flag_above=False, mark=False,
                                 y_range=(0.0, max(100.0, max(100 * float(r["rsa"]) for r in residues
                                                              if _isnum(r.get("rsa"))))), digits=0))
         doc.explain("sasa")
@@ -1734,13 +1777,13 @@ def _profiles_block(doc: _Doc, quality: dict, cons: Optional[dict]) -> None:
     kind = (quality.get("structure") or {}).get("bfactor_kind")
     if kind != "plddt" and sum(1 for r in residues if _isnum(r.get("bfactor"))) >= 2 and \
             len({r.get("bfactor") for r in residues if _isnum(r.get("bfactor"))}) > 1:
-        figs.append(profile_svg(residues, [r.get("bfactor") for r in residues], title="B-factor per residuo (Å²)",
+        figs.append(profile_svg(residues, [r.get("bfactor") for r in residues], title="B-factor per residue (Å²)",
                                 digits=1))
         doc.explain("bfactor")
     if kind == "plddt":
         esm = (quality.get("structure") or {}).get("predictor") == "esmfold"
         figs.append(profile_svg(residues, [r.get("bfactor") for r in residues],
-                                title=f"Confidenza pLDDT ({'ESMFold' if esm else 'AlphaFold'})",
+                                title=f"pLDDT confidence ({'ESMFold' if esm else 'AlphaFold'})",
                                 y_range=(0.0, 100.0), digits=0, guides=((90.0, "90"), (70.0, "70"), (50.0, "50"))))
         doc.explain("plddt")
         doc.cite(*(("esmfold",) if esm else ("alphafold", "afdb")), "lddt")
@@ -1753,31 +1796,31 @@ def _profiles_block(doc: _Doc, quality: dict, cons: Optional[dict]) -> None:
         doc.explain("disorder")
         doc.cite("foldindex", "uversky", "kyte", "ward")
     figs = [f for f in figs if f]
-    doc.add('<h3 id="profili">Profili per residuo</h3>')
+    doc.add('<h3 id="profiles">Profiles per residue</h3>')
     if figs:
         doc.add(*(f"<figure>{f}</figure>" for f in figs))
-        doc.add('<p class="small muted">Linea rossa tratteggiata: soglia; punti rossi: residui oltre la soglia. La linea '
-                "si interrompe tra catene e dove la numerazione salta."
-                + (" Disordine predetto: sfondo rosa = regione disordinata lunga predetta dalla sequenza (attesa poco "
-                   "affidabile nel modello)." if disorder_fig else "") + "</p>")
+        doc.add('<p class="small muted">Dashed red line: threshold; red dots: residues beyond the threshold. The line '
+                'breaks between chains and where the numbering skips.'
+                + (" Predicted disorder: pink background = long disordered region predicted from the sequence "
+                   "(expected to be unreliable in the model)." if disorder_fig else "") + "</p>")
     else:
-        doc.add('<p class="small muted">Nessun profilo per residuo disponibile (DOPE non calcolato).</p>')
+        doc.add('<p class="small muted">No profile per residue available (DOPE not computed).</p>')
 
 
 def _secondary_block(doc: _Doc, quality: dict) -> None:
     ss = quality.get("secondary_structure") or {}
     sasa = quality.get("sasa") or {}
     residues = [r for r in quality.get("residues") or [] if isinstance(r, dict)]
-    doc.add('<h3 id="struttura-secondaria">Struttura secondaria</h3>',
-            f"<p>{_e(ss.get('method'))}: elica {_num(ss.get('helix_pct'), 1, '%')}, filamento β "
+    doc.add('<h3 id="secondary-structure">Secondary structure</h3>',
+            f"<p>{_e(ss.get('method'))}: helix {_num(ss.get('helix_pct'), 1, '%')}, β-strand "
             f"{_num(ss.get('strand_pct'), 1, '%')}, coil {_num(ss.get('coil_pct'), 1, '%')}.</p>")
     doc.add(_stack_figure([(SS_LABEL["H"], ss.get("helix_pct"), SS_FILL["H"]),
                            (SS_LABEL["E"], ss.get("strand_pct"), SS_FILL["E"]),
                            (SS_LABEL["C"], ss.get("coil_pct"), "#7b8794")],
-                          title="Composizione della struttura secondaria (% dei residui)"))
+                          title="Composition of the secondary structure (% of the residues)"))
     detail = ss.get("detail") if isinstance(ss.get("detail"), dict) else {}
     if detail:
-        doc.add('<p class="small muted">Stati DSSP: '
+        doc.add('<p class="small muted">DSSP states: '
                 + ", ".join(f"{_e(DSSP_STATE.get(k, k))} {_e(v)}" for k, v in sorted(detail.items(), key=lambda kv: str(kv[0]))
                             if _isnum(v)) + ".</p>")
     strip = ss_strip_svg(residues)
@@ -1786,9 +1829,9 @@ def _secondary_block(doc: _Doc, quality: dict) -> None:
                 + "".join(f'<span class="swatch" style="background:{SS_FILL[k]}"></span>{_e(v)}'
                           for k, v in SS_LABEL.items()) + "</figcaption></figure>")
     if _isnum(sasa.get("mean_rsa")):
-        doc.add(f'<p class="small">Superficie ({_e(sasa.get("method"))}): RSA media '
-                f'{_num(sasa["mean_rsa"] * 100, 0, "%")}, {_num(sasa.get("buried_pct"), 1, "%")} dei residui '
-                "sepolti.</p>")
+        doc.add(f'<p class="small">Surface ({_e(sasa.get("method"))}): mean RSA '
+                f'{_num(sasa["mean_rsa"] * 100, 0, "%")}, {_num(sasa.get("buried_pct"), 1, "%")} of the residues '
+                'buried.</p>')
         doc.explain("sasa")
         doc.cite("sasa", "tien")
     doc.explain("ss")
@@ -1798,84 +1841,84 @@ def _secondary_block(doc: _Doc, quality: dict) -> None:
 def _clash_block(doc: _Doc, quality: dict, limit: int = 20) -> None:
     clash = quality.get("clashes") or {}
     listed = [c for c in clash.get("clashes") or [] if isinstance(c, dict)]
-    doc.add('<h3 id="clash">Contatti sterici</h3>',
-            f"<p>Clashscore {_num(clash.get('clashscore'), 2)}: {_e(clash.get('count'))} contatti gravi su "
-            f"{_e(clash.get('atoms'))} atomi pesanti.</p>")
+    doc.add('<h3 id="clash">Steric contacts</h3>',
+            f"<p>Clashscore {_num(clash.get('clashscore'), 2)}: {_e(clash.get('count'))} severe contacts over "
+            f"{_e(clash.get('atoms'))} heavy atoms.</p>")
     if listed:
         rows = ["<tr>" + _td(_e(c.get("atom1"))) + _td(_e(c.get("atom2"))) + _td(_num(c.get("distance"), 2), True)
                 + _td(_num(c.get("overlap"), 2), True) + "</tr>" for c in listed]
-        head = [("Atomo 1", False), ("Atomo 2", False), ("Distanza (Å)", True), ("Sovrapposizione (Å)", True)]
+        head = [("Atom 1", False), ("Atom 2", False), ("Distance (Å)", True), ("Overlap (Å)", True)]
         doc.add(_table(head, rows[:limit]))
         if len(rows) > limit:
-            doc.add(_details(f"Altri {len(rows) - limit} contatti", _table(head, rows[limit:], dense=True)))
+            doc.add(_details(f"{len(rows) - limit} more contacts", _table(head, rows[limit:], dense=True)))
         total = clash.get("count") if _isnum(clash.get("count")) else len(listed)
         if total > len(listed):
-            doc.add(f'<p class="small muted">Il rapporto elenca i {len(listed)} contatti con la sovrapposizione '
-                    f"maggiore su {_e(total)}.</p>")
+            doc.add(f'<p class="small muted">The report lists the {len(listed)} contacts with the largest overlap out '
+                    f'of {_e(total)}.</p>')
     else:
-        doc.add(_note("Nessun contatto sterico grave (sovrapposizione oltre 0,4 Å).", "ok"))
+        doc.add(_note("No severe steric contact (overlap above 0.4 Å).", "ok"))
     doc.explain("clash")
     doc.cite("probe")
 
 
-PROCHECK_FIELDS = (("residues", "Residui analizzati", 0, ""), ("bad_contacts", "Contatti cattivi", 0, ""),
-                   ("max_deviation", "Deviazione massima", 1, ""), ("bond_len_angle", "Lunghezze e angoli di legame", 1, ""),
-                   ("mc_bond_lengths_ok", "Lunghezze di legame della catena principale nella norma", 1, "%"),
-                   ("mc_bond_angles_ok", "Angoli di legame della catena principale nella norma", 1, "%"),
-                   ("planar_groups_ok", "Gruppi planari nella norma", 1, "%"))
+PROCHECK_FIELDS = (("residues", "Analyzed residues", 0, ""), ("bad_contacts", "Bad contacts", 0, ""),
+                   ("max_deviation", "Maximum deviation", 1, ""), ("bond_len_angle", "Bond lengths and angles", 1, ""),
+                   ("mc_bond_lengths_ok", "Main-chain bond lengths within limits", 1, "%"),
+                   ("mc_bond_angles_ok", "Main-chain bond angles within limits", 1, "%"),
+                   ("planar_groups_ok", "Planar groups within limits", 1, "%"))
 
 
 def _external_block(doc: _Doc, quality: dict) -> None:
     pc, pr = quality.get("procheck"), quality.get("prosa")
     if not isinstance(pc, dict) and not isinstance(pr, dict):
         return
-    doc.add('<h3 id="validazione-esterna">PROCHECK e ProSA II</h3>')
+    doc.add('<h3 id="external-validation">PROCHECK and ProSA II</h3>')
     if isinstance(pc, dict):
         rama = pc.get("ramachandran") or {}
         g = pc.get("g_factors") or {}
-        doc.add(f"<p><b>PROCHECK</b>: regioni core {_num(rama.get('core'), 1, '%')}, consentite "
-                f"{_num(rama.get('allowed'), 1, '%')}, generose {_num(rama.get('generous'), 1, '%')}, non consentite "
-                f"{_num(rama.get('disallowed'), 1, '%')}; G-factor globale {_num(g.get('overall'), 2)} (diedri "
-                f"{_num(g.get('dihedrals'), 2)}, covalenti {_num(g.get('covalent'), 2)}).</p>")
-        doc.add(_stack_figure([("core", rama.get("core"), "#1e7b4a"), ("consentite", rama.get("allowed"), "#2f7f9e"),
-                               ("generose", rama.get("generous"), "#c77700"),
-                               ("non consentite", rama.get("disallowed"), "#b3261e")],
-                              title="Ramachandran secondo PROCHECK (% dei residui non Gly e non Pro)"))
+        doc.add(f"<p><b>PROCHECK</b>: core regions {_num(rama.get('core'), 1, '%')}, allowed "
+                f"{_num(rama.get('allowed'), 1, '%')}, generously allowed {_num(rama.get('generous'), 1, '%')}, "
+                f"disallowed {_num(rama.get('disallowed'), 1, '%')}; overall G-factor {_num(g.get('overall'), 2)} "
+                f"(dihedrals {_num(g.get('dihedrals'), 2)}, covalent {_num(g.get('covalent'), 2)}).</p>")
+        doc.add(_stack_figure([("core", rama.get("core"), "#1e7b4a"), ("allowed", rama.get("allowed"), "#2f7f9e"),
+                               ("generous", rama.get("generous"), "#c77700"),
+                               ("disallowed", rama.get("disallowed"), "#b3261e")],
+                              title="Ramachandran according to PROCHECK (% of the non-Gly and non-Pro residues)"))
         rows = [(label, _num(pc.get(key), digits, unit)) for key, label, digits, unit in PROCHECK_FIELDS
                 if _isnum(pc.get(key))]
         if rows:
-            doc.add(_table([("Parametro di PROCHECK", False), ("Valore", True)],
+            doc.add(_table([("PROCHECK parameter", False), ("Value", True)],
                            ["<tr>" + _td(_e(k)) + _td(v, True) + "</tr>" for k, v in rows], dense=True))
         doc.explain("procheck")
         doc.cite("procheck")
     if isinstance(pr, dict):
-        doc.add(f"<p><b>ProSA II</b>: z-score {_num(pr.get('zscore'), 2)} (coppie {_num(pr.get('zscore_pair'), 2)}, "
-                f"superficie {_num(pr.get('zscore_surface'), 2)}).</p>")
+        doc.add(f"<p><b>ProSA II</b>: z-score {_num(pr.get('zscore'), 2)} (pairs {_num(pr.get('zscore_pair'), 2)}, "
+                f"surface {_num(pr.get('zscore_surface'), 2)}).</p>")
         doc.explain("prosa")
         doc.cite("prosa", "prosa_b")
 
 
 def _quality(doc: _Doc, data: dict) -> None:
     quality = data.get("quality")
-    title = {"quality": "Qualità della struttura", "refine": "Qualità del modello rifinito",
-             "mutate": "Qualità del modello mutato"}.get(str(data.get("kind")), "Qualità del modello scelto")
-    doc.section("qualita", title, page_break=True)
+    title = {"quality": "Quality of the structure", "refine": "Quality of the refined model",
+             "mutate": "Quality of the mutated model"}.get(str(data.get("kind")), "Quality of the chosen model")
+    doc.section("quality", title, page_break=True)
     image = data.get("image_png")
     if image:
         width, height = png_size(image)
-        doc.add(f'<figure><img class="shot" alt="Vista 3D" width="{width}" height="{height}" '
-                f'src="data:image/png;base64,{base64.b64encode(image).decode("ascii")}">'
-                "<figcaption>Vista 3D al momento della generazione del report (viewer di MakPhi).</figcaption>"
-                "</figure>")
+        doc.add(f'<figure><img class="shot" alt="3D view" width="{width}" height="{height}" '
+                f'src="data:image/png;base64,{base64.b64encode(image).decode("ascii")}"><figcaption>3D view when the '
+                'report was generated (MakPhi viewer).</figcaption></figure>')
     if not quality:
-        doc.add(_note("Analisi di qualità non calcolata per questo modello: avviala dalla pagina Qualità per avere "
-                      "voto, consenso, Ramachandran e profili nel report.", "warn"))
+        doc.add(_note("Quality analysis not computed for this model: start it from the Quality page to have grade, "
+                      "consensus, Ramachandran and profiles in the report.", "warn"))
         doc.end()
         return
     if (quality.get("structure") or {}).get("bfactor_kind") == "plddt":
         esm = (quality.get("structure") or {}).get("predictor") == "esmfold"  # F9.3: predizione di ESMFold
-        doc.add(_note(("Predizione di ESMFold" if esm else "Modello AlphaFold") + ": la colonna B-factor contiene il "
-                      "pLDDT (confidenza locale), non un fattore di temperatura."))
+        doc.add(_note(("ESMFold prediction" if esm else "AlphaFold model") + ": the B-factor column contains the "
+                                                                                  "pLDDT (local confidence), not a "
+                                                                                  "temperature factor."))
         doc.explain("plddt")
         doc.cite("esmfold" if esm else "alphafold", "afdb", "lddt")
     _grade_block(doc, quality)
@@ -1888,7 +1931,7 @@ def _quality(doc: _Doc, data: dict) -> None:
     doc.end()
 
 
-LIGAND_TONE = {"buono": "ok", "da controllare": "warn", "problematico": "err"}
+LIGAND_TONE = {"good": "ok", "to be checked": "warn", "problematic": "err"}
 
 
 def _ligand_data(data: dict) -> Optional[dict]:
@@ -1902,18 +1945,18 @@ def _ligand_option(data: dict, opts: dict) -> str:
     """Riga "Ligandi (HETATM)" dei parametri: gruppi trasferiti e da quale template, altrimenti sì/no."""
     groups = [g for g in (_ligand_data(data) or {}).get("groups") or [] if isinstance(g.get("template"), dict)]
     if groups:
-        return _e(", ".join(f"{g['template'].get('group')} da {g['template'].get('code')}" for g in groups))
+        return _e(", ".join(f"{g['template'].get('group')} from {g['template'].get('code')}" for g in groups))
     if isinstance(opts.get("ligands"), list) and opts.get("ligands"):
         return _e(", ".join(f"{g.get('resname')} {g.get('chain')}{g.get('resnum')}" for g in opts["ligands"]
                             if isinstance(g, dict)))
-    return "sì (additivi esclusi)" if opts.get("hetatm") else "no"
+    return "yes (additives excluded)" if opts.get("hetatm") else "no"
 
 
 def _donor_text(d: dict) -> str:
     text = f"{_e(d.get('label'))} {_num(d.get('distance'), 2, ' Å')}"
     if _isnum(d.get("expected")):
-        text += f' <span class="muted">(attesa {_num(d.get("expected"), 2)})</span>'
-    if d.get("status") not in (None, "nella norma"):
+        text += f' <span class="muted">(expected {_num(d.get("expected"), 2)})</span>'
+    if d.get("status") not in (None, "normal"):
         text += f' <span class="tag warn">{_e(d.get("status"))}</span>'
     return text
 
@@ -1925,25 +1968,25 @@ def _ligands(doc: _Doc, data: dict) -> None:
         return
     groups = [g for g in lig.get("groups") or [] if isinstance(g, dict)]
     counts = lig.get("counts") if isinstance(lig.get("counts"), dict) else {}
-    doc.section("ligandi", "Ligandi e metalli")
-    doc.add(f"<p>{len(groups)} {'gruppo eteroatomico' if len(groups) == 1 else 'gruppi eteroatomici'} (acque "
-            f"escluse): {_e(counts.get('buono', 0))} buoni, {_e(counts.get('da controllare', 0))} da controllare, "
-            f"{_e(counts.get('problematico', 0))} problematici"
-            + (", con il confronto dei siti del template" if lig.get("template_compared") else "") + ".</p>")
+    doc.section("ligands", "Ligands and metals")
+    doc.add(f"<p>{len(groups)} {'heteroatom group' if len(groups) == 1 else 'heteroatom groups'} (waters excluded): "
+            f"{_e(counts.get('good', 0))} good, {_e(counts.get('to be checked', 0))} to be checked, "
+            f"{_e(counts.get('problematic', 0))} problematic"
+            + (", with the comparison of the template sites" if lig.get("template_compared") else "") + ".</p>")
     rows = []
     for g in groups:
         name = f"<b>{_e(g.get('resname'))} {_e(g.get('chain'))}{_e(g.get('resnum'))}</b>"
         if g.get("description"):
             name += f'<div class="small muted">{_e(g.get("description"))}</div>'
         if isinstance(g.get("template"), dict):
-            name += (f'<div class="small muted">da {_e(g["template"].get("code"))}: '
+            name += (f'<div class="small muted">from {_e(g["template"].get("code"))}: '
                      f'{_e(g["template"].get("group"))}</div>')
         coord = []
         for m in g.get("metals") or []:
             if not isinstance(m, dict):
                 continue
             geo = m.get("geometry") if isinstance(m.get("geometry"), dict) else None
-            line = f"<b>{_e(m.get('symbol'))}</b>: {_e(m.get('coordination_number'))} donatori"
+            line = f"<b>{_e(m.get('symbol'))}</b>: {_e(m.get('coordination_number'))} donors"
             if geo:
                 line += f", {_e(geo.get('name'))} (gRMSD {_num(geo.get('grmsd'), 1)}°)"
             donors = [d for d in m.get("donors") or [] if isinstance(d, dict)]
@@ -1951,9 +1994,9 @@ def _ligands(doc: _Doc, data: dict) -> None:
                 line += "<br>" + "; ".join(_donor_text(d) for d in donors)
             site = m.get("template_site") if isinstance(m.get("template_site"), dict) else None
             if site:
-                line += (f'<br><span class="small">Sito del template: {_e(site.get("conserved"))} su '
-                         f'{_e(site.get("protein_donors"))} donatori della proteina conservati'
-                         + (f", {_e(site.get('waters'))} acque non trasferite" if site.get("waters") else "")
+                line += (f'<br><span class="small">Template site: {_e(site.get("conserved"))} of '
+                         f'{_e(site.get("protein_donors"))} protein donors conserved'
+                         + (f", {_e(site.get('waters'))} waters not transferred" if site.get("waters") else "")
                          + "</span>")
             coord.append(line)
         contacts = [c for c in g.get("contacts") or [] if isinstance(c, dict)]
@@ -1965,8 +2008,8 @@ def _ligands(doc: _Doc, data: dict) -> None:
                     + _td("<br>".join(coord) or '<span class="muted">—</span>')
                     + _td(f"{len(contacts)}" + (f'<div class="small muted">{near}</div>' if near else ""))
                     + _td(_e(g.get("summary"))) + "</tr>")
-    doc.add(_table([("Gruppo", False), ("Classe", False), ("Esito", False), ("Coordinazione", False),
-                    ("Residui entro 4 Å", False), ("Motivazione", False)], rows))
+    doc.add(_table([("Group", False), ("Class", False), ("Outcome", False), ("Coordination", False),
+                    ("Residues within 4 Å", False), ("Reason", False)], rows))
     for note in lig.get("notes") or []:
         doc.add(f'<p class="small muted">{_e(note)}</p>')
     doc.explain("ligands")
@@ -1976,11 +2019,11 @@ def _ligands(doc: _Doc, data: dict) -> None:
     doc.end()
 
 
-PLAUSIBILITY_TONE ={"bassa": "err", "incerta": "warn", "compatibile": "ok"}
+PLAUSIBILITY_TONE = {"low": "err", "uncertain": "warn", "compatible": "ok"}
 
 
-INTERACTION_KIND = {"backbone": "scheletro", "mixed": "misto", "sidechain": "catene laterali"}
-AROMATIC_KIND = {"pi_parallel": "π-stacking parallelo", "pi_tshaped": "π-stacking a T", "cation_pi": "catione-π"}
+INTERACTION_KIND = {"backbone": "backbone", "mixed": "mixed", "sidechain": "side chains"}
+AROMATIC_KIND = {"pi_parallel": "parallel π-stacking", "pi_tshaped": "T-shaped π-stacking", "cation_pi": "cation-π"}
 
 
 def _end(end: Any) -> str:
@@ -1990,7 +2033,7 @@ def _end(end: Any) -> str:
 
 
 def _inter_chain(row: dict) -> str:
-    return ' <span class="tag info">fra catene</span>' if row.get("inter_chain") else ""
+    return ' <span class="tag info">between chains</span>' if row.get("inter_chain") else ""
 
 
 def _interaction_tables(doc: _Doc, info: dict) -> None:
@@ -2001,27 +2044,27 @@ def _interaction_tables(doc: _Doc, info: dict) -> None:
                 + _td(_num(h.get("ha_distance"), 2), True) + _td(_num(h.get("angle"), 0, "°"), True)
                 + _td(_e(_lookup(INTERACTION_KIND, h.get("kind"), h.get("kind") or "—")) + _inter_chain(h)) + "</tr>"
                 for h in hb]
-        doc.add(_details(f"Legami idrogeno ({len(hb)})",
-                         _table([("Donatore", False), ("Accettore", False), ("D…A (Å)", True), ("H…A (Å)", True),
-                                 ("D–H…A", True), ("Tipo", False)], rows, dense=True)))
+        doc.add(_details(f"Hydrogen bonds ({len(hb)})",
+                         _table([("Donor", False), ("Acceptor", False), ("D…A (Å)", True), ("H…A (Å)", True),
+                                 ("D–H…A", True), ("Type", False)], rows, dense=True)))
     sb = [s for s in info.get("salt_bridges") or [] if isinstance(s, dict)]
     if sb:
         rows = ["<tr>" + _td(_end(s.get("a"))) + _td(_end(s.get("b"))) + _td(_num(s.get("distance"), 2), True)
                 + _td(_e(s.get("pairs")), True)
-                + _td(("istidina (carica se protonata)" if s.get("his") else "—") + _inter_chain(s)) + "</tr>"
+                + _td(("histidine (charged if protonated)" if s.get("his") else "—") + _inter_chain(s)) + "</tr>"
                 for s in sb]
-        doc.add(_details(f"Ponti salini ({len(sb)})",
-                         _table([("Catione", False), ("Anione", False), ("Distanza (Å)", True),
-                                 ("Coppie entro 4 Å", True), ("Note", False)], rows, dense=True)))
+        doc.add(_details(f"Salt bridges ({len(sb)})",
+                         _table([("Cation", False), ("Anion", False), ("Distance (Å)", True),
+                                 ("Pairs within 4 Å", True), ("Notes", False)], rows, dense=True)))
     ar = [a for a in info.get("aromatic") or [] if isinstance(a, dict)]
     if ar:
         rows = ["<tr>" + _td(_e(_lookup(AROMATIC_KIND, a.get("type"), a.get("type") or "—"))) + _td(_end(a.get("a")))
                 + _td(_end(a.get("b"))) + _td(_num(a.get("distance"), 2), True) + _td(_num(a.get("angle"), 0, "°"), True)
                 + _td(_num(a.get("offset"), 2), True) + _td(_inter_chain(a) or "—") + "</tr>" for a in ar]
-        doc.add(_details(f"Interazioni aromatiche ({len(ar)})",
-                         _table([("Tipo", False), ("Residuo 1 (catione o anello)", False), ("Anello", False),
-                                 ("Distanza (Å)", True), ("Angolo", True), ("Spostamento (Å)", True),
-                                 ("Catene", False)], rows, dense=True)))
+        doc.add(_details(f"Aromatic interactions ({len(ar)})",
+                         _table([("Type", False), ("Residue 1 (cation or ring)", False), ("Ring", False),
+                                 ("Distance (Å)", True), ("Angle", True), ("Offset (Å)", True),
+                                 ("Chains", False)], rows, dense=True)))
 
 
 def _interfaces_block(doc: _Doc, pairs: list[dict]) -> None:
@@ -2041,10 +2084,10 @@ def _interfaces_block(doc: _Doc, pairs: list[dict]) -> None:
                           True)
                     + _td(f'<span class="tag {_lookup(PLAUSIBILITY_TONE, level, "")}">{_e(level or "—")}</span>')
                     + "</tr>")
-    doc.add('<h3 id="interfacce">Interfacce fra catene</h3>',
-            _table([("Catene", False), ("Area (Å²)", True), ("Residui", True), ("Legami H", True),
-                    ("Ponti salini", True), ("Disolfuri", True), ("Aromatiche", True), ("Area apolare", True),
-                    ("Plausibilità", False)], rows))
+    doc.add('<h3 id="interfaces">Interfaces between chains</h3>',
+            _table([("Chains", False), ("Area (Å²)", True), ("Residues", True), ("H-bonds", True),
+                    ("Salt bridges", True), ("Disulfides", True), ("Aromatic", True), ("Apolar area", True),
+                    ("Plausibility", False)], rows))
     for p in pairs:
         residues = p.get("residues") if isinstance(p.get("residues"), dict) else {}
         chains = [str(c) for c in p.get("chains") or []][:2]
@@ -2055,19 +2098,20 @@ def _interfaces_block(doc: _Doc, pairs: list[dict]) -> None:
         text = (p.get("plausibility") or {}).get("text")
         comp = _dict(_dict(p.get("composition")).get("percent"))
         composition = ", ".join(f"{k} {_num(v, 0, '%')}" for k, v in comp.items() if _isnum(v))
-        doc.add(f'<p class="small">Residui d\'interfaccia (ΔSASA &gt; 1 Å²) — {"; ".join(parts)}.'
-                + (f" Plausibilità: {_e(text)}." if text else "")
-                + (f" Composizione: {_e(composition)}." if composition else "") + "</p>")
+        doc.add(f'<p class="small">Interface residues (ΔSASA &gt; 1 Å²) — {"; ".join(parts)}.'
+                + (f" Plausibility: {_e(text)}." if text else "")
+                + (f" Composition: {_e(composition)}." if composition else "") + "</p>")
         items = []
         for k, chain in enumerate(chains):
             for r in residues.get(chain) or []:
                 if isinstance(r, dict):
                     items.append((f"{chain}{r.get('resnum')}", r.get("delta"), "accent" if k == 0 else "chain2"))
-        fig = bars_svg(items, title=f"ΔSASA dei residui d'interfaccia · catene {' – '.join(chains)} (Å²)", digits=1,
+        fig = bars_svg(items, title=f"ΔSASA of the interface residues · chains {' – '.join(chains)} (Å²)", digits=1,
                        height=170) if items else ""
         if fig:
-            legend = "".join(f'<span class="swatch" style="background:{BAR_COLOR["accent" if k == 0 else "chain2"]}">'
-                             f"</span>catena {_e(c)}" for k, c in enumerate(chains))
+            legend = "".join('<span class="swatch" '
+                             f'style="background:{BAR_COLOR["accent" if k == 0 else "chain2"]}"></span>chain '
+                             f'{_e(c)}' for k, c in enumerate(chains))
             doc.add(f"<figure>{fig}<figcaption>{legend}</figcaption></figure>")
     limits = next(((p.get("plausibility") or {}).get("limits") for p in pairs if p.get("plausibility")), None)
     if limits:
@@ -2078,25 +2122,25 @@ def _interfaces_block(doc: _Doc, pairs: list[dict]) -> None:
 
 def _conservation_block(doc: _Doc, cons: dict) -> None:
     residues = [r for r in cons.get("residues") or [] if isinstance(r, dict)]
-    doc.add('<h3 id="conservazione">Conservazione</h3>',
-            f"<p>{_e(cons.get('sequences'))} sequenze, {_e(cons.get('columns'))} colonne · {_e(cons.get('source'))}. "
-            f'<span class="small muted">{_e(cons.get("method"))}</span></p>')
-    lines = [f"Catena <b>{_e(c.get('chain'))}</b>: riga {_e(c.get('row'))} (identità {_num(c.get('identity'), 1, '%')}, "
-             f"copertura {_num(c.get('coverage'), 1, '%')}) · {_e(c.get('scored'))} di {_e(c.get('residues'))} residui "
-             f"con punteggio, media {_num(c.get('mean'), 2)}" for c in cons.get("chains") or [] if isinstance(c, dict)]
-    lines += [f"Catena <b>{_e(u.get('chain'))}</b> senza conservazione: la riga più simile ({_e(u.get('best_row'))}) "
-              f"ha identità {_num(u.get('identity'), 1, '%')} e copertura {_num(u.get('coverage'), 1, '%')}"
+    doc.add('<h3 id="conservation">Conservation</h3>',
+            f"<p>{_e(cons.get('sequences'))} sequences, {_e(cons.get('columns'))} columns · {_e(cons.get('source'))}. "
+            f"<span class=\"small muted\">{_e(cons.get('method'))}</span></p>")
+    lines = [f"Chain <b>{_e(c.get('chain'))}</b>: row {_e(c.get('row'))} (identity {_num(c.get('identity'), 1, '%')}, "
+             f"coverage {_num(c.get('coverage'), 1, '%')}) · {_e(c.get('scored'))} of {_e(c.get('residues'))} residues "
+             f"with a score, mean {_num(c.get('mean'), 2)}" for c in cons.get("chains") or [] if isinstance(c, dict)]
+    lines += [f"Chain <b>{_e(u.get('chain'))}</b> without conservation: the most similar row ({_e(u.get('best_row'))}) "
+              f"has identity {_num(u.get('identity'), 1, '%')} and coverage {_num(u.get('coverage'), 1, '%')}"
               for u in cons.get("unmatched") or [] if isinstance(u, dict)]
     if lines:
         doc.add("<ul>", *(f'<li class="small">{line}.</li>' for line in lines), "</ul>")
     for w in cons.get("warnings") or []:
         doc.add(_note(_e(w), "warn"))
     rows = [{**r, "resname": r.get("aa")} for r in residues]
-    fig = profile_svg(rows, [r.get("score") for r in residues], title="Conservazione per residuo (0–1)",
-                      y_range=(0.0, 1.0), guides=((0.5, "0,5"),))
+    fig = profile_svg(rows, [r.get("score") for r in residues], title="Conservation per residue (0–1)",
+                      y_range=(0.0, 1.0), guides=((0.5, "0.5"),))
     if fig:
-        doc.add(f"<figure>{fig}<figcaption>Linea interrotta: residui senza punteggio (gap oltre la soglia o non "
-                "allineati alla riga).</figcaption></figure>")
+        doc.add(f"<figure>{fig}<figcaption>Broken line: residues without a score (gaps above the threshold or not "
+                "aligned to the row).</figcaption></figure>")
     doc.explain("conservation")
     doc.cite("capra", "henikoff1994")
 
@@ -2113,9 +2157,9 @@ def _structural(doc: _Doc, data: dict) -> None:
     if not (s or ss or pairs or isinstance(info.get("conservation"), dict)
             or any(info.get(k) for k in ("hbonds", "salt_bridges", "aromatic"))):
         return
-    doc.section("analisi", "Analisi strutturale")
-    doc.add(f'<p class="small muted">Dall\'analisi strutturale {_e(info.get("job_id"))} del '
-            f"{_date(info.get('finished_at'))} sulla stessa struttura.</p>")
+    doc.section("analysis", "Structural analysis")
+    doc.add(f'<p class="small muted">From the structural analysis {_e(info.get("job_id"))} of '
+            f'{_date(info.get("finished_at"))} on the same structure.</p>')
     for w in info.get("warnings") or []:
         doc.add(_note(_e(w), "warn"))
     if s:
@@ -2123,18 +2167,18 @@ def _structural(doc: _Doc, data: dict) -> None:
         multi = _isnum(s.get("chains")) and s["chains"] > 1
 
         def across(key: str) -> str:
-            return f" · {_e(inter.get(key))} fra catene" if multi and inter.get(key) is not None else ""
+            return f" · {_e(inter.get(key))} between chains" if multi and inter.get(key) is not None else ""
 
-        hydrogens = "del file" if info.get("hydrogens") == "explicit" else "posizionati"
+        hydrogens = "from the file" if info.get("hydrogens") == "explicit" else "placed"
         aromatic = sum(v for v in (s.get("pi_stacking"), s.get("cation_pi")) if _isnum(v))
-        doc.add('<h3 id="interazioni">Interazioni</h3>', '<div class="cards">',
-                _card("Legami idrogeno", _e(s.get("hbonds")),
-                      f"{_e(s.get('hbonds_backbone'))} scheletro, {_e(s.get('hbonds_mixed'))} misti, "
-                      f"{_e(s.get('hbonds_sidechain'))} catene laterali · idrogeni {hydrogens}{across('hbonds')}"),
-                _card("Ponti salini", _e(s.get("salt_bridges")), "N–O ≤ 4,0 Å" + across("salt_bridges")),
-                _card("Ponti disolfuro", _e(s.get("disulfides")), "SG–SG 2,0 ± 0,2 Å" + across("disulfides")),
-                _card("Aromatiche", _e(aromatic),
-                      f"{_e(s.get('pi_stacking'))} π-stacking, {_e(s.get('cation_pi'))} catione-π{across('aromatic')}"),
+        doc.add('<h3 id="interactions">Interactions</h3>', '<div class="cards">',
+                _card("Hydrogen bonds", _e(s.get("hbonds")),
+                      f"{_e(s.get('hbonds_backbone'))} backbone, {_e(s.get('hbonds_mixed'))} mixed, "
+                      f"{_e(s.get('hbonds_sidechain'))} side chains · hydrogens {hydrogens}{across('hbonds')}"),
+                _card("Salt bridges", _e(s.get("salt_bridges")), "N–O ≤ 4,0 Å" + across("salt_bridges")),
+                _card("Disulfide bridges", _e(s.get("disulfides")), "SG–SG 2.0 ± 0.2 Å" + across("disulfides")),
+                _card("Aromatic", _e(aromatic),
+                      f"{_e(s.get('pi_stacking'))} π-stacking, {_e(s.get('cation_pi'))} cation-π{across('aromatic')}"),
                 "</div>")
         doc.explain("interactions")
         doc.cite("baker", "mcdonald", "barlow", "mcgaughey", "gallivan", "salentin")
@@ -2143,8 +2187,8 @@ def _structural(doc: _Doc, data: dict) -> None:
         rows = ["<tr>" + _td(_e(_residue_label(d.get("a") or {}))) + _td(_e(_residue_label(d.get("b") or {})))
                 + _td(_num(d.get("distance"), 2), True) + _td(_num(d.get("ca_distance"), 2), True)
                 + _td(_num(d.get("chi3"), 0, "°"), True) + "</tr>" for d in ss]
-        doc.add('<h3 id="disolfuri">Ponti disolfuro</h3>',
-                _table([("Cisteina", False), ("Cisteina", False), ("SG–SG (Å)", True), ("Cα–Cα (Å)", True),
+        doc.add('<h3 id="disulfides">Disulfide bridges</h3>',
+                _table([("Cysteine", False), ("Cysteine", False), ("SG–SG (Å)", True), ("Cα–Cα (Å)", True),
                         ("χ3", True)], rows))
         doc.explain("disulfide")
         doc.cite("richardson")
@@ -2157,8 +2201,8 @@ def _structural(doc: _Doc, data: dict) -> None:
     doc.end()
 
 
-COMPLEX_TONE = {"alta": "ok", "media": "ok", "accettabile": "warn", "non riprodotta": "err", "nuova": "warn",
-                "non valutabile": "warn"}
+COMPLEX_TONE = {"high": "ok", "medium": "ok", "acceptable": "warn", "not reproduced": "err", "new": "warn",
+                "not assessable": "warn"}
 
 
 def _complex(doc: _Doc, data: dict) -> None:
@@ -2167,29 +2211,28 @@ def _complex(doc: _Doc, data: dict) -> None:
     info = data.get("complex")
     if not isinstance(info, dict):
         return
-    doc.section("complesso", "Interfacce del complesso")
+    doc.section("complex", "Interfaces of the complex")
     chains = [c for c in info.get("chains") or [] if isinstance(c, dict)]
     if chains:
         parts = []
         for c in chains:
-            extra = [f"catena {c['template_chain']} del template" if c.get("template_chain") else "",
-                     f"{c['length']} residui" if _isnum(c.get("length")) else "",
+            extra = [f"chain {c['template_chain']} of the template" if c.get("template_chain") else "",
+                     f"{c['length']} residues" if _isnum(c.get("length")) else "",
                      f"«{c['name']}»" if c.get("name") and c.get("name") != c.get("template_chain") else "",
-                     f"stessa sequenza della catena {c['same_as']}" if c.get("same_as") else ""]
+                     f"same sequence as chain {c['same_as']}" if c.get("same_as") else ""]
             parts.append(f"<b>{_e(c.get('model_chain'))}</b> ({_e(', '.join(x for x in extra if x))})")
-        doc.add(f'<p>Catene del modello: {"; ".join(parts)}. I residui di ogni catena sono numerati da 1.</p>')
+        doc.add(f'<p>Chains of the model: {"; ".join(parts)}. The residues of each chain are numbered from 1.</p>')
     sym = info.get("symmetry") if isinstance(info.get("symmetry"), dict) else {}
     if sym.get("applied"):
         groups = ", ".join(" = ".join(str(x) for x in g) for g in sym.get("groups") or [] if isinstance(g, list))
-        doc.add(f'<p class="small">Restrizioni di simmetria di MODELLER sui C-alfa dei residui standard fra le catene '
-                f"con la stessa sequenza ({_e(groups)}), peso {_num(sym.get('weight'), 1)}.</p>")
+        doc.add('<p class="small">MODELLER symmetry restraints on the C-alphas of the standard residues between the '
+                f'chains with the same sequence ({_e(groups)}), weight {_num(sym.get("weight"), 1)}.</p>')
     elif sym.get("requested"):
-        doc.add('<p class="small muted">Simmetria richiesta ma non applicata: nessuna coppia di catene con la stessa '
-                "sequenza.</p>")
+        doc.add('<p class="small muted">Symmetry requested but not applied: no pair of chains with the same '
+                'sequence.</p>')
     assessment = info.get("assessment") if isinstance(info.get("assessment"), dict) else None
     if assessment is None:
-        doc.add('<p class="small muted">Interfacce non analizzate per questo modello (analisi di qualità non '
-                "eseguita).</p>")
+        doc.add('<p class="small muted">Interfaces not analyzed for this model (quality analysis not run).</p>')
         doc.end()
         return
     rows = []
@@ -2197,7 +2240,7 @@ def _complex(doc: _Doc, data: dict) -> None:
         status = c.get("status")
         tchains = c.get("template_chains")
         origin = (f"template {' – '.join(str(x) for x in tchains)}" if isinstance(tchains, list)
-                  else "assente nel template")
+                  else "absent in the template")
         rows.append("<tr>" + _td(f"{_e(' – '.join(str(x) for x in c.get('model_chains') or [] if x))}"
                                  f'<div class="small muted">{_e(origin)}</div>')
                     + _td(f"{_num(c.get('area_model'), 0)} ({_num(c.get('area_template'), 0)})", True)
@@ -2209,19 +2252,19 @@ def _complex(doc: _Doc, data: dict) -> None:
                     + "</tr>")
     template = assessment.get("template")
     if template:
-        doc.add(f'<p class="small muted">Confronto con il template {_e(template)} (catene corrispondenti '
-                "attraverso l'allineamento).</p>")
+        doc.add(f'<p class="small muted">Comparison with the template {_e(template)} (corresponding chains through the '
+                'alignment).</p>')
     if rows:
-        doc.add(_table([("Catene", False), ("Area (template), Å²", True), ("Residui conservati", True),
-                        ("Fnat", True), ("iRMS (Å)", True), ("LRMS (Å)", True), ("DockQ", True), ("Esito", False)],
+        doc.add(_table([("Chains", False), ("Area (template), Å²", True), ("Conserved residues", True),
+                        ("Fnat", True), ("iRMS (Å)", True), ("LRMS (Å)", True), ("DockQ", True), ("Outcome", False)],
                        rows))
         for c in [x for x in assessment.get("comparison") or [] if isinstance(x, dict)]:
             if c.get("text"):
                 doc.add(_note(_e(c["text"]), _lookup(COMPLEX_TONE, c.get("status"), "")))
     else:
         pairs = ((assessment.get("interfaces") or {}).get("pairs")) or []
-        doc.add('<p class="small muted">' + (f"{len(pairs)} interfacce nel modello, nessuna da confrontare."
-                                              if pairs else "Nessuna interfaccia fra le catene del modello.") + "</p>")
+        doc.add('<p class="small muted">' + (f"{len(pairs)} interfaces in the model, none to compare."
+                                              if pairs else "No interface between the chains of the model.") + "</p>")
     for note in assessment.get("notes") or []:
         doc.add(_note(_e(note), "warn"))
     if assessment.get("limits"):
@@ -2232,12 +2275,12 @@ def _complex(doc: _Doc, data: dict) -> None:
 
 
 REFINE_DIGITS = {"grade_score": 1, "rama_favored": 1, "rama_outliers": 1, "clashscore": 2, "dope": 0, "zdope": 2}
-REFINE_VERDICT_TONE = {"meglio": "ok", "peggio": "err", "invariato": "info"}
-ENERGY_TERMS = (("bonds", "Legami"), ("angles", "Angoli"), ("torsions", "Torsioni"),
-                ("nonbonded", "Non legate (van der Waals, Coulomb)"), ("solvation", "Solvatazione (OBC2)"),
-                ("total", "Totale"))
-ENERGY_STAGES = (("before", "Iniziale"), ("after_minimization", "Dopo la minimizzazione"),
-                 ("after_md", "Dopo la dinamica"), ("final", "Finale"))
+REFINE_VERDICT_TONE = {"better": "ok", "worse": "err", "unchanged": "info"}
+ENERGY_TERMS = (("bonds", "Bonds"), ("angles", "Angles"), ("torsions", "Torsions"),
+                ("nonbonded", "Non-bonded (van der Waals, Coulomb)"), ("solvation", "Solvation (OBC2)"),
+                ("total", "Total"))
+ENERGY_STAGES = (("before", "Initial"), ("after_minimization", "After the minimization"),
+                 ("after_md", "After the dynamics"), ("final", "Final"))
 
 
 def _dict(value: Any) -> dict:
@@ -2250,7 +2293,7 @@ def _refinement(doc: _Doc, data: dict) -> None:
     ref = _dict(data.get("refine"))
     if not ref:
         return
-    doc.section("rifinitura", "Rifinitura energetica (OpenMM)")
+    doc.section("refinement", "Energy refinement (OpenMM)")
     rows = []
     for r in ref.get("comparison") or []:
         if not isinstance(r, dict):
@@ -2263,74 +2306,75 @@ def _refinement(doc: _Doc, data: dict) -> None:
                     + _td(_num(r.get("after"), digits), True) + _td(_signed(r.get("delta"), digits + 1), True)
                     + _td(tag) + "</tr>")
     if rows:
-        doc.add("<h3>Prima e dopo</h3>",
-                _table([("Metrica", False), ("Prima", True), ("Dopo", True), ("Differenza", True), ("Esito", False)],
+        doc.add("<h3>Before and after</h3>",
+                _table([("Metric", False), ("Before", True), ("After", True), ("Difference", True), ("Outcome", False)],
                        rows),
-                '<p class="small muted">«Prima» è la copia data a OpenMM (stessi residui, senza ligandi né idrogeni), '
-                "così il confronto riguarda gli stessi atomi.</p>")
+                '<p class="small muted">"Before" is the copy given to OpenMM (same residues, without ligands or '
+                'hydrogens), so the comparison concerns the same atoms.</p>')
         doc.explain("refine_compare", "grade", "rama", "clash")
     energy = _dict(ref.get("energy"))
     components = _dict(energy.get("components"))
     stages = [(key, label) for key, label in ENERGY_STAGES if isinstance(components.get(key), dict)]
-    doc.add("<h3>Energia del campo di forza</h3>")
-    trend = ("diminuita" if energy.get("decreased") else "non diminuita") if _isnum(energy.get("delta")) else ""
-    doc.add(f"<p>Da {_num(energy.get('before'), 1)} a {_num(energy.get('after'), 1)} kJ/mol (Δ "
-            f"{_signed(energy.get('delta'), 1)} kJ/mol{', ' + trend if trend else ''}); energia delle restrizioni "
-            f"alla fine {_num(energy.get('restraint_final'), 2)} kJ/mol.</p>")
+    doc.add("<h3>Force field energy</h3>")
+    trend = ("decreased" if energy.get("decreased") else "not decreased") if _isnum(energy.get("delta")) else ""
+    doc.add(f"<p>From {_num(energy.get('before'), 1)} to {_num(energy.get('after'), 1)} kJ/mol (Δ "
+            f"{_signed(energy.get('delta'), 1)} kJ/mol{', ' + trend if trend else ''}); restraint energy at the end "
+            f"{_num(energy.get('restraint_final'), 2)} kJ/mol.</p>")
     if stages:
         erows = ["<tr>" + _td(_e(label)) + "".join(_td(_num(_dict(components.get(key)).get(term), 1), True)
                                                     for key, _l in stages) + "</tr>" for term, label in ENERGY_TERMS]
-        doc.add(_table([("Termine (kJ/mol)", False), *((label, True) for _k, label in stages)], erows))
+        doc.add(_table([("Term (kJ/mol)", False), *((label, True) for _k, label in stages)], erows))
     doc.explain("refine_energy")
     rmsd = _dict(ref.get("rmsd"))
-    doc.add("<h3>Spostamento della catena principale</h3>",
-            f"<p>RMSD {_num(rmsd.get('rmsd'), 3, ' Å')} dopo la sovrapposizione, {_num(rmsd.get('rmsd_no_fit'), 3, ' Å')}"
-            f" senza; spostamento massimo {_num(rmsd.get('max_displacement'), 3, ' Å')} ({_e(rmsd.get('max_atom'))}), "
-            f"su {_e(rmsd.get('atoms'))} atomi N, CA, C, O in comune.</p>")
+    doc.add("<h3>Backbone displacement</h3>",
+            f"<p>RMSD {_num(rmsd.get('rmsd'), 3, ' Å')} after the superposition, "
+            f"{_num(rmsd.get('rmsd_no_fit'), 3, ' Å')} without; maximum displacement "
+            f"{_num(rmsd.get('max_displacement'), 3, ' Å')} ({_e(rmsd.get('max_atom'))}), over {_e(rmsd.get('atoms'))} "
+            "shared N, CA, C, O atoms.</p>")
     doc.explain("refine_rmsd")
 
     protocol, openmm, added, prepared = (_dict(ref.get(k)) for k in ("protocol", "openmm", "added", "input"))
     restraint, minimization, md = (_dict(protocol.get(k)) for k in ("restraint", "minimization", "md"))
     cutoff = _dict(protocol.get("cutoff"))
     params: list[tuple[str, str]] = [
-        ("Campo di forza", _e(protocol.get("forcefield"))),
-        ("Solvente implicito", _e(protocol.get("solvent"))),
-        ("Protonazione", f"PDBFixer a pH {_num(protocol.get('ph'), 1)} (varianti dei residui titolabili alla pKa del "
-                         "residuo libero)"),
-        ("Restrizioni", f"armoniche su {_e(', '.join(str(a) for a in restraint.get('atoms') or []))}, "
-                        f"k = {_num(restraint.get('k_kcal_mol_A2'), 1)} kcal·mol⁻¹·Å⁻² "
+        ("Force field", _e(protocol.get("forcefield"))),
+        ("Implicit solvent", _e(protocol.get("solvent"))),
+        ("Protonation", f"PDBFixer at pH {_num(protocol.get('ph'), 1)} (variants of the titratable residues at the "
+                         "pKa of the free residue)"),
+        ("Restraints", f"harmonic on {_e(', '.join(str(a) for a in restraint.get('atoms') or []))}, k = "
+                        f"{_num(restraint.get('k_kcal_mol_A2'), 1)} kcal·mol⁻¹·Å⁻² "
                         f"({_num(restraint.get('k_kj_mol_nm2'), 0)} kJ·mol⁻¹·nm⁻²), {_e(restraint.get('form'))}"),
-        ("Minimizzazione", f"L-BFGS fino a {_num(minimization.get('tolerance_kj_mol_nm'), 0)} kJ·mol⁻¹·nm⁻¹ o "
-                           f"{_e(minimization.get('max_iterations'))} iterazioni"),
-        ("Dinamica", f"Langevin, {_num(md.get('ps'), 1)} ps a {_num(md.get('temperature_k'), 0)} K (passo "
-                     f"{_num(md.get('timestep_fs'), 1)} fs, {_e(md.get('steps'))} passi, attrito "
-                     f"{_num(md.get('friction_ps'), 1)} ps⁻¹, seme {_e(md.get('seed'))}), poi una seconda "
-                     "minimizzazione" if md else "nessuna (solo minimizzazione)"),
-        ("Interazioni non legate", _e(openmm.get("nonbonded")) + (
-            f" (taglio oltre {_e(cutoff.get('atoms_over'))} atomi)" if cutoff else "")),
-        ("Calcolo", f"OpenMM {_e(openmm.get('openmm'))}, piattaforma {_e(openmm.get('platform'))}, "
-                    f"{_e(openmm.get('threads'))} thread; {_e(openmm.get('atoms'))} atomi, "
-                    f"{_e(openmm.get('restrained_atoms'))} con restrizione"),
-        ("Atomi aggiunti da PDBFixer", f"{_e(added.get('heavy_atoms'))} pesanti, {_e(added.get('terminal_atoms'))} "
-                                       f"terminali, {_e(added.get('hydrogens'))} idrogeni"),
-        ("Idrogeni nel modello rifinito", "sì" if protocol.get("hydrogens_in_output") else "no"),
+        ("Minimization", f"L-BFGS to {_num(minimization.get('tolerance_kj_mol_nm'), 0)} kJ·mol⁻¹·nm⁻¹ or "
+                           f"{_e(minimization.get('max_iterations'))} iterations"),
+        ("Dynamics", f"Langevin, {_num(md.get('ps'), 1)} ps at {_num(md.get('temperature_k'), 0)} K (time step "
+                     f"{_num(md.get('timestep_fs'), 1)} fs, {_e(md.get('steps'))} steps, friction "
+                     f"{_num(md.get('friction_ps'), 1)} ps⁻¹, seed {_e(md.get('seed'))}), then a second "
+                     "minimization" if md else "none (minimization only)"),
+        ("Non-bonded interactions", _e(openmm.get("nonbonded")) + (
+            f" (cutoff above {_e(cutoff.get('atoms_over'))} atoms)" if cutoff else "")),
+        ("Computation", f"OpenMM {_e(openmm.get('openmm'))}, platform {_e(openmm.get('platform'))}, "
+                    f"{_e(openmm.get('threads'))} threads; {_e(openmm.get('atoms'))} atoms, "
+                    f"{_e(openmm.get('restrained_atoms'))} restrained"),
+        ("Atoms added by PDBFixer", f"{_e(added.get('heavy_atoms'))} heavy, {_e(added.get('terminal_atoms'))} "
+                                       f"terminal, {_e(added.get('hydrogens'))} hydrogens"),
+        ("Hydrogens in the refined model", "yes" if protocol.get("hydrogens_in_output") else "no"),
     ]
     if added.get("nonstandard"):
-        params.append(("Residui non standard sostituiti", _e(", ".join(str(x) for x in added["nonstandard"]))))
+        params.append(("Replaced non-standard residues", _e(", ".join(str(x) for x in added["nonstandard"]))))
     clean = []
     if prepared.get("excluded"):
-        clean.append("gruppi eteroatomici esclusi " + ", ".join(str(x) for x in prepared["excluded"][:20]))
+        clean.append("excluded heteroatom groups " + ", ".join(str(x) for x in prepared["excluded"][:20]))
     if prepared.get("modified"):
-        clean.append("residui modificati tenuti " + ", ".join(str(x) for x in prepared["modified"][:20]))
+        clean.append("modified residues kept " + ", ".join(str(x) for x in prepared["modified"][:20]))
     breaks = [b for b in prepared.get("breaks") or [] if isinstance(b, dict)]
     if breaks:
-        clean.append("catena interrotta (" + ", ".join(f"{b.get('chain')}{b.get('after')}/{b.get('before')}"
-                                                       for b in breaks[:12]) + "), nessun residuo ricostruito")
+        clean.append("broken chain (" + ", ".join(f"{b.get('chain')}{b.get('after')}/{b.get('before')}"
+                                                       for b in breaks[:12]) + "), no residue rebuilt")
     if prepared.get("hydrogens_removed"):
-        clean.append(f"{prepared['hydrogens_removed']} idrogeni del file sostituiti")
-    params.append(("Copia data a OpenMM", f"{_e(prepared.get('residues'))} residui"
-                   + (": " + _e("; ".join(clean)) if clean else "; nessun gruppo escluso")))
-    doc.add("<h3>Protocollo</h3>", "<table><tbody>",
+        clean.append(f"{prepared['hydrogens_removed']} hydrogens of the file replaced")
+    params.append(("Copy given to OpenMM", f"{_e(prepared.get('residues'))} residues"
+                   + (": " + _e("; ".join(clean)) if clean else "; no group excluded")))
+    doc.add("<h3>Protocol</h3>", "<table><tbody>",
             *(f"<tr><th>{_e(k)}</th><td>{v}</td></tr>" for k, v in params), "</tbody></table>")
     doc.cite("openmm", "ff14sb", "obc", "lbfgs", "kabsch")
     doc.end()
@@ -2339,8 +2383,8 @@ def _refinement(doc: _Doc, data: dict) -> None:
 # ---------------------------------------------------------------------------------------------- mutagenesi (F9.2)
 MUTATION_TONE = {"destabilizing": "err", "uncertain": "warn", "neutral": "ok"}
 SCAN_COLOR = MUTATION_TONE  # chiavi di BAR_COLOR con gli stessi nomi dei toni
-SIGNAL_LEVEL = {"strong": ("forte", "err"), "moderate": ("moderato", "warn"), "gain": ("possibile guadagno", "info"),
-                "info": ("informativo", "info")}
+SIGNAL_LEVEL = {"strong": ("strong", "err"), "moderate": ("moderate", "warn"), "gain": ("possible gain", "info"),
+                "info": ("informative", "info")}
 
 
 def _class_tag(assessment: dict) -> str:
@@ -2354,20 +2398,20 @@ def _mutation_cards(doc: _Doc, data: dict) -> list[str]:
     mut, scan = _dict(data.get("mutation")), _dict(data.get("scan"))
     if mut:
         a, d, e = _dict(mut.get("assessment")), _dict(mut.get("dope")), _dict(mut.get("energy"))
-        cards.append(_card("Effetto stimato", _class_tag(a), _e(mut.get("notation"))))
+        cards.append(_card("Estimated effect", _class_tag(a), _e(mut.get("notation"))))
         cards.append(_card("ΔDOPE", _signed(d.get("delta"), 0),
-                           f"{_signed(d.get('delta_eq'), 2)} residui equivalenti"))
+                           f"{_signed(d.get('delta_eq'), 2)} equivalent residues"))
         if _isnum(e.get("ddE")):
             cards.append(_card("ΔΔE (OpenMM)", _signed(e.get("ddE"), 0, " kJ/mol"),
-                               f"{_signed(e.get('ddE_kcal'), 1)} kcal/mol · energia, non ΔΔG"))
+                               f"{_signed(e.get('ddE_kcal'), 1)} kcal/mol · energy, not ΔΔG"))
         doc.explain("mutation_class", "mutation_dope")
     if scan:
         s, counts = _dict(scan.get("summary")), _dict(_dict(scan.get("summary")).get("counts"))
-        cards.append(_card("Residui in alanina", _e(s.get("residues")), f"{_e(s.get('skipped'))} esclusi"))
-        cards.append(_card("Probabilmente destabilizzanti", _e(counts.get("destabilizing")),
-                           f"incerte {_e(counts.get('uncertain'))} · neutre {_e(counts.get('neutral'))}"))
+        cards.append(_card("Residues to alanine", _e(s.get("residues")), f"{_e(s.get('skipped'))} excluded"))
+        cards.append(_card("Probably destabilizing", _e(counts.get("destabilizing")),
+                           f"uncertain {_e(counts.get('uncertain'))} · neutral {_e(counts.get('neutral'))}"))
         if scan.get("interface"):
-            cards.append(_card("Hot spot d'interfaccia", _e(s.get("hotspots")), "probabili o possibili"))
+            cards.append(_card("Interface hot spots", _e(s.get("hotspots")), "probable or possible"))
         doc.explain("alascan", "mutation_class", "mutation_dope")
     return cards
 
@@ -2386,19 +2430,19 @@ def _signal_items(signals: list) -> list[str]:
 def _mutation_protocol(doc: _Doc, protocol: dict, energy: bool) -> None:
     seeds = ", ".join(str(s) for s in protocol.get("seeds") or [])
     rows = [
-        ("Metodo", _e(protocol.get("method"))),
-        ("Ottimizzazione", f"residuo mutato randomizzato di {_num(protocol.get('randomize'), 1)} Å e ottimizzato, poi con "
-                           f"le catene laterali entro {_num(protocol.get('radius'), 1)} Å (gradienti coniugati e "
-                           "ricottura fino a 1000 K; il resto fermo)"),
-        ("Modelli", f"{_e(protocol.get('models'))} per variante (semi {_e(seeds)}); {_e(protocol.get('selection'))}"),
-        ("Selvatico", _e(protocol.get("wild_type"))),
-        ("DOPE locale", f"residui entro {_num(protocol.get('local_radius'), 1)} Å dai siti"),
-        ("Nucleo", f"RSA sotto {_num(100 * float(protocol.get('core_rsa') or 0), 0)}% (ASA massime di Tien et al. "
+        ("Method", _e(protocol.get("method"))),
+        ("Optimization", f"mutated residue randomized by {_num(protocol.get('randomize'), 1)} Å and optimized, then "
+                           f"with the side chains within {_num(protocol.get('radius'), 1)} Å (conjugate gradients and "
+                           "annealing up to 1000 K; the rest fixed)"),
+        ("Models", f"{_e(protocol.get('models'))} per variant (seeds {_e(seeds)}); {_e(protocol.get('selection'))}"),
+        ("Wild type", _e(protocol.get("wild_type"))),
+        ("Local DOPE", f"residues within {_num(protocol.get('local_radius'), 1)} Å of the sites"),
+        ("Core", f"RSA below {_num(100 * float(protocol.get('core_rsa') or 0), 0)}% (maximum ASA of Tien et al. "
                    "2013)"),
-        ("Energia", "OpenMM: minimizzazione con restrizioni di selvatico, mutante e tripeptidi di riferimento"
-         if energy else "non calcolata"),
+        ("Energy", "OpenMM: restrained minimization of wild type, mutant and reference tripeptides"
+         if energy else "not computed"),
     ]
-    doc.add("<h3>Protocollo</h3>", "<table><tbody>",
+    doc.add("<h3>Protocol</h3>", "<table><tbody>",
             *(f"<tr><th>{_e(k)}</th><td>{v}</td></tr>" for k, v in rows), "</tbody></table>")
     doc.cite("mutate_model", "modeller", "dope", "pace_scholtz", "macarthur", "minor_kim", "myers_pace", "strop_mayo",
              "chothia1974", "betz", "isom", "blosum", "tien", "lovell", "probe")
@@ -2416,7 +2460,7 @@ def _mutagenesis(doc: _Doc, data: dict) -> None:
     from .secondary import SS_LABELS
 
     a = _dict(mut.get("assessment"))
-    doc.section("mutagenesi", "Mutagenesi in silico")
+    doc.section("mutagenesis", "In silico mutagenesis")
     doc.add(_note(f"<b>{_e(mut.get('notation'))}</b>: {_class_tag(a)} {_e(a.get('summary'))}",
                   _lookup(MUTATION_TONE, a.get("code"), "")))
     doc.add(_note(_e(mut.get("caveat")), "warn"))
@@ -2429,42 +2473,42 @@ def _mutagenesis(doc: _Doc, data: dict) -> None:
                     + _td(_num(100 * rsa, 0, "%") if _isnum(rsa) else "—", True)
                     + _td(_num(s.get("blosum62"), 0), True)
                     + _td(_signed(_dict(s.get("buried_delta")).get("apolar"), 0, " Å²"), True)
-                    + _td(_e(len(lost)), True) + _td("sì" if s.get("interface") else "no") + "</tr>")
-    doc.add("<h3>Siti</h3>", _table([("Mutazione", False), ("Struttura secondaria", False), ("RSA", True),
-                                     ("BLOSUM62", True), ("Δ superficie apolare sepolta", True),
-                                     ("Interazioni perse", True), ("Interfaccia", False)], rows))
-    doc.add("<h3>Motivazioni</h3>", "<ul>", *_signal_items(a.get("signals") or []), "</ul>")
+                    + _td(_e(len(lost)), True) + _td("yes" if s.get("interface") else "no") + "</tr>")
+    doc.add("<h3>Sites</h3>", _table([("Mutation", False), ("Secondary structure", False), ("RSA", True),
+                                     ("BLOSUM62", True), ("Δ buried apolar surface", True),
+                                     ("Interactions lost", True), ("Interface", False)], rows))
+    doc.add("<h3>Reasons</h3>", "<ul>", *_signal_items(a.get("signals") or []), "</ul>")
     binding = _dict(a.get("binding"))
     if binding:
         doc.add(_note(_e(binding.get("text")), "warn" if binding.get("hotspot") else ""))
         doc.cite("krissinel", "bogan_thorn")
     d, e = _dict(mut.get("dope")), _dict(mut.get("energy"))
-    erows = [("DOPE totale", d.get("wild_type"), d.get("mutant"), d.get("delta"), d.get("delta_eq")),
-             (f"DOPE locale ({_e(d.get('local_residues'))} residui entro {_num(d.get('local_radius'), 0)} Å)",
+    erows = [("Total DOPE", d.get("wild_type"), d.get("mutant"), d.get("delta"), d.get("delta_eq")),
+             (f"Local DOPE ({_e(d.get('local_residues'))} residues within {_num(d.get('local_radius'), 0)} Å)",
               d.get("local_wild_type"), d.get("local_mutant"), d.get("delta_local"), None)]
     if _isnum(d.get("interchain_delta")):
-        erows.append(("DOPE fra le catene", d.get("interchain_wild_type"), d.get("interchain_mutant"),
+        erows.append(("DOPE between the chains", d.get("interchain_wild_type"), d.get("interchain_mutant"),
                       d.get("interchain_delta"), d.get("interchain_delta_eq")))
     table = ["<tr>" + _td(label) + _td(_num(w, 1), True) + _td(_num(m, 1), True) + _td(_signed(delta, 1), True)
              + _td(_signed(eq, 2), True) + "</tr>" for label, w, m, delta, eq in erows]
     if _isnum(e.get("ddE")):
-        table.append("<tr>" + _td("Energia OpenMM (kJ/mol)") + _td(_num(e.get("wild_type"), 1), True)
+        table.append("<tr>" + _td("OpenMM energy (kJ/mol)") + _td(_num(e.get("wild_type"), 1), True)
                      + _td(_num(e.get("mutant"), 1), True) + _td(_signed(e.get("delta_folded"), 1), True)
                      + _td("—", True) + "</tr>")
-        table.append("<tr>" + _td("Riferimento: tripeptidi isolati (kJ/mol)")
+        table.append("<tr>" + _td("Reference: isolated tripeptides (kJ/mol)")
                      + _td(_num(e.get("reference_wild_type"), 1), True) + _td(_num(e.get("reference_mutant"), 1), True)
                      + _td(_signed(e.get("delta_reference"), 1), True) + _td("—", True) + "</tr>")
-    doc.add("<h3>DOPE ed energia</h3>",
-            _table([("Termine", False), ("Selvatico", True), ("Mutante", True), ("Differenza", True),
-                    ("Residui equivalenti", True)], table))
+    doc.add("<h3>DOPE and energy</h3>",
+            _table([("Term", False), ("Wild type", True), ("Mutant", True), ("Difference", True),
+                    ("Equivalent residues", True)], table))
     if _isnum(e.get("ddE")):
-        doc.add(f"<p>ΔΔE = {_signed(e.get('ddE'), 1)} kJ/mol ({_signed(e.get('ddE_kcal'), 1)} kcal/mol): differenza di "
-                "energia fra mutante e selvatico meno quella dei tripeptidi di riferimento.</p>")
+        doc.add(f"<p>ΔΔE = {_signed(e.get('ddE'), 1)} kJ/mol ({_signed(e.get('ddE_kcal'), 1)} kcal/mol): energy "
+                "difference between mutant and wild type minus that of the reference tripeptides.</p>")
     spread = _dict(d.get("spread"))
     if spread:
-        doc.add(f'<p class="small muted">Scarto del DOPE fra i modelli della stessa variante: selvatico '
-                f"{_num(spread.get('wild_type'), 1)}, mutante {_num(spread.get('mutant'), 1)} (rumore del "
-                "protocollo).</p>")
+        doc.add('<p class="small muted">Spread of the DOPE between the models of the same variant: wild type '
+                f'{_num(spread.get("wild_type"), 1)}, mutant {_num(spread.get("mutant"), 1)} (noise of the '
+                'protocol).</p>')
     rows = []
     for r in mut.get("comparison") or []:
         r = _dict(r)
@@ -2476,15 +2520,15 @@ def _mutagenesis(doc: _Doc, data: dict) -> None:
                     + _td(_num(r.get("after"), digits), True) + _td(_signed(r.get("delta"), digits + 1), True)
                     + _td(tag) + "</tr>")
     if rows:
-        doc.add("<h3>Selvatico riottimizzato e mutante</h3>",
-                _table([("Metrica", False), ("Selvatico", True), ("Mutante", True), ("Differenza", True),
-                        ("Esito", False)], rows))
+        doc.add("<h3>Reoptimized wild type and mutant</h3>",
+                _table([("Metric", False), ("Wild type", True), ("Mutant", True), ("Difference", True),
+                        ("Outcome", False)], rows))
         doc.explain("grade", "rama", "clash")
     rmsd = _dict(mut.get("rmsd"))
     if rmsd:
-        doc.add(f"<p>RMSD della catena principale fra selvatico e mutante: {_num(rmsd.get('all'), 3, ' Å')} su "
-                f"{_e(rmsd.get('atoms'))} atomi, {_num(rmsd.get('outside'), 3, ' Å')} fuori dai residui ottimizzati "
-                "(ferma per costruzione).</p>")
+        doc.add(f"<p>Backbone RMSD between wild type and mutant: {_num(rmsd.get('all'), 3, ' Å')} over "
+                f"{_e(rmsd.get('atoms'))} atoms, {_num(rmsd.get('outside'), 3, ' Å')} outside the optimized residues "
+                "(fixed by construction).</p>")
     _mutation_protocol(doc, _dict(mut.get("protocol")), bool(_dict(mut.get("protocol")).get("energy")))
     doc.end()
 
@@ -2494,50 +2538,50 @@ def _scan(doc: _Doc, data: dict) -> None:
     scan = _dict(data.get("scan"))
     if not scan:
         return
-    doc.section("scansione", "Scansione di alanina")
+    doc.section("scan", "Alanine scan")
     sel = _dict(scan.get("selection"))
-    doc.add(f"<p>Residui scelti: {_e(sel.get('detail'))}. Ordine: dalla sostituzione più destabilizzante (classe, poi "
-            "segnali, poi ΔDOPE).</p>", _note(_e(scan.get("caveat")), "warn"))
+    doc.add(f"<p>Chosen residues: {_e(sel.get('detail'))}. Order: from the most destabilizing substitution (class, "
+            "then signals, then ΔDOPE).</p>", _note(_e(scan.get("caveat")), "warn"))
     rows = []
     for r in scan.get("rows") or []:
         r = _dict(r)
         a, d, e, s = _dict(r.get("assessment")), _dict(r.get("dope")), _dict(r.get("energy")), _dict(r.get("site"))
         binding = _dict(a.get("binding"))
         iface = ("hot spot " + str(binding.get("hotspot"))) if binding.get("hotspot") else (
-            "sì" if s.get("interface") else "no")
+            "yes" if s.get("interface") else "no")
         reason = (a.get("reasons") or ["—"])[0]
         rows.append("<tr>" + _td(_e(r.get("label"))) + _td(_class_tag(a)) + _td(_signed(d.get("delta"), 0), True)
                     + _td(_signed(d.get("delta_eq"), 2), True) + _td(_signed(d.get("interchain_delta"), 0), True)
                     + _td(_signed(e.get("ddE"), 0), True)
                     + _td(_num(100 * s["rsa_wt"], 0, "%") if _isnum(s.get("rsa_wt")) else "—", True)
                     + _td(_e(s.get("ss"))) + _td(_e(iface)) + _td(f'<span class="small">{_e(reason)}</span>') + "</tr>")
-    doc.add(_table([("Mutazione", False), ("Effetto", False), ("ΔDOPE", True), ("Residui eq.", True),
-                    ("ΔDOPE fra catene", True), ("ΔΔE kJ/mol", True), ("RSA", True), ("DSSP", False),
-                    ("Interfaccia", False), ("Motivo principale", False)], rows))
+    doc.add(_table([("Mutation", False), ("Effect", False), ("ΔDOPE", True), ("Equiv. residues", True),
+                    ("ΔDOPE between chains", True), ("ΔΔE kJ/mol", True), ("RSA", True), ("DSSP", False),
+                    ("Interface", False), ("Main reason", False)], rows))
     scanned = [_dict(r) for r in scan.get("rows") or []]
     color = [_lookup(SCAN_COLOR, _dict(r.get("assessment")).get("code"), "muted") for r in scanned]
     names = [str(r.get("label") or "") for r in scanned]
     figs = [bars_svg(list(zip(names, [_dict(r.get(part)).get(key) for r in scanned], color)), title=title, digits=digits,
                      height=170, threshold=threshold, threshold_label=label)
             for part, key, title, digits, threshold, label in (
-                ("dope", "delta_eq", "ΔDOPE per residuo scandito (residui equivalenti)", 2, 1.0, "1 (moderato)"),
-                ("dope", "interchain_delta_eq", "ΔDOPE fra le catene (residui equivalenti)", 2, 0.5, "0,5"),
-                ("energy", "ddE", "ΔΔE con OpenMM (kJ/mol)", 0, 50.0, "50 (moderato)"))]
+                ("dope", "delta_eq", "ΔDOPE per scanned residue (equivalent residues)", 2, 1.0, "1 (moderate)"),
+                ("dope", "interchain_delta_eq", "ΔDOPE between the chains (equivalent residues)", 2, 0.5, "0.5"),
+                ("energy", "ddE", "ΔΔE with OpenMM (kJ/mol)", 0, 50.0, "50 (moderate)"))]
     if any(figs):
         doc.add(*(f"<figure>{f}</figure>" for f in figs if f),
                 '<p class="small muted">' + "".join(f'<span class="swatch" style="background:{BAR_COLOR[c]}"></span>{t}'
-                                                    for c, t in (("err", "probabilmente destabilizzante"),
-                                                                 ("warn", "incerta"), ("ok", "probabilmente neutra")))
+                                                    for c, t in (("err", "probably destabilizing"),
+                                                                 ("warn", "uncertain"), ("ok", "probably neutral")))
                 + "</p>")
     skipped = [x for x in scan.get("skipped") or [] if isinstance(x, dict)]
     if skipped:
-        doc.add("<h3>Residui esclusi</h3>", "<ul>",
+        doc.add("<h3>Excluded residues</h3>", "<ul>",
                 *(f"<li>{_e(x.get('resname'))} {_e(str(x.get('chain') or '').strip() or '_')}{_e(x.get('resnum'))}: "
                   f"{_e(x.get('reason'))}</li>" for x in skipped[:60]), "</ul>")
         doc.cite("kortemme")
     hot = [h for h in scan.get("hotspots") or [] if isinstance(h, dict)]
     if hot:
-        doc.add("<h3>Hot spot d'interfaccia</h3>", "<ul>",
+        doc.add("<h3>Interface hot spots</h3>", "<ul>",
                 *(f"<li><b>{_e(h.get('label'))}</b> ({_e(h.get('level'))}): {_e(h.get('text'))}</li>" for h in hot),
                 "</ul>")
     if scan.get("interface"):
@@ -2547,8 +2591,8 @@ def _scan(doc: _Doc, data: dict) -> None:
     doc.end()
 
 
-PREDICTION_TONE = {"concordano": "ok", "divergenze locali": "warn", "ripiegamento diverso": "err",
-                   "non conclusivo": "", "sicura": "warn", "incerta": "info", "molto incerta": "info"}
+PREDICTION_TONE = {"agree": "ok", "local divergences": "warn", "different fold": "err",
+                   "inconclusive": "", "confident": "warn", "uncertain": "info", "very uncertain": "info"}
 
 
 def _prediction(doc: _Doc, data: dict) -> None:
@@ -2558,39 +2602,42 @@ def _prediction(doc: _Doc, data: dict) -> None:
     plaus = _dict(info.get("plausibility"))
     if not plaus:
         return
-    label = info.get("label") or plaus.get("label") or "predizione"
-    doc.section("predizione", f"Confronto con una predizione ({label})")
+    label = info.get("label") or plaus.get("label") or "prediction"
+    doc.section("prediction", f"Comparison with a prediction ({label})")
     origin, comp, pl = _dict(info.get("origin")), _dict(info.get("comparison")), _dict(info.get("plddt"))
     if info.get("predictor") == "esmfold":
-        where = (f"servizio {_e(origin.get('service'))}" + (" (dalla cache)" if origin.get("cached") else "")
-                 + (", pLDDT riportato da 0–1 a 0–100" if origin.get("scale") == "0-1" else ""))
+        where = (f"service {_e(origin.get('service'))}" + (" (from the cache)" if origin.get("cached") else "")
+                 + (", pLDDT rescaled from 0–1 to 0–100" if origin.get("scale") == "0-1" else ""))
     else:
         where = f"AlphaFold DB, {_e(origin.get('entry') or info.get('accession'))}"
-    doc.add(f'<p class="small muted">Dal confronto {_e(info.get("job_id"))} del {_date(info.get("finished_at"))}: '
-            f"{_e(label)} ({where}); catena {_e(info.get('chain') or '—')} del modello, "
-            f"{_e((info.get('sequence') or {}).get('length'))} residui predetti.</p>")
+    doc.add(f'<p class="small muted">From the comparison {_e(info.get("job_id"))} of {_date(info.get("finished_at"))}: '
+            f'{_e(label)} ({where}); chain {_e(info.get("chain") or "—")} of the model, '
+            f'{_e((info.get("sequence") or {}).get("length"))} predicted residues.</p>')
     status = plaus.get("status")
     doc.add(_note(f"<b>{_e(status)}</b>: {_e(plaus.get('summary'))}", _lookup(PREDICTION_TONE, status, "")))
     doc.add('<div class="cards">',
-            _card("TM-score (sul modello)", _num(comp.get("tm_score"), 3), "da 0,5 stesso ripiegamento"),
-            _card("lDDT", _num(comp.get("lddt"), 3), f"sui residui sicuri {_num(plaus.get('lddt_confident'), 3)}"),
+            _card("TM-score (on the model)", _num(comp.get("tm_score"), 3), "from 0.5 same fold"),
+            _card("lDDT", _num(comp.get("lddt"), 3), "over the confident residues "
+                                                     f"{_num(plaus.get('lddt_confident'), 3)}"),
             _card("GDT-TS", _num(comp.get("gdt_ts"), 1), f"RMSD {_num(comp.get('rmsd'), 2, ' Å')}"),
-            _card("pLDDT della predizione", _num(pl.get("mean"), 1),
-                  f"{_e(plaus.get('confident_residues'))} su {_e(plaus.get('pairs'))} residui ≥ 70"), "</div>")
+            _card("pLDDT of the prediction", _num(pl.get("mean"), 1),
+                  f"{_e(plaus.get('confident_residues'))} of {_e(plaus.get('pairs'))} residues ≥ 70"), "</div>")
     pairs = [r for r in plaus.get("residues") or [] if isinstance(r, dict)]
     if pairs:
         rows = [{**r, "resname": ""} for r in pairs]
-        shade = [(a, b, "residui divergenti dove la predizione è sicura")
+        shade = [(a, b, "divergent residues where the prediction is confident")
                  for a, b in _runs([bool(r.get("divergent") and r.get("confident")) for r in pairs])]
-        figs = [profile_svg(rows, [r.get("lddt") for r in pairs], title="lDDT-Cα del modello rispetto alla predizione",
-                            threshold=0.5, threshold_label="0,5 (sotto: diverge)", flag_above=False, y_range=(0.0, 1.0),
+        figs = [profile_svg(rows, [r.get("lddt") for r in pairs], title="lDDT-Cα of the model with respect to the "
+                                                                        "prediction",
+                            threshold=0.5, threshold_label="0.5 (below: "
+                                                           "diverges)", flag_above=False, y_range=(0.0, 1.0),
                             shade=shade),
-                profile_svg(rows, [r.get("plddt") for r in pairs], title=f"pLDDT della predizione ({label})",
+                profile_svg(rows, [r.get("plddt") for r in pairs], title=f"pLDDT of the prediction ({label})",
                             y_range=(0.0, 100.0), digits=0, guides=((90.0, "90"), (70.0, "70"), (50.0, "50")))]
         doc.add(*(f"<figure>{f}</figure>" for f in figs if f))
         if any(figs):
-            doc.add('<p class="small muted">Sfondo rosa: residui che divergono dove la predizione è sicura (pLDDT ≥ 70); '
-                    "punti rossi: lDDT sotto 0,5.</p>")
+            doc.add('<p class="small muted">Pink background: residues that diverge where the prediction is confident '
+                    '(pLDDT ≥ 70); red dots: lDDT below 0.5.</p>')
     regions = [r for r in plaus.get("regions") or [] if isinstance(r, dict)]
     if regions:
         rows = ["<tr>" + _td(f"{_e(r.get('start'))}–{_e(r.get('end'))} ({_e(r.get('chain'))})")
@@ -2600,11 +2647,11 @@ def _prediction(doc: _Doc, data: dict) -> None:
                       f'{_e(r.get("confidence") or "—")}</span>')
                 + _td(_e("; ".join(str(c) for c in r.get("consensus") or [])) or '<span class="muted">—</span>')
                 + "</tr>" for r in regions]
-        doc.add("<h3>Regioni divergenti</h3>",
-                _table([("Regione", False), ("Divergenti", True), ("lDDT medio", True), ("pLDDT medio", True),
-                        ("Predizione", False), ("Consenso", False)], rows))
+        doc.add("<h3>Divergent regions</h3>",
+                _table([("Region", False), ("Divergent", True), ("Mean lDDT", True), ("Mean pLDDT", True),
+                        ("Prediction", False), ("Consensus", False)], rows))
     else:
-        doc.add('<p class="small muted">Nessuna regione di almeno 3 residui con lDDT sotto 0,5.</p>')
+        doc.add('<p class="small muted">No region of at least 3 residues with lDDT below 0.5.</p>')
     for note in plaus.get("notes") or []:
         doc.add(f'<p class="small muted">{_e(note)}</p>')
     if plaus.get("limits"):
@@ -2628,39 +2675,39 @@ def _pockets(doc: _Doc, data: dict) -> None:
     s = _dict(info.get("summary"))
     best = _dict(s.get("best"))
     threshold = s.get("threshold") if _isnum(s.get("threshold")) else 0.5
-    doc.section("tasche", "Tasche (fpocket)")
-    doc.add(f'<p class="small muted">Dal calcolo delle tasche {_e(info.get("job_id"))} del '
-            f"{_date(info.get('finished_at'))} sulla stessa struttura"
+    doc.section("pockets", "Pockets (fpocket)")
+    doc.add(f'<p class="small muted">From the pocket detection {_e(info.get("job_id"))} of '
+            f'{_date(info.get("finished_at"))} on the same structure'
             + (f" ({_e(_dict(info.get('params')).get('program'))})" if _dict(info.get("params")).get("program") else "")
             + ".</p>")
     for w in info.get("warnings") or []:
         doc.add(_note(_e(w), "warn"))
-    doc.add('<div class="cards">', _card("Tasche", _e(s.get("count", len(pockets)))),
-            _card("Probabilmente druggabili", _e(s.get("druggable")), f"druggability ≥ {_num(threshold, 1)}"),
-            _card("Druggability migliore", _num(best.get("druggability"), 3),
-                  f"tasca {_e(best.get('id'))} · {_e(best.get('residues'))} residui" if best else ""),
-            _card("Volume della migliore", _num(best.get("volume"), 0, " Å³") if best else "—"), "</div>")
+    doc.add('<div class="cards">', _card("Pockets", _e(s.get("count", len(pockets)))),
+            _card("Probably druggable", _e(s.get("druggable")), f"druggability ≥ {_num(threshold, 1)}"),
+            _card("Best druggability", _num(best.get("druggability"), 3),
+                  f"pocket {_e(best.get('id'))} · {_e(best.get('residues'))} residues" if best else ""),
+            _card("Volume of the best", _num(best.get("volume"), 0, " Å³") if best else "—"), "</div>")
     if not pockets:
-        doc.add('<p class="small muted">fpocket non ha trovato tasche.</p>')
+        doc.add('<p class="small muted">fpocket found no pockets.</p>')
     else:
         names = [f"T{p.get('id')}" for p in pockets]
         color = ["ok" if p.get("druggable") else "muted" for p in pockets]
         for key, title, digits, extra in (
-                ("druggability", "Druggability per tasca (≥ 0,5 probabilmente druggabile)", 3,
+                ("druggability", "Druggability per pocket (≥ 0.5 probably druggable)", 3,
                  {"threshold": threshold, "threshold_label": _num(threshold, 1), "y_range": (0.0, 1.0)}),
-                ("volume", "Volume per tasca (Å³)", 0, {}),
-                ("score", "Punteggio di fpocket per tasca", 3, {})):
+                ("volume", "Volume per pocket (Å³)", 0, {}),
+                ("score", "fpocket score per pocket", 3, {})):
             fig = bars_svg(list(zip(names, [p.get(key) for p in pockets], color)), title=title, digits=digits,
                            height=160, **extra)
             if fig:
                 doc.add(f"<figure>{fig}</figure>")
-        doc.add(f'<p class="small muted"><span class="swatch" style="background:{BAR_COLOR["ok"]}"></span>'
-                f'probabilmente druggabile<span class="swatch" style="background:{BAR_COLOR["muted"]}"></span>altre '
-                "tasche; in ordine di druggability.</p>")
+        doc.add(f'<p class="small muted"><span class="swatch" style="background:{BAR_COLOR["ok"]}"></span>probably '
+                f'druggable<span class="swatch" style="background:{BAR_COLOR["muted"]}"></span>other pockets; in order '
+                'of druggability.</p>')
         rows = []
         for p in pockets:
-            tag = ' <span class="tag ok">druggabile</span>' if p.get("druggable") else ""
-            rows.append("<tr>" + _td(_e(p.get("rank")), True) + _td(f"Tasca {_e(p.get('id'))}{tag}")
+            tag = ' <span class="tag ok">druggable</span>' if p.get("druggable") else ""
+            rows.append("<tr>" + _td(_e(p.get("rank")), True) + _td(f"Pocket {_e(p.get('id'))}{tag}")
                         + _td(_num(p.get("druggability"), 3), True) + _td(_num(p.get("score"), 3), True)
                         + _td(_num(p.get("volume"), 0), True) + _td(_e(p.get("alpha_spheres")), True)
                         + _td(_num(p.get("hydrophobicity_score"), 1), True) + _td(_e(p.get("polarity_score")), True)
@@ -2668,18 +2715,18 @@ def _pockets(doc: _Doc, data: dict) -> None:
                         + _td(_num(p.get("sasa_polar"), 0), True)
                         + _td(f'{len(p.get("residues") or [])}<div class="small muted">{_e(_pocket_residues(p))}</div>')
                         + "</tr>")
-        doc.add(_table([("#", True), ("Tasca", False), ("Druggability", True), ("Punteggio", True), ("Volume (Å³)", True),
-                        ("Sfere alfa", True), ("Idrofobicità", True), ("Polarità", True), ("Carica", True),
-                        ("SASA apolare (Å²)", True), ("SASA polare (Å²)", True), ("Residui", False)], rows,
+        doc.add(_table([("#", True), ("Pocket", False), ("Druggability", True), ("Score", True), ("Volume (Å³)", True),
+                        ("Alpha spheres", True), ("Hydrophobicity", True), ("Polarity", True), ("Charge", True),
+                        ("Apolar SASA (Å²)", True), ("Polar SASA (Å²)", True), ("Residues", False)], rows,
                        dense=True))
     doc.explain("pockets")
     doc.cite("fpocket", "schmidtke")
     doc.end()
 
 
-ES_PARAMS = (("pdie", "Dielettrico della proteina", ""), ("sdie", "Dielettrico del solvente", ""),
-             ("ionic_strength", "Forza ionica", " M"), ("ion_radius", "Raggio degli ioni", " Å"),
-             ("temperature", "Temperatura", " K"), ("srad", "Raggio della sonda", " Å"))
+ES_PARAMS = (("pdie", "Protein dielectric", ""), ("sdie", "Solvent dielectric", ""),
+             ("ionic_strength", "Ionic strength", " M"), ("ion_radius", "Ion radius", " Å"),
+             ("temperature", "Temperature", " K"), ("srad", "Probe radius", " Å"))
 
 
 def _electrostatics(doc: _Doc, data: dict) -> None:
@@ -2692,32 +2739,32 @@ def _electrostatics(doc: _Doc, data: dict) -> None:
     residues = [r for r in info.get("residues") or [] if isinstance(r, dict)]
     threshold = s.get("threshold") if _isnum(s.get("threshold")) else None
     mv = scale.get("mv_per_unit") if _isnum(scale.get("mv_per_unit")) else None
-    doc.section("elettrostatica", "Potenziale elettrostatico (APBS)")
-    doc.add(f'<p class="small muted">Dal calcolo {_e(info.get("job_id"))} del {_date(info.get("finished_at"))} sulla '
-            f"stessa struttura: campo di forza {_e(info.get('forcefield'))}, pH {_num(info.get('ph'), 1)}.</p>")
+    doc.section("electrostatics", "Electrostatic potential (APBS)")
+    doc.add(f'<p class="small muted">From the computation {_e(info.get("job_id"))} of {_date(info.get("finished_at"))} '
+            f'on the same structure: force field {_e(info.get("forcefield"))}, pH {_num(info.get("ph"), 1)}.</p>')
     for w in info.get("warnings") or []:
         doc.add(_note(_e(w), "warn"))
     doc.add('<div class="cards">',
-            _card("Carica netta", _signed(info.get("net_charge"), 2),
-                  f"{_e(charges.get('positive'))} residui positivi, {_e(charges.get('negative'))} negativi"),
-            _card("Potenziale di superficie", f"{_num(s.get('min'), 1)} … {_num(s.get('max'), 1)}",
-                  f"kT/e · media {_num(s.get('mean'), 2)} · {_e(s.get('residues'))} residui esposti"),
-            _card("Residui marcati", f"{_e(s.get('positive'))} + / {_e(s.get('negative'))} −",
-                  f"|potenziale| &gt; {_num(threshold, 0)} kT/e"), "</div>")
+            _card("Net charge", _signed(info.get("net_charge"), 2),
+                  f"{_e(charges.get('positive'))} positive residues, {_e(charges.get('negative'))} negative"),
+            _card("Surface potential", f"{_num(s.get('min'), 1)} … {_num(s.get('max'), 1)}",
+                  f"kT/e · mean {_num(s.get('mean'), 2)} · {_e(s.get('residues'))} exposed residues"),
+            _card("Marked residues", f"{_e(s.get('positive'))} + / {_e(s.get('negative'))} −",
+                  f"|potential| &gt; {_num(threshold, 0)} kT/e"), "</div>")
     if residues:
         bound = max([abs(float(v)) for v in (s.get("min"), s.get("max"), threshold) if _isnum(v)] or [1.0])
         guides = [(0.0, "0")] + ([(float(threshold), f"+{_num(threshold, 0)}"), (-float(threshold), _num(-threshold, 0))]
                                  if threshold else [])
         fig = profile_svg(residues, [r.get("potential") for r in residues],
-                          title="Potenziale di superficie per residuo (kT/e)", y_range=(-bound * 1.05, bound * 1.05),
+                          title="Surface potential per residue (kT/e)", y_range=(-bound * 1.05, bound * 1.05),
                           guides=guides, digits=1)
         if fig:
-            doc.add(f"<figure>{fig}<figcaption>Media sugli atomi esposti; la linea si interrompe sui residui sepolti. "
-                    f"Linee grigie: ±{_num(threshold, 0)} kT/e (residui marcati oltre).</figcaption></figure>")
+            doc.add(f"<figure>{fig}<figcaption>Mean over the exposed atoms; the line breaks on the buried residues. "
+                    f"Gray lines: ±{_num(threshold, 0)} kT/e (marked residues beyond).</figcaption></figure>")
         marked = sorted((r for r in residues if _isnum(r.get("potential")) and threshold
                          and abs(r["potential"]) > threshold), key=lambda r: r["potential"])
-        head = [("Residuo", False), ("Carica", True), ("Potenziale (kT/e)", True), ("mV", True),
-                ("Atomi esposti", True)]
+        head = [("Residue", False), ("Charge", True), ("Potential (kT/e)", True), ("mV", True),
+                ("Exposed atoms", True)]
 
         def row(r: dict) -> str:
             pot = r.get("potential")
@@ -2727,27 +2774,27 @@ def _electrostatics(doc: _Doc, data: dict) -> None:
 
         if marked:
             table = _table(head, [row(r) for r in marked], dense=True)
-            doc.add(f"<h3>Residui marcati ({len(marked)})</h3>",
-                    table if len(marked) <= 20 else _details(f"Mostra i {len(marked)} residui marcati", table))
-        doc.add(_details(f"Tutti i residui ({len(residues)})", _table(head, [row(r) for r in residues], dense=True)))
+            doc.add(f"<h3>Marked residues ({len(marked)})</h3>",
+                    table if len(marked) <= 20 else _details(f"Show the {len(marked)} marked residues", table))
+        doc.add(_details(f"All the residues ({len(residues)})", _table(head, [row(r) for r in residues], dense=True)))
     by_type = _dict(charges.get("by_type"))
     if by_type:
-        doc.add('<p class="small">Residui carichi per tipo: '
+        doc.add('<p class="small">Charged residues by type: '
                 + _e(", ".join(f"{k} {v}" for k, v in by_type.items())) + ".</p>")
     params = _dict(info.get("parameters"))
     grid, sampling = _dict(info.get("grid")), _dict(info.get("sampling"))
     rows = [(label, f"{_e(params.get(key))}{unit}") for key, label, unit in ES_PARAMS if params.get(key) is not None]
     if grid.get("dime"):
-        rows.append(("Griglia di APBS", f"{_e(' × '.join(str(v) for v in grid.get('dime') or []))}, passo "
+        rows.append(("APBS grid", f"{_e(' × '.join(str(v) for v in grid.get('dime') or []))}, spacing "
                                         f"{_e(' / '.join(_num(v, 2) for v in grid.get('spacing') or []))} Å"
-                     + (" (ridotta per la memoria)" if grid.get("coarsened") else "")))
+                     + (" (reduced for memory)" if grid.get("coarsened") else "")))
     if sampling:
-        rows.append(("Campionamento", f"{_e(sampling.get('surface'))}, sonda {_num(sampling.get('probe'), 1)} Å, "
-                                      f"{_e(sampling.get('points_per_atom'))} punti per atomo"))
+        rows.append(("Sampling", f"{_e(sampling.get('surface'))}, probe {_num(sampling.get('probe'), 1)} Å, "
+                                      f"{_e(sampling.get('points_per_atom'))} points per atom"))
     if mv:
-        rows.append(("Conversione", f"1 kT/e = {_num(mv, 2)} mV"))
+        rows.append(("Conversion", f"1 kT/e = {_num(mv, 2)} mV"))
     if rows:
-        doc.add("<h3>Parametri del calcolo</h3>", "<table><tbody>",
+        doc.add("<h3>Computation parameters</h3>", "<table><tbody>",
                 *(f"<tr><th>{_e(k)}</th><td>{v}</td></tr>" for k, v in rows), "</tbody></table>")
     doc.explain("electrostatics")
     doc.cite("apbs", "pdb2pqr", "propka", "sasa")
@@ -2775,13 +2822,13 @@ def _residue_data(doc: _Doc, data: dict) -> None:
     lddt = pred.get("lddt") if len(pred.get("lddt") or []) == n else None
     plddt_kind = _dict(quality.get("structure")).get("bfactor_kind") == "plddt"
     labels = {k: label for k, label, _r in consensus_mod.SIGNALS}
-    head = [("Residuo", False), ("DSSP", False), ("φ", True), ("ψ", True), ("Ramachandran", False), ("Clash", True),
+    head = [("Residue", False), ("DSSP", False), ("φ", True), ("ψ", True), ("Ramachandran", False), ("Clash", True),
             ("RSA", True), ("DOPE", True), ("pLDDT" if plddt_kind else "B-factor", True)]
-    head += [("QMEAN locale", True)] if qmean else []
-    head += [("ProSA (fin. 10)", True)] if prosa else []
-    head += [("Disordine", False)] if disorder else []
-    head += [("lDDT predizione", True)] if lddt else []
-    head += [("Consenso", False)] if flags else []
+    head += [("Local QMEAN", True)] if qmean else []
+    head += [("ProSA (10-res.)", True)] if prosa else []
+    head += [("Disorder", False)] if disorder else []
+    head += [("Prediction lDDT", True)] if lddt else []
+    head += [("Consensus", False)] if flags else []
     rows = []
     for i, r in enumerate(residues):
         cells = [_td(_e(_residue_label(r))), _td(_e(r.get("ss") or "—")), _td(_num(r.get("phi"), 0), True),
@@ -2794,7 +2841,7 @@ def _residue_data(doc: _Doc, data: dict) -> None:
         if prosa:
             cells.append(_td(_num(prosa[i], 2), True))
         if disorder:
-            cells.append(_td("sì" if disorder[i] else ""))
+            cells.append(_td("yes" if disorder[i] else ""))
         if lddt:
             cells.append(_td(_num(lddt[i], 2), True))
         if flags:
@@ -2802,10 +2849,10 @@ def _residue_data(doc: _Doc, data: dict) -> None:
             cells.append(_td(_e(", ".join(str(labels.get(k, k)) for k in f)) if f else ""))
         cls = ' class="flagged"' if flags and len(flags[i] or []) >= 2 else ""
         rows.append(f"<tr{cls}>" + "".join(cells) + "</tr>")
-    doc.section("dati-residui", "Dati per residuo", page_break=True)
-    doc.add(f'<p class="small muted">{n} residui del rapporto di qualità; evidenziati quelli segnalati da almeno 2 '
-            "metodi del consenso.</p>",
-            _details(f"Tabella completa ({n} residui)", _table(head, rows, dense=True)))
+    doc.section("residue-data", "Data per residue", page_break=True)
+    doc.add(f'<p class="small muted">{n} residues of the quality report; those flagged by at least 2 methods of the '
+            'consensus are highlighted.</p>',
+            _details(f"Full table ({n} residues)", _table(head, rows, dense=True)))
     doc.end()
 
 
@@ -2814,20 +2861,20 @@ def _warnings(doc: _Doc, data: dict) -> None:
     for w in [*(data.get("warnings") or []), *(((data.get("quality") or {}).get("warnings")) or [])]:
         if w and str(w) not in items:
             items.append(str(w))
-    doc.section("avvisi", "Avvisi")
+    doc.section("warnings", "Warnings")
     if items:
         doc.add("<ul>", *(f"<li>{_e(w)}</li>" for w in items), "</ul>")
     else:
-        doc.add('<p class="small muted">Nessun avviso.</p>')
+        doc.add('<p class="small muted">No warnings.</p>')
     doc.end()
 
 
 def _legend_and_refs(doc: _Doc) -> None:
-    doc.section("legenda", "Legenda delle metriche", page_break=True)
+    doc.section("legend", "Legend of the metrics", page_break=True)
     doc.add('<dl class="legend">', *(f"<dt>{_e(LEGEND[k][0])}</dt><dd>{_e(LEGEND[k][1])}</dd>"
                                      for k in LEGEND if k in doc.legend), "</dl>")
     doc.end()
-    doc.section("riferimenti", "Riferimenti bibliografici")
+    doc.section("references", "References")
     doc.add('<ol class="refs">', *(f"<li>{_e(REFERENCES[k])}</li>" for k in REFERENCES if k in doc.refs), "</ol>")
     doc.end()
 
@@ -2890,17 +2937,15 @@ def render(data: dict) -> str:
     _residue_data(doc, data)
     _legend_and_refs(doc)
     subject = data.get("title") or data.get("model") or ""
-    title = ({"quality": "Report qualità", "refine": "Report rifinitura", "mutate": "Report mutagenesi",
-              "alascan": "Report scansione di alanina"}.get(str(kind), "Report modello")
+    title = ({"quality": "Quality report", "refine": "Refinement report", "mutate": "Mutagenesis report",
+              "alascan": "Alanine scan report"}.get(str(kind), "Model report")
              + (f" · {subject}" if subject else ""))
     version = dict(data.get("tools") or []).get("MakPhi", "")
-    footer = (f"<footer>Generato da MakPhi {_e(version)} il {_date(data.get('generated_at'))} dai file del job "
-              f"{_e(data.get('job_id'))}. Le regioni di Ramachandran e il clashscore sono approssimazioni: per una "
-              "validazione formale del modello finale usa anche MolProbity, PROCHECK o QMEAN.</footer>")
-    return ("<!DOCTYPE html>\n"
-            '<html lang="it"><head><meta charset="utf-8">'
-            f'<meta http-equiv="Content-Security-Policy" content="{CSP}">'
-            '<meta name="viewport" content="width=device-width, initial-scale=1">'
-            '<meta name="generator" content="MakPhi">'
-            f"<title>{_e(title)}</title><style>{CSS}</style></head><body>"
+    footer = (f"<footer>Generated by MakPhi {_e(version)} on {_date(data.get('generated_at'))} from the files of job "
+              f"{_e(data.get('job_id'))}. The Ramachandran regions and the clashscore are approximations: for a formal "
+              "validation of the final model also use MolProbity, PROCHECK or QMEAN.</footer>")
+    return ("<!DOCTYPE html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><meta "
+            f"http-equiv=\"Content-Security-Policy\" content=\"{CSP}\"><meta name=\"viewport\" "
+            "content=\"width=device-width, initial-scale=1\"><meta name=\"generator\" "
+            f"content=\"MakPhi\"><title>{_e(title)}</title><style>{CSS}</style></head><body>"
             + _header(data, doc.toc) + "<main>" + doc.html() + "</main>" + footer + "</body></html>\n")

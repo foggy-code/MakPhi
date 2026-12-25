@@ -7,6 +7,7 @@ import { confirmTitle, countsText, estimateText, launchDecision, LEVEL_LABEL, LE
 import { CoverageAlerts } from "./CoverageAlerts";
 import { Icon } from "./Icon";
 import { Alert, Badge, DetailGrid, Disclosure, Modal, Spinner } from "./ui";
+import { PREFLIGHT as T } from "../text/components/preflight";
 
 const RETRY_MS = 4000;
 const RETRIES = 5;
@@ -73,7 +74,7 @@ function CheckAlert({ check }: { check: PreflightCheck }) {
   return (
     <Alert tone={LEVEL_TONE[check.level]}>
       {check.message}
-      {check.suggestion && <div className="small" style={{ marginTop: 3 }}><b>Suggerimento.</b> {check.suggestion}</div>}
+      {check.suggestion && <div className="small" style={{ marginTop: 3 }}><b>{T.suggestion}</b> {check.suggestion}</div>}
     </Alert>
   );
 }
@@ -83,7 +84,7 @@ function CheckAlert({ check }: { check: PreflightCheck }) {
  * visibili (dati che lasciano il computer, consigli); avvisi di copertura con CoverageAlerts, aperti se c'è un avviso o
  * un suggerimento («domini non verificati» nel riepilogo); base della stima e codici degli esiti a scomparsa.
  */
-export function PreflightPanel({ state, title = "Controlli prima dell'avvio" }: { state: PreflightState; title?: string }) {
+export function PreflightPanel({ state, title = T.checksBeforeStarting }: { state: PreflightState; title?: string }) {
   if (!state.request) return null;
   const { result, loading, error } = state;
   const parts = splitChecks(result);
@@ -100,16 +101,16 @@ export function PreflightPanel({ state, title = "Controlli prima dell'avvio" }: 
     <div className="stack-sm" aria-live="polite">
       <div className="row small">
         <b>{title}</b>
-        {loading ? <span className="small text-2 row" style={{ gap: 6 }}><Spinner /> verifica in corso…</span>
+        {loading ? <span className="small text-2 row" style={{ gap: 6 }}><Spinner /> {T.checking}</span>
           : result ? <Badge tone={tone}>{countsText(result)}</Badge> : null}
       </div>
       {(timed || estimate) && (
         <span className="small text-2 row" style={{ gap: 6 }} title={result?.estimate?.basis}>
           <Icon name="activity" size={14} />
-          {timed ? `${timed.message}${timed.suggestion ? ` ${timed.suggestion}` : ""}` : `Tempo stimato: ${estimate}.`}
+          {timed ? `${timed.message}${timed.suggestion ? ` ${timed.suggestion}` : ""}` : T.estimatedTime(estimate)}
         </span>
       )}
-      {error && <p className="small text-2">Controlli non riusciti ({error}): l'avvio resta possibile, il server valida comunque la richiesta.</p>}
+      {error && <p className="small text-2">{T.checksFailedYouCanStill(error)}</p>}
       {parts.errors.map((c, i) => <CheckAlert key={`e${i}${c.code}`} check={c} />)}
       {parts.warnings.map((c, i) => <CheckAlert key={`w${i}${c.code}`} check={c} />)}
       {infos.length > 0 && (
@@ -118,11 +119,11 @@ export function PreflightPanel({ state, title = "Controlli prima dell'avvio" }: 
         </ul>
       )}
       {result?.coverage && (
-        <Disclosure title="Disordine e domini del bersaglio"
+        <Disclosure title={T.disorderAndDomainsOfThe}
           extra={coverageWarn || domainsNote ? (
             <>
               {coverageWarn && <Badge tone="warn">{coverageWarn.label}</Badge>}
-              {domainsNote && <Badge title={domainsNote}>domini non verificati</Badge>}
+              {domainsNote && <Badge title={domainsNote}>{T.domainsNotChecked}</Badge>}
             </>
           ) : undefined}
           defaultOpen={sortedWarnings(combined).length > 0 || !!combined?.suggestion}>
@@ -130,14 +131,14 @@ export function PreflightPanel({ state, title = "Controlli prima dell'avvio" }: 
         </Disclosure>
       )}
       {result && (result.estimate || result.checks.length > 0) && (
-        <Disclosure title="Dettagli tecnici">
+        <Disclosure title={T.technicalDetails}>
           <DetailGrid items={[
             ...(result.estimate ? [
-              { label: "Tempo stimato", value: estimate },
-              { label: "Base della stima", value: result.estimate.basis || "—" },
-              ...(result.estimate.detail ? [{ label: "Dettaglio della stima", value: result.estimate.detail }] : []),
+              { label: T.estimatedTime2, value: estimate },
+              { label: T.basisOfTheEstimate, value: result.estimate.basis || "—" },
+              ...(result.estimate.detail ? [{ label: T.detailsOfTheEstimate, value: result.estimate.detail }] : []),
             ] : []),
-            { label: "Esiti", value: result.checks.length ? result.checks.map((c) => `${c.code} (${LEVEL_LABEL[c.level]})`).join(" · ") : "nessuno" },
+            { label: T.outcomes, value: result.checks.length ? result.checks.map((c) => `${c.code} (${LEVEL_LABEL[c.level]})`).join(" · ") : T.none },
           ]} />
         </Disclosure>
       )}
@@ -179,7 +180,7 @@ export function LaunchButton({ preflight, onLaunch, disabled = false, children, 
       current = launchDecision(result, { failed: !result });
     }
     if (current.state === "blocked") {
-      toast.push(current.reason ?? "Controlli non superati.", "warn");
+      toast.push(current.reason ?? T.checksNotPassed, "warn");
       return;
     }
     if (current.state === "confirm") {
@@ -195,7 +196,7 @@ export function LaunchButton({ preflight, onLaunch, disabled = false, children, 
         {busy ? <Spinner /> : <Icon name="play" size={14} />} {children}
       </button>
       {decision.state === "blocked" && !disabled && (
-        <span className="small" style={{ color: "var(--err)" }}>Non si può avviare: {decision.reason}</span>
+        <span className="small" style={{ color: "var(--err)" }}>{T.cannotStart} {decision.reason}</span>
       )}
       {confirm && (
         <Modal
@@ -203,8 +204,8 @@ export function LaunchButton({ preflight, onLaunch, disabled = false, children, 
           onClose={() => setConfirm(null)}
           footer={
             <>
-              <button className="btn" onClick={() => setConfirm(null)}>Annulla</button>
-              <button className="btn btn-primary" onClick={() => { setConfirm(null); void launch(); }}>Avvia comunque</button>
+              <button className="btn" onClick={() => setConfirm(null)}>{T.cancel}</button>
+              <button className="btn btn-primary" onClick={() => { setConfirm(null); void launch(); }}>{T.startAnyway}</button>
             </>
           }
         >

@@ -29,7 +29,7 @@ from .test_parallel_quality import log_text, manager, run_job  # noqa: F401 (fix
 def test_pipeline_accepts_up_to_100000_sequences():
     many = "".join(f">s{i}\nMKV\n" for i in range(pipeline_service.MAX_SEQUENCES))
     assert len(pipeline_service.PipelineService._records({"fasta": many})) == 100_000
-    with pytest.raises(AppError, match="Massimo 100.000 sequenze"):
+    with pytest.raises(AppError, match="At most 100,000 sequences"):
         pipeline_service.PipelineService._records({"fasta": many + ">oltre\nMKV\n"})
 
 
@@ -137,7 +137,7 @@ def test_program_output_goes_to_the_item_file_not_to_the_job_log(manager, tmp_pa
     assert job["result"]["output"].strip() == "riga del DOPE"  # l'esito del processo ha sempre l'output
     text = out.read_text(encoding="utf-8")
     assert "riga di MODELLER\nseconda riga\n" in text and "riga del DOPE\n" in text
-    assert text.count("=====") == 2 and "[elemento] [DOPE] " in text and "(uscita 0)" in text
+    assert text.count("=====") == 2 and "[elemento] [DOPE] " in text and "(exit code 0)" in text
     log = log_text(manager, job["id"])
     assert "riga di MODELLER" not in log and "riga del DOPE" not in log
     assert "[elemento] messaggio di MakPhi" in log

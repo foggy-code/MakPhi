@@ -9,7 +9,7 @@ from pydantic import BaseModel
 from ..core.container import Core
 from .deps import get_core, read_upload
 
-router = APIRouter(prefix="/api/licenses", tags=["Licenze"])
+router = APIRouter(prefix="/api/licenses", tags=["Licenses"])
 
 
 class ModellerKeyIn(BaseModel):
@@ -23,7 +23,7 @@ def licenses_status(core: Core = Depends(get_core)) -> dict:
 
 @router.put("/modeller")
 def set_modeller_key(body: ModellerKeyIn, core: Core = Depends(get_core)) -> dict:
-    """Prova la chiave con MODELLER e la salva solo se viene accettata."""
+    """Tests the key with MODELLER and saves it only if it is accepted."""
     return core.licenses.set_modeller_key(body.key)
 
 

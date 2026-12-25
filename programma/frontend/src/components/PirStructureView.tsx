@@ -2,6 +2,7 @@ import { lazy, Suspense } from "react";
 import { api } from "../api/client";
 import type { ResidueRef } from "../lib/residueColoring";
 import { Card, Spinner } from "./ui";
+import { PIR_STRUCTURE_VIEW as T } from "../text/components/common";
 
 // il visualizzatore 3D (3Dmol) si carica solo quando la vista è aperta
 const Viewer3D = lazy(() => import("./Viewer3D").then((m) => ({ default: m.Viewer3D })));
@@ -34,18 +35,18 @@ export function PirStructureView({ open, onToggle, focus, onPick }: {
   const toggle = (
     <label className="check">
       <input type="checkbox" checked={open} onChange={(e) => onToggle(e.target.checked)} />
-      Mostra
+      {T.show}
     </label>
   );
   return (
-    <Card title="Vista 3D del template" icon="cube" sub={open && focus ? `${focus.code}${focus.residue ? ` · ${focus.residue}` : ""}` : undefined} right={toggle}>
+    <Card title={T.n3dViewOfTheTemplate} icon="cube" sub={open && focus ? `${focus.code}${focus.residue ? ` · ${focus.residue}` : ""}` : undefined} right={toggle}>
       {!open ? (
-        <p className="small text-2">Mostra la struttura del template sotto il cursore con il residuo evidenziato: utile per vedere se un'inserzione cade su un'ansa esposta.</p>
+        <p className="small text-2">{T.showsTheStructureOfThe}</p>
       ) : !focus ? (
-        <p className="small text-2">Nessun template della libreria abbinato alle voci (serve la struttura secondaria attiva e il template nella Libreria template).</p>
+        <p className="small text-2">{T.noLibraryTemplateMatchedTo}</p>
       ) : (
         <div className="stack-sm">
-          <Suspense fallback={<Spinner label="Caricamento della vista 3D" />}>
+          <Suspense fallback={<Spinner label={T.loadingThe3dView} />}>
             <Viewer3D
               url={api.templateFileUrl(focus.template.id)}
               format={focus.template.format ?? "pdb"}
@@ -55,7 +56,7 @@ export function PirStructureView({ open, onToggle, focus, onPick }: {
               onPickResidue={(r) => onPick(focus.code, r)}
             />
           </Suspense>
-          <p className="small text-2">Clic su un residuo: il cursore della griglia va sulla sua colonna nella voce {focus.code}.</p>
+          <p className="small text-2">{T.clickAResidueTheGrid(focus.code)}</p>
         </div>
       )}
     </Card>

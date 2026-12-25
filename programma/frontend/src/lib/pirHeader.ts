@@ -2,6 +2,7 @@
 // Lettura, controllo e scrittura per il modulo dell'Editor PIR. Logica pura e testata (pirHeader.test.ts).
 
 import { pirLayout } from "./pir";
+import { PIR_HEADER as T } from "../text/lib/common";
 
 export const HEADER_KINDS = ["sequence", "structureX", "structureN", "structureM"] as const;
 
@@ -45,16 +46,16 @@ const CODE = /^[A-Za-z0-9_.-]+$/;
 /** Problemi del modulo (vuoto se va bene), per campo. */
 export function headerErrors(code: string, h: PirHeader): Partial<Record<keyof PirHeader | "code", string>> {
   const e: Partial<Record<keyof PirHeader | "code", string>> = {};
-  if (!CODE.test(code.trim())) e.code = "Solo lettere, cifre, _ . - e niente spazi.";
-  if (!KINDS.has(h.kind)) e.kind = "Tipo non valido.";
-  for (const k of HEADER_FIELDS) if (h[k].includes(":")) e[k] = "Senza «:» (separa i campi).";
-  if (h.kind.startsWith("structure") && h.file.trim() && !CODE.test(h.file.trim())) e.file = "Solo lettere, cifre, _ . - e niente spazi.";
-  if (!e.startRes && !RES.test(h.startRes.trim())) e.startRes = "Numero del residuo (es. 5 o 52A), FIRST o vuoto.";
-  if (!e.endRes && !RES.test(h.endRes.trim())) e.endRes = "Numero del residuo (es. 120), LAST o vuoto.";
-  if (!e.startChain && !CHAIN.test(h.startChain.trim())) e.startChain = "Un carattere (es. A) o vuoto.";
-  if (!e.endChain && !CHAIN.test(h.endChain.trim())) e.endChain = "Un carattere (es. A) o vuoto.";
-  if (!e.resolution && !NUM.test(h.resolution.trim())) e.resolution = "Un numero (es. 1.80, −1.00 se non nota) o vuoto.";
-  if (!e.rFactor && !NUM.test(h.rFactor.trim())) e.rFactor = "Un numero (es. 0.19) o vuoto.";
+  if (!CODE.test(code.trim())) e.code = T.onlyLettersDigitsAndNo;
+  if (!KINDS.has(h.kind)) e.kind = T.invalidType;
+  for (const k of HEADER_FIELDS) if (h[k].includes(":")) e[k] = T.withoutItSeparatesTheFields;
+  if (h.kind.startsWith("structure") && h.file.trim() && !CODE.test(h.file.trim())) e.file = T.onlyLettersDigitsAndNo;
+  if (!e.startRes && !RES.test(h.startRes.trim())) e.startRes = T.residueNumberEG5;
+  if (!e.endRes && !RES.test(h.endRes.trim())) e.endRes = T.residueNumberEG120;
+  if (!e.startChain && !CHAIN.test(h.startChain.trim())) e.startChain = T.oneCharacterEGA;
+  if (!e.endChain && !CHAIN.test(h.endChain.trim())) e.endChain = T.oneCharacterEGA;
+  if (!e.resolution && !NUM.test(h.resolution.trim())) e.resolution = T.aNumberEG1;
+  if (!e.rFactor && !NUM.test(h.rFactor.trim())) e.rFactor = T.aNumberEG0;
   return e;
 }
 

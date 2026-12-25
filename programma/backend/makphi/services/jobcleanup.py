@@ -101,11 +101,10 @@ def _as_of(value) -> Optional[datetime]:
         except ValueError:
             instant = None
     if instant is None or instant.tzinfo is None or instant.utcoffset() is None:
-        raise _invalid("as_of deve essere un istante ISO 8601 con il fuso orario (quello restituito dall'anteprima), "
-                       "oppure null.")
+        raise _invalid("as_of must be an ISO 8601 instant with a time zone (the one returned by the preview), or null.")
     instant = instant.astimezone(timezone.utc).replace(microsecond=0)
     if instant > datetime.now(timezone.utc) + AS_OF_TOLERANCE:
-        raise _invalid("as_of è nel futuro: usa l'istante restituito dall'anteprima.")
+        raise _invalid("as_of is in the future: use the instant returned by the preview.")
     return instant
 
 
@@ -115,8 +114,7 @@ def _seconds(value) -> float:
         return DEFAULT_SECONDS
     if isinstance(value, bool) or not isinstance(value, (int, float)) \
             or (isinstance(value, float) and not math.isfinite(value)):
-        raise _invalid(f"max_seconds deve essere un numero di secondi (si limita da {MIN_SECONDS:g} a "
-                       f"{MAX_SECONDS:g}).")
+        raise _invalid(f"max_seconds must be a number of seconds (it is limited to {MIN_SECONDS:g}–{MAX_SECONDS:g}).")
     return float(min(MAX_SECONDS, max(MIN_SECONDS, value)))
 
 
@@ -162,49 +160,49 @@ class JobCleanup:
         l'istante restituito dall'anteprima confermata."""
         scope = body.get("scope")
         if scope not in SCOPES:
-            raise _invalid("Indica l'ambito della pulizia: «project» (un progetto, con project_id) oppure «all» "
-                           "(tutti i progetti).")
+            raise _invalid("Specify the scope of the cleanup: \"project\" (one project, with project_id) or \"all\" "
+                           "(all projects).")
         project_id = body.get("project_id")
         if scope == "project":
             if not project_id or not isinstance(project_id, str):
-                raise _invalid("Con l'ambito «project» serve l'identificatore del progetto (project_id).")
+                raise _invalid("The \"project\" scope requires the project identifier (project_id).")
             project_id = self.projects.get(project_id)["id"]  # 400 identificatore non valido, 404 inesistente
         elif project_id is not None:
-            raise _invalid("Con l'ambito «all» (tutti i progetti) non si indica un progetto: togli project_id.")
+            raise _invalid("The \"all\" scope (all projects) does not take a project: remove project_id.")
 
         statuses = body.get("statuses")
         if not isinstance(statuses, (list, tuple)) or not statuses:
-            raise _invalid("Indica almeno uno stato dei job da eliminare: completed, failed o cancelled.")
+            raise _invalid("Specify at least one status of the jobs to delete: completed, failed or cancelled.")
         chosen: set[str] = set()
         for status in statuses:
             if isinstance(status, str) and status in ACTIVE:
-                raise _invalid("I job in coda o in esecuzione non si eliminano: annullali prima.")
+                raise _invalid("Queued or running jobs cannot be deleted: cancel them first.")
             if not isinstance(status, str) or status not in TERMINAL:
-                raise _invalid(f"Stato dei job sconosciuto: «{status}» (ammessi: completed, failed, cancelled).")
+                raise _invalid(f"Unknown job status: \"{status}\" (allowed: completed, failed, cancelled).")
             chosen.add(status)
 
         kinds = body.get("kinds")
         if kinds is not None:
             if not isinstance(kinds, (list, tuple)) or not kinds:
-                raise _invalid("Indica almeno un tipo di job, oppure nessun filtro sui tipi (null).")
+                raise _invalid("Specify at least one job type, or no filter on types (null).")
             clean: set[str] = set()
             for kind in kinds:
                 try:
-                    clean.add(validate_identifier(kind if isinstance(kind, str) else "", "tipo di job"))
+                    clean.add(validate_identifier(kind if isinstance(kind, str) else "", "job type"))
                 except AppError:
-                    raise _invalid(f"Tipo di job non valido: «{kind}».")
+                    raise _invalid(f"Invalid job type: \"{kind}\".")
             kinds = tuple(sorted(clean))
 
         age = body.get("older_than_days")
         if age is not None and (isinstance(age, bool) or not isinstance(age, int) or not 0 <= age <= MAX_AGE_DAYS):
-            raise _invalid(f"L'età (older_than_days) deve essere un numero intero di giorni da 0 a {MAX_AGE_DAYS}, "
-                           "oppure null (qualsiasi età).")
+            raise _invalid(f"The age (older_than_days) must be a whole number of days from 0 to {MAX_AGE_DAYS}, or "
+                           "null (any age).")
 
         flags = {}
         for name, default in (("keep_favorites", True), ("keep_tagged", True), ("include_resumable", False)):
             value = body.get(name, default)
             if not isinstance(value, bool):
-                raise _invalid(f"{name} deve essere true o false.")
+                raise _invalid(f"{name} must be true or false.")
             flags[name] = value
         return Criteria(scope=scope, project_id=project_id, statuses=tuple(sorted(chosen)), kinds=kinds,
                         older_than_days=age, as_of=_as_of(body.get("as_of")), **flags)
@@ -316,7 +314,7 @@ class JobCleanup:
                     skipped += 1
                 except Exception as exc:
                     errors += 1
-                    print(f"[MakPhi] pulizia dei job: {row['id']} non eliminato: {exc}")
+                    print(f"[MakPhi] job cleanup: {row['id']} not deleted: {exc}")
                 if time.monotonic() >= deadline:  # dopo un tentativo: ogni chiamata ne esamina almeno uno
                     stop = True
                     break
@@ -418,7 +416,7 @@ class JobCleanup:
         pid = self.projects.get(project_id)["id"]  # 400 identificatore non valido, 404 inesistente
         with self._guard:
             if pid in self._deleting:
-                raise Conflict("L'eliminazione di questo progetto è già in corso: attendi che finisca.",
+                raise Conflict("This project is already being deleted: wait for it to finish.",
                                code="delete_in_progress")
             self._deleting.add(pid)
         deleted = freed = leftover = 0
@@ -427,9 +425,9 @@ class JobCleanup:
                 active = int(self.db.scalar(f"SELECT COUNT(*) FROM jobs WHERE project_id=? AND {ACTIVE_SQL}",
                                             (pid,)) or 0)
                 if active:
-                    done = f" ({deleted} job già eliminati)" if deleted else ""
-                    raise Conflict(f"Il progetto ha {active} job in coda o in esecuzione: annullali prima di "
-                                   f"eliminarlo{done}.", code="project_active_jobs",
+                    done = f" ({deleted} jobs already deleted)" if deleted else ""
+                    raise Conflict(f"The project has {active} queued or running jobs: cancel them before deleting "
+                                   f"it{done}.", code="project_active_jobs",
                                    details={"active": active, "jobs_deleted": deleted})
                 budget = int(self.db.scalar("SELECT COUNT(*) FROM jobs WHERE project_id=?", (pid,)) or 0)
                 while budget > 0:
@@ -440,8 +438,8 @@ class JobCleanup:
                         break
                     for job_id in ids:
                         if self.stopping():
-                            raise AppError(f"Arresto del server in corso: eliminati {deleted} job, il progetto "
-                                           "resta. Riprova dopo il riavvio.", code="shutting_down", status=503)
+                            raise AppError(f"Server shutting down: {deleted} jobs deleted, the project is still there. "
+                                           "Try again after the restart.", code="shutting_down", status=503)
                         budget -= 1  # esaminato: eliminato, sparito o motivo dell'interruzione
                         try:
                             out = self.jobs.delete(job_id)
@@ -457,8 +455,8 @@ class JobCleanup:
                 if gone:
                     return {"deleted": pid, "jobs_deleted": deleted, "freed_bytes": freed, "leftover": leftover,
                             "replacement": replacement}
-            raise Conflict(f"Il progetto continua a ricevere nuovi job: eliminati {deleted} job, ma il progetto resta. "
-                           "Riprova tra poco.", code="project_busy", details={"jobs_deleted": deleted})
+            raise Conflict(f"The project keeps receiving new jobs: {deleted} jobs deleted, but the project is still "
+                           "there. Try again shortly.", code="project_busy", details={"jobs_deleted": deleted})
         finally:
             with self._guard:
                 self._deleting.discard(pid)
@@ -466,6 +464,7 @@ class JobCleanup:
 
 def _busy_message(deleted: int, reason: str) -> str:
     """Messaggio del 409 `project_busy` quando un job non si può eliminare: dice che il progetto resta."""
-    head = f"Eliminati {deleted} job, ma il progetto non è stato eliminato" if deleted else \
-        "Il progetto non è stato eliminato"
-    return f"{head}: un suo job è in uso o è stato ripreso nel frattempo ({reason.rstrip('.')}). Riprova tra poco."
+    head = f"{deleted} jobs deleted, but the project was not deleted" if deleted else \
+        "The project was not deleted"
+    return (f"{head}: one of its jobs is in use or was resumed in the meantime ({reason.rstrip('.')}). Try again "
+            "shortly.")

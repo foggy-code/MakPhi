@@ -15,15 +15,15 @@ function PushButton() {
 }
 
 describe("notifiche", () => {
-  it("si chiudono da tastiera con il pulsante «Chiudi la notifica» (Tab, Invio)", async () => {
+  it("si chiudono da tastiera con il pulsante «Close the notification» (Tab, Invio)", async () => {
     const user = userEvent.setup();
     render(<ToastProvider><PushButton /></ToastProvider>);
     await user.click(screen.getByRole("button", { name: "Salva" }));
     expect(screen.getByRole("status").textContent).toContain("Impostazioni salvate");
     await user.tab();
-    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Chiudi la notifica" }));
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Close the notification" }));
     await user.keyboard("{Enter}");
-    expect(screen.getByRole("status").textContent).not.toContain("Impostazioni salvate");
+    expect(screen.getByRole("status").textContent).not.toContain("Settings saved");
   });
 
   it("il clic sulla notifica la chiude come prima", async () => {
@@ -31,7 +31,7 @@ describe("notifiche", () => {
     render(<ToastProvider><PushButton /></ToastProvider>);
     await user.click(screen.getByRole("button", { name: "Salva" }));
     await user.click(screen.getByText("Impostazioni salvate"));
-    expect(screen.queryByText("Impostazioni salvate")).toBeNull();
+    expect(screen.queryByText("Settings saved")).toBeNull();
   });
 });
 

@@ -87,8 +87,8 @@ class StreamSlots:
     def acquire(self) -> Callable[[], None]:
         with self._lock:
             if self._used >= self.limit:
-                raise AppError(f"Troppi aggiornamenti in tempo reale aperti ({self.limit}): l'interfaccia "
-                               "continua con gli aggiornamenti periodici.", code="too_many_streams", status=503)
+                raise AppError(f"Too many real-time updates open ({self.limit}): the interface continues with periodic "
+                               "updates.", code="too_many_streams", status=503)
             self._used += 1
         released = threading.Event()
 

@@ -101,7 +101,7 @@ def _map_piece(letters: list[str], rows: list[Row], chain: str, ss: dict[tuple[s
         found = next((i for i, row in enumerate(rows) if row[0] == start), None)
         if found is None:
             return {"ss": [UNKNOWN] * len(letters), "ids": [None] * len(letters), "mismatches": [], "count": 0,
-                    "problems": [f"residuo iniziale {start}:{chain} assente dal file"]}
+                    "problems": [f"initial residue {start}:{chain} missing from the file"]}
         pos = found
     missing = max(0, len(letters) - (len(rows) - pos))
     count = 0
@@ -120,7 +120,7 @@ def _map_piece(letters: list[str], rows: list[Row], chain: str, ss: dict[tuple[s
                 mismatches.append({"index": first_index + k, "letter": letter.upper(),
                                    "residue": f"{aa} {chain}:{num}"})
     if missing:
-        problems.append(f"la catena {chain} del file finisce prima della voce ({missing} lettere senza residuo)")
+        problems.append(f"chain {chain} of the file ends before the entry ({missing} letters without a residue)")
     return {"ss": out, "ids": ids, "mismatches": mismatches, "count": count, "problems": problems}
 
 
@@ -141,7 +141,7 @@ def template_secondary(entry: PirEntry, residues: dict[str, list[Row]], ss: dict
         rows = residues.get(chain)
         letters = [c for c in piece if c.isalpha()]
         if rows is None:
-            problems.append(f"catena «{chain}» assente dal file" if chain else "catena non indicata")
+            problems.append(f"chain \"{chain}\" missing from the file" if chain else "chain not specified")
             out.extend(UNKNOWN * len(letters))
             residue_ids.extend([None] * len(letters))
             index += len(letters)
@@ -230,7 +230,7 @@ def annotate(text: str, templates: list[dict], resolve: Resolver) -> dict:
                       "source": None, "method": None, "template": None, "matched_by": None, "message": None,
                       "mismatches": [], "mismatch_count": 0, "problems": []}
         if e.kind == "sequence":
-            item.update(target_secondary(e), source="gor", method="predizione GOR dalla sola sequenza (euristica)")
+            item.update(target_secondary(e), source="gor", method="GOR prediction from the sequence alone (heuristic)")
         elif e.is_template:
             found: Optional[tuple[str, list[str], Path]] = None
             hetatm: Optional[bool] = None
@@ -247,19 +247,19 @@ def annotate(text: str, templates: list[dict], resolve: Resolver) -> dict:
                     found = guess
                     item["matched_by"] = "code_guess"
             if found is None:
-                item["message"] = (f"Template «{e.code}» non trovato nella libreria: la struttura secondaria si "
-                                   "mostra per i template della libreria (aggiungilo dalla Libreria template).")
+                item["message"] = (f"Template \"{e.code}\" not found in the library: the secondary structure is shown "
+                                   "for the templates of the library (add it from the Template library).")
             else:
                 tid, chains, path = found
                 try:
                     residues, ss = structure_data(path)
                 except Exception as exc:  # file illeggibile: la voce resta senza struttura secondaria
                     # il testo dell'eccezione (percorsi, righe del file) va solo nel log, non nella risposta
-                    print(f"[MakPhi] Struttura del template {tid} non leggibile ({path.name}): {exc}", flush=True)
-                    item["message"] = f"Struttura del template {tid} non leggibile (dettagli nel log di MakPhi)."
+                    print(f"[MakPhi] Structure of template {tid} cannot be read ({path.name}): {exc}", flush=True)
+                    item["message"] = f"Structure of template {tid} cannot be read (details in the MakPhi log)."
                 else:
                     result = template_secondary(e, residues, ss, chains, hetatm)
-                    item.update(result, source="dssp", method="DSSP (Kabsch-Sander) sul file del template",
+                    item.update(result, source="dssp", method="DSSP (Kabsch-Sander) on the template file",
                                 template={"id": tid, "chains": result["chains"],
                                           "format": "cif" if path.suffix.lower() in (".cif", ".mmcif") else "pdb"})
         out.append(item)

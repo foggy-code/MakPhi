@@ -61,8 +61,8 @@ def test_quality_reports_missing_external_tools_as_warnings(tmp_path, ubq_path, 
         assert job["status"] == "completed", job["error"]
         report = job["result"]
         assert report["procheck"] is None and report["prosa"] is None
-        assert any("PROCHECK non disponibile" in w for w in report["warnings"])
-        assert any("ProSA II non disponibile" in w for w in report["warnings"])
+        assert any("PROCHECK not available" in w for w in report["warnings"])
+        assert any("ProSA II not available" in w for w in report["warnings"])
     finally:
         mgr.shutdown()
         db.close()
@@ -102,7 +102,7 @@ class FakeWorker:
                 return httpx.Response(200, json={"status": "queued" if self.polls == 1 else "running", "position": 0})
             if self.final == "completed":
                 return httpx.Response(200, json={"status": "completed", "result": QMEAN_OUTPUT})
-            return httpx.Response(200, json={"status": "failed", "error": "HHblits fallito"})
+            return httpx.Response(200, json={"status": "failed", "error": "HHblits failed"})
         return httpx.Response(404, json={})
 
 
@@ -147,7 +147,7 @@ def test_qmean_local_failures_and_cancel(fake_worker, ubq_path):
     with pytest.raises(ToolUnavailable):
         qmean_local.score(ubq_path.read_text(), Ctx(), sleep=lambda s: None)
     fake_worker(FakeWorker(final="failed"))
-    with pytest.raises(AppError, match="HHblits fallito"):
+    with pytest.raises(AppError, match="HHblits failed"):
         qmean_local.score(ubq_path.read_text(), Ctx(), sleep=lambda s: None)
     worker = fake_worker(FakeWorker())
     with pytest.raises(JobCancelled):
@@ -183,8 +183,8 @@ def test_databases_status_and_selftest_job(client):
     done = wait_job(client, job["id"], timeout=600)
     assert done["status"] == "completed"
     checks = {c["tool"]: c for c in done["result"]["checks"]}
-    assert {"MODELLER", "DSSP", "BLAST+", "PROCHECK", "ProSA II", "QMEAN locale"} <= checks.keys()
-    assert checks["QMEAN locale"]["status"] == "missing"
+    assert {"MODELLER", "DSSP", "BLAST+", "PROCHECK", "ProSA II", "Local QMEAN"} <= checks.keys()
+    assert checks["Local QMEAN"]["status"] == "missing"
     assert all(c["status"] in ("ok", "missing", "error") for c in checks.values())
     # strumenti di F7b e F9.1: verificati su 1UBQ se ci sono, "non disponibili" con il motivo se mancano
     expected = {"fpocket": bool(tools.find("fpocket")),
@@ -193,6 +193,6 @@ def test_databases_status_and_selftest_job(client):
     for name, present in expected.items():
         assert checks[name]["status"] == ("ok" if present else "missing"), checks[name]
     if expected["PDB2PQR + APBS"]:
-        assert "carica netta di 1UBQ a pH 7 +0.00" in checks["PDB2PQR + APBS"]["detail"]
+        assert "net charge of 1UBQ at pH 7 +0.00" in checks["PDB2PQR + APBS"]["detail"]
     if not expected["fpocket"]:
         assert "fpocket" in checks["fpocket"]["detail"]

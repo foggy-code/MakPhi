@@ -26,18 +26,19 @@ import { useAsync, useInterval, useJob, useJobsFeed, useLiveJobList, useThrottle
 import { pipelineStatusParts, plural } from "../lib/shellView";
 import { ENGINE_LABEL, remoteSearchNotice } from "../lib/workflowView";
 import { clampMaxTemplates, itemTemplates, itemTemplatesTooltip, MAX_TEMPLATES_DEFAULT, MAX_TEMPLATES_MAX, MAX_TEMPLATES_MIN } from "../lib/templateRank";
+import { PIPELINE as T } from "../text/pages/pipeline";
 
 const SORTS: { key: string; label: string }[] = [
   { key: "idx", label: "#" },
-  { key: "name", label: "Sequenza" },
-  { key: "status", label: "Stato" },
+  { key: "name", label: T.sequence },
+  { key: "status", label: T.status },
   { key: "template", label: "Template" },
-  { key: "identity", label: "Identità" },
-  { key: "coverage", label: "Copertura" },
+  { key: "identity", label: T.identity },
+  { key: "coverage", label: T.coverage },
   { key: "dope", label: "DOPE" },
-  { key: "grade_score", label: "Voto" },
-  { key: "rama_favored", label: "Fav. %" },
-  { key: "clashscore", label: "Clash" },
+  { key: "grade_score", label: T.grade },
+  { key: "rama_favored", label: T.favPercent },
+  { key: "clashscore", label: T.clash },
 ];
 
 /** ZIP dei modelli: si prepara in background (job `pipeline_export`, con avanzamento) e si scarica quando è pronto.
@@ -56,7 +57,7 @@ function PipelineZip({ jobId, running }: { jobId: string; running: boolean }) {
     try {
       const j = await api.pipelineExport(jobId);
       setExportId(j.id);
-      toast.push("ZIP in preparazione: prosegue anche chiudendo il browser");
+      toast.push(T.zipBeingPreparedItContinues);
     } catch (e) {
       toast.error(e);
     }
@@ -65,8 +66,8 @@ function PipelineZip({ jobId, running }: { jobId: string; running: boolean }) {
   if (state && isActive(state)) {
     const pct = Math.round((summary?.progress ?? 0) * 100);
     return (
-      <span className="btn btn-sm" aria-live="polite" title={summary?.stage || "ZIP in preparazione"}>
-        <Icon name="download" size={13} /> ZIP in preparazione · {pct}%
+      <span className="btn btn-sm" aria-live="polite" title={summary?.stage || T.zipBeingPrepared}>
+        <Icon name="download" size={13} /> {T.zipBeingPreparedPercent(pct)}
       </span>
     );
   }
@@ -75,13 +76,13 @@ function PipelineZip({ jobId, running }: { jobId: string; running: boolean }) {
     <>
       {ready && (
         <a className="btn btn-sm btn-primary" href={api.jobFileUrl(exportId!, ready.file, true)}
-          title={`Preparato ${fmtDate(job?.finished_at)}: ${plural(ready.models, "modello", "modelli")}, ${plural(ready.reports, "report", "report")}`}>
-          <Icon name="download" size={13} /> Scarica ZIP ({fmtBytes(ready.size)})
+          title={T.prepared(fmtDate(job?.finished_at), plural(ready.models, T.model, T.models), plural(ready.reports, T.report, T.reports))}>
+          <Icon name="download" size={13} /> {T.downloadZip(fmtBytes(ready.size))}
         </a>
       )}
       <button type="button" className={`btn btn-sm ${ready ? "" : "btn-primary"}`} disabled={running} onClick={start}
-        title={running ? "Lo ZIP si prepara quando la pipeline è terminata" : state === "failed" ? `Ultimo tentativo non riuscito: ${summary?.error ?? ""}` : "Prepara l'archivio con modelli, rapporti di qualità e report: in background, con l'avanzamento"}>
-        <Icon name="download" size={13} /> {ready ? "Rigenera ZIP" : "Prepara ZIP modelli"}
+        title={running ? T.theZipCanBePrepared : state === "failed" ? T.lastAttemptFailed(summary?.error ?? "") : T.preparesTheArchiveWithModels}>
+        <Icon name="download" size={13} /> {ready ? T.recreateZip : T.prepareZipOfTheModels}
       </button>
     </>
   );
@@ -93,37 +94,37 @@ function ItemDetail({ item: it }: { item: PipelineItem }) {
   const m = it.metrics ?? {};
   const items: { label: string; value: ReactNode }[] = [
     ...(it.pair ? [
-      { label: "Sequenza", value: it.pair.sequence },
+      { label: T.sequence, value: it.pair.sequence },
       { label: "Template", value: <span className="mono">{it.pair.template}</span> },
-      { label: "Migliore della sequenza", value: it.best_in_sequence ? "sì (zDOPE più basso fra i template)" : "no" },
+      { label: T.bestOfTheSequence, value: it.best_in_sequence ? T.yesLowestZDOPEAmongThe : T.no },
       { label: "zDOPE", value: fmtNum(typeof m.zdope === "number" ? m.zdope : null, 2) },
     ] : []),
-    { label: "Lunghezza", value: `${it.length} aa` },
-    { label: "Stato", value: it.status !== "completed" && it.stage ? `${STATUS_LABEL[it.status] ?? it.status} · ${it.stage}` : STATUS_LABEL[it.status] ?? it.status },
-    { label: "Identità", value: it.identity == null ? "—" : `${fmtNum(it.identity, 1)}%` },
-    { label: typeof m.combined_coverage === "number" ? "Copertura complessiva" : "Copertura", value: it.coverage == null ? "—" : `${fmtNum(it.coverage, 1)}%` },
+    { label: T.length, value: `${it.length} aa` },
+    { label: T.status, value: it.status !== "completed" && it.stage ? `${STATUS_LABEL[it.status] ?? it.status} · ${it.stage}` : STATUS_LABEL[it.status] ?? it.status },
+    { label: T.identity, value: it.identity == null ? "—" : `${fmtNum(it.identity, 1)}%` },
+    { label: typeof m.combined_coverage === "number" ? T.overallCoverage : T.coverage, value: it.coverage == null ? "—" : `${fmtNum(it.coverage, 1)}%` },
     { label: "E-value", value: fmtEvalue(it.evalue) },
-    { label: "Origine del template", value: m.template_predicted ? "AlphaFold DB (predetto)" : ENGINE_LABEL[it.template_source as SearchEngine] ?? it.template_source ?? "—" },
+    { label: T.originOfTheTemplate, value: m.template_predicted ? T.alphaFoldDbPredicted : ENGINE_LABEL[it.template_source as SearchEngine] ?? it.template_source ?? "—" },
     { label: "DOPE", value: fmtNum(it.dope, 0) },
     { label: "GA341", value: fmtNum(it.ga341, 2) },
-    { label: "Voto", value: it.grade ? `${it.grade} · ${fmtNum(it.grade_score, 0)}/100` : "—" },
-    { label: "Ramachandran favorite", value: it.rama_favored == null ? "—" : `${fmtNum(it.rama_favored)}%` },
+    { label: T.grade, value: it.grade ? `${it.grade} · ${fmtNum(it.grade_score, 0)}/100` : "—" },
+    { label: T.ramachandranFavored, value: it.rama_favored == null ? "—" : `${fmtNum(it.rama_favored)}%` },
     { label: "Clashscore", value: fmtNum(it.clashscore, 1) },
-    { label: "Modello migliore", value: it.best_model ? <span className="mono">{it.best_model}</span> : "—" },
-    { label: "Durata", value: fmtDuration(it.started_at, it.finished_at) },
+    { label: T.bestModel, value: it.best_model ? <span className="mono">{it.best_model}</span> : "—" },
+    { label: T.duration, value: fmtDuration(it.started_at, it.finished_at) },
   ];
-  if (it.finished_at) items.push({ label: "Terminato", value: fmtDate(it.finished_at) });
-  if (m.plddt_removed) items.push({ label: "Residui tolti (pLDDT basso)", value: String(m.plddt_removed) });
-  if (m.search_cached_at) items.push({ label: "Ricerca dalla cache", value: fmtDate(m.search_cached_at) });
-  if (m.excluded_templates) items.push({ label: "Candidati esclusi", value: `${m.excluded_templates} (motivi nel log)` });
+  if (it.finished_at) items.push({ label: T.finished, value: fmtDate(it.finished_at) });
+  if (m.plddt_removed) items.push({ label: T.residuesRemovedLowPLDDT, value: String(m.plddt_removed) });
+  if (m.search_cached_at) items.push({ label: T.searchFromTheCache, value: fmtDate(m.search_cached_at) });
+  if (m.excluded_templates) items.push({ label: T.excludedCandidates, value: T.reasonsInTheLog(m.excluded_templates) });
   return (
     <div className="shell-peek">
       {it.error && <Alert tone="err"><pre className="shell-error-text">{it.error}</pre></Alert>}
-      {it.twilight ? <Alert tone="warn">Identità o copertura sotto la soglia della zona crepuscolare: il modello va verificato con attenzione.</Alert> : null}
+      {it.twilight ? <Alert tone="warn">{T.identityOrCoverageBelowThe}</Alert> : null}
       <DetailGrid items={items} />
       {chosen.some((t) => t.role) && (
         <div className="stack-sm">
-          <h4>Template scelti</h4>
+          <h4>{T.chosenTemplates}</h4>
           <ul className="shell-file-list">
             {chosen.map((t) => <li key={t.id}><b className="mono">{t.id}</b>{t.role ? ` (${t.role})` : ""}{t.reason ? `: ${t.reason}` : ""}</li>)}
           </ul>
@@ -178,32 +179,32 @@ function Items({ jobId, running, completed, cacheHits }: { jobId: string; runnin
   return (
     <Card
       icon="list"
-      title={pairs ? "Risultati per sequenza e template" : "Risultati per sequenza"}
+      title={pairs ? T.resultsPerSequenceAndTemplate : T.resultsPerSequence}
       sub={searchCacheHitsLabel(cacheHits) ?? undefined}
       right={
         <>
           {data.items.length > 1 && layout === "table" && (
-            <ExpandAll allOpen={indices.every((i) => open.has(i))} onExpand={() => open.expandAll(indices)} onCollapse={open.collapseAll} noun="righe della pagina" />
+            <ExpandAll allOpen={indices.every((i) => open.has(i))} onExpand={() => open.expandAll(indices)} onCollapse={open.collapseAll} noun={T.rowsOfThePage} />
           )}
           {/* il file del job (tutte le righe), diverso dal CSV del grafico qui sotto */}
-          <a className="btn btn-sm" href={api.pipelineCsvUrl(jobId)} title="Scarica la tabella completa dei risultati della pipeline (CSV)">
-            <Icon name="download" size={13} /> Tabella pipeline (CSV)
+          <a className="btn btn-sm" href={api.pipelineCsvUrl(jobId)} title={T.downloadTheFullTableOf}>
+            <Icon name="download" size={13} /> {T.pipelineTableCsv}
           </a>
           <PipelineZip jobId={jobId} running={running} />
         </>
       }
     >
       <div className="stack">
-        <AutoQmeanNotice jobId={jobId} completed={completed} what="Lo ZIP" />
+        <AutoQmeanNotice jobId={jobId} completed={completed} what={T.theZip} />
         {parts.length > 0 && (
-          <StackBar parts={parts} title={pairs ? "Stato delle coppie" : "Stato delle sequenze"}
-            subtitle={pairs ? `${plural(sequenceCount, "sequenza", "sequenze")} ×${pairs.templates.length} template = ${plural(totalItems, "modello", "modelli")}` : `${plural(data.total, "sequenza", "sequenze")} della pipeline`}
-            filename={`pipeline_${jobId.slice(0, 8)}_stati`} />
+          <StackBar parts={parts} title={pairs ? T.statusOfThePairs : T.statusOfTheSequences}
+            subtitle={pairs ? T.templates(plural(sequenceCount, T.sequence2, T.sequences), pairs.templates.length, plural(totalItems, T.model, T.models)) : T.ofThePipeline(plural(data.total, T.sequence2, T.sequences))}
+            filename={T.pipelineStatus(jobId.slice(0, 8))} />
         )}
         {pairs && (
           <div className="row small" style={{ gap: 12, flexWrap: "wrap" }}>
-            <Segmented label="Vista dei risultati" value={layout} onChange={setLayout} options={[{ value: "table", label: "Tabella" }, { value: "matrix", label: "Matrice sequenze × template" }]} />
-            <span className="text-2">Il migliore di ogni sequenza è il modello con lo zDOPE più basso fra i suoi template; ogni coppia ha la sua analisi di qualità.</span>
+            <Segmented label={T.viewOfTheResults} value={layout} onChange={setLayout} options={[{ value: "table", label: T.table }, { value: "matrix", label: T.sequencesTemplatesMatrix }]} />
+            <span className="text-2">{T.theBestOfEachSequence}</span>
           </div>
         )}
         {pairs && layout === "matrix" ? (
@@ -216,35 +217,35 @@ function Items({ jobId, running, completed, cacheHits }: { jobId: string; runnin
             if (s !== "all" && !n) return null;
             return (
               <button key={s} type="button" className={`btn btn-sm ${status === s ? "btn-primary" : ""}`} aria-pressed={status === s} onClick={() => { setStatus(s); setPage(1); }}>
-                {s === "all" ? "Tutte" : STATUS_LABEL[s]} · {n}
+                {s === "all" ? T.all : STATUS_LABEL[s]} · {n}
               </button>
             );
           })}
-          <input className="input input-sm right" style={{ width: 220 }} placeholder="Cerca sequenza o template" aria-label="Cerca sequenza o template" value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} />
+          <input className="input input-sm right" style={{ width: 220 }} placeholder={T.searchForASequenceOr} aria-label={T.searchForASequenceOr} value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} />
         </div>
         {pairs && (
           <div className="row small" style={{ gap: 10, flexWrap: "wrap" }}>
             {/* con migliaia di sequenze il server non ne manda i nomi: si filtra con la ricerca per nome */}
             {pairs.sequences.length > 0 ? (
-              <select className="input input-sm" style={{ width: 200 }} value={seqFilter} aria-label="Filtro per sequenza" onChange={(e) => { setSeqFilter(e.target.value); setPage(1); }}>
-                <option value="">Tutte le sequenze ({pairs.sequences.length})</option>
+              <select className="input input-sm" style={{ width: 200 }} value={seqFilter} aria-label={T.filterBySequence} onChange={(e) => { setSeqFilter(e.target.value); setPage(1); }}>
+                <option value="">{T.allTheSequences(pairs.sequences.length)}</option>
                 {pairs.sequences.map((n, i) => <option key={n} value={i}>{n}</option>)}
               </select>
             ) : (
-              <span className="text-2">{plural(sequenceCount, "sequenza", "sequenze")}: per una sola, cercala per nome</span>
+              <span className="text-2">{T.forASingleOneSearch(plural(sequenceCount, T.sequence2, T.sequences))}</span>
             )}
-            <select className="input input-sm" style={{ width: 200 }} value={tplFilter} aria-label="Filtro per template" onChange={(e) => { setTplFilter(e.target.value); setPage(1); }}>
-              <option value="">Tutti i template ({pairs.templates.length})</option>
+            <select className="input input-sm" style={{ width: 200 }} value={tplFilter} aria-label={T.filterByTemplate} onChange={(e) => { setTplFilter(e.target.value); setPage(1); }}>
+              <option value="">{T.allTheTemplates(pairs.templates.length)}</option>
               {pairs.templates.map((t, i) => <option key={t} value={i}>{t}</option>)}
             </select>
-            <label className="check"><input type="checkbox" checked={bestOnly} onChange={(e) => { setBestOnly(e.target.checked); setPage(1); }} /> Solo il migliore di ogni sequenza</label>
+            <label className="check"><input type="checkbox" checked={bestOnly} onChange={(e) => { setBestOnly(e.target.checked); setPage(1); }} /> {T.onlyTheBestOfEach}</label>
           </div>
         )}
         <div className="table-wrap">
           <table className="table">
             <thead>
               <tr>
-                <th style={{ width: 34 }} aria-label="Dettagli" />
+                <th style={{ width: 34 }} aria-label={T.details} />
                 {SORTS.map((s) => (
                   <th key={s.key} className={`sortable ${["identity", "coverage", "dope", "grade_score", "rama_favored", "clashscore"].includes(s.key) ? "num" : ""}`}
                     aria-sort={sort.key === s.key ? (sort.dir === "asc" ? "ascending" : "descending") : undefined}
@@ -261,7 +262,7 @@ function Items({ jobId, running, completed, cacheHits }: { jobId: string; runnin
                 return (
                   <Fragment key={it.idx}>
                     <tr className={`clickable${isOpen ? " row-open" : ""}`} onClick={() => open.toggle(it.idx)}>
-                      <td><ExpandButton open={isOpen} onClick={() => open.toggle(it.idx)} label={`dettagli di ${it.name}`} /></td>
+                      <td><ExpandButton open={isOpen} onClick={() => open.toggle(it.idx)} label={T.detailsOf(it.name)} /></td>
                       <td className="shell-sub">{it.idx + 1}</td>
                       <td><b>{it.pair ? it.pair.sequence : it.name}</b><div className="shell-sub">{it.length} aa</div></td>
                       <td>
@@ -270,14 +271,14 @@ function Items({ jobId, running, completed, cacheHits }: { jobId: string; runnin
                       </td>
                       <td className="nowrap" title={itemTemplatesTooltip(it)}>
                         {it.pair ? <span className="mono">{it.pair.template}</span> : itemTemplates(it).length ? itemTemplates(it).map((t, i) => (
-                          <span key={t.id}>{i > 0 && <br />}{t.id}{t.role === "complementare" && <span className="shell-sub"> (compl.)</span>}</span>
+                          <span key={t.id}>{i > 0 && <br />}{t.id}{t.role === "complementary" && <span className="shell-sub"> (compl.)</span>}</span>
                         )) : "—"}{" "}
-                        {it.best_in_sequence && <Badge tone="ok" title="Modello con lo zDOPE più basso fra i template della sequenza">migliore</Badge>}
-                        {it.twilight ? <Badge tone="warn" title="Identità o copertura sotto soglia">crepuscolare</Badge> : null}
+                        {it.best_in_sequence && <Badge tone="ok" title={T.modelWithTheLowestZDOPE}>{T.best}</Badge>}
+                        {it.twilight ? <Badge tone="warn" title={T.identityOrCoverageBelowTheThreshold}>{T.twilight}</Badge> : null}
                         {(it.template_source === "alphafold" || it.metrics?.template_predicted) && (
-                          <Badge tone="warn" title={`Modello predetto da AlphaFold DB, non struttura sperimentale${it.metrics?.plddt_removed ? `: tolti ${it.metrics.plddt_removed} residui a basso pLDDT` : ""}`}>AlphaFold</Badge>
+                          <Badge tone="warn" title={T.modelPredictedByAlphaFoldDb(it.metrics?.plddt_removed ? T.lowPLDDTResiduesRemoved(it.metrics.plddt_removed) : "")}>AlphaFold</Badge>
                         )}
-                        {it.metrics?.search_cached_at && <Badge tone="info" title={`Ricerca del template riusata dalla cache dei calcoli (${fmtDate(it.metrics.search_cached_at)})`}>cache</Badge>}
+                        {it.metrics?.search_cached_at && <Badge tone="info" title={T.templateSearchReusedFromThe(fmtDate(it.metrics.search_cached_at))}>cache</Badge>}
                         {it.evalue != null && <div className="shell-sub">E {fmtEvalue(it.evalue)}</div>}
                       </td>
                       <td className="num"><BarCell value={it.identity} /></td>
@@ -298,18 +299,18 @@ function Items({ jobId, running, completed, cacheHits }: { jobId: string; runnin
                   </Fragment>
                 );
               })}
-              {!data.items.length && <tr><td colSpan={ITEM_COLUMNS} className="text-2">Nessun elemento con questo filtro.</td></tr>}
+              {!data.items.length && <tr><td colSpan={ITEM_COLUMNS} className="text-2">{T.noItemsWithThisFilter}</td></tr>}
             </tbody>
           </table>
         </div>
         <div className="row small">
-          <span className="text-2">{data.total} elementi · pagina {data.page} di {data.pages}</span>
+          <span className="text-2">{T.itemsPageOf(data.total, data.page, data.pages)}</span>
           <div className="right row">
-            <select className="input input-sm" style={{ width: 90 }} value={size} aria-label="Elementi per pagina" onChange={(e) => { setSize(Number(e.target.value)); setPage(1); }}>
-              {[10, 25, 50, 100].map((s) => <option key={s} value={s}>{s}/pag.</option>)}
+            <select className="input input-sm" style={{ width: 90 }} value={size} aria-label={T.itemsPerPage} onChange={(e) => { setSize(Number(e.target.value)); setPage(1); }}>
+              {[10, 25, 50, 100].map((s) => <option key={s} value={s}>{T.perPage(s)}</option>)}
             </select>
-            <button type="button" className="btn btn-sm" disabled={data.page <= 1} aria-label="Pagina precedente" onClick={() => setPage(data.page - 1)}>‹</button>
-            <button type="button" className="btn btn-sm" disabled={data.page >= data.pages} aria-label="Pagina successiva" onClick={() => setPage(data.page + 1)}>›</button>
+            <button type="button" className="btn btn-sm" disabled={data.page <= 1} aria-label={T.previousPage} onClick={() => setPage(data.page - 1)}>‹</button>
+            <button type="button" className="btn btn-sm" disabled={data.page >= data.pages} aria-label={T.nextPage} onClick={() => setPage(data.page + 1)}>›</button>
           </div>
         </div>
         </>
@@ -377,7 +378,7 @@ export default function Pipeline() {
     const retry = scope === "failed" || summary?.status === "completed"; // da completata restano solo i falliti
     try {
       await resume(scope);
-      toast.push(retry ? "Nuovo tentativo sulle sequenze fallite" : "Pipeline ripresa: si elaborano solo le sequenze non concluse");
+      toast.push(retry ? T.newAttemptOnTheFailed : T.pipelineResumedOnlyTheUnfinished);
     } catch (e) {
       toast.error(e);
     }
@@ -410,7 +411,7 @@ export default function Pipeline() {
     try {
       const j = await api.pipeline(body);
       setParams({ job: j.id });
-      toast.push("Pipeline avviata: prosegue anche chiudendo il browser");
+      toast.push(T.pipelineStartedItContinuesEven);
     } catch (e) {
       toast.error(e);
     }
@@ -418,19 +419,19 @@ export default function Pipeline() {
 
   return (
     <div className="page">
-      <PageHead title="Pipeline batch" lead="Da un multi-FASTA a modelli validati: per ogni sequenza ricerca del template, download, allineamento e modellazione, scelta del modello migliore e analisi di qualità. L'esecuzione avviene sul server e sopravvive alla chiusura del browser." />
+      <PageHead title={T.batchPipeline} lead={T.fromAMultiFastaTo} />
       <div className="split">
         <div className="stack">
-          <Card icon="layers" title="Nuova pipeline">
+          <Card icon="layers" title={T.newPipeline}>
             <div className="stack">
-              <FormSection title="Sequenze" hint={plural(count, "sequenza", "sequenze")}>
-                <Field label="Nome"><input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="Es. chinasi famiglia X" /></Field>
-                <Field label="Sequenze (multi-FASTA)">
+              <FormSection title={T.sequences2} hint={plural(count, T.sequence2, T.sequences)}>
+                <Field label={T.name}><input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder={T.eGKinasesOfFamily} /></Field>
+                <Field label={T.sequencesMultiFasta}>
                   {fasta.length > BIG_FASTA_CHARS ? (
                     // decine di MB in un campo modificabile bloccherebbero la pagina: si mostra solo il riepilogo
                     <div className="row small" style={{ gap: 10, flexWrap: "wrap" }}>
-                      <span><b>{plural(count, "sequenza", "sequenze")}</b> caricate ({fmtBytes(fasta.length)}): il testo non si mostra, per non rallentare la pagina.</span>
-                      <button type="button" className="btn btn-sm" onClick={() => setFasta("")}><Icon name="x" size={13} /> Svuota</button>
+                      <span><b>{plural(count, T.sequence2, T.sequences)}</b> {T.loadedTheTextIsNot(fmtBytes(fasta.length))}</span>
+                      <button type="button" className="btn btn-sm" onClick={() => setFasta("")}><Icon name="x" size={13} /> {T.clear}</button>
                     </div>
                   ) : (
                     <textarea className="input" rows={8} value={fasta} onChange={(e) => setFasta(e.target.value)} placeholder={">seq1\nMKT...\n>seq2\nMAS..."} />
@@ -438,43 +439,41 @@ export default function Pipeline() {
                 </Field>
                 <div className="row">
                   {!!projectSeqs?.length && (
-                    <button type="button" className="btn btn-sm" title="Le sequenze importate da UniProt ricevono l'intestazione sp|ACC|NOME: con AlphaFold DB si usa l'accessione, senza passare da NCBI" onClick={() => setFasta(projectSeqs.map((s) => `>${pipelineFastaName(s)}\n${s.sequence}`).join("\n"))}>
-                      <Icon name="dna" size={14} /> Usa le sequenze del progetto ({projectSeqs.length})
+                    <button type="button" className="btn btn-sm" title={T.theSequencesImportedFromUniProt} onClick={() => setFasta(projectSeqs.map((s) => `>${pipelineFastaName(s)}\n${s.sequence}`).join("\n"))}>
+                      <Icon name="dna" size={14} /> {T.projectSequencesAction(projectSeqs.length)}
                     </button>
                   )}
-                  <SequenceFileButton onLoaded={(parsed) => setFasta(recordsToFasta(parsed.records))}>Carica da file</SequenceFileButton>
-                  <span className="small text-2">multi-FASTA, GenBank, UniProt… (anche .gz)</span>
+                  <SequenceFileButton onLoaded={(parsed) => setFasta(recordsToFasta(parsed.records))}>{T.loadFromAFile}</SequenceFileButton>
+                  <span className="small text-2">{T.multiFastaGenBankUniProtAlso}</span>
                 </div>
               </FormSection>
               <FormSection title="Template">
-                <Segmented label="Scelta dei template" value={mode} onChange={setMode} options={[{ value: "auto", label: "Ricerca automatica" }, { value: "multi", label: "Più template complementari" }, { value: "fixed", label: "Template fisso" }]} />
+                <Segmented label={T.choiceOfTheTemplates} value={mode} onChange={setMode} options={[{ value: "auto", label: T.automaticSearch }, { value: "multi", label: T.severalComplementaryTemplates }, { value: "fixed", label: T.fixedTemplate }]} />
                 {mode !== "fixed" ? (
                   <>
                     {mode === "multi" && (
                       <>
-                        <Field label={`Template al massimo per sequenza (${MAX_TEMPLATES_MIN}–${MAX_TEMPLATES_MAX})`}>
+                        <Field label={T.maximumTemplatesPerSequence(MAX_TEMPLATES_MIN, MAX_TEMPLATES_MAX)}>
                           <input className="input" type="number" min={MAX_TEMPLATES_MIN} max={MAX_TEMPLATES_MAX} value={maxTemplates} onChange={(e) => setMaxTemplates(Number(e.target.value))} onBlur={() => setMaxTemplates(clampMaxTemplates(maxTemplates))} />
                         </Field>
-                        <Disclosure title="Come si scelgono i template complementari">
+                        <Disclosure title={T.howTheComplementaryTemplatesAre}>
                           <p>
-                            Il primo è il template con il punteggio migliore; gli altri si aggiungono solo se coprono almeno 10 residui del bersaglio non coperti o migliorano l'identità locale, e se non sono quasi identici a uno già scelto.
-                            MODELLER li usa insieme: allineamento strutturale dei template (salign) oppure, se questo ne sposta uno rispetto al bersaglio, l'allineamento di ogni template sul bersaglio (la scelta è nel log).
-                            La copertura della tabella è quella complessiva; le motivazioni sono nel log, nel suggerimento della colonna Template e nel dettaglio di ogni riga.
+                            {T.theFirstIsTheTemplate}
                           </p>
                         </Disclosure>
                       </>
                     )}
                     <div className="grid grid-2">
-                      <Field label="Motore" hint={remoteSearchNotice(engine) ?? undefined}>
+                      <Field label={T.engine} hint={remoteSearchNotice(engine) ?? undefined}>
                         <select className="input" value={engine} onChange={(e) => setEngine(e.target.value as SearchEngine)}>
-                          <option value="rcsb">RCSB (rapido)</option>
-                          <option value="ncbi">NCBI BLAST (lento)</option>
-                          <option value="local">BLAST+ locale</option>
-                          <option value="mmseqs">MMseqs2 locale</option>
-                          <option value="alphafold">AlphaFold DB (modelli predetti)</option>
+                          <option value="rcsb">{T.rcsbFast}</option>
+                          <option value="ncbi">{T.ncbiBlastSlow}</option>
+                          <option value="local">{T.localBlast}</option>
+                          <option value="mmseqs">{T.localMMseqs2}</option>
+                          <option value="alphafold">{T.alphaFoldDbPredictedModels}</option>
                         </select>
                       </Field>
-                      <Field label="E-value massimo">
+                      <Field label={T.maximumEValue}>
                         <select className="input" value={evalue} onChange={(e) => setEvalue(Number(e.target.value))}>
                           {[1e-10, 1e-5, 1e-3, 0.01, 0.1, 1].map((v) => <option key={v} value={v}>{v >= 0.01 ? v : v.toExponential(0)}</option>)}
                         </select>
@@ -482,79 +481,74 @@ export default function Pipeline() {
                     </div>
                     {engine === "alphafold" && (
                       <Alert tone="info">
-                        Modelli predetti di AlphaFold DB, non strutture sperimentali. Per ogni sequenza si usa l'accessione dell'intestazione FASTA di UniProt
-                        (<span className="mono">&gt;sp|P69905|HBA_HUMAN</span>, aggiunta da «Usa le sequenze del progetto» per quelle importate da UniProt); altrimenti NCBI BLAST su Swiss-Prot trova le proteine più simili (1–5 min per sequenza).
-                        Le accessioni vanno a EBI, le sequenze senza accessione a NCBI.
+                        {T.modelsPredictedByAlphaFoldDb}<span className="mono">&gt;sp|P69905|HBA_HUMAN</span>{T.addedByUseTheProject}
                       </Alert>
                     )}
                     {/* le scelte correnti restano nel riepilogo anche a sezione chiusa */}
-                    <Disclosure title="Zona crepuscolare e cache delle ricerche"
-                      extra={`${twFilter ? `salta sotto ${twIdentity}% id. / ${twCoverage}% cop.` : "modella anche sotto soglia"} · ${recompute ? "ricalcola le ricerche" : "riusa le ricerche già fatte"}`}>
+                    <Disclosure title={T.twilightZoneAndSearchCache}
+                      extra={`${twFilter ? T.skipsBelowPercentIdPercent(twIdentity, twCoverage) : T.modelsEvenBelowTheThreshold} · ${recompute ? T.recomputesTheSearches : T.reusesTheSearchesAlreadyDone}`}>
                       <div className="stack-sm">
-                        <label className="check"><input type="checkbox" checked={twFilter} onChange={(e) => setTwFilter(e.target.checked)} /> Salta le sequenze in zona crepuscolare</label>
+                        <label className="check"><input type="checkbox" checked={twFilter} onChange={(e) => setTwFilter(e.target.checked)} /> {T.skipTheSequencesInThe}</label>
                         <div className="grid grid-2">
-                          <Field label="Identità minima (%)"><input className="input" type="number" value={twIdentity} onChange={(e) => setTwIdentity(Number(e.target.value))} /></Field>
-                          <Field label="Copertura minima (%)"><input className="input" type="number" value={twCoverage} onChange={(e) => setTwCoverage(Number(e.target.value))} /></Field>
+                          <Field label={T.minimumIdentityPercent}><input className="input" type="number" value={twIdentity} onChange={(e) => setTwIdentity(Number(e.target.value))} /></Field>
+                          <Field label={T.minimumCoveragePercent}><input className="input" type="number" value={twCoverage} onChange={(e) => setTwCoverage(Number(e.target.value))} /></Field>
                         </div>
-                        <span className="small text-2">Con il filtro disattivato le sequenze sotto soglia vengono comunque modellate e contrassegnate (utile per proteine orfane).</span>
-                        <RecomputeOption checked={recompute} onChange={setRecompute} label="Ricalcola le ricerche ignorando la cache" />
-                        <span className="small text-2">Rilanciando le stesse sequenze con altre opzioni di modellazione, le ricerche già fatte vengono riusate.</span>
+                        <span className="small text-2">{T.withTheFilterDisabledSequences}</span>
+                        <RecomputeOption checked={recompute} onChange={setRecompute} label={T.recomputeTheSearchesIgnoringThe} />
+                        <span className="small text-2">{T.whenYouRunTheSame}</span>
                       </div>
                     </Disclosure>
                   </>
                 ) : (
                   <>
                     <TemplatePicker value={templates} onChange={setTemplates} max={cross ? Number.POSITIVE_INFINITY : MAX_COMBINED_TEMPLATES} />
-                    <Segmented label="Uso dei template" value={combination} onChange={setCombination} options={[
-                      { value: "combined", label: "Un modello con tutti i template" },
-                      { value: "each", label: "Un modello per ogni template (sequenze × template)" },
+                    <Segmented label={T.templatesUse} value={combination} onChange={setCombination} options={[
+                      { value: "combined", label: T.oneModelWithAllThe },
+                      { value: "each", label: T.oneModelForEachTemplate },
                     ]} />
                     {cross ? (
                       <span className="small text-2">
-                        {count && templates.length
-                          ? `${plural(count, "sequenza", "sequenze")} × ${plural(templates.length, "template", "template")} = ${plural(count * templates.length, "modello", "modelli")}, uno per coppia. `
-                          : "Ogni sequenza si modella su ogni template, uno alla volta. "}
-                        Ogni coppia ha la sua analisi di qualità; per ogni sequenza il migliore è il modello con lo zDOPE più basso. Nessun limite sul numero di template.
+                        {T.eachPairHasItsOwn(count && templates.length ? T.onePerPair(plural(count, T.sequence2, T.sequences), plural(templates.length, T.template, T.templates2), plural(count * templates.length, T.model, T.models)) : T.eachSequenceIsModeledOn)}
                       </span>
                     ) : (
-                      <span className="small text-2">I template scelti si usano insieme in un solo modello per sequenza (al massimo {MAX_COMBINED_TEMPLATES}).</span>
+                      <span className="small text-2">{T.theChosenTemplatesAreUsed(MAX_COMBINED_TEMPLATES)}</span>
                     )}
-                    {tooManyCombined && <Alert tone="warn">Un modello con tutti i template ne accetta al massimo {MAX_COMBINED_TEMPLATES}: togline qualcuno oppure scegli un modello per ogni template.</Alert>}
+                    {tooManyCombined && <Alert tone="warn">{T.oneModelWithAllTheTemplates(MAX_COMBINED_TEMPLATES)}</Alert>}
                   </>
                 )}
               </FormSection>
-              <FormSection title="Modellazione e qualità">
+              <FormSection title={T.modelingAndQuality}>
                 <div className="grid grid-3">
-                  <Field label="Modelli"><input className="input" type="number" min={1} max={50} value={models} onChange={(e) => setModels(Number(e.target.value))} /></Field>
-                  <Field label="Raffinamento">
+                  <Field label={T.models2}><input className="input" type="number" min={1} max={50} value={models} onChange={(e) => setModels(Number(e.target.value))} /></Field>
+                  <Field label={T.refinement}>
                     <select className="input" value={refinement} onChange={(e) => setRefinement(e.target.value)}>
-                      <option value="very_fast">Rapidissimo</option>
-                      <option value="fast">Rapido</option>
+                      <option value="very_fast">{T.veryFast}</option>
+                      <option value="fast">{T.fast}</option>
                       <option value="normal">Standard</option>
-                      <option value="thorough">Accurato</option>
+                      <option value="thorough">{T.thorough}</option>
                     </select>
                   </Field>
-                  <Field label="In parallelo" hint="Non oltre i job di calcolo in parallelo delle Impostazioni."><input className="input" type="number" min={1} max={256} value={parallel} onChange={(e) => setParallel(Number(e.target.value))} /></Field>
+                  <Field label={T.inParallel} hint={T.noMoreThanTheParallel}><input className="input" type="number" min={1} max={256} value={parallel} onChange={(e) => setParallel(Number(e.target.value))} /></Field>
                 </div>
                 {predictedPossible && <PlddtOption enabled={plddtTrim} threshold={plddtMin} onEnabled={setPlddtTrim} onThreshold={setPlddtMin} />}
-                <label className="check"><input type="checkbox" checked={quality} onChange={(e) => setQuality(e.target.checked)} /> {cross ? "Analisi di qualità del modello di ogni coppia" : "Analisi di qualità del modello migliore"}</label>
-                {quality && <label className="check"><input type="checkbox" checked={extended} onChange={(e) => setExtended(e.target.checked)} /> Includi PROCHECK e ProSA II (qualche secondo in più per sequenza)</label>}
-                <label className="check"><input type="checkbox" checked={qmeanOn} onChange={(e) => setQmeanOn(e.target.checked)} /> {cross && qmeanScope === "all" ? "Calcola QMEAN su tutti i modelli alla fine" : "Calcola QMEAN sul modello migliore di ogni sequenza alla fine"} (un job per modello; in locale uno alla volta, da qualche minuto a oltre mezz'ora ciascuno)</label>
+                <label className="check"><input type="checkbox" checked={quality} onChange={(e) => setQuality(e.target.checked)} /> {cross ? T.qualityAnalysisOfTheModel : T.qualityAnalysisOfTheBest}</label>
+                {quality && <label className="check"><input type="checkbox" checked={extended} onChange={(e) => setExtended(e.target.checked)} /> {T.includeProcheckAndProSAIi}</label>}
+                <label className="check"><input type="checkbox" checked={qmeanOn} onChange={(e) => setQmeanOn(e.target.checked)} /> {T.oneJobPerModelLocally(cross && qmeanScope === "all" ? T.computeQmeanOnAllThe : T.computeQmeanOnTheBest)}</label>
                 {qmeanOn && cross && (
-                  <div className="stack-sm" role="radiogroup" aria-label="Modelli su cui calcolare QMEAN" style={{ marginLeft: 24 }}>
-                    <label className="check"><input type="radio" name="qmean-scope" checked={qmeanScope === "best"} onChange={() => setQmeanScope("best")} /> Solo il migliore di ogni sequenza ({plural(count, "calcolo", "calcoli")})</label>
-                    <label className="check"><input type="radio" name="qmean-scope" checked={qmeanScope === "all"} onChange={() => setQmeanScope("all")} /> Tutte le coppie sequenza × template ({plural(count * templates.length, "calcolo", "calcoli")}; prima i migliori di ogni sequenza)</label>
+                  <div className="stack-sm" role="radiogroup" aria-label={T.modelsOnWhichToCompute} style={{ marginLeft: 24 }}>
+                    <label className="check"><input type="radio" name="qmean-scope" checked={qmeanScope === "best"} onChange={() => setQmeanScope("best")} /> {T.onlyTheBestOfEachSequence(plural(count, T.computation, T.computations))}</label>
+                    <label className="check"><input type="radio" name="qmean-scope" checked={qmeanScope === "all"} onChange={() => setQmeanScope("all")} /> {T.allTheSequenceTemplatePairs(plural(count * templates.length, T.computation, T.computations))}</label>
                   </div>
                 )}
                 <NotifyOption status={notifyStatus ?? null} enabled={notify} email={notifyEmail} onEnabled={setNotify} onEmail={setNotifyEmail} afterQmean={qmeanOn} />
               </FormSection>
               {/* controlli preventivi: licenza, motore e database, tempi e limiti dei servizi, spazio */}
               <PreflightPanel state={preflight} />
-              <LaunchButton preflight={preflight} disabled={count < 1 || (mode === "fixed" && !templates.length) || tooManyCombined || (notifyOn && !isEmail(notifyEmail))} onLaunch={submit}>Avvia pipeline</LaunchButton>
+              <LaunchButton preflight={preflight} disabled={count < 1 || (mode === "fixed" && !templates.length) || tooManyCombined || (notifyOn && !isEmail(notifyEmail))} onLaunch={submit}>{T.startPipeline}</LaunchButton>
             </div>
           </Card>
-          <Card icon="activity" title="Pipeline recenti">
-            {!recent?.length ? <p className="small text-2">Nessuna pipeline.</p> : (
+          <Card icon="activity" title={T.recentPipelines}>
+            {!recent?.length ? <p className="small text-2">{T.noPipelines}</p> : (
               <div className="shell-recent">
                 {recent.map((r) => (
                   <button key={r.id} type="button" className={r.id === jobId ? "on" : ""} aria-current={r.id === jobId || undefined} onClick={() => setParams({ job: r.id })}>
@@ -573,7 +567,7 @@ export default function Pipeline() {
               <JobPanel summary={summary} log={log} onCancel={cancel} resume={job} onResume={doResume} />
               <Items key={jobId} jobId={jobId} running={running} completed={summary?.status === "completed"} cacheHits={job?.id === jobId ? job.result?.search_cache_hits : undefined} />
             </>
-          ) : <Card><Empty icon="layers" title="Avvia una pipeline o aprine una recente">Stato, log in tempo reale e risultati per sequenza compaiono qui; ogni riga si espande con template, metriche e tempi.</Empty></Card>}
+          ) : <Card><Empty icon="layers" title={T.startAPipelineOrOpen}>{T.statusLiveLogAndResults}</Empty></Card>}
         </div>
       </div>
     </div>

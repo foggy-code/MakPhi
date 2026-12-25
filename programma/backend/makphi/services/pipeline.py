@@ -24,7 +24,6 @@ from __future__ import annotations
 
 import csv
 import io
-import json
 import sqlite3
 import threading
 from concurrent.futures import ThreadPoolExecutor
@@ -39,7 +38,7 @@ from ..core.errors import AppError, Conflict, NotFound
 from ..core.events import ITEM
 from ..core.jobs import REQUEUABLE, JobCancelled, JobContext, JobManager, requeue_error
 from ..core.storage import remove_tree, safe_join
-from ..domain import fileformats, ligands, sequences, template_rank
+from ..domain import fileformats, legacy, ligands, sequences, template_rank
 from ..domain.report import alignment_identity
 from ..domain.sequences import SeqRecord
 from ..engines import quality, search
@@ -65,10 +64,10 @@ MAX_SEQUENCES = fileformats.MAX_RECORDS
 # Elementi elaborati insieme da una pipeline: il tetto vero sono i job di calcolo in parallelo delle Impostazioni
 MAX_PARALLEL = 256
 # Output dei programmi esterni di un elemento, nella sua cartella (JobContext.sub, output_log)
-ITEM_OUTPUT_LOG = "programmi.log"
+ITEM_OUTPUT_LOG = "programs.log"
 # Pipeline di cui si tengono in memoria i parametri (`_params`)
 PARAMS_CACHE_SIZE = 32
-RESUME_LABEL = {"incomplete": "elementi non conclusi", "failed": "solo i falliti"}
+RESUME_LABEL = {"incomplete": "unfinished items", "failed": "failed only"}
 # Stati da cui si riprende una pipeline: anche completata, se ha elementi falliti da riprovare (un errore
 # temporaneo di rete o di RCSB non obbliga a rilanciare tutte le sequenze).
 RESUMABLE = REQUEUABLE | {"completed"}
@@ -115,10 +114,10 @@ class PipelineService:
             labels = template_labels(params.get("templates") or [])
             stored["template_labels"] = labels
             rows = [(r.name + PAIR_SEP + label, r.sequence) for r in records for label in labels]
-            title = params.get("name") or f"Pipeline di {_seqs(len(records))} × {_tpls(len(labels))}"
+            title = params.get("name") or f"Pipeline of {_seqs(len(records))} × {_tpls(len(labels))}"
         else:
             rows = [(r.name, r.sequence) for r in records]
-            title = params.get("name") or f"Pipeline di {_seqs(len(records))}"
+            title = params.get("name") or f"Pipeline of {_seqs(len(records))}"
 
         def prepare(job_id: str, _workdir: Path) -> None:
             self.db.executemany(
@@ -137,27 +136,31 @@ class PipelineService:
         parsed = modeller.parse_options(opts)  # validazione anticipata
         mode = params.get("template_mode", "auto")
         if mode not in TEMPLATE_MODES:
-            raise AppError(f"Modalità dei template sconosciuta: '{mode}' (ammesse: {', '.join(TEMPLATE_MODES)}).")
+            raise AppError(f"Unknown template mode: '{mode}' (allowed: {', '.join(TEMPLATE_MODES)}).",
+                           code="unknown_template_mode")
         if mode == "fixed" and not params.get("templates"):
-            raise AppError("In modalità 'template fisso' seleziona almeno un template.")
+            raise AppError("In 'fixed template' mode select at least one template.", code="bad_request")
         combination = params.get("fixed_combination") or "combined"
         if combination not in FIXED_COMBINATIONS:
-            raise AppError(f"Uso dei template sconosciuto: '{combination}' (ammessi: {', '.join(FIXED_COMBINATIONS)}).")
+            raise AppError(f"Unknown template usage: '{combination}' (allowed: {', '.join(FIXED_COMBINATIONS)}).",
+                           code="unknown_template_combination")
         if is_cross(params):
             seen: set[tuple] = set()
             for t in params.get("templates") or []:
                 key = (str(t.get("id") or "").upper(), tuple(sorted(str(c) for c in t.get("chains") or [])))
                 if key in seen:
-                    raise AppError(f"Il template {t.get('id')} è selezionato più volte con le stesse catene: ogni "
-                                   "template dà un modello per sequenza, due uguali darebbero lo stesso modello.")
+                    raise AppError(f"The template {t.get('id')} is selected more than once with the same chains: each "
+                                   "template gives one model per sequence, two identical ones would give the same "
+                                   "model.",
+                                   code="duplicate_template")
                 seen.add(key)
         if mode == "multi":
             max_templates(params)  # errore subito, prima della coda
         if mode != "fixed" and parsed.ligands:
             # i template della ricerca non si conoscono prima: vale solo la scelta predefinita dei ligandi (hetatm)
-            raise AppError("Con la ricerca automatica dei template non si possono scegliere i singoli ligandi: usa "
-                           "l'opzione hetatm (metalli, cofattori e ligandi, additivi esclusi) oppure un template "
-                           "fisso.", code="invalid_ligand")
+            raise AppError("With the automatic template search you cannot choose individual ligands: use the "
+                           "hetatm option (metals, cofactors and ligands, additives excluded) or a fixed "
+                           "template.", code="invalid_ligand")
         return records
 
     # ------------------------------------------------------------------------------ ripresa
@@ -172,11 +175,12 @@ class PipelineService:
         """
         where = RESUME_WHERE.get(scope)
         if where is None:
-            raise AppError(f"Ambito di ripresa sconosciuto: '{scope}' (ammessi: {', '.join(RESUME_WHERE)}).")
+            raise AppError(f"Unknown resume scope: '{scope}' (allowed: {', '.join(RESUME_WHERE)}).",
+                           code="unknown_resume_scope")
         job = self.jobs.get(job_id, include_result=False)
         if job["kind"] != "pipeline":
-            raise AppError(f"Ripresa non supportata per i job di tipo '{job['kind']}': "
-                           "si possono riprendere solo le pipeline.", code="resume_unsupported")
+            raise AppError(f"Resuming is not supported for jobs of type '{job['kind']}': only pipelines can be "
+                           "resumed.", code="resume_unsupported")
         blocked = requeue_error(job, RESUMABLE)
         if blocked is not None:
             raise blocked
@@ -190,9 +194,9 @@ class PipelineService:
             if n:
                 return n
             if current["status"] == "completed":
-                raise Conflict("Il job è già completato: nessuna sequenza fallita da riprovare.")
-            raise Conflict("Nessun elemento fallito da riprovare." if scope == "failed" else
-                           "Nessun elemento da riprendere: tutte le sequenze sono già concluse.")
+                raise Conflict("The job is already completed: there are no failed sequences to retry.")
+            raise Conflict("No failed items to retry." if scope == "failed" else
+                           "No items to resume: all sequences are already finished.")
 
         todo = count(job)
 
@@ -212,9 +216,10 @@ class PipelineService:
 
         detail = RESUME_LABEL[scope]
         if lost:
-            detail += f"; {lost} {'completata' if lost == 1 else 'completate'} ma senza il file del modello"
+            detail += f"; {lost} completed but without the model file"
         return self.jobs.requeue(job_id, prepare=prepare, statuses=RESUMABLE, check=count,
-                                 note=f"{(_models if is_cross(self._params(job_id)) else _seqs)(todo)} da rielaborare ({detail})")
+                                 note=f"{(_models if is_cross(self._params(job_id)) else _seqs)(todo)} to be "
+                                      f"reprocessed ({detail})")
 
     def _missing_models(self, job_id: str, final_dir: Path) -> list[dict]:
         """Elementi completati il cui modello non è nella cartella definitiva del job."""
@@ -270,16 +275,18 @@ class PipelineService:
         records = sequences.parse_fasta(raw) if raw.strip() else [
             SeqRecord(s.get("name", f"seq{i + 1}"), s.get("sequence", "")) for i, s in enumerate(params.get("records") or [])]
         if not records:
-            raise AppError("Nessuna sequenza fornita alla pipeline.")
+            raise AppError("No sequence provided to the pipeline.", code="bad_request")
         if len(records) > MAX_SEQUENCES:
-            raise AppError(f"Massimo {MAX_SEQUENCES:,} sequenze per pipeline (ne sono arrivate {len(records):,}).".replace(",", "."))
+            raise AppError(f"At most {MAX_SEQUENCES:,} sequences per pipeline ({len(records):,} "
+                           "received).",
+                           code="too_many_sequences")
         # nomi unici, anche quelli generati: "x", "x", "x_2" → "x", "x_2", "x_2_2" (nell'archivio ZIP i file di un
         # elemento prendono il suo nome)
         used: set[str] = set()
         counters: dict[str, int] = {}
         out = []
         for i, r in enumerate(records):
-            seq, _ = sequences.validate_sequence(r.sequence, "protein", r.name or f"sequenza {i + 1}")
+            seq, _ = sequences.validate_sequence(r.sequence, "protein", r.name or f"sequence {i + 1}")
             base = name = sequences.sanitize_code(r.name, default=f"seq{i + 1}")
             n = counters.get(base, 1)
             while name in used:
@@ -307,23 +314,23 @@ class PipelineService:
             ctx.log(mode_note)
         cross = is_cross(p)
         unit = _models if cross else _seqs
-        noun = "modelli" if cross else "sequenze"
-        done_word = "elaborati" if cross else "elaborate"
+        noun = "models" if cross else "sequences"
+        done_word = "processed" if cross else "processed"
         # template preparati una volta per esecuzione e riusati dagli elementi con lo stesso template (F1.2)
         prepared = PreparedTemplates(ctx.tmp_dir / "templates")
         done_lock = threading.Lock()
         done = {"n": already}
         if cross:
             n_tpl = len(p.get("templates") or [])
-            ctx.log(f"Pipeline di {_seqs(total // max(1, n_tpl))} × {_tpls(n_tpl)} = {_models(total)}, {parallel} in "
-                    "parallelo; migliore di ogni sequenza: zDOPE più basso")
+            ctx.log(f"Pipeline of {_seqs(total // max(1, n_tpl))} × {_tpls(n_tpl)} = {_models(total)}, {parallel} in "
+                    "parallel; best of each sequence: lowest zDOPE")
         else:
-            ctx.log(f"Pipeline di {_seqs(total)}, {parallel} in parallelo")
-        ctx.log(f"Output dei programmi di ogni elemento: items/<elemento>/{ITEM_OUTPUT_LOG}")
+            ctx.log(f"Pipeline of {_seqs(total)}, {parallel} in parallel")
+        ctx.log(f"Output of the programs of each item: items/<item>/{ITEM_OUTPUT_LOG}")
         skipped = total - already - len(items)
         if len(items) < total:
-            ctx.log(f"Ripresa: {unit(len(items))} da elaborare, {already} già {done_word}"
-                    + (f", {skipped} lasciat{'i' if cross else 'e'} come sono (annullat{'i' if cross else 'e'})"
+            ctx.log(f"Resuming: {unit(len(items))} to process, {already} already {done_word}"
+                    + (f", {skipped} left as they are (cancelled)"
                        if skipped else ""))
         # M × N: una sequenza si chiude (migliore per zDOPE) appena le sue coppie sono concluse, una volta per
         # esecuzione
@@ -332,7 +339,7 @@ class PipelineService:
         def finished_one() -> None:
             with done_lock:
                 done["n"] += 1
-                ctx.progress(done["n"] / max(total, 1), f"{done['n']} di {total} {noun} {done_word}")
+                ctx.progress(done["n"] / max(total, 1), f"{done['n']} of {total} {noun} {done_word}")
 
         def work(idx: int) -> None:
             item = self.db.query_one("SELECT idx, name, sequence FROM pipeline_items WHERE job_id=? AND idx=?",
@@ -342,13 +349,13 @@ class PipelineService:
             try:
                 self._process_item(ctx, p, item, prepared)
             except JobCancelled:
-                self._update(ctx.job_id, idx, status="cancelled", stage="Annullato", finished_at=now_iso())
+                self._update(ctx.job_id, idx, status="cancelled", stage="Cancelled", finished_at=now_iso())
             finally:
                 finished_one()
             if cross and not ctx.cancelled:
                 self._close_sequences(ctx, p, closing, [pair_of(idx, p)[0]])
 
-        ctx.progress(already / max(total, 1), f"{already} di {total} {noun} {done_word}")
+        ctx.progress(already / max(total, 1), f"{already} of {total} {noun} {done_word}")
         # al più `window` elementi affidati al pool alla volta (invece di uno per elemento subito): memoria costante
         # e, all'annullamento, nessun elemento in più da avviare
         window = 2 * parallel
@@ -375,7 +382,7 @@ class PipelineService:
                 if errors:
                     raise errors[0]
                 if ctx.cancelled:  # elementi mai avviati: annullati con un solo aggiornamento
-                    self.db.execute("UPDATE pipeline_items SET status='cancelled', stage='Annullato', finished_at=? "
+                    self.db.execute("UPDATE pipeline_items SET status='cancelled', stage='Cancelled', finished_at=? "
                                     "WHERE job_id=? AND status='pending'", (now_iso(), ctx.job_id))
                     self.jobs.events.publish(ctx.job_id, ITEM, None)
                 if cross and not ctx.cancelled:
@@ -392,19 +399,19 @@ class PipelineService:
         cache_hits = int(self.db.scalar("SELECT COUNT(*) FROM pipeline_items WHERE job_id=? AND metrics LIKE ?",
                                         (ctx.job_id, '%"search_cached_at": "%')))
         if cache_hits:
-            ctx.log(f"{cache_hits} " + ("ricerca di template riusata" if cache_hits == 1 else
-                                        "ricerche di template riusate") + " dalla cache dei calcoli")
+            ctx.log(f"{cache_hits} " + ("template search reused" if cache_hits == 1 else
+                                        "template searches reused") + " from the computation cache")
         if prepared.reused:
-            ctx.log(f"Template preparati: {prepared.prepared}, riusati da altri elementi {prepared.reused} "
-                    f"{'volta' if prepared.reused == 1 else 'volte'}")
+            ctx.log(f"Templates prepared: {prepared.prepared}, reused by other items {prepared.reused} "
+                    f"{'time' if prepared.reused == 1 else 'times'}")
         # Una ripresa "solo i falliti" lascia com'erano gli annullati: la pipeline non si dichiara completata
         # (quelle sequenze non sono mai state elaborate) ma resta annullata e riprendibile per quegli elementi.
         left = sum(n for status, n in counts.items() if status not in PROCESSED_ITEM)
         if left:
             one = left == 1
-            gone = ("annullato" if one else "annullati") if cross else ("annullata" if one else "annullate")
-            raise JobCancelled(f"{'Resta' if one else 'Restano'} {unit(left)} da elaborare "
-                               f"({gone} in precedenza): usa «Riprendi» per completarl{'i' if cross else 'e'}.")
+            gone = ("cancelled" if one else "cancelled") if cross else ("cancelled" if one else "cancelled")
+            raise JobCancelled(f"{unit(left)} still to be processed ({gone} earlier): use \"Resume\" to complete "
+                               f"{'it' if one else 'them'}.")
         return {"total": total, "counts": counts, "search_cache_hits": cache_hits,
                 "templates_prepared": prepared.prepared, "templates_reused": prepared.reused}
 
@@ -439,7 +446,7 @@ class PipelineService:
                       prepared: Optional[PreparedTemplates] = None) -> None:
         job_id, idx, name = ctx.job_id, item["idx"], item["name"]
         ctx.check()
-        self._update(job_id, idx, status="running", stage="Avvio", started_at=now_iso())
+        self._update(job_id, idx, status="running", stage="Starting", started_at=now_iso())
 
         def on_progress(_fraction, stage):
             if stage:
@@ -458,10 +465,10 @@ class PipelineService:
                 sub.commit(success=final is not None)
             except OSError as exc:
                 if final:  # il modello non è arrivato tra i risultati: l'elemento non è completato
-                    self._update(job_id, idx, status="failed", stage="Errore", finished_at=now_iso(),
-                                 error=f"Salvataggio dei file dell'elemento non riuscito: {exc}"[:2000])
+                    self._update(job_id, idx, status="failed", stage="Error", finished_at=now_iso(),
+                                 error=f"Saving the item files failed: {exc}"[:2000])
                     final = None
-                sub.log(f"ERRORE: salvataggio dei file dell'elemento non riuscito: {exc}")
+                sub.log(f"ERROR: saving the item files failed: {exc}")
         # Completato solo con i file al sicuro: un'interruzione prima di qui lascia l'elemento non concluso,
         # quindi il riavvio lo segna interrotto e la ripresa lo rifà.
         if final:
@@ -485,9 +492,9 @@ class PipelineService:
                 if cross:  # M × N: il template della coppia
                     templates = [templates[pair_of(idx, p)[1]]]
                 self._update(job_id, idx, template=",".join(t.get("id", "") for t in templates),
-                             template_source="scelto dall'utente")
+                             template_source="chosen by the user")
             else:
-                self._update(job_id, idx, status="searching", stage="Ricerca del template")
+                self._update(job_id, idx, status="searching", stage="Template search")
                 engine = p.get("engine", "rcsb")
                 # AlphaFold DB: con un'intestazione FASTA di UniProt (sp|ACC|NOME) l'accessione è già nota e la
                 # sequenza non va a NCBI; altrimenti le proteine più simili si cercano con BLAST su Swiss-Prot.
@@ -502,8 +509,8 @@ class PipelineService:
                 best = search.best_template(result["hits"])
                 if best is None:
                     # motore AlphaFold: le note dicono perché (proteine senza modello, EBI non disponibile)
-                    error = " ".join(["Nessun template omologo trovato.", *(result.get("notes") or [])])
-                    self._update(job_id, idx, status="failed", stage="Nessun template", error=error[:2000],
+                    error = " ".join(["No homologous template found.", *(result.get("notes") or [])])
+                    self._update(job_id, idx, status="failed", stage="No template", error=error[:2000],
                                  finished_at=now_iso())
                     return None
                 tw = p.get("twilight") or {}
@@ -523,28 +530,28 @@ class PipelineService:
                     search_info["combined_coverage"] = selection["coverage"]
                     search_info["excluded_templates"] = len(selection["excluded"]) + selection["not_examined"]
                     for t in selection["templates"]:
-                        sub.log(f"Template {t['role']} {t['template_id']} (punteggio {t['rank_score']}): {t['reason']}")
+                        sub.log(f"{t['role'].capitalize()} template {t['template_id']} (score {t['rank_score']}): {t['reason']}")
                     for e in selection["excluded"][:10]:
-                        sub.log(f"Escluso {e['template_id']}: {e['reason']}")
+                        sub.log(f"Excluded {e['template_id']}: {e['reason']}")
                 twilight = best["identity"] < float(tw.get("identity", 25)) or coverage < float(tw.get("coverage", 40))
                 self._update(job_id, idx, template=",".join(h["template_id"] for h in chosen),
                              template_source=result["engine"], identity=best["identity"], coverage=coverage,
                              evalue=best["evalue"], twilight=int(twilight),
                              **({"metrics": search_info} if search_info else {}))
-                sub.log(f"Template scelto {best['template_id']} (identità {best['identity']}%, "
-                        f"copertura {best['coverage']}%"
-                        + (f"; modello predetto AlphaFold, pLDDT medio {best.get('plddt')}" if best.get("predicted")
+                sub.log(f"Chosen template {best['template_id']} (identity {best['identity']}%, coverage "
+                        f"{best['coverage']}%"
+                        + (f"; AlphaFold predicted model, mean pLDDT {best.get('plddt')}" if best.get("predicted")
                            else "")
-                        + (f"; punteggio {best['rank_score']}" if best.get("rank_score") is not None else "") + ")"
-                        + (f" e {len(chosen) - 1} complementari, copertura complessiva {coverage}%"
+                        + (f"; score {best['rank_score']}" if best.get("rank_score") is not None else "") + ")"
+                        + (f" and {len(chosen) - 1} complementary, overall coverage {coverage}%"
                            if len(chosen) > 1 else ""))
                 if twilight and tw.get("filter", False):
-                    self._update(job_id, idx, status="filtered", stage="Zona crepuscolare: saltata",
-                                 error="Identità o copertura sotto soglia (filtro attivo).", finished_at=now_iso())
+                    self._update(job_id, idx, status="filtered", stage="Twilight zone: skipped",
+                                 error="Identity or coverage below the threshold (filter on).", finished_at=now_iso())
                     return {}
                 templates = [{"id": h["pdb_id"], "chains": [h["chain"]]} for h in chosen]
             ctx.check()
-            self._update(job_id, idx, status="modeling", stage="Modellazione")
+            self._update(job_id, idx, status="modeling", stage="Modeling")
             quality_mode = "best" if p.get("quality", True) else "none"
             # bersaglio con il nome della sequenza anche per le coppie (nel PIR e nei nomi dei modelli)
             target_name = pair_names(item["name"])[0] if cross else name
@@ -556,12 +563,12 @@ class PipelineService:
             best_model = next(m for m in res["models"] if m["best"])
             q = best_model.get("quality") or {}
             rel = (sub.workdir / best_model["file"]).relative_to(ctx.workdir).as_posix()
-            self._update(job_id, idx, stage="Salvataggio dei file")
+            self._update(job_id, idx, stage="Saving the files")
             # template AlphaFold: provenienza e residui tolti per pLDDT basso nelle metriche dell'elemento
             predicted = [t for t in res.get("templates") or [] if t.get("predicted")]
             af_info = {"template_predicted": True, "plddt_removed": res.get("plddt_removed", 0)} if predicted else {}
             pair_fields = self._pair_result(sub, p, item, res, best_model) if cross else {}
-            return {"status": "completed", "stage": "Completato", "best_model": rel, **pair_fields,
+            return {"status": "completed", "stage": "Completed", "best_model": rel, **pair_fields,
                     "dope": best_model.get("dope"), "ga341": best_model.get("ga341"), "grade": q.get("grade"),
                     "grade_score": q.get("grade_score"), "rama_favored": q.get("rama_favored"),
                     "clashscore": q.get("clashscore"),
@@ -576,11 +583,11 @@ class PipelineService:
         except JobCancelled:
             raise
         except AppError as exc:
-            sub.log(f"ERRORE: {exc.message}")
-            self._update(job_id, idx, status="failed", stage="Errore", error=exc.message[:2000], finished_at=now_iso())
+            sub.log(f"ERROR: {exc.message}")
+            self._update(job_id, idx, status="failed", stage="Error", error=exc.message[:2000], finished_at=now_iso())
         except Exception as exc:  # un elemento non deve fermare l'intera pipeline
-            sub.log(f"ERRORE INATTESO: {exc!r}")
-            self._update(job_id, idx, status="failed", stage="Errore", error=f"{type(exc).__name__}: {exc}",
+            sub.log(f"UNEXPECTED ERROR: {exc!r}")
+            self._update(job_id, idx, status="failed", stage="Error", error=f"{type(exc).__name__}: {exc}",
                          finished_at=now_iso())
         return None
 
@@ -636,8 +643,8 @@ class PipelineService:
                     self._update(ctx.job_id, r["idx"], metrics={**metrics, "best_in_sequence": r is best})
             if best is not None:
                 sequence, label = pair_names(best["name"])
-                ctx.log(f"Sequenza {sequence}: modello migliore sul template {label} (zDOPE "
-                        f"{(best['metrics'] or {}).get('zdope')}, {len(done)} di {len(rows)} coppie completate)")
+                ctx.log(f"Sequence {sequence}: best model on the template {label} (zDOPE "
+                        f"{(best['metrics'] or {}).get('zdope')}, {len(done)} of {len(rows)} pairs completed)")
 
 
     # ------------------------------------------------------------------------------ consultazione
@@ -695,7 +702,7 @@ class PipelineService:
         row = self.db.query_one(f"SELECT {ITEM_COLUMNS}, sequence FROM pipeline_items WHERE job_id=? AND idx=?",
                                 (job_id, idx))
         if not row:
-            raise NotFound("Elemento della pipeline non trovato.")
+            raise NotFound("Pipeline item not found.")
         params = self._params(job_id)
         if is_cross(params):
             _with_pair(row, params, pair_axes(params))
@@ -713,7 +720,8 @@ class PipelineService:
         job = self.jobs.get(job_id, include_result=False)
         params = self._params(job_id)
         if job["kind"] != "pipeline" or not is_cross(params):
-            raise AppError("La matrice c'è solo per le pipeline con un modello per ogni template (sequenze × template).",
+            raise AppError("The matrix is only available for pipelines with one model for each template (sequences × "
+                           "templates).",
                            code="matrix_unsupported")
         names = pair_axes(params)
         n = len(names["templates"])
@@ -755,7 +763,7 @@ class PipelineService:
 
     def export_csv(self, job_id: str, qmean: Optional[dict[str, dict]] = None) -> str:
         """Tabella di tutti gli elementi. Pipeline M × N: la tabella delle metriche (una riga per coppia, come
-        `metriche.csv` dello ZIP). `qmean`: risultati QMEAN per file già verificati (ZIP), altrimenti si leggono."""
+        `metrics.csv` dello ZIP). `qmean`: risultati QMEAN per file già verificati (ZIP), altrimenti si leggono."""
         rows = self.db.query(f"SELECT {ITEM_COLUMNS} FROM pipeline_items WHERE job_id=? ORDER BY idx", (job_id,))
         params = self._params(job_id)
         if is_cross(params):
@@ -823,7 +831,7 @@ class PipelineService:
         """(punteggio, fascia) del consenso dal rapporto di qualità del modello della coppia; (None, None) senza."""
         try:
             path = self.jobs.file_path(job_id, f"{row['best_model']}.quality.json")
-            cons = (json.loads(path.read_text(encoding="utf-8")) or {}).get("consensus") or {}
+            cons = (legacy.read_json(path) or {}).get("consensus") or {}
         except (AppError, OSError, ValueError, TypeError):
             return None, None
         return cons.get("score"), cons.get("band")
@@ -832,7 +840,7 @@ class PipelineService:
         return _metric_rows(rows, params, files, lambda r: self._consensus(job_id, r), self._qmean_by_file(job_id))
 
 
-# tabella delle metriche di una pipeline M × N (metriche.csv e /export.csv): una riga per coppia
+# tabella delle metriche di una pipeline M × N (metrics.csv e /export.csv): una riga per coppia
 CROSS_FIELDS = ["idx", "sequence", "template", "template_id", "length", "status", "best_in_sequence", "file",
                 "identity", "coverage", "twilight", "dope", "zdope", "ga341", "molpdf", "grade", "grade_score",
                 "rama_favored", "rama_outliers", "clashscore", "helix_pct", "strand_pct", "residues",
@@ -846,7 +854,7 @@ QMEAN_COMPONENTS = ("interaction", "cbeta", "packing", "torsion", "ss_agreement"
 # metriche dell'analisi di qualità salvate nell'elemento (quality.summary_metrics, nelle metriche della riga)
 QUALITY_FIELDS = ("rama_outliers", "helix_pct", "strand_pct", "residues", "prosa_z", "procheck_core",
                   "procheck_g_overall")
-# migliori.csv: una riga per sequenza, con le stesse metriche del modello migliore
+# best.csv: una riga per sequenza, con le stesse metriche del modello migliore
 BEST_FIELDS = ["sequence", "best_template", "template_id", "completed", "templates", "file",
                *[f for f in CROSS_FIELDS if f not in ("idx", "sequence", "template", "template_id", "status",
                                                      "best_in_sequence", "file", "error")]]
@@ -863,7 +871,7 @@ def _qmean_columns(result: Optional[dict]) -> dict:
             "qmean_local_mean": result.get("qmeandisco"),
             **{f"qmean_{k}_z": components.get(f"{k}_z_score") for k in QMEAN_COMPONENTS},
             "qmean_method": result.get("method"),
-            "qmean_source": {"local": "locale", "swissmodel": "SWISS-MODEL"}.get(source, source)}
+            "qmean_source": {"local": "local", "swissmodel": "SWISS-MODEL"}.get(source, source)}
 
 
 def _metric_rows(rows: list[dict], params: dict, files: Optional[dict[int, str]],
@@ -912,7 +920,7 @@ def _best_rows(metric_rows: list[dict], params: dict) -> list[dict]:
 
 
 def _zip_stem(name: str, idx: int, used: set[str]) -> str:
-    """Nome di un elemento nell'archivio ZIP, uguale per modelli/, qualita/ e report/ e unico fra gli elementi.
+    """Nome di un elemento nell'archivio ZIP, uguale per models/, quality/ e report/ e unico fra gli elementi.
 
     È il nome dell'elemento, già limitato a [A-Za-z0-9_-] da `sequences.sanitize_code` (niente `safe_filename`, che
     toglie i '-' ai bordi: "abc" e "abc-" darebbero lo stesso report). Se è già usato (job di versioni precedenti, la
@@ -931,21 +939,21 @@ def _zip_stem(name: str, idx: int, used: set[str]) -> str:
 
 
 def _seqs(n: int) -> str:
-    return f"{n} sequenza" if n == 1 else f"{n} sequenze"
+    return f"{n} sequence" if n == 1 else f"{n} sequences"
 
 
 def _tpls(n: int) -> str:
-    return f"{n} template"
+    return f"{n} template{'' if n == 1 else 's'}"
 
 
 def _models(n: int) -> str:
-    return f"{n} modello" if n == 1 else f"{n} modelli"
+    return f"{n} model" if n == 1 else f"{n} models"
 
 
 def public_job(job: dict) -> dict:
     """Job di una pipeline per le risposte dell'API: nei parametri l'inizio del FASTA (`fasta_truncated`,
     `fasta_bytes`) e il numero di sequenze (`sequence_count`) al posto del loro elenco. Con 100.000 sequenze il FASTA
-    è ~50 MB, e la pagina chiede il job di continuo. Il job nel database, lo ZIP (parametri.json) e i pacchetti di
+    è ~50 MB, e la pagina chiede il job di continuo. Il job nel database, lo ZIP (parameters.json) e i pacchetti di
     riproducibilità hanno i parametri interi. Restituisce il job, modificato solo se serve."""
     params = job.get("params")
     if job.get("kind") != "pipeline" or not isinstance(params, dict):
@@ -1036,8 +1044,8 @@ def max_templates(params: dict) -> int:
     except (TypeError, ValueError):
         number = -1
     if isinstance(value, bool) or not 2 <= number <= template_rank.MAX_TEMPLATES_LIMIT:
-        raise AppError(f"Numero di template complementari non valido: {value!r} (da 2 a "
-                       f"{template_rank.MAX_TEMPLATES_LIMIT}).")
+        raise AppError(f"Invalid number of complementary templates: {value!r} (from 2 to "
+                       f"{template_rank.MAX_TEMPLATES_LIMIT}).", code="invalid_template_count")
     return number
 
 
@@ -1052,8 +1060,8 @@ def options_for_run(params: dict, resumed: bool) -> tuple[dict, Optional[str]]:
     if "parallel" in options or not resumed:
         return params, None
     return ({**params, "options": {**options, "parallel": False}},
-            "Pipeline creata prima della modalità parallela di MODELLER: gli elementi rimanenti si costruiscono in "
-            "serie come quelli già conclusi, così con lo stesso seme tutti i modelli restano confrontabili.")
+            "Pipeline created before the parallel mode of MODELLER: the remaining items are built serially like those "
+            "already finished, so that with the same seed all the models stay comparable.")
 
 
 def effective_parallel(params: dict, workers: int) -> int:
@@ -1083,71 +1091,71 @@ def _csv_safe(value):
     return "" if value is None else value
 
 
-README_ZIP = """MakPhi - esportazione pipeline
-=====================================
-modelli/            miglior modello (DOPE minimo) per ogni sequenza completata
-qualita/            rapporto di qualità completo (JSON) per ogni modello
-report/             report HTML di ogni modello: un file autonomo (nessuna risorsa esterna) da aprire nel
-                    browser e da stampare in PDF, con bersaglio, template, allineamento, parametri di
-                    MODELLER, voto, consenso, grafici di Ramachandran e profili per residuo, legenda e
-                    riferimenti (senza la vista 3D, che si aggiunge generando il report dall'interfaccia);
-                    con QMEAN se il modello è stato valutato
-riepilogo.csv      una riga per sequenza con template, identità, copertura e metriche
-parametri.json      parametri con cui è stata eseguita la pipeline
+README_ZIP = """MakPhi - pipeline export
+========================
+models/             best model (lowest DOPE) for each completed sequence
+quality/            full quality report (JSON) for each model
+report/             HTML report of each model: a self-contained file (no external resources) to open in the
+                    browser and print to PDF, with target, templates, alignment, MODELLER parameters, grade,
+                    consensus, Ramachandran plots and per-residue profiles, legend and references (without the
+                    3D view, which is added by generating the report from the interface); with QMEAN if the
+                    model was evaluated
+summary.csv         one row per sequence with template, identity, coverage and metrics
+parameters.json     parameters the pipeline was run with
 
-Legenda delle colonne principali
-- identity / coverage: identità (%) e copertura (%) del template rispetto alla sequenza
-- twilight: 1 se identità < soglia o copertura < soglia (zona crepuscolare)
-- dope: energia DOPE (più negativa = migliore); zdope: DOPE normalizzato (< -1 buono)
-- ga341: punteggio GA341 (> 0.7 modello affidabile)
-- grade: voto MakPhi A-D (Ramachandran, clashscore, zDOPE)
-- rama_favored: % di residui in regioni favorite del grafico di Ramachandran
-- clashscore: contatti sterici gravi ogni 1000 atomi (approssimato, atomi pesanti)
-- qmean4_z: QMEAN4 Z-score (da -4 in su: qualità paragonabile a strutture sperimentali); qmean4: punteggio 0-1;
-  qmean6_z: QMEAN6 Z-score; qmean_local_mean: media dei punteggi locali (0-1)
+Legend of the main columns
+- identity / coverage: identity (%) and coverage (%) of the template with respect to the sequence
+- twilight: 1 if identity < threshold or coverage < threshold (twilight zone)
+- dope: DOPE energy (more negative = better); zdope: normalized DOPE (< -1 good)
+- ga341: GA341 score (> 0.7 reliable model)
+- grade: MakPhi grade A-D (Ramachandran, clashscore, zDOPE)
+- rama_favored: % of residues in the favored regions of the Ramachandran plot
+- clashscore: severe steric contacts per 1000 atoms (approximate, heavy atoms)
+- qmean4_z: QMEAN4 Z-score (-4 and above: quality comparable to experimental structures); qmean4: score 0-1;
+  qmean6_z: QMEAN6 Z-score; qmean_local_mean: mean of the local scores (0-1)
 - qmean_interaction_z, qmean_cbeta_z, qmean_packing_z, qmean_torsion_z, qmean_ss_agreement_z, qmean_acc_agreement_z:
-  Z-score delle componenti di QMEAN (interazioni, C-beta, impaccamento, torsioni, accordo con struttura secondaria e
-  accessibilità predette); qmean_method: QMEAN o QMEANDisCo; qmean_source: locale o SWISS-MODEL
-  Le colonne QMEAN sono piene solo per i modelli valutati (QMEAN automatico o dalla pagina Qualità).
+  Z-scores of the QMEAN components (interactions, C-beta, packing, torsions, agreement with the predicted secondary
+  structure and accessibility); qmean_method: QMEAN or QMEANDisCo; qmean_source: local or SWISS-MODEL
+  The QMEAN columns are filled in only for the evaluated models (automatic QMEAN or from the Quality page).
 """
 
-README_CROSS_ZIP = """MakPhi - esportazione pipeline sequenze x template
-=======================================================
-Ogni sequenza è stata modellata su ogni template, uno alla volta (un modello per coppia).
-Ogni file si chiama <sequenza>__<template>: il nome dice da solo a quale coppia si riferisce,
-anche fuori dalla sua cartella; nel PDB la riga "REMARK 999 MAKPHI PIPELINE SEQUENCE ... TEMPLATE ..."
-ripete la coppia.
+README_CROSS_ZIP = """MakPhi - export of a sequences x templates pipeline
+===================================================
+Each sequence was modeled on each template, one at a time (one model per pair).
+Each file is named <sequence>__<template>: the name alone tells which pair it refers to,
+even outside its folder; in the PDB the line "REMARK 999 MAKPHI PIPELINE SEQUENCE ... TEMPLATE ..."
+repeats the pair.
 
-template/<template>/<sequenza>/   una cartella per template e, dentro, una per sequenza, con i file della coppia:
-  <seq>__<tpl>.pdb       miglior modello (DOPE minimo) della coppia
-  <seq>__<tpl>.html      report HTML della coppia (autonomo, stampabile in PDF)
-  <seq>__<tpl>.quality.json  rapporto di qualità della coppia (se l'analisi era richiesta)
-metriche.csv             una riga per coppia con tutte le metriche: sequenza, template, migliore della
-                         sequenza (best_in_sequence = 1), percorso del modello nell'archivio (file),
-                         identità, copertura, punteggi di MODELLER e analisi di qualità; si filtra o si
-                         riassume per sequenza o per template (tabella pivot)
-migliori.csv             una riga per sequenza: template del modello migliore con le stesse metriche
-parametri.json           parametri con cui è stata eseguita la pipeline (ordine di sequenze e template)
+template/<template>/<sequence>/   one folder per template and, inside it, one per sequence, with the files of the pair:
+  <seq>__<tpl>.pdb       best model (lowest DOPE) of the pair
+  <seq>__<tpl>.html      HTML report of the pair (self-contained, printable to PDF)
+  <seq>__<tpl>.quality.json  quality report of the pair (if the analysis was requested)
+metrics.csv              one row per pair with all the metrics: sequence, template, best of the
+                         sequence (best_in_sequence = 1), path of the model in the archive (file),
+                         identity, coverage, MODELLER scores and quality analysis; it can be filtered or
+                         summarized by sequence or by template (pivot table)
+best.csv                 one row per sequence: template of the best model with the same metrics
+parameters.json          parameters the pipeline was run with (order of sequences and templates)
 
-Modello migliore di una sequenza: zDOPE più basso fra i suoi template (a parità il DOPE). L'analisi di
-qualità (voto, Ramachandran, clashscore), se richiesta, c'è per ogni coppia.
+Best model of a sequence: lowest zDOPE among its templates (DOPE breaks ties). The quality
+analysis (grade, Ramachandran, clashscore), if requested, is available for each pair.
 
-Legenda delle colonne principali
-- identity / coverage: identità (%) e copertura (%) del template sulla sequenza, dall'allineamento
-- twilight: 1 se identità < soglia o copertura < soglia (zona crepuscolare; il modello c'è comunque)
-- dope: energia DOPE (più negativa = migliore, confrontabile fra template della stessa sequenza)
-- zdope: DOPE normalizzato (< -1 buono); ga341: > 0.7 ripiegamento affidabile; molpdf: funzione obiettivo
-- grade / grade_score: voto MakPhi A-D e suo punteggio (Ramachandran, clashscore, zDOPE)
-- rama_favored / rama_outliers: % di residui in regioni favorite / outlier di Ramachandran
-- clashscore: contatti sterici gravi ogni 1000 atomi; helix_pct / strand_pct: struttura secondaria (%)
-- consensus_score / consensus_band: consenso fra i metodi (0-100) e fascia (buona, intermedia, scarsa)
-- prosa_z, procheck_core, procheck_g_overall: ProSA II e PROCHECK, solo con l'analisi estesa
-- qmean4_z: QMEAN4 Z-score (da -4 in su: qualità paragonabile a strutture sperimentali); qmean4: punteggio 0-1;
-  qmean6_z: QMEAN6 Z-score; qmean_local_mean: media dei punteggi locali (0-1)
+Legend of the main columns
+- identity / coverage: identity (%) and coverage (%) of the template on the sequence, from the alignment
+- twilight: 1 if identity < threshold or coverage < threshold (twilight zone; the model is there anyway)
+- dope: DOPE energy (more negative = better, comparable among templates of the same sequence)
+- zdope: normalized DOPE (< -1 good); ga341: > 0.7 reliable fold; molpdf: objective function
+- grade / grade_score: MakPhi grade A-D and its score (Ramachandran, clashscore, zDOPE)
+- rama_favored / rama_outliers: % of residues in favored regions / Ramachandran outliers
+- clashscore: severe steric contacts per 1000 atoms; helix_pct / strand_pct: secondary structure (%)
+- consensus_score / consensus_band: consensus among the methods (0-100) and band (good, intermediate, poor)
+- prosa_z, procheck_core, procheck_g_overall: ProSA II and PROCHECK, only with the extended analysis
+- qmean4_z: QMEAN4 Z-score (-4 and above: quality comparable to experimental structures); qmean4: score 0-1;
+  qmean6_z: QMEAN6 Z-score; qmean_local_mean: mean of the local scores (0-1)
 - qmean_interaction_z, qmean_cbeta_z, qmean_packing_z, qmean_torsion_z, qmean_ss_agreement_z, qmean_acc_agreement_z:
-  Z-score delle componenti di QMEAN (interazioni, C-beta, impaccamento, torsioni, accordo con struttura secondaria e
-  accessibilità predette); qmean_method: QMEAN o QMEANDisCo; qmean_source: locale o SWISS-MODEL
-  Le colonne QMEAN sono piene solo per i modelli valutati (QMEAN automatico: il migliore di ogni sequenza, o tutte
-  le coppie se richiesto; oppure calcolato dalla pagina Qualità); vuote per gli altri. Anche il report HTML di un
-  modello valutato contiene QMEAN.
+  Z-scores of the QMEAN components (interactions, C-beta, packing, torsions, agreement with the predicted secondary
+  structure and accessibility); qmean_method: QMEAN or QMEANDisCo; qmean_source: local or SWISS-MODEL
+  The QMEAN columns are filled in only for the evaluated models (automatic QMEAN: the best of each sequence, or all
+  the pairs if requested; or computed from the Quality page); empty for the others. The HTML report of an
+  evaluated model contains QMEAN as well.
 """

@@ -38,18 +38,18 @@ describe("viste del grafico di Ramachandran", () => {
 describe("conteggi, sottotitolo e dati", () => {
   it("conteggi per regione e sottotitolo all'italiana", () => {
     expect(regionCounts(points)).toEqual({ total: 5, favored: 3, allowed: 1, outlier: 1 });
-    expect(ramaSubtitle("general", points.slice(0, 3))).toBe("Caso generale (anche pre-prolina) · 3 residui · 33,3% in regioni favorite · 1 outlier");
-    expect(ramaSubtitle("glycine", [points[3]])).toBe("Glicina · 1 residuo · 100,0% in regioni favorite");
-    expect(ramaSubtitle("proline", [])).toBe("Prolina · nessun residuo");
+    expect(ramaSubtitle("general", points.slice(0, 3))).toBe("General case (including pre-proline) · 3 residues · 33.3% in favored regions · 1 outliers");
+    expect(ramaSubtitle("glycine", [points[3]])).toBe("Glycine · 1 residue · 100.0% in favored regions");
+    expect(ramaSubtitle("proline", [])).toBe("Proline · no residues");
   });
-  it("tabella dei dati: residuo, classe e regione in italiano, angoli numerici", () => {
+  it("tabella dei dati: residuo, classe e regione, angoli numerici", () => {
     const data = ramaData(points);
-    expect(data.columns.map((c) => c.label)).toEqual(["Residuo", "Catena", "Numero", "Nome", "Classe", "φ (°)", "ψ (°)", "Regione"]);
-    expect(data.rows[1]).toEqual({ residuo: "SER A30", catena: "A", numero: "30", nome: "SER", classe: "Pre-prolina", phi: -60, psi: -40, regione: "Consentita" });
-    expect(data.rows[2].regione).toBe("Non consentita (outlier)");
+    expect(data.columns.map((c) => c.label)).toEqual(["Residue", "Chain", "Number", "Name", "Class", "φ (°)", "ψ (°)", "Region"]);
+    expect(data.rows[1]).toEqual({ residue: "SER A30", chain: "A", number: "30", name: "SER", class: "Pre-proline", phi: -60, psi: -40, region: "Allowed" });
+    expect(data.rows[2].region).toBe("Disallowed (outlier)");
   });
   it("angoli con il meno tipografico", () => {
-    expect(fmtAngle(-63.24, 1)).toBe("−63,2");
+    expect(fmtAngle(-63.24, 1)).toBe("−63.2");
     expect(fmtAngle(180)).toBe("180");
     expect(fmtAngle(-0.2)).toBe("0");
   });
@@ -78,7 +78,7 @@ describe("ricerca e zoom", () => {
     expect([{ ...pt("ALA", "12", "general", "favored"), chain: "1" }].filter(residueMatcher("12")!)).toHaveLength(1);
   });
   it("etichette brevi ed esiti delle regioni, uguali in tutta l'interfaccia", () => {
-    expect(RAMA_SHORT_LABEL).toEqual({ favored: "favorita", allowed: "consentita", outlier: "outlier" });
+    expect(RAMA_SHORT_LABEL).toEqual({ favored: "favored", allowed: "allowed", outlier: "outlier" });
     expect(RAMA_TONE).toEqual({ favored: "ok", allowed: "info", outlier: "err" });
   });
   it("selezione più stretta del minimo: allargata attorno al centro", () => {

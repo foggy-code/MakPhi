@@ -4,10 +4,11 @@ import type { EntityLabels, EntityType, TagCount } from "../api/types";
 import { useToast } from "../lib/context";
 import { filterOptions, filterValue, labelsKey, MAX_TAGS_PER_ENTITY, normalizeTag, parseFilterValue, type ItemLabels, type LabelFilter } from "../lib/tags";
 import { Icon } from "./Icon";
+import { LABELS as T } from "../text/components/labels";
 
 /** Etichette e stella (F8b): componenti condivisi da elenchi e dettagli. */
 
-const TYPE_NAME: Record<EntityType, string> = { project: "progetto", job: "job", sequence: "sequenza", template: "template" };
+const TYPE_NAME: Record<EntityType, string> = { project: T.project, job: T.job, sequence: T.sequence, template: T.template };
 
 /** Stella dei preferiti; il clic non seleziona la riga che la contiene. */
 export function FavoriteStar({ type, id, value, onChange, size = 15 }: { type: EntityType; id: string; value: boolean; onChange?: (labels: EntityLabels) => void; size?: number }) {
@@ -34,8 +35,8 @@ export function FavoriteStar({ type, id, value, onChange, size = 15 }: { type: E
   };
   return (
     <button type="button" className={`star-btn${on ? " on" : ""}`} onClick={toggle} aria-pressed={on}
-      title={on ? `Togli il ${TYPE_NAME[type]} dai preferiti` : `Aggiungi il ${TYPE_NAME[type]} ai preferiti`}
-      aria-label={on ? "Togli dai preferiti" : "Aggiungi ai preferiti"}>
+      title={on ? T.removeTheFromFavorites(TYPE_NAME[type]) : T.addTheToFavorites(TYPE_NAME[type])}
+      aria-label={on ? T.removeFromFavorites : T.addToFavorites}>
       <Icon name={on ? "starFill" : "star"} size={size} />
     </button>
   );
@@ -48,7 +49,7 @@ export function TagChips({ tags, onPick, onRemove, max }: { tags?: string[] | nu
   return (
     <span className="tag-list">
       {shown.map((t) => (
-        <span key={t} className={`tag-chip${onPick ? " pickable" : ""}`} title={onPick ? `Filtra per #${t}` : `#${t}`}
+        <span key={t} className={`tag-chip${onPick ? " pickable" : ""}`} title={onPick ? T.filterBy(t) : `#${t}`}
           role={onPick ? "button" : undefined} tabIndex={onPick ? 0 : undefined}
           onClick={onPick ? (e) => { e.stopPropagation(); onPick(t); } : undefined}
           onKeyDown={onPick ? (e) => {
@@ -59,7 +60,7 @@ export function TagChips({ tags, onPick, onRemove, max }: { tags?: string[] | nu
           } : undefined}>
           #{t}
           {onRemove && (
-            <button type="button" aria-label={`Togli l'etichetta ${t}`} onClick={(e) => { e.stopPropagation(); onRemove(t); }}>×</button>
+            <button type="button" aria-label={T.removeTheTag(t)} onClick={(e) => { e.stopPropagation(); onRemove(t); }}>×</button>
           )}
         </span>
       ))}
@@ -136,8 +137,8 @@ export function LabelEditor({ type, id, initial, onChange, compact = false }: { 
       <TagChips tags={labels?.tags} onRemove={remove} />
       <span className="tag-input">
         <Icon name="tag" size={13} />
-        <input className="input" list={listId} value={text} placeholder={full ? "Limite di etichette raggiunto" : "Aggiungi etichetta"} disabled={full || !labels}
-          aria-label="Nuova etichetta" maxLength={60} onChange={(e) => setText(e.target.value)}
+        <input className="input" list={listId} value={text} placeholder={full ? T.tagLimitReached : T.addTag} disabled={full || !labels}
+          aria-label={T.newTag} maxLength={60} onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === "Enter") {
               e.preventDefault();
@@ -148,7 +149,7 @@ export function LabelEditor({ type, id, initial, onChange, compact = false }: { 
           {suggestions.filter((s) => !labels?.tags.includes(s.tag)).slice(0, 30).map((s) => <option key={s.tag} value={s.tag} />)}
         </datalist>
         {check && (check.ok
-          ? check.tag !== text.trim() && <span className="tiny text-2" title="Etichetta che verrà salvata">→ #{check.tag}</span>
+          ? check.tag !== text.trim() && <span className="tiny text-2" title={T.tagThatWillBeSaved}>→ #{check.tag}</span>
           : <span className="tiny" style={{ color: "var(--err)" }}>{check.error}</span>)}
       </span>
     </div>
@@ -167,7 +168,7 @@ export function LabelFilterSelect({ type, value, onChange, width = 170 }: { type
   const current = filterValue(value);
   if (current && !options.some((o) => o.value === current)) options.push({ value: current, label: `#${current}` });
   return (
-    <select className="input input-sm" style={{ width }} value={current} aria-label="Filtra per etichetta"
+    <select className="input input-sm" style={{ width }} value={current} aria-label={T.filterByTag}
       onFocus={load} onChange={(e) => onChange(parseFilterValue(e.target.value))}>
       {options.map((o) => <option key={o.value || "all"} value={o.value}>{o.label}</option>)}
     </select>

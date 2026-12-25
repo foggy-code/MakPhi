@@ -1,25 +1,29 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
+import { UI } from "../src/text/components/ui";
+import { LAYOUT } from "../src/text/layout";
+import { RERUN } from "../src/text/pages/rerun";
+
 // Ogni pagina dell'interfaccia in Chromium, servita da una MakPhi vera (playwright.config.ts): si carica senza errori
 // nella console, ha il suo titolo e nessuna violazione WCAG 2.1 A/AA grave o critica secondo axe-core, in tema scuro
 // (il predefinito) e chiaro. Le violazioni minori e moderate si stampano, senza far fallire il test.
 
 const PAGINE: [string, string][] = [
-  ["/", "Dashboard"],
-  ["/sequences", "Sequenze"],
-  ["/search", "Ricerca"],
-  ["/templates", "Template"],
-  ["/alignment", "Allineamento"],
-  ["/pir", "Editor PIR"],
-  ["/modeling", "Modellazione"],
-  ["/quality", "Qualità"],
-  ["/compare", "Confronto"],
-  ["/pipeline", "Pipeline"],
-  ["/jobs", "Job"],
-  ["/settings", "Impostazioni"],
-  ["/wizard", "Procedura guidata"],
-  ["/rerun", "Riesecuzione"],
+  ["/", LAYOUT.overview],
+  ["/sequences", LAYOUT.sequences],
+  ["/search", LAYOUT.templateSearch],
+  ["/templates", LAYOUT.templateLibrary],
+  ["/alignment", LAYOUT.alignments],
+  ["/pir", LAYOUT.pirEditor],
+  ["/modeling", LAYOUT.modeling],
+  ["/quality", LAYOUT.quality],
+  ["/compare", LAYOUT.comparison],
+  ["/pipeline", LAYOUT.batchPipeline],
+  ["/jobs", LAYOUT.jobs],
+  ["/settings", LAYOUT.settings],
+  ["/wizard", LAYOUT.guidedModel],
+  ["/rerun", RERUN.rerun],
 ];
 
 async function accedi(page: Page) {
@@ -46,7 +50,7 @@ for (const theme of ["dark", "light"] as const) {
         await expect(page.locator("main.content")).toBeVisible();
         await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
         await page.waitForLoadState("networkidle");
-        await expect(page.getByText("Caricamento", { exact: false })).toHaveCount(0, { timeout: 15_000 });
+        await expect(page.getByText(UI.loading, { exact: false })).toHaveCount(0, { timeout: 15_000 });
         const axe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
         const gravi = axe.violations.filter((v) => v.impact === "serious" || v.impact === "critical");
         for (const v of axe.violations.filter((x) => !gravi.includes(x))) {
@@ -63,11 +67,11 @@ for (const theme of ["dark", "light"] as const) {
 test("navigazione dal menu delle pagine e tastiera", async ({ page }) => {
   await accedi(page);
   await page.goto("/");
-  const nav = page.getByRole("navigation", { name: "Pagine" });
+  const nav = page.getByRole("navigation", { name: LAYOUT.pagesNav });
   await expect(nav).toBeVisible();
-  await nav.getByRole("link", { name: /Pipeline/ }).click();
+  await nav.getByRole("link", { name: LAYOUT.batchPipeline }).click();
   await expect(page).toHaveURL(/\/pipeline$/);
-  await nav.getByRole("link", { name: /Impostazioni/ }).click();
+  await nav.getByRole("link", { name: LAYOUT.settings }).click();
   await expect(page).toHaveURL(/\/settings$/);
   // la tastiera raggiunge i comandi: il primo Tab porta il fuoco su un elemento visibile
   await page.keyboard.press("Tab");

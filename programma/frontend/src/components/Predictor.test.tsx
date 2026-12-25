@@ -11,12 +11,12 @@ import { PredictDialog, PredictionResults } from "./Predictor";
 const render = (node: ReactNode) => renderToStaticMarkup(<MemoryRouter><ToastProvider>{node}</ToastProvider></MemoryRouter>);
 
 const plausibility = (over: Partial<Plausibility> = {}): Plausibility => ({
-  version: 1, predictor: "esmfold", label: "ESMFold", status: "divergenze locali", tone: "warn",
+  version: 1, predictor: "esmfold", label: "ESMFold", status: "local divergences", tone: "warn",
   summary: "Stesso ripiegamento (TM-score 0,93, lDDT 0,88), ma le due strutture divergono in 31-37 (catena A), dove la predizione è sicura (pLDDT medio 90): controlla l'allineamento e il template in questa regione.",
   tm_score: 0.9271, lddt: 0.8778, gdt_ts: 95.07, rmsd: 1.735, pairs: 76, plddt_mean: 90, confident_residues: 76, lddt_confident: 0.8721,
   divergent_residues: 7,
   regions: [{
-    chain: "A", start: "31", end: "37", start_index: 30, end_index: 36, length: 7, divergent: 7, lddt_mean: 0.238, plddt_mean: 90, confidence: "sicura",
+    chain: "A", start: "31", end: "37", start_index: 30, end_index: 36, length: 7, divergent: 7, lddt_mean: 0.238, plddt_mean: 90, confidence: "confident",
     consensus: [], where: "31-37 (catena A), dove la predizione è sicura (pLDDT medio 90)",
     text: "divergono in 31-37 (catena A), dove la predizione è sicura (pLDDT medio 90): controlla l'allineamento e il template in questa regione", tone: "warn",
   }],
@@ -35,24 +35,24 @@ describe("risultati del confronto con una predizione", () => {
   it("esito motivato, metriche, regioni e link", () => {
     const html = render(<PredictionResults jobId="j1" result={result(plausibility())} />);
     expect(html).toContain("alert-warn");
-    expect(html).toContain("Il modello diverge dalla predizione dove questa è sicura.");
+    expect(html).toContain("The model diverges from the prediction where the latter is confident.");
     expect(html).toContain("divergono in 31-37 (catena A)");
-    expect(html).toContain("0,927");
-    expect(html).toContain("76 residui su 76 con pLDDT ≥ 70");
+    expect(html).toContain("0.927");
+    expect(html).toContain("76 residues of 76 with pLDDT ≥ 70");
     expect(html).toContain('href="/quality?job=j1&amp;file=prediction_esmfold.pdb"');
     expect(html).toContain("/api/jobs/j1/files/prediction_esmfold.pdb?download=true");
-    expect(html).toContain("pLDDT del servizio su 0–1, riportato a 0–100");
+    expect(html).toContain("pLDDT from the service on 0–1, rescaled to 0–100");
     expect(html).toContain("nota &lt;b&gt;");
   });
 
   it("concordano e predizione senza confronto", () => {
-    const ok = render(<PredictionResults jobId="j1" result={result(plausibility({ status: "concordano", tone: "ok", regions: [], summary: "Le due strutture concordano: TM-score 1,00 (stesso ripiegamento), lDDT 1,00." }))} />);
+    const ok = render(<PredictionResults jobId="j1" result={result(plausibility({ status: "agree", tone: "ok", regions: [], summary: "Le due strutture concordano: TM-score 1,00 (stesso ripiegamento), lDDT 1,00." }))} />);
     expect(ok).toContain("alert-ok");
-    expect(ok).toContain("Il modello concorda con la predizione.");
-    expect(ok).not.toContain("Regioni che divergono");
+    expect(ok).toContain("The model agrees with the prediction.");
+    expect(ok).not.toContain("Diverging regions");
     const only = render(<PredictionResults jobId="j2" result={{ ...result(null), source: null }} />);
-    expect(only).toContain("Predizione senza confronto");
-    expect(only).not.toContain("Apri in Confronto");
+    expect(only).toContain("Prediction without comparison");
+    expect(only).not.toContain("Open in Comparison");
   });
 });
 
@@ -63,16 +63,16 @@ describe("finestra di avvio del confronto", () => {
 
   it("catena oltre il limite di ESMFold: nessun consenso da dare, avvio nascosto, AlphaFold DB proposto", () => {
     const html = dialog(450);
-    expect(html).toContain("ESMFold accetta al più 400 residui (questa catena ne ha 450)");
+    expect(html).toContain("ESMFold accepts at most 400 residues (this chain has 450)");
     expect(html).toContain("AlphaFold DB");
-    expect(html).not.toContain("Consenso all");
-    expect(html).not.toContain("Avvia il confronto");
+    expect(html).not.toContain("Consensus all");
+    expect(html).not.toContain("Start the comparison");
   });
 
   it("entro il limite: campo per la sequenza completa, impostazioni in lettura", () => {
     const html = dialog(76);
     expect(html).not.toContain("ESMFold accetta al più");
-    expect(html).toContain("Sequenza (facoltativa)");
+    expect(html).toContain("Sequence (optional)");
     expect(html).toContain("spinner");
   });
 });

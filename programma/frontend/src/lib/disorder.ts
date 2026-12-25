@@ -8,6 +8,7 @@ import type { Track } from "../components/charts";
 import { accessionFromName, sequenceAccession } from "./alphafold";
 import { fmtNum } from "./format";
 import { parsePir } from "./pir";
+import { DISORDER as T } from "../text/lib/disorder";
 
 // colori delle tracce dai token del tema (≥ 3:1 sui pannelli in entrambi i temi, lib/chartTokens.test.ts). Il disordine
 // resta #f87171 (il valore di --trk-disorder del tema scuro): CoverageAlerts.test.tsx lo verifica nel markup; nel tema
@@ -27,31 +28,31 @@ const cleanSequence = (s: string) => s.replace(/[^A-Za-z]/g, "").toUpperCase();
 
 export function disorderTrack(pred: DisorderPrediction): Track {
   return {
-    label: "Disordine (FoldIndex)",
+    label: T.disorderFoldIndex,
     color: TRACK_COLOR.disorder,
-    empty: `nessuna regione di almeno ${pred.params.min_region} residui`,
+    empty: T.noRegionOfAtLeast(pred.params.min_region),
     items: pred.regions.map((r) => ({
       start: r.start,
       end: r.end,
-      title: `Regione disordinata predetta ${span(r.start, r.end)} (${r.length} residui, FoldIndex medio ${fmtNum(r.mean_score, 2)})`,
+      title: T.predictedDisorderedRegionResiduesMean(span(r.start, r.end), r.length, fmtNum(r.mean_score, 2)),
     })),
   };
 }
 
 export function lowComplexityTrack(pred: DisorderPrediction): Track {
   return {
-    label: "Bassa complessità (SEG)",
+    label: T.lowComplexitySeg,
     color: TRACK_COLOR.lowComplexity,
-    empty: "nessuna",
-    items: pred.low_complexity.regions.map((r) => ({ start: r.start, end: r.end, title: `Bassa complessità ${span(r.start, r.end)}: ${r.composition}` })),
+    empty: T.none,
+    items: pred.low_complexity.regions.map((r) => ({ start: r.start, end: r.end, title: T.lowComplexity(span(r.start, r.end), r.composition) })),
   };
 }
 
 export function domainTrack(domains: TargetDomain[]): Track {
   return {
-    label: "Domini (InterPro)",
+    label: T.domainsInterPro,
     color: TRACK_COLOR.domain,
-    empty: "nessun dominio annotato",
+    empty: T.noAnnotatedDomains,
     items: domains.map((d) => ({ start: d.start, end: d.end, title: `${d.name} (${(d.accessions?.length ? d.accessions : [d.accession]).join(", ")})` })),
   };
 }
@@ -59,14 +60,14 @@ export function domainTrack(domains: TargetDomain[]): Track {
 /** Eliche e filamenti predetti (GOR) in una traccia sola, con il colore dello stato. */
 export function gorTrack(segments: SSSegment[]): Track {
   return {
-    label: "Str. secondaria (GOR)", // la mappa mostra al massimo 24 caratteri dell'etichetta
+    label: T.secStructureGor, // la mappa mostra al massimo 24 caratteri dell'etichetta
     color: TRACK_COLOR.helix,
-    empty: "solo coil",
+    empty: T.coilOnly,
     items: segments.map((s) => ({
       start: s.start,
       end: s.end,
       color: s.type === "helix" ? TRACK_COLOR.helix : TRACK_COLOR.strand,
-      title: `${s.type === "helix" ? "Elica" : "Filamento β"} predetto ${span(s.start, s.end)}`,
+      title: T.predicted(s.type === "helix" ? T.helix : T.strand, span(s.start, s.end)),
     })),
   };
 }
@@ -85,15 +86,15 @@ export function featureTracks({ disorder, domains, gor }: { disorder?: DisorderP
 }
 
 export function disorderSummary(pred: DisorderPrediction): string {
-  if (!pred.regions.length) return `Nessuna regione disordinata lunga (almeno ${pred.params.min_region} residui con FoldIndex < 0).`;
+  if (!pred.regions.length) return T.noLongDisorderedRegionAt(pred.params.min_region);
   const n = pred.regions.length;
-  return `${n === 1 ? "Regione disordinata predetta" : `${n} regioni disordinate predette`}: ${pred.regions.map((r) => span(r.start, r.end)).join(", ")} (${fmtNum(pred.fraction * 100, 0)}% dei residui).`;
+  return T.percentOfTheResidues(n === 1 ? T.predictedDisorderedRegion : T.predictedDisorderedRegions(n), pred.regions.map((r) => span(r.start, r.end)).join(", "), fmtNum(pred.fraction * 100, 0));
 }
 
 export function lowComplexitySummary(pred: DisorderPrediction): string {
   const regions = pred.low_complexity.regions;
-  if (!regions.length) return "Nessuna regione a bassa complessità.";
-  return `Bassa complessità: ${regions.map((r) => `${span(r.start, r.end)} (${r.composition})`).join(", ")}.`;
+  if (!regions.length) return T.noLowComplexityRegion;
+  return T.lowComplexity2(regions.map((r) => `${span(r.start, r.end)} (${r.composition})`).join(", "));
 }
 
 /**
@@ -153,10 +154,10 @@ export function assessmentMap(check: CoverageCheck | null | undefined): Map<stri
 }
 
 const KIND_SHORT: Record<CoverageWarning["kind"], string> = {
-  disorder_uncovered: "disordine scoperto",
-  domain_uncovered: "dominio scoperto",
-  domain_partial: "dominio in parte",
-  disorder_covered: "disordine coperto",
+  disorder_uncovered: T.uncoveredDisorder,
+  domain_uncovered: T.uncoveredDomain,
+  domain_partial: T.partlyCoveredDomain,
+  disorder_covered: T.coveredDisorder,
 };
 
 /** Avvisi in ordine: prima quelli da considerare (warn), poi le informazioni, ciascun gruppo per posizione. */
@@ -185,9 +186,9 @@ export function coverageBadge(a: Partial<CoverageAssessment> | null | undefined)
  */
 export function coverageFootnote(check: CoverageCheck, { withNote = true }: { withNote?: boolean } = {}): string {
   const parts: string[] = [];
-  if (check.disorder) parts.push(`${disorderSummary(check.disorder)} Metodo: ${check.disorder.method}, dalla sola sequenza (indicativo).`);
+  if (check.disorder) parts.push(T.methodFromTheSequenceAlone(disorderSummary(check.disorder), check.disorder.method));
   const info = check.domains_info;
-  if (info?.available) parts.push(`Domini da ${info.source} (${info.accession}): ${check.domains.length ? check.domains.map((d) => `${d.name} ${span(d.start, d.end)}`).join(", ") : "nessuno annotato"}.`);
+  if (info?.available) parts.push(T.domainsFrom(info.source, info.accession, check.domains.length ? check.domains.map((d) => `${d.name} ${span(d.start, d.end)}`).join(", ") : T.noneAnnotated));
   if (info?.note && withNote) parts.push(info.note);
   return parts.join(" ");
 }

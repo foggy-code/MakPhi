@@ -14,7 +14,63 @@ della cache.
 
 Le versioni fino a 4.2.0 sono ricostruite dalla storia git (21 ottobre 2026): prima non c'era un registro.
 
-## [Non rilasciato]
+## [6.0.0] - 2026-12-24
+
+**MakPhi è un programma a lingua unica inglese.** Tutto ciò che l'utente legge — interfaccia, messaggi d'errore,
+report, log dei job, CSV, avviatori, manuale — è in inglese americano. Non c'è una scelta della lingua e non c'è una
+libreria di traduzione: l'italiano resta solo dove serve a chi sviluppa (commenti del codice, docstring interne,
+descrizioni dei test, `ARCHITETTURA.md`, `PIANO_IMPLEMENTAZIONE.md`, questo registro). Il motivo del cambio è che il
+programma è pensato per ricercatori e studenti anche fuori dall'Italia.
+
+### Da sapere prima di aggiornare
+- **Gli script che chiamano gli avviatori vanno corretti:** le azioni e le opzioni della riga di comando sono in
+  inglese, senza alias italiani. `avvia`→`start`, `arresta`→`stop`, `stato`→`status`, `log`→`logs`,
+  `verifica`→`check`, `prepara`→`prepare`, `aggiorna`→`update`, `servizio`→`service`; `--senza-dati`→`--no-data`,
+  `--senza-qmean`→`--no-qmean`, `--con-licenze`→`--with-licenses`, `--sposta-prosa`→`--move-prosa`; su Windows
+  `-Azione`→`-Action`, `-Destinazione`→`-Destination`, `-SenzaDati`→`-NoData`, `-SenzaQmean`→`-NoQmean`,
+  `-ConLicenze`→`-WithLicenses`, `-SpostaProsa`→`-MoveProsa`.
+- **Anche i file degli avviatori cambiano nome:** `Avvia MakPhi.bat`/`.command` → `Start MakPhi.bat`/`.command`,
+  `Arresta MakPhi.bat`/`.command` → `Stop MakPhi.bat`/`.command`, `avvia-makphi.sh` → `start-makphi.sh`,
+  `LEGGIMI.txt` → `READ ME.txt`. I capitoli della `Guida/` hanno i titoli inglesi (`1 - Getting started.md` e
+  seguenti).
+- **Gli elementi degli archivi ZIP e i file dei risultati cambiano nome:** `modelli/`→`models/`,
+  `qualita/`→`quality/`, `riepilogo.csv`→`summary.csv`, `metriche.csv`→`metrics.csv`,
+  `migliori.csv`→`best.csv`, `parametri.json`→`parameters.json`, `LEGGIMI.txt`→`README.txt`,
+  `programmi.log`→`programs.log`, `report/non_generati.txt`→`report/not_generated.txt`,
+  `report_non_generati.txt`→`reports_not_generated.txt`, `RAPPORTO_RIESECUZIONE.txt`→`RERUN_REPORT.txt`.
+- **Le colonne di `alascan.csv` cambiano nome** (le altre esportazioni avevano già intestazioni inglesi):
+  `mutazione`→`mutation`, `classe`→`class`, `punteggio`→`score`, `delta_dope_residui_equivalenti`→
+  `delta_dope_residue_equivalents`, `delta_dope_locale`→`delta_dope_local`,
+  `delta_dope_fra_catene`→`delta_dope_interchain`, `rsa_selvatico`→`rsa_wild_type`,
+  `struttura_secondaria`→`secondary_structure`, `interfaccia`→`interface`, `motivi`→`reasons`.
+- **La ricerca globale usa `type:`** (e `in:`), non più `tipo:`: `tipo:job` adesso è testo da cercare. `#etichetta`
+  resta com'era.
+- **I risultati già salvati continuano a funzionare.** I valori enumerati che pilotano colori, conteggi e
+  ordinamenti sono parole inglesi (`buona`→`good`, `alta`→`high`, `da controllare`→`to be checked`…), e
+  `domain/legacy.py` li converte alla lettura dei risultati scritti fino alla 5.x, in un solo posto. Le **frasi**
+  salvate (avvisi e log dei job vecchi) restano in italiano, perché sono il testo di quel calcolo: non si riscrivono.
+
+### Aggiunto
+- **Controllo automatico della lingua** (`programma/scripts/controlla_lingua.py`, in `test.sh lint` e nella CI): cerca
+  parole funzionali italiane nel testo rivolto all'utente di frontend, backend, servizio QMEAN, avviatori, `Guida/`,
+  `README.md`, `SECURITY.md`, `THIRD_PARTY_NOTICES.md` e `READ ME.txt`, e fa fallire la build se l'italiano rientra. I commenti del codice, le
+  docstring interne e i test non vengono guardati.
+- **Test dei collegamenti** fra i documenti Markdown del repository (file e ancore): un capitolo rinominato non lascia
+  più collegamenti rotti.
+- **Testi del frontend raccolti per area** in `programma/frontend/src/text/`: nessuna stringa rivolta all'utente resta
+  dentro un componente, così la lingua si controlla e si rivede in un posto solo.
+
+### Cambiato
+- Interfaccia, messaggi d'errore, avvisi dei controlli prima dell'avvio, report HTML, log dei job, email di avviso,
+  CSV e archivi ZIP in inglese; numeri con il punto decimale, date in formato ISO, virgolette `"…"` al posto di «…».
+- Avviatori (Windows, macOS, Linux, Podman) con messaggi, menu e domande in inglese.
+- `Guida/` riscritta in inglese nei sei capitoli, con i collegamenti e le ancore rifatti.
+- Come a ogni versione, la cache dei calcoli riparte (la versione è nella chiave).
+
+### Corretto
+- **Un codice esplicito a tutte le chiamate `AppError`:** 101 errori uscivano con il generico `bad_request`, che
+  l'interfaccia non poteva distinguere. Ora ognuno ha il suo codice, le sottoclassi tengono quello di classe e un test
+  impedisce i riusi involontari. I codici già pubblicati non cambiano: si traduce il messaggio, mai il codice.
 
 ### Sicurezza
 - PDB2PQR 3.8.0 (prima 3.7.1): non richiede più docutils, che esce dall'immagine con le sue due vulnerabilità note

@@ -8,6 +8,7 @@ import { fmtEvalue, fmtNum } from "./format";
 import { SS3_LABEL } from "./residues";
 import { rankTone, sortedReasons } from "./templateRank";
 import { cleanSequence, type Refinement, type WizardOptions, type WizardState, type WizardStep } from "./wizard";
+import { WORKFLOW_VIEW as T } from "../text/lib/workflowView";
 
 // ---------------------------------------------------------------------------------- sequenza
 /** Sequenza a righe di `width` residui, in blocchi di `block`, con la posizione del primo residuo di ogni riga. */
@@ -30,17 +31,17 @@ export function numberedSequence(seq: string, width = 60, block = 10): string {
  * scure, per restare ≥ 3:1 sui pannelli (sequenceTokens.test.ts).
  */
 export const AA_CLASSES: { label: string; letters: string; color: string; clustal: string }[] = [
-  { label: "Idrofobici", letters: "AILMFWV", color: "var(--aa-hydrophobic)", clustal: "A" },
-  { label: "Carichi +", letters: "KRH", color: "var(--aa-positive)", clustal: "K" },
-  { label: "Carichi −", letters: "DE", color: "var(--aa-negative)", clustal: "D" },
-  { label: "Polari", letters: "NQSTY", color: "var(--aa-polar)", clustal: "N" },
+  { label: T.hydrophobic, letters: "AILMFWV", color: "var(--aa-hydrophobic)", clustal: "A" },
+  { label: T.charged, letters: "KRH", color: "var(--aa-positive)", clustal: "K" },
+  { label: T.charged2, letters: "DE", color: "var(--aa-negative)", clustal: "D" },
+  { label: T.polar, letters: "NQSTY", color: "var(--aa-polar)", clustal: "N" },
   { label: "G, P, C", letters: "GPC", color: "var(--aa-special)", clustal: "G" },
 ];
 
 export const AA_NAME: Record<string, string> = {
-  A: "Alanina", R: "Arginina", N: "Asparagina", D: "Aspartato", C: "Cisteina", Q: "Glutammina", E: "Glutammato",
-  G: "Glicina", H: "Istidina", I: "Isoleucina", L: "Leucina", K: "Lisina", M: "Metionina", F: "Fenilalanina",
-  P: "Prolina", S: "Serina", T: "Treonina", W: "Triptofano", Y: "Tirosina", V: "Valina",
+  A: T.alanine, R: T.arginine, N: T.asparagine, D: T.aspartate, C: T.cysteine, Q: T.glutamine, E: T.glutamate,
+  G: T.glycine, H: T.histidine, I: T.isoleucine, L: T.leucine, K: T.lysine, M: T.methionine, F: T.phenylalanine,
+  P: T.proline, S: T.serine, T: T.threonine, W: T.tryptophan, Y: T.tyrosine, V: T.valine,
 };
 
 /** Percentuale di ogni classe sulla lunghezza della sequenza (i residui non standard non entrano in alcuna classe). */
@@ -71,8 +72,8 @@ export function compositionRows(comp: Record<string, number>, length: number): C
     .sort((a, b) => b.count - a.count || a.letter.localeCompare(b.letter));
 }
 
-/** Nome di uno stato della struttura secondaria a 3 stati con l'iniziale maiuscola ("Filamento β"), da SS3_LABEL. */
-export const ssLabel = (state: "H" | "E" | "C") => SS3_LABEL[state].charAt(0).toUpperCase() + SS3_LABEL[state].slice(1);
+/** Nome di uno stato della struttura secondaria a 3 stati con l'iniziale maiuscola ("Coil"), da SS3_LABEL; una lettera greca resta com'è ("β-strand"). */
+export const ssLabel = (state: "H" | "E" | "C") => SS3_LABEL[state].replace(/^[a-z]/, (c) => c.toUpperCase());
 
 /** Elica (H), filamento β (E) e coil (il resto) in percentuale, da una stringa a tre stati (DSSP o predizione). */
 export function ssParts(ss: string): StackPart[] {
@@ -91,11 +92,11 @@ export function ssParts(ss: string): StackPart[] {
 }
 
 const UNIPROT_COMMENT: Record<string, string> = {
-  FUNCTION: "Funzione", "CATALYTIC ACTIVITY": "Attività catalitica", COFACTOR: "Cofattore", "ACTIVITY REGULATION": "Regolazione",
-  PATHWAY: "Via metabolica", SUBUNIT: "Subunità", "SUBCELLULAR LOCATION": "Localizzazione", DOMAIN: "Domini", PTM: "Modifiche post-traduzionali",
-  DISEASE: "Malattie", SIMILARITY: "Somiglianza", "TISSUE SPECIFICITY": "Specificità tissutale", INDUCTION: "Induzione",
-  "DEVELOPMENTAL STAGE": "Stadio di sviluppo", MISCELLANEOUS: "Varie", CAUTION: "Avvertenze", "BIOPHYSICOCHEMICAL PROPERTIES": "Proprietà biofisiche",
-  POLYMORPHISM: "Polimorfismi", "DISRUPTION PHENOTYPE": "Fenotipo del knockout", "ALTERNATIVE PRODUCTS": "Isoforme",
+  FUNCTION: T.function, "CATALYTIC ACTIVITY": T.catalyticActivity, COFACTOR: T.cofactor, "ACTIVITY REGULATION": T.regulation,
+  PATHWAY: T.metabolicPathway, SUBUNIT: T.subunit, "SUBCELLULAR LOCATION": T.localization, DOMAIN: T.domains, PTM: T.postTranslationalModifications,
+  DISEASE: T.diseases, SIMILARITY: T.similarity, "TISSUE SPECIFICITY": T.tissueSpecificity, INDUCTION: T.induction,
+  "DEVELOPMENTAL STAGE": T.developmentalStage, MISCELLANEOUS: T.miscellaneous, CAUTION: T.caution, "BIOPHYSICOCHEMICAL PROPERTIES": T.biophysicalProperties,
+  POLYMORPHISM: T.polymorphisms, "DISRUPTION PHENOTYPE": T.knockoutPhenotype, "ALTERNATIVE PRODUCTS": T.isoforms,
 };
 
 /** Titolo italiano di un commento di UniProtKB ("SUBCELLULAR LOCATION" → "Localizzazione"); gli altri in minuscolo. */
@@ -151,11 +152,11 @@ export function resolutionTone(res: number | null | undefined): "ok" | "warn" | 
 
 export function resolutionNote(res: number | null | undefined): string {
   const tone = resolutionTone(res);
-  if (!tone) return "Risoluzione non disponibile (NMR, modello predetto o file senza intestazione).";
+  if (!tone) return T.resolutionNotAvailableNmrPredicted;
   return {
-    ok: "Fino a 2,5 Å: catene laterali ben definite.",
-    warn: "Tra 2,5 e 3,5 Å: scheletro tracciabile, catene laterali incerte.",
-    err: "Oltre 3,5 Å: affidabile solo lo scheletro.",
+    ok: T.upTo25Well,
+    warn: T.between25And3,
+    err: T.above35OnlyThe,
   }[tone];
 }
 
@@ -187,14 +188,14 @@ export function rankContributions(reasons: RankReason[] | undefined): (RankReaso
 export function hitTracks(hits: SearchHit[], limit = 20): Track[] {
   return hits.slice(0, limit).map((h) => {
     const tone = rankTone(h.rank_score);
-    const score = h.rank_score !== undefined ? ` · punteggio ${fmtNum(h.rank_score, 1)}` : "";
+    const score = h.rank_score !== undefined ? T.score(fmtNum(h.rank_score, 1)) : "";
     return {
       label: h.template_id,
       color: toneColor(tone),
       items: [{
         start: h.query_start,
         end: h.query_end,
-        title: `${h.template_id} · identità ${fmtNum(h.identity, 1)}% · copertura ${fmtNum(h.coverage, 1)}% · E-value ${fmtEvalue(h.evalue)}${score}`,
+        title: T.identityPercentCoveragePercentE(h.template_id, fmtNum(h.identity, 1), fmtNum(h.coverage, 1), fmtEvalue(h.evalue), score),
       }],
     };
   });
@@ -202,7 +203,7 @@ export function hitTracks(hits: SearchHit[], limit = 20): Track[] {
 
 // ---------------------------------------------------------------------------------- procedura guidata
 export const ENGINE_LABEL: Record<SearchEngine, string> = {
-  rcsb: "RCSB PDB", ncbi: "NCBI BLAST", local: "BLAST+ locale", mmseqs: "MMseqs2 locale", alphafold: "AlphaFold DB",
+  rcsb: "RCSB PDB", ncbi: "NCBI BLAST", local: T.localBlast, mmseqs: T.localMMseqs2, alphafold: "AlphaFold DB",
 };
 
 /**
@@ -212,19 +213,19 @@ export const ENGINE_LABEL: Record<SearchEngine, string> = {
 export function remoteSearchNotice(engine: SearchEngine): string | null {
   const service = engine === "rcsb" ? "RCSB PDB" : engine === "ncbi" ? "NCBI" : null;
   if (!service) return null;
-  return `La sequenza viene inviata a ${service}, un servizio esterno. Per sequenze riservate usa BLAST+ o MMseqs2 locale (Impostazioni → Database), che non escono dal computer.`;
+  return T.theSequenceIsSentTo(service);
 }
 
-export const REFINEMENT_LABEL: Record<Refinement, string> = { very_fast: "Rapidissimo", fast: "Rapido", normal: "Standard", thorough: "Accurato" };
+export const REFINEMENT_LABEL: Record<Refinement, string> = { very_fast: T.veryFast, fast: T.fast, normal: "Standard", thorough: T.thorough };
 
-const QUALITY_TEXT: Record<WizardOptions["quality"], string> = { best: "qualità sul migliore", all: "qualità su tutti", none: "senza analisi di qualità" };
+const QUALITY_TEXT: Record<WizardOptions["quality"], string> = { best: T.qualityOnTheBest, all: T.qualityOnAll, none: T.withoutQualityAnalysis };
 
 /** Opzioni in una riga: "5 modelli · Rapido · qualità sul migliore con PROCHECK e ProSA · ligandi". */
 export function optionsSummary(o: WizardOptions, predicted = false): string {
-  const parts = [`${o.models} ${o.models === 1 ? "modello" : "modelli"}`, REFINEMENT_LABEL[o.refinement]];
-  parts.push(`${QUALITY_TEXT[o.quality]}${o.quality !== "none" && o.extended ? " con PROCHECK e ProSA" : ""}`);
-  if (o.ligands) parts.push("ligandi trasferiti");
-  if (predicted && o.plddtTrim) parts.push(`ritaglio pLDDT < ${o.plddtMin}`);
+  const parts = [`${o.models} ${o.models === 1 ? T.model : T.models}`, REFINEMENT_LABEL[o.refinement]];
+  parts.push(`${QUALITY_TEXT[o.quality]}${o.quality !== "none" && o.extended ? T.withProcheckAndProSA : ""}`);
+  if (o.ligands) parts.push(T.ligandsTransferred);
+  if (predicted && o.plddtTrim) parts.push(T.pLDDTTrimming(o.plddtMin));
   return parts.join(" · ");
 }
 
@@ -233,16 +234,16 @@ export function stepSummary(state: WizardState, step: WizardStep): string | null
   switch (step) {
     case 1: {
       const n = cleanSequence(state.target.sequence).length;
-      return n ? `${state.target.name || "bersaglio"} · ${n} aa` : null;
+      return n ? T.aa(state.target.name || T.target, n) : null;
     }
     case 2:
       return state.templates.length ? state.templates.map(templateLabel).join(", ") : null;
     case 3:
-      return state.pirDoc ? "documento PIR del progetto" : state.alignJob ? "MODELLER align2d" : null;
+      return state.pirDoc ? T.pirDocumentOfTheProject : state.alignJob ? "MODELLER align2d" : null;
     case 4:
-      return state.alignJob || state.pirDoc ? `${state.options.models} ${state.options.models === 1 ? "modello" : "modelli"} · ${REFINEMENT_LABEL[state.options.refinement]}` : null;
+      return state.alignJob || state.pirDoc ? `${state.options.models} ${state.options.models === 1 ? T.model : T.models} · ${REFINEMENT_LABEL[state.options.refinement]}` : null;
     case 5:
-      return state.modelJob ? "modellazione avviata" : null;
+      return state.modelJob ? T.modelingStarted : null;
     default:
       return null;
   }

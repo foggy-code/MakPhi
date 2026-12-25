@@ -44,7 +44,7 @@ def test_settings_api_saves_and_rejects(client):
     assert client.get("/api/settings").json()["max_sequence_length"] == 8000
     r = client.put("/api/settings", json={"max_sequence_length": 10000})
     assert r.status_code == 400
-    assert "Lunghezza massima della sequenza (residui): deve essere al massimo 9999" in r.json()["error"]["message"]
+    assert "Maximum sequence length (residues): must be at most 9999" in r.json()["error"]["message"]
     assert client.get("/api/settings").json()["max_sequence_length"] == 8000
 
 
@@ -53,7 +53,7 @@ def test_model_job_uses_the_setting(client_with_ubq):
     client_with_ubq.put("/api/settings", json={"max_sequence_length": 100})
     body = model_params("A" * 101)
     job = wait_job(client_with_ubq, client_with_ubq.post("/api/model", json=body).json()["id"])
-    assert job["status"] == "failed" and "Sequenza troppo lunga (101 residui, massimo 100" in job["error"]
+    assert job["status"] == "failed" and "Sequence too long (101 residues, maximum 100" in job["error"]
 
 
 def test_preflight_uses_the_setting(client_with_ubq, env):  # noqa: F811 (fixture)
@@ -71,12 +71,12 @@ def test_pipeline_warns_and_fails_items_over_the_setting(client_with_ubq, env): 
     client_with_ubq.put("/api/settings", json={"max_sequence_length": 100})
     fasta = f">lunga\n{'A' * 101}\n"
     out = run(client_with_ubq, "pipeline", pipeline_params(fasta))
-    assert "i 100 residui" in by_code(out, "pipeline_too_long")["message"]
+    assert "100 residues" in by_code(out, "pipeline_too_long")["message"]
     body = {"fasta": fasta, "template_mode": "fixed", "templates": [{"id": "1UBQ", "chains": ["A"]}],
             "options": {"models": 1}, "quality": False, "parallel": 1}
     job = wait_job(client_with_ubq, client_with_ubq.post("/api/pipeline", json=body).json()["id"])
     items = client_with_ubq.get(f"/api/pipeline/{job['id']}/items").json()["items"]
-    assert items[0]["status"] == "failed" and "massimo 100" in items[0]["error"]
+    assert items[0]["status"] == "failed" and "maximum 100" in items[0]["error"]
 
 
 def test_disorder_and_coverage_use_the_setting(client):

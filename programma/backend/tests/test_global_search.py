@@ -4,6 +4,7 @@ devono dare gli stessi risultati (stessa regola di `domain/textsearch.py`)."""
 
 from __future__ import annotations
 
+import re
 import shutil
 import time
 
@@ -97,7 +98,7 @@ def data(sclient):
                                                    "meta": {"accession": "P0CG48", "protein": "Polyubiquitin-C",
                                                             "organism": "Homo sapiens"}})
     c.post(f"/api/projects/{pid}/sequences", json={"name": "sp|P69905|HBA_HUMAN", "sequence": YEAST_UB})
-    c.post(f"/api/projects/{pid}/documents", json={"name": "Allineamento chinasi", "kind": "pir", "content": "x"})
+    c.post(f"/api/projects/{pid}/documents", json={"name": "Alignment chinasi", "kind": "pir", "content": "x"})
     job = c.post("/api/align", json={"mode": "pairwise", "project_id": pid, "records": [
         {"name": "h", "sequence": HUMAN_UB}, {"name": "y", "sequence": YEAST_UB}]}).json()
     wait_job(c, job["id"], timeout=60)
@@ -129,7 +130,7 @@ def test_accents_case_and_partial_words(data):
 
 def test_groups_cover_every_entity(data):
     c, projects, job = data
-    r = search(c, "allineamento")  # documento per nome, job per tipo ("Allineamento")
+    r = search(c, "alignment")  # documento per nome, job per tipo ("Alignment")
     assert set(groups(r)) == {"document", "job"} and ids(r, "job") == [job["id"]]
     item = next(g for g in r["groups"] if g["type"] == "job")["items"][0]
     assert item["project_id"] == projects["Chinasi"]["id"] and item["project_name"] == "Chinasi"
@@ -194,7 +195,7 @@ def test_index_follows_changes(data):
     # eliminazione del progetto: sequenze e documenti in cascata, job uno per uno
     chinasi = projects["Chinasi"]["id"]
     assert c.delete(f"/api/projects/{chinasi}").status_code == 200
-    for q, group in (("ubq_human", "sequence"), ("allineamento", "document"), ("allineamento", "job")):
+    for q, group in (("ubq_human", "sequence"), ("alignment", "document"), ("alignment", "job")):
         assert ids(search(c, q), group) == [], (q, group)
     assert ids(search(c, "1ubq"), "template") == ["1UBQ"]  # i template non dipendono dai progetti
 
@@ -224,7 +225,7 @@ def test_tags_group_and_tag_filter(data):
     r = search(c, "urg")
     tags = next(g for g in r["groups"] if g["type"] == "tag")["items"]
     assert [(t["title"], t["count"]) for t in tags] == [("urgente", 3), ("urgenza-bassa", 1)]
-    assert tags[0]["subtitle"] == "3 elementi: 1 job, 1 sequenza, 1 template"
+    assert tags[0]["subtitle"] == "3 items: 1 job, 1 sequence, 1 template"
     # solo gli elementi con l'etichetta: senza testo li elenca tutti, con testo li filtra
     only = search(c, "", tag="Urgente")
     assert only["tag"] == "urgente" and set(groups(only)) == {"job", "sequence", "template"}
@@ -271,14 +272,23 @@ def test_both_engines_agree(tmp_path):
     db.close()
 
 
-def test_every_registered_job_kind_has_an_italian_label(client):
+def test_every_registered_job_kind_has_a_label(client):
     """Un tipo di job nuovo non resta fuori dalla ricerca per tipo: ogni tipo registrato ha la sua etichetta, uguale a
     quella dell'interfaccia (KIND_LABEL in frontend/src/lib/format.ts)."""
     registered = set(client.app.state.core.jobs._handlers)
     assert registered - set(globalsearch.JOB_KIND_LABELS) == set()
-    frontend = (DATA.parents[2] / "frontend" / "src" / "lib" / "format.ts").read_text(encoding="utf-8")
+    frontend = DATA.parents[2] / "frontend" / "src"
+    mapping = (frontend / "lib" / "format.ts").read_text(encoding="utf-8")
+    texts = (frontend / "text" / "lib" / "format.ts").read_text(encoding="utf-8")
     for kind, label in globalsearch.JOB_KIND_LABELS.items():
-        assert f'{kind}: "{label}"' in frontend, kind
+        # `KIND_LABEL` associa il tipo a una chiave del modulo dei testi (`search: T.templateSearch`) oppure, per
+        # un nome che non si traduce, alla stringa stessa (`qmean: "QMEAN"`)
+        found = re.search(rf'^  {re.escape(kind)}: (T\.(\w+)|"([^"]*)"),$', mapping, re.MULTILINE)
+        assert found, kind
+        if found[3] is not None:
+            assert found[3] == label, kind
+        else:
+            assert f'  {found[2]}: "{label}",' in texts, kind
 
 
 @pytest.mark.parametrize("use_fts", [True, False], ids=["fts5", "like"])
@@ -288,19 +298,19 @@ def test_new_job_kinds_are_found_by_their_label(tmp_path, use_fts):
     db = Database(tmp_path / "x.db")
     now = "2026-01-01T00:00:00+00:00"
     rows = [("jr", "refine", "1UBQ (OpenMM)"), ("jp", "pockets", "fpocket 1UBQ"), ("jm", "mutate", "1UBQ A:K48R"),
-            ("ja", "alascan", "1UBQ (3 residui)"), ("jx", "predict", "ESMFold · 1UBQ"), ("je", "electrostatics", "1UBQ"),
+            ("ja", "alascan", "1UBQ (3 residues)"), ("jx", "predict", "ESMFold · 1UBQ"), ("je", "electrostatics", "1UBQ"),
             ("jq", "rerun", "pacchetto 1UBQ")]
     db.executemany("INSERT INTO jobs(id, kind, title, status, created_at, updated_at) VALUES (?,?,?,?,?,?)",
                    [(i, k, t, "completed", now, now) for i, k, t in rows])
     library = TemplateLibrary(tmp_path / "templates")
     gs = GlobalSearch(db, library, LabelService(db, library), use_fts=use_fts)
     assert gs.engine == ("fts5" if use_fts else "like")
-    expected = {"rifinitura": "jr", "tasche": "jp", "mutagenesi": "jm", "scansione alanina": "ja",
-                "predizione": "jx", "elettrostatica": "je", "riesecuzione": "jq"}
+    expected = {"refinement": "jr", "pockets": "jp", "mutagenesis": "jm", "alanine scan": "ja",
+                "prediction": "jx", "electrostatics": "je", "rerun": "jq"}
     for query, job_id in expected.items():
         groups = {g["type"]: g for g in gs.search(query, types=["job"])["groups"]}
         assert [i["id"] for i in groups["job"]["items"]] == [job_id], query
-    assert gs.search("rifinitura", types=["job"])["groups"][0]["items"][0]["subtitle"] == "Rifinitura energetica"
+    assert gs.search("refinement", types=["job"])["groups"][0]["items"][0]["subtitle"] == "Energy refinement"
     db.close()
 
 

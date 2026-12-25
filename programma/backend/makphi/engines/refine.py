@@ -31,7 +31,7 @@ _PROGRESS = re.compile(r"progress\s+([0-9.]+)\s+(.*)$")
 
 def missing() -> Optional[str]:
     """Messaggio se OpenMM o PDBFixer mancano (None se ci sono)."""
-    return tools.missing_message(["openmm", "pdbfixer"], "Rifinitura energetica")
+    return tools.missing_message(["openmm", "pdbfixer"], "Energy refinement")
 
 
 def run(pdb_path: Path, ctx: JobContext, workdir: Path, *, output: str, md_ps: float = 0.0,
@@ -46,13 +46,13 @@ def run(pdb_path: Path, ctx: JobContext, workdir: Path, *, output: str, md_ps: f
     try:
         md_ps = refinement.validate_md(md_ps)
     except ValueError as exc:
-        raise AppError(f"Durata della dinamica non valida: {exc}.", code="invalid_refine")
+        raise AppError(f"Invalid dynamics duration: {exc}.", code="invalid_refine")
     workdir.mkdir(parents=True, exist_ok=True)
     st = structure.load_structure(Path(pdb_path), Path(pdb_path).stem)
     try:
         text, info = refinement.clean_input(structure.first_model(st))
     except ValueError as exc:
-        raise AppError(f"Struttura non rifinibile: {exc}.", code="invalid_refine")
+        raise AppError(f"The structure cannot be refined: {exc}.", code="invalid_refine")
     atomic_write_text(workdir / INPUT, text)
     warnings = input_warnings(info, models=len(st))
     params = {
@@ -85,10 +85,10 @@ def run(pdb_path: Path, ctx: JobContext, workdir: Path, *, output: str, md_ps: f
     if result.returncode != 0 or not isinstance(data, dict) or not (workdir / output).is_file():
         tail = "\n".join(line for line in result.output.strip().splitlines() if not line.startswith(MARKER))
         tail = "\n".join(tail.splitlines()[-12:])
-        raise AppError(f"La rifinitura con OpenMM non è riuscita (codice {result.returncode}).\n{tail}",
+        raise AppError(f"The refinement with OpenMM failed (code {result.returncode}).\n{tail}",
                        code="refine_error")
     if data.get("nonstandard"):
-        warnings.append("Residui non standard sostituiti da PDBFixer: " + ", ".join(data["nonstandard"]) + ".")
+        warnings.append("Non-standard residues replaced by PDBFixer: " + ", ".join(data["nonstandard"]) + ".")
     return {**data, "input": info, "warnings": warnings}
 
 
@@ -96,17 +96,17 @@ def input_warnings(info: dict, models: int = 1) -> list[str]:
     """Avvisi sulla copia pulita: modelli in più, gruppi eteroatomici esclusi, interruzioni della catena."""
     warnings = []
     if models > 1:
-        warnings.append(f"La struttura ha {models} modelli: rifinito il primo.")
+        warnings.append(f"The structure has {models} models: the first one was refined.")
     if info["excluded"]:
-        names = ", ".join(info["excluded"][:12]) + (f" e altri {len(info['excluded']) - 12}"
+        names = ", ".join(info["excluded"][:12]) + (f" and {len(info['excluded']) - 12} more"
                                                     if len(info["excluded"]) > 12 else "")
-        warnings.append(f"Gruppi eteroatomici esclusi (nessun parametro nel campo di forza): {names}. Il modello "
-                        "rifinito contiene solo la proteina.")
+        warnings.append(f"Heteroatom groups excluded (no parameters in the force field): {names}. The refined model "
+                        "contains only the protein.")
     if info["breaks"]:
         where = ", ".join(f"{b['chain']}{b['after']}/{b['before']}" for b in info["breaks"][:8])
-        warnings.append(f"Catena interrotta ({where}): nessun residuo mancante viene ricostruito e le estremità "
-                        "dell'interruzione diventano estremità cariche.")
+        warnings.append(f"Interrupted chain ({where}): no missing residue is rebuilt and the ends of the gap become "
+                        "charged termini.")
     if info["hydrogens_removed"]:
-        warnings.append(f"{info['hydrogens_removed']} idrogeni del file sostituiti da quelli di PDBFixer a pH "
+        warnings.append(f"{info['hydrogens_removed']} hydrogens in the file replaced by those of PDBFixer at pH "
                         f"{refinement.PH:g}.")
     return warnings

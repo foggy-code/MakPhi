@@ -32,69 +32,69 @@ describe("conferma dell'eliminazione di un progetto", () => {
     const html = render({ usage: usage({}, { active: 2 }) });
     expect(html).not.toContain("<input");
     expect(html).toContain("alert-warn");
-    expect(html).toContain("Il progetto ha 2 job in coda o in esecuzione: annullali dalla pagina Job prima di eliminarlo.");
+    expect(html).toContain("The project has 2 queued or running jobs: cancel them from the Jobs page before deleting it.");
     expect(confirmButton(html)).toContain('disabled=""');
-    expect(html).toMatch(/<button type="button" class="btn btn-sm"[^>]*autofocus="">.*Vai ai job<\/button>/);
+    expect(html).toMatch(/<button type="button" class="btn btn-sm"[^>]*autofocus="">.*Go to the jobs<\/button>/);
   });
 
   it("progetto senza contenuto: conferma semplice, focus iniziale su «Annulla»", () => {
     const html = render({ usage: EMPTY });
     expect(html).not.toContain("<input");
-    expect(html).toContain("0 sequenze, 0 documenti, 0 job, 0 B");
+    expect(html).toContain("0 sequences, 0 documents, 0 jobs, 0 B");
     expect(confirmButton(html)).not.toContain("disabled");
     expect(confirmButton(html)).not.toContain("autofocus");
-    expect(html).toMatch(/<button type="button" class="btn" autofocus="">Annulla<\/button>/);
+    expect(html).toMatch(/<button type="button" class="btn" autofocus="">Cancel<\/button>/);
   });
 
   it("con contenuto: si scrive il nome; conferma attiva solo quando coincide", () => {
     const html = render();
-    expect(html).toContain("3 sequenze, 1 documento, 120 job, 1,4 GB");
-    expect(html).toContain("<span>Scrivi il nome del progetto</span>");
-    expect(html).toMatch(/<span>Scrivi il nome del progetto<\/span><input class="input" autofocus="" autoComplete="off" spellCheck="false" value=""\/>/);
+    expect(html).toContain("3 sequences, 1 document, 120 jobs, 1.4 GB");
+    expect(html).toContain("<span>Type the project name</span>");
+    expect(html).toMatch(/<span>Type the project name<\/span><input class="input" autofocus="" autoComplete="off" spellCheck="false" value=""\/>/);
     expect(html).toContain("<form");
     expect(confirmButton(html)).toContain('type="submit"');
     expect(confirmButton(html)).toContain('disabled=""');
     expect(confirmButton(html)).not.toContain("autofocus");
-    expect(html).not.toMatch(/autofocus="">Annulla/);
+    expect(html).not.toMatch(/autofocus="">Cancel/);
     expect(confirmButton(render({ typed: "Chinasi" }))).toContain('disabled=""');
     expect(confirmButton(render({ typed: "  chinasi   DI lievito " }))).not.toContain("disabled");
-    expect(html).toContain("Compresi 2 job con la stella, 5 job con etichette e 1 pipeline riprendibile.");
-    expect(html).toContain("Non si può annullare.");
+    expect(html).toContain("Including 2 starred jobs, 5 jobs with tags and 1 resumable pipeline.");
+    expect(html).toContain("This cannot be undone");
   });
 
   it("byte non completi: «almeno»", () => {
-    expect(render({ usage: usage({ bytes_complete: false }) })).toContain("120 job, almeno 1,4 GB");
+    expect(render({ usage: usage({ bytes_complete: false }) })).toContain("120 jobs, at least 1.4 GB");
   });
 
   it("nota sull'ultimo progetto solo se lo è", () => {
-    expect(render({ isLast: true })).toContain("È l&#x27;ultimo progetto: MakPhi ne creerà uno vuoto, perché ne serve sempre almeno uno.");
-    expect(render()).not.toContain("ultimo progetto");
+    expect(render({ isLast: true })).toContain("It is the last project: MakPhi will create an empty one, because at least one is always needed.");
+    expect(render()).not.toContain("ultimo project");
   });
 
   it("in corso: «Eliminazione…», avanzamento, «Interrompi» durante lo svuotamento, conferma disattivata", () => {
     const html = render({ typed: PROJECT.name, busy: true, progress: "Eliminati 120 di 840 job · liberati 1,4 GB", onStop: noop });
     expect(confirmButton(html)).toContain('disabled=""');
-    expect(html).toContain("Eliminazione…</button>");
+    expect(html).toContain("Deleting…</button>");
     expect(html).toContain("Eliminati 120 di 840 job · liberati 1,4 GB");
-    expect(html).toContain("Interrompi</button>");
-    expect(render({ typed: PROJECT.name, busy: true })).not.toContain("Interrompi");
+    expect(html).toContain("Stop</button>");
+    expect(render({ typed: PROJECT.name, busy: true })).not.toContain("Stop");
   });
 
   it("uso in lettura o non leggibile; errore del server come alert", () => {
-    expect(render({ usage: null })).toContain("Lettura del contenuto del progetto…");
+    expect(render({ usage: null })).toContain("Reading the contents of the project…");
     expect(confirmButton(render({ usage: null }))).toContain('disabled=""');
     expect(render({ usage: null, usageError: "Progetto non trovato." })).toContain("Progetto non trovato.");
     expect(render({ error: "Il progetto è stato svuotato in parte: eliminati 5 job" })).toContain('<div role="alert"><div class="alert alert-err">');
   });
 
-  it("mai la parola «cestino» nel testo della conferma", () => {
+  it("mai parole come «cestino» (trash, recycle bin) nel testo della conferma", () => {
     for (const html of [render(), render({ usage: EMPTY }), render({ usage: usage({}, { active: 1 }) }), render({ isLast: true })]) {
-      expect(html.toLowerCase()).not.toContain("cestino");
+      expect(html.toLowerCase()).not.toMatch(/\b(trash|recycle bin)\b/);
     }
   });
 
   it("cestino della riga: nome accessibile con il nome del progetto", () => {
     const html = renderToStaticMarkup(<ProjectDeleteButton name="Chinasi di lievito" onClick={noop} />);
-    expect(html).toMatch(/<button type="button" class="btn btn-sm btn-ghost" aria-label="Elimina il progetto Chinasi di lievito" title="[^"]+">/);
+    expect(html).toMatch(/<button type="button" class="btn btn-sm btn-ghost" aria-label="Delete the project Chinasi di lievito" title="[^"]+">/);
   });
 });

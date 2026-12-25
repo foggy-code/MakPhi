@@ -40,20 +40,20 @@ const state = (extra: Partial<PreflightState> = {}): PreflightState => ({
 describe("riquadro dei controlli preventivi", () => {
   it("errori e avvisi come allarmi, copertura una volta sola, informazioni con la base della stima", () => {
     const html = renderToStaticMarkup(<PreflightPanel state={state()} />);
-    expect(html).toContain("1 errore · 2 avvisi · 1 informazione");
+    expect(html).toContain("1 error · 2 warnings · 1 note");
     expect(html).toContain('class="alert alert-err"');
     expect(html).toContain("Manca la chiave di licenza di MODELLER.");
-    expect(html).toContain("<b>Suggerimento.</b> Impostazioni → Licenze");
+    expect(html).toContain("<b>Suggestion.</b> Impostazioni → Licenze");
     expect(html).toContain('class="alert alert-warn"');
     expect(html.split("La regione 77–211 è predetta disordinata").length - 1).toBe(1); // CoverageAlerts, non ripetuto
-    expect(html).toContain("Disordine e domini del bersaglio");
+    expect(html).toContain("Disorder and domains of the target");
     expect(html).toContain('title="Stima dai tempi misurati su un portatile a 4 CPU logiche"');
     expect(html).toContain("circa 30 s");
   });
 
   it("in corso, non riuscito, senza richiesta", () => {
-    expect(renderToStaticMarkup(<PreflightPanel state={state({ result: null, loading: true })} />)).toContain("verifica in corso");
-    expect(renderToStaticMarkup(<PreflightPanel state={state({ result: null, error: "Errore 500" })} />)).toContain("l&#x27;avvio resta possibile");
+    expect(renderToStaticMarkup(<PreflightPanel state={state({ result: null, loading: true })} />)).toContain("checking…");
+    expect(renderToStaticMarkup(<PreflightPanel state={state({ result: null, error: "Errore 500" })} />)).toContain("you can still start");
     expect(renderToStaticMarkup(<PreflightPanel state={state({ request: null })} />)).toBe("");
   });
 
@@ -61,7 +61,7 @@ describe("riquadro dei controlli preventivi", () => {
     const search: PreflightResult = { kind: "search", ok: true, counts: { error: 0, warning: 0, info: 0 }, checks: [], coverage: null,
       estimate: { seconds: 8.5, low: 2, high: 15, detail: "RCSB", basis: "Tempi tipici del motore" } };
     const html = renderToStaticMarkup(<PreflightPanel state={state({ request: { kind: "search", params: {} }, result: search })} />);
-    expect(html).toContain("Tempo stimato: circa 9 s (da 2 s a 15 s).");
-    expect(html).toContain("nessun problema");
+    expect(html).toContain("Estimated time: about 9 s (from 2 s to 15 s).");
+    expect(html).toContain("no problems");
   });
 });

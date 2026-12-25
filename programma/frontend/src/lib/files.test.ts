@@ -9,7 +9,7 @@ describe("decodeText", () => {
   });
   it("ripiega su Windows-1252 e rifiuta i file binari", () => {
     expect(decodeText(new Uint8Array([0x63, 0x61, 0x66, 0xe8]))).toBe("cafè");
-    expect(() => decodeText(new Uint8Array([0x00, 0x01, 0x02]))).toThrow(/binario/);
+    expect(() => decodeText(new Uint8Array([0x00, 0x01, 0x02]))).toThrow(/looks binary/);
   });
 });
 
@@ -28,7 +28,7 @@ describe("vincoli da file", () => {
   it("legge i tre tipi, i nomi italiani, CSV e commenti", () => {
     const { restraints, errors } = parseRestraints(
       "tipo,inizio,fine\nhelix 10:a 20:a\nfoglietto;30:A;35:A # commento\ndistanza CA:10:A CA:50:A 8.5\n\nboh 1 2\n");
-    expect(errors).toEqual(["Riga 6: tipo \"boh\" sconosciuto (usa helix, strand o distance)."]);
+    expect(errors).toEqual(["Line 6: unknown type \"boh\" (use helix, strand, or distance)."]);
     expect(restraints).toEqual([
       { type: "helix", start: "10:A", end: "20:A" },
       { type: "strand", start: "30:A", end: "35:A" },

@@ -23,7 +23,7 @@ if [ "$(id -u)" = "0" ]; then
     chown "$uid:$gid" /scratch /scratch/tmp /scratch/jobs /scratch/home
     chown -R "$uid:$gid" /cache
     if ! setpriv --reuid="$uid" --regid="$gid" --clear-groups test -w /data; then
-        echo "[MakPhi] ATTENZIONE: la cartella dati non è scrivibile dall'utente $uid." >&2
+        echo "[MakPhi] WARNING: the data folder is not writable by user $uid." >&2
     fi
     exec setpriv --reuid="$uid" --regid="$gid" --clear-groups "$@"
 fi

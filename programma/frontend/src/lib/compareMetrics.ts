@@ -8,6 +8,7 @@ import { AMINO, residueClass } from "./aminoAcids";
 import { DISTANCE_MAX, type DeviatingSegment } from "./compare";
 import type { Tone } from "./format";
 import { resiNumber } from "./residueColoring";
+import { COMPARE_METRICS as T } from "../text/lib/compareMetrics";
 
 // tono e valore con unità sono comuni (lib/format); classi chimiche in lib/aminoAcids: riesportati per chi li prende da qui
 export { fmtUnit, type Tone } from "./format";
@@ -36,61 +37,61 @@ export type MetricKey = "tm" | "rmsd" | "gdt" | "lddt" | "identity";
 export const METRIC_GUIDE: Record<MetricKey, MetricGuide> = {
   tm: {
     name: "TM-score",
-    brief: "0–1: oltre 0,5 stesso ripiegamento, sotto 0,17 casuale",
-    what: "Somiglianza della forma da 0 a 1 dopo la sovrapposizione che la massimizza: pesa di più le coppie vicine e dipende poco dalla lunghezza, quindi si confronta anche tra proteine diverse. Normalizzato sulla lunghezza di A (riferimento) o di B.",
+    brief: T.n01Above05,
+    what: T.shapeSimilarityFrom0To,
     thresholds: [
-      { range: "> 0,5", reading: "stesso ripiegamento", tone: "ok" },
-      { range: "0,17–0,5", reading: "somiglianza debole", tone: "warn" },
-      { range: "< 0,17", reading: "come due strutture casuali", tone: "err" },
+      { range: "> 0.5", reading: T.sameFold, tone: "ok" },
+      { range: "0.17–0.5", reading: T.weakSimilarity, tone: "warn" },
+      { range: "< 0.17", reading: T.likeTwoRandomStructures, tone: "err" },
     ],
-    source: "Zhang & Skolnick 2004; soglia di 0,5: Xu & Zhang 2010",
+    source: T.zhangSkolnick200405,
   },
   rmsd: {
     name: "RMSD",
-    brief: "Å sui Cα allineati: fino a 2 Å strutture molto simili",
-    what: "Scarto quadratico medio tra i Cα delle coppie allineate dopo la loro sovrapposizione, in Å. Cresce con il numero di coppie e basta un tratto lontano ad alzarlo: si legge con il TM-score e con l'RMSD entro 5 Å (solo le coppie vicine, il nucleo comune).",
+    brief: T.overTheAlignedCUp,
+    what: T.rootMeanSquareDeviationBetween,
     thresholds: [
-      { range: "≤ 2 Å", reading: "strutture molto simili", tone: "ok" },
-      { range: "2–4 Å", reading: "stesso ripiegamento, differenze locali", tone: "info" },
-      { range: "> 4 Å", reading: "differenze estese o domini spostati", tone: "warn" },
+      { range: "≤ 2 Å", reading: T.verySimilarStructures, tone: "ok" },
+      { range: "2–4 Å", reading: T.sameFoldLocalDifferences, tone: "info" },
+      { range: "> 4 Å", reading: T.extendedDifferencesOrShiftedDomains, tone: "warn" },
     ],
-    source: "Kabsch 1976 (sovrapposizione); TM-align e US-align riportano lo stesso RMSD",
+    source: T.kabsch1976SuperpositionTmAlign,
   },
   gdt: {
     name: "GDT-TS / GDT-HA",
-    brief: "% dei Cα di A entro le soglie: da 50 ripiegamento corretto",
-    what: "Percentuale dei Cα di A che stanno entro una soglia dal corrispondente di B, cercando la sovrapposizione migliore per ogni soglia. GDT-TS media le soglie 1, 2, 4 e 8 Å; GDT-HA (alta accuratezza) 0,5, 1, 2 e 4 Å ed è più severo.",
+    brief: T.percentOfTheCOf,
+    what: T.percentageOfTheCOf,
     thresholds: [
-      { range: "≥ 80", reading: "alta accuratezza", tone: "ok" },
-      { range: "50–80", reading: "ripiegamento corretto, differenze locali", tone: "ok" },
-      { range: "30–50", reading: "somiglianza parziale", tone: "warn" },
-      { range: "< 30", reading: "strutture diverse", tone: "err" },
+      { range: "≥ 80", reading: T.highAccuracy, tone: "ok" },
+      { range: "50–80", reading: T.correctFoldLocalDifferences, tone: "ok" },
+      { range: "30–50", reading: T.partialSimilarity, tone: "warn" },
+      { range: "< 30", reading: T.differentStructures, tone: "err" },
     ],
-    source: "Zemla 2003 (LGA); usato nelle valutazioni CASP",
+    source: T.zemla2003LgaUsedIn,
   },
   lddt: {
     name: "lDDT",
-    brief: "0–1, senza sovrapposizione: da 0,7 accordo buono",
-    what: "Frazione delle distanze tra Cα di A entro 15 Å che B conserva entro 0,5, 1, 2 e 4 Å (media delle quattro). Non usa sovrapposizioni: misura l'accordo locale ed è poco sensibile ai movimenti di dominio. Anche per residuo.",
+    brief: T.n01WithoutSuperpositionGood,
+    what: T.fractionOfTheDistancesBetween,
     thresholds: [
-      { range: "≥ 0,9", reading: "accordo molto alto", tone: "ok" },
-      { range: "0,7–0,9", reading: "accordo buono", tone: "ok" },
-      { range: "0,5–0,7", reading: "accordo basso", tone: "warn" },
-      { range: "< 0,5", reading: "il residuo o la regione diverge", tone: "err" },
+      { range: "≥ 0.9", reading: T.veryHighAgreement, tone: "ok" },
+      { range: "0.7–0.9", reading: T.goodAgreement, tone: "ok" },
+      { range: "0.5–0.7", reading: T.lowAgreement, tone: "warn" },
+      { range: "< 0.5", reading: T.theResidueOrRegionDiverges, tone: "err" },
     ],
-    source: "Mariani et al. 2013; fasce come il pLDDT di AlphaFold",
+    source: T.marianiEtAl2013Same,
   },
   identity: {
-    name: "Identità di sequenza",
-    brief: `da 30% modellazione affidabile, sotto ${TWILIGHT_IDENTITY}% zona crepuscolare`,
-    what: "Residui identici sulle posizioni allineate senza gap. Per la modellazione per omologia è il primo indizio dell'accuratezza attesa del modello.",
+    name: T.sequenceIdentity,
+    brief: T.reliableModelingFrom30Percent(TWILIGHT_IDENTITY),
+    what: T.identicalResiduesOverTheAligned,
     thresholds: [
-      { range: "≥ 50%", reading: "modelli in genere accurati", tone: "ok" },
-      { range: "30–50%", reading: "modellazione affidabile, controlla loop e inserzioni", tone: "ok" },
-      { range: `${TWILIGHT_IDENTITY}–30%`, reading: "al limite: verifica l'allineamento", tone: "warn" },
-      { range: `< ${TWILIGHT_IDENTITY}%`, reading: "zona crepuscolare: omologia incerta dalla sola sequenza", tone: "err" },
+      { range: "≥ 50%", reading: T.generallyAccurateModels, tone: "ok" },
+      { range: "30–50%", reading: T.reliableModelingCheckLoopsAnd, tone: "ok" },
+      { range: `${TWILIGHT_IDENTITY}–30%`, reading: T.borderlineCheckTheAlignment, tone: "warn" },
+      { range: `< ${TWILIGHT_IDENTITY}%`, reading: T.twilightZoneHomologyUncertainFrom, tone: "err" },
     ],
-    source: "Rost 1999 (zona crepuscolare); soglie indicative",
+    source: T.rost1999TwilightZoneIndicative,
   },
 };
 
@@ -141,19 +142,19 @@ export function percentOf(part: number | null | undefined, total: number | null 
 // ---------------------------------------------------------------------------------- lettura per coppia
 /** Distanza Cα di una coppia dopo la sovrapposizione. */
 export function distanceReading(d: number): { tone: Tone; text: string } {
-  if (d < 1) return { tone: "ok", text: "coincidenti (< 1 Å)" };
-  if (d < 2) return { tone: "ok", text: "vicine (1–2 Å)" };
-  if (d < DISTANCE_MAX) return { tone: "warn", text: `spostate (2–${DISTANCE_MAX} Å)` };
-  return { tone: "err", text: `lontane (≥ ${DISTANCE_MAX} Å)` };
+  if (d < 1) return { tone: "ok", text: T.coincident1 };
+  if (d < 2) return { tone: "ok", text: T.close12 };
+  if (d < DISTANCE_MAX) return { tone: "warn", text: T.shifted2(DISTANCE_MAX) };
+  return { tone: "err", text: T.far(DISTANCE_MAX) };
 }
 
 /** lDDT di un residuo (fasce come il pLDDT). */
 export function lddtReading(v: number | null): { tone: Tone; text: string } | null {
   if (missing(v)) return null;
-  if (v >= 0.9) return { tone: "ok", text: "accordo molto alto" };
-  if (v >= 0.7) return { tone: "ok", text: "accordo buono" };
-  if (v >= 0.5) return { tone: "warn", text: "accordo basso" };
-  return { tone: "err", text: "diverge" };
+  if (v >= 0.9) return { tone: "ok", text: T.veryHighAgreement };
+  if (v >= 0.7) return { tone: "ok", text: T.goodAgreement };
+  if (v >= 0.5) return { tone: "warn", text: T.lowAgreement };
+  return { tone: "err", text: T.diverges };
 }
 
 /** Residuo per esteso: "K (LYS)"; il codice a tre lettere solo per i 20 standard. */
@@ -164,18 +165,18 @@ export function residueText(aa: string): string {
 
 /** Differenza tra i due residui di una coppia: identici, sostituzione nella stessa classe chimica o tra classi. */
 export function residueChange(a: string, b: string): { kind: "identical" | "conservative" | "different"; text: string } {
-  if (a.toUpperCase() === b.toUpperCase()) return { kind: "identical", text: "identici" };
+  if (a.toUpperCase() === b.toUpperCase()) return { kind: "identical", text: T.identical };
   const ca = residueClass(a);
   const cb = residueClass(b);
-  if (ca && ca === cb) return { kind: "conservative", text: `sostituzione conservativa (entrambi: ${ca.one})` };
-  return { kind: "different", text: `sostituzione: ${ca?.one ?? a} → ${cb?.one ?? b}` };
+  if (ca && ca === cb) return { kind: "conservative", text: T.conservativeSubstitutionBoth(ca.one) };
+  return { kind: "different", text: T.substitution(ca?.one ?? a, cb?.one ?? b) };
 }
 
 /** Scarto tra le numerazioni dei due file: "stessa numerazione", "B = A + 2". */
 export function numberingText(p: Pick<StructuralPair, "resnum_a" | "resnum_b">): string {
   const offset = resiNumber(p.resnum_b) - resiNumber(p.resnum_a);
   if (!Number.isFinite(offset)) return "—";
-  if (offset === 0) return "stessa numerazione";
+  if (offset === 0) return T.sameNumbering;
   return `B = A ${offset > 0 ? "+" : "−"} ${Math.abs(offset)}`;
 }
 
@@ -230,9 +231,9 @@ export function pairSpan(pairs: StructuralPair[], lo: number, hi: number): strin
   const n = pairs.length;
   const first = Math.max(0, Math.ceil(lo - 1e-6));
   const last = Math.min(n - 1, Math.floor(hi + 1e-6));
-  if (!n || last < first) return `${n} coppie`;
+  if (!n || last < first) return T.pairs(n);
   const multi = pairs.some((p) => p.chain_a !== pairs[0].chain_a);
   const at = (i: number) => (multi ? `${pairs[i].chain_a}${pairs[i].resnum_a}` : pairs[i].resnum_a);
   const count = last - first + 1;
-  return `A: ${at(first)}–${at(last)} · ${count === n ? n : `${count} di ${n}`} coppie`;
+  return T.aPairs(at(first), at(last), count === n ? n : T.of(count, n));
 }

@@ -36,6 +36,7 @@ import {
   type WizardStep,
 } from "../lib/wizard";
 import { ENGINE_LABEL, optionsSummary, REFINEMENT_LABEL, stepSummary, templateLabel } from "../lib/workflowView";
+import { WIZARD as T } from "../text/pages/wizard";
 
 const REFINEMENTS = (Object.keys(REFINEMENT_LABEL) as Refinement[]).map((value) => ({ value, label: REFINEMENT_LABEL[value] }));
 /** colonne della tabella dei template del passo 2 (riga di dettaglio) */
@@ -61,7 +62,7 @@ function writeDraft(key: string, state: WizardState) {
 /** Passi della procedura: numero (spunta se superato), titolo e scelta fatta; i passi non ancora raggiungibili danno il suggerimento. */
 function Stepper({ state, step, max, onGo }: { state: WizardState; step: WizardStep; max: WizardStep; onGo: (s: WizardStep) => void }) {
   return (
-    <nav className="wf-steps" aria-label="Passi della procedura">
+    <nav className="wf-steps" aria-label={T.stepsOfTheProcedure}>
       {STEPS.map((s) => {
         const current = s.step === step;
         const open = s.step <= max;
@@ -83,19 +84,19 @@ function Stepper({ state, step, max, onGo }: { state: WizardState; step: WizardS
 /** Tutte le scelte fatte finora, con i collegamenti ai job (ricerca, allineamento, modellazione). */
 function WizardSummary({ state, library }: { state: WizardState; library: TemplateItem[] | null }) {
   const jobs = [
-    state.searchJob && <Link key="s" to={`/search?job=${state.searchJob}`}>ricerca</Link>,
-    state.alignJob && <Link key="a" to={`/pir?fromjob=${state.alignJob}`}>allineamento</Link>,
-    state.modelJob && <Link key="m" to={`/modeling?job=${state.modelJob}`}>modellazione</Link>,
+    state.searchJob && <Link key="s" to={`/search?job=${state.searchJob}`}>{T.search}</Link>,
+    state.alignJob && <Link key="a" to={`/pir?fromjob=${state.alignJob}`}>{T.alignment}</Link>,
+    state.modelJob && <Link key="m" to={`/modeling?job=${state.modelJob}`}>{T.modeling}</Link>,
   ].filter(Boolean);
   return (
-    <Disclosure title="Riepilogo delle scelte" extra={stepSummary(state, 1) ?? undefined}>
+    <Disclosure title={T.summaryOfTheChoices} extra={stepSummary(state, 1) ?? undefined}>
       <DetailGrid items={[
-        { label: "Bersaglio", value: stepSummary(state, 1) ?? "—" },
-        { label: "Accessione UniProt", value: state.accession || "—" },
-        { label: "Motore di ricerca", value: ENGINE_LABEL[state.engine] },
-        { label: "Template", value: stepSummary(state, 2) ?? "—" },
-        { label: "Allineamento", value: stepSummary(state, 3) ?? "—" },
-        { label: "Opzioni", value: optionsSummary(state.options, hasPredictedTemplate(state.templates, library)) },
+        { label: T.target, value: stepSummary(state, 1) ?? "—" },
+        { label: T.uniProtAccession, value: state.accession || "—" },
+        { label: T.searchEngine, value: ENGINE_LABEL[state.engine] },
+        { label: T.templates, value: stepSummary(state, 2) ?? "—" },
+        { label: T.alignment2, value: stepSummary(state, 3) ?? "—" },
+        { label: T.options, value: optionsSummary(state.options, hasPredictedTemplate(state.templates, library)) },
         { label: "Job", value: jobs.length ? jobs.map((j, i) => <Fragment key={i}>{i > 0 && " · "}{j}</Fragment>) : "—" },
       ]} />
     </Disclosure>
@@ -192,13 +193,13 @@ export default function Wizard() {
   return (
     <div className="page">
       <PageHead
-        title="Nuovo modello guidato"
-        lead="Dalla sequenza al modello validato in sei passi: sequenza, ricerca dei template, allineamento, opzioni, avvio e risultati. Prima di ogni calcolo MakPhi controlla licenze, template, tempi e spazio. Lo stato resta nell'indirizzo della pagina e nel browser: si può ricaricare, tornare indietro o riprendere più tardi."
-        actions={<button className="btn" onClick={reset}><Icon name="refresh" size={14} /> Ricomincia</button>}
+        title={T.guidedNewModel}
+        lead={T.fromTheSequenceToThe}
+        actions={<button className="btn" onClick={reset}><Icon name="refresh" size={14} /> {T.startOver}</button>}
       />
       <Stepper state={state} step={step} max={max} onGo={(s) => go(s)} />
       {step > 1 && <WizardSummary state={state} library={library} />}
-      {!loaded && <p className="small text-2 row" style={{ gap: 6 }}><Spinner /> Ripresa della procedura…</p>}
+      {!loaded && <p className="small text-2 row" style={{ gap: 6 }}><Spinner /> {T.resumingTheProcedure}</p>}
       {step === 1 && <SequenceStep state={state} update={update} maxLength={maxLength} onNext={() => go(2)} />}
       {step === 2 && <TemplateStep state={state} update={update} search={search} projectId={projectId} onNext={() => go(3)} />}
       {step === 3 && <AlignmentStep state={state} update={update} align={align} projectId={projectId} onNext={() => go(4)} />}
@@ -207,34 +208,34 @@ export default function Wizard() {
           onLaunched={(id) => go(5, (s) => withModelJob(s, id))} />
       )}
       {step === 5 && (
-        <Card title="5. Costruzione dei modelli" icon="activity" sub="avanzamento in tempo reale; il calcolo prosegue anche chiudendo la pagina">
+        <Card title={T.n5BuildingTheModels} icon="activity" sub={T.liveProgressTheComputationContinues}>
           <div className="stack">
             {model.summary ? <JobPanel summary={model.summary} log={model.log} onCancel={model.cancel} defaultLogOpen />
               : modelMissing ? (
                 <>
                   <Alert tone="err">{modelMissing}</Alert>
                   <div className="row">
-                    <span className="small text-2">Rilancia la modellazione dalle opzioni: sequenza, template e allineamento restano.</span>
-                    <button className="btn btn-sm right" onClick={() => go(4, (s) => withModelJob(s, null))}><Icon name="chevron" size={13} /> Torna alle opzioni</button>
+                    <span className="small text-2">{T.runTheModelingAgainFrom}</span>
+                    <button className="btn btn-sm right" onClick={() => go(4, (s) => withModelJob(s, null))}><Icon name="chevron" size={13} /> {T.backToTheOptions}</button>
                   </div>
                 </>
-              ) : <div className="empty"><Spinner label="Lettura della modellazione" /></div>}
+              ) : <div className="empty"><Spinner label={T.readingTheModelingJob} /></div>}
             {done.model && (
               <div className="row">
-                <span className="small text-2">Modellazione completata.</span>
-                <button className="btn btn-sm btn-primary right" onClick={() => go(6)}>Vai ai risultati <Icon name="chevron" size={13} /></button>
+                <span className="small text-2">{T.modelingCompleted}</span>
+                <button className="btn btn-sm btn-primary right" onClick={() => go(6)}>{T.goToTheResults} <Icon name="chevron" size={13} /></button>
               </div>
             )}
             {(model.summary?.status === "failed" || model.summary?.status === "cancelled") && (
               <div className="row">
-                <span className="small text-2">Correggi le opzioni o l'allineamento e riprova.</span>
-                <button className="btn btn-sm right" onClick={() => go(4, (s) => withModelJob(s, null))}><Icon name="chevron" size={13} /> Torna alle opzioni</button>
+                <span className="small text-2">{T.correctTheOptionsOrThe}</span>
+                <button className="btn btn-sm right" onClick={() => go(4, (s) => withModelJob(s, null))}><Icon name="chevron" size={13} /> {T.backToTheOptions}</button>
               </div>
             )}
           </div>
         </Card>
       )}
-      {step === 6 && model.job?.result && <ResultsStep jobId={model.job.id} result={model.job.result} onNew={() => { reset(); toast.push("Nuova procedura: parti dalla sequenza", "info"); }} navigate={navigate} />}
+      {step === 6 && model.job?.result && <ResultsStep jobId={model.job.id} result={model.job.result} onNew={() => { reset(); toast.push(T.newProcedureStartFromThe, "info"); }} navigate={navigate} />}
     </div>
   );
 }
@@ -259,7 +260,7 @@ function SequenceStep({ state, update, maxLength, onNext }: { state: WizardState
     try {
       const entry: UniProtEntry = await api.uniprot(uniprot.trim().toUpperCase());
       update((s) => withTarget(s, { name: entry.entry_name || entry.accession, sequence: entry.sequence }, entry.accession));
-      toast.push(`${entry.accession}: ${entry.protein_name} (${entry.length} aa)`);
+      toast.push(T.aa(entry.accession, entry.protein_name, entry.length));
     } catch (e) {
       toast.error(e);
     } finally {
@@ -270,7 +271,7 @@ function SequenceStep({ state, update, maxLength, onNext }: { state: WizardState
     if (!projectId) return;
     try {
       await api.addSequence(projectId, state.target.name || "target", sequence, state.accession ? "uniprot" : "manual", state.accession ? { accession: state.accession } : {});
-      toast.push("Sequenza aggiunta al progetto");
+      toast.push(T.sequenceAddedToTheProject);
       reload();
     } catch (e) {
       toast.error(e);
@@ -279,7 +280,7 @@ function SequenceStep({ state, update, maxLength, onNext }: { state: WizardState
   const dis = preview.check?.disorder;
   return (
     <div className="split">
-      <Card title="1. Sequenza bersaglio" icon="dna">
+      <Card title={T.n1TargetSequence} icon="dna">
         <div className="stack">
           <SequencePicker
             value={state.target}
@@ -288,45 +289,44 @@ function SequenceStep({ state, update, maxLength, onNext }: { state: WizardState
               update((s) => withTarget(s, { name: v.name, sequence: v.sequence }, seq ? sequenceAccession(seq) : accessionFor(s, v)));
             }}
           />
-          <Field label="Oppure da UniProt" hint="Accessione UniProtKB (es. P0CG48): sequenza e accessione per domini e AlphaFold DB.">
+          <Field label={T.orFromUniProt} hint={T.uniProtKBAccessionEGP0cg48}>
             <div className="row">
               <input className="input" style={{ flex: 1, textTransform: "uppercase" }} placeholder="P0CG48" maxLength={20} value={uniprot}
                 onChange={(e) => setUniprot(e.target.value)} onKeyDown={(e) => e.key === "Enter" && uniprot.trim() && importUniprot()} />
-              <button className="btn" disabled={!uniprot.trim() || busy} onClick={importUniprot}>{busy ? <Spinner /> : <Icon name="download" size={14} />} Importa</button>
+              <button className="btn" disabled={!uniprot.trim() || busy} onClick={importUniprot}>{busy ? <Spinner /> : <Icon name="download" size={14} />} {T.import}</button>
             </div>
           </Field>
-          <Field label="Accessione UniProt del bersaglio (facoltativa)" hint={accessionOk ? "Con l'accessione: domini InterPro (a UniProt e InterPro va solo l'accessione) e modelli di AlphaFold DB." : <span style={{ color: "var(--err)" }}>Formato non valido (UniProtKB, es. P69905).</span>}>
+          <Field label={T.uniProtAccessionOfTheTarget} hint={accessionOk ? T.withTheAccessionInterProDomains : <span style={{ color: "var(--err)" }}>{T.invalidFormatUniProtKBEG}</span>}>
             <input className="input" style={{ textTransform: "uppercase" }} maxLength={20} value={state.accession} onChange={(e) => update((s) => withAccession(s, e.target.value))} />
           </Field>
           {state.target.sequence && issues.map((m) => <Alert key={m} tone="err">{m}</Alert>)}
           <div className="row">
             {sequence && !issues.length && projectId && projectSeqs && !inProject && (
-              <button className="btn btn-sm" onClick={save}><Icon name="plus" size={13} /> Aggiungi al progetto</button>
+              <button className="btn btn-sm" onClick={save}><Icon name="plus" size={13} /> {T.addToTheProject}</button>
             )}
-            <button className="btn btn-primary right" disabled={!!issues.length || !accessionOk} onClick={onNext}>Avanti: template <Icon name="chevron" size={13} /></button>
+            <button className="btn btn-primary right" disabled={!!issues.length || !accessionOk} onClick={onNext}>{T.nextTemplates} <Icon name="chevron" size={13} /></button>
           </div>
         </div>
       </Card>
-      <Card title="Anteprima: disordine, bassa complessità e domini" icon="activity" sub="dove il modello per omologia sarà poco affidabile">
-        {!sequence || issues.length ? <Empty icon="dna" title="Inserisci una sequenza proteica">L'anteprima mostra regioni disordinate, a bassa complessità e domini del bersaglio.</Empty>
-          : preview.error ? <Alert tone="warn">Anteprima non disponibile: {preview.error}</Alert>
-          : !dis || !preview.check ? <p className="small text-2 row" style={{ gap: 6 }}><Spinner /> Analisi della sequenza…</p>
+      <Card title={T.previewDisorderLowComplexityAnd} icon="activity" sub={T.whereTheHomologyModelWill}>
+        {!sequence || issues.length ? <Empty icon="dna" title={T.enterAProteinSequence}>{T.thePreviewShowsDisorderedRegions}</Empty>
+          : preview.error ? <Alert tone="warn">{T.previewNotAvailable(preview.error)}</Alert>
+          : !dis || !preview.check ? <p className="small text-2 row" style={{ gap: 6 }}><Spinner /> {T.analyzingTheSequence}</p>
           : (
             <div className="stack">
               <FeatureMap
                 length={dis.length}
                 tracks={featureTracks({ disorder: dis, domains: preview.check.domains_info?.available ? preview.check.domains : null })}
-                title="Disordine e domini"
+                title={T.disorderAndDomains}
                 titleHidden
-                subtitle={`${state.target.name || "bersaglio"} · ${sequence.length} residui · ${dis.method}`}
-                filename={`${state.target.name || "bersaglio"}_disordine_domini`}
+                subtitle={T.residues(state.target.name || T.target2, sequence.length, dis.method)}
+                filename={`${state.target.name || T.target2}_disorder_domains`}
               />
               <p className="small text-2">{disorderSummary(dis)} {lowComplexitySummary(dis)}</p>
               {preview.check.domains_info?.note && <p className="small text-2">{preview.check.domains_info.note}</p>}
-              <Disclosure title="Come leggere l'anteprima">
+              <Disclosure title={T.howToReadThePreview}>
                 <p>
-                  {sequence.length} residui. Le regioni disordinate lunghe e i domini senza template di fronte saranno costruiti senza vincoli: i controlli
-                  del passo 4 li confrontano con i template scelti. {dis.method}, dalla sola sequenza (indicativo).
+                  {T.residuesLongDisorderedRegionsAnd(sequence.length, dis.method)}
                 </p>
               </Disclosure>
             </div>
@@ -366,32 +366,32 @@ function TemplateStep({ state, update, search, projectId, onNext }: { state: Wiz
   };
   return (
     <div className="split">
-      <Card title="2. Ricerca dei template" icon="search">
+      <Card title={T.n2TemplateSearch} icon="search">
         <div className="stack">
-          <p className="small text-2"><b>Consigliato.</b> {choices.reason}</p>
-          <div className="wf-engines" role="radiogroup" aria-label="Motore di ricerca">
+          <p className="small text-2"><b>{T.suggested}</b> {choices.reason}</p>
+          <div className="wf-engines" role="radiogroup" aria-label={T.searchEngine}>
             {choices.choices.map((c) => (
               <label key={c.engine} className={`wf-engine${state.engine === c.engine ? " on" : ""}${c.available ? "" : " off"}`}>
                 <input type="radio" name="engine" disabled={!c.available} checked={state.engine === c.engine} onChange={() => update((s) => ({ ...s, engine: c.engine }))} />
                 <span className="row" style={{ gap: 6 }}>
                   <b>{c.label}</b>
-                  {c.engine === choices.recommended && <Badge tone="ok">consigliato</Badge>}
-                  {!c.available && <Badge tone="warn">non pronto</Badge>}
+                  {c.engine === choices.recommended && <Badge tone="ok">{T.suggested2}</Badge>}
+                  {!c.available && <Badge tone="warn">{T.notReady}</Badge>}
                 </span>
                 <span className="note">{c.note}</span>
               </label>
             ))}
           </div>
           <PreflightPanel state={preflight} />
-          <LaunchButton preflight={preflight} disabled={running} onLaunch={launch}>{state.searchJob ? "Cerca di nuovo" : "Cerca template"}</LaunchButton>
+          <LaunchButton preflight={preflight} disabled={running} onLaunch={launch}>{state.searchJob ? T.searchAgain : T.searchTemplates}</LaunchButton>
           {state.searchJob && search.summary && <JobPanel summary={search.summary} log={search.log} onCancel={search.cancel} compact />}
         </div>
       </Card>
-      <Card title={result ? `${result.hits.length} template trovati` : "Template"} icon="list"
-        sub={result ? `${result.engine_label} · scelti ${state.templates.length} (al massimo ${MAX_TEMPLATES})` : undefined}>
+      <Card title={result ? T.templatesFound(result.hits.length) : T.templates} icon="list"
+        sub={result ? T.chosenAtMost(result.engine_label, state.templates.length, MAX_TEMPLATES) : undefined}>
         {!result ? (
-          <Empty icon="search" title={running ? "Ricerca in corso…" : "Avvia la ricerca per vedere i template"}>
-            {running ? "I risultati compaiono qui, ordinati per punteggio, con i consigliati già scelti." : "Scegli il motore a sinistra: i consigliati vengono preselezionati, la scelta resta tua."}
+          <Empty icon="search" title={running ? T.searching : T.startTheSearchToSee}>
+            {running ? T.theResultsAppearHereSorted : T.chooseTheEngineOnThe}
           </Empty>
         ) : (
           <div className="stack-sm">
@@ -399,7 +399,7 @@ function TemplateStep({ state, update, search, projectId, onNext }: { state: Wiz
             {!!result.notes?.length && result.notes.map((n) => <Alert key={n} tone="info">{n}</Alert>)}
             {!!result.suggested?.templates.length && (
               <div className="wf-suggested small">
-                <span><b>Preselezionati i consigliati</b> · copertura complessiva {fmtNum(result.suggested.coverage, 1)}%</span>
+                <span><b>{T.suggestedOnesPreselected}</b> {T.overallCoveragePercent(fmtNum(result.suggested.coverage, 1))}</span>
                 <ul>
                   {result.suggested.templates.map((t) => <li key={t.template_id}><b>{t.template_id}</b> ({t.role}): {t.reason}</li>)}
                 </ul>
@@ -410,8 +410,8 @@ function TemplateStep({ state, update, search, projectId, onNext }: { state: Wiz
                 <table className="table">
                   <thead>
                     <tr>
-                      <th style={{ width: 34 }} aria-label="Dettagli" /><th style={{ width: 30 }} aria-label="Scelto" /><th>Template</th>
-                      <th className="num">Punteggio</th><th className="num">Identità</th><th className="num">Copertura</th><th className="num">Ris. (Å)</th>
+                      <th style={{ width: 34 }} aria-label={T.details} /><th style={{ width: 30 }} aria-label={T.chosen} /><th>Template</th>
+                      <th className="num">{T.score}</th><th className="num">{T.identity}</th><th className="num">{T.coverage}</th><th className="num">{T.res}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -422,15 +422,15 @@ function TemplateStep({ state, update, search, projectId, onNext }: { state: Wiz
                       return (
                         <Fragment key={h.template_id}>
                           <tr className={`clickable ${chosen ? "selected" : ""}${isOpen ? " row-open" : ""}`} onClick={() => update((s) => withTemplates(s, toggleTemplate(s.templates, h)))}>
-                            <td><ExpandButton open={isOpen} onClick={() => open.toggle(h.template_id)} label={`dettagli di ${h.template_id}`} /></td>
-                            <td><input type="checkbox" readOnly checked={chosen} aria-label={`Usa ${h.template_id}`} /></td>
+                            <td><ExpandButton open={isOpen} onClick={() => open.toggle(h.template_id)} label={T.detailsOf(h.template_id)} /></td>
+                            <td><input type="checkbox" readOnly checked={chosen} aria-label={T.verbUse(h.template_id)} /></td>
                             <td className="nowrap">
                               <b>{h.template_id}</b>{" "}
-                              {role && <Badge tone={role === "principale" ? "ok" : "info"}>{role === "principale" ? "consigliato" : "complementare"}</Badge>}
-                              {h.predicted && <> <Badge tone="warn" title="Modello di AlphaFold DB, non struttura sperimentale">predetto</Badge> <Badge tone={plddtTone(h.plddt)}>{plddtLabel(h.plddt)}</Badge></>}
+                              {role && <Badge tone={role === "primary" ? "ok" : "info"}>{role === "primary" ? T.suggested2 : T.complementary}</Badge>}
+                              {h.predicted && <> <Badge tone="warn" title={T.alphaFoldDbModelNotAn}>{T.predicted}</Badge> <Badge tone={plddtTone(h.plddt)}>{plddtLabel(h.plddt)}</Badge></>}
                               <div className="tiny text-2 ellipsis" style={{ maxWidth: 260 }} title={h.title || h.description}>{h.title || h.description}</div>
                             </td>
-                            <td className="num" title={rankTooltip(h)}>{h.rank_score !== undefined ? <Badge tone={rankTone(h.rank_score)}>{fmtNum(h.rank_score, 1)}</Badge> : "—"}{h.rank_twilight && <div className="tiny" style={{ color: "var(--warn)" }}>crepuscolare</div>}</td>
+                            <td className="num" title={rankTooltip(h)}>{h.rank_score !== undefined ? <Badge tone={rankTone(h.rank_score)}>{fmtNum(h.rank_score, 1)}</Badge> : "—"}{h.rank_twilight && <div className="tiny" style={{ color: "var(--warn)" }}>{T.twilight}</div>}</td>
                             <td className="num"><BarCell value={h.identity} /></td>
                             <td className="num"><BarCell value={h.coverage} /></td>
                             <td className="num">{h.resolution ? fmtNum(h.resolution, 2) : "—"}</td>
@@ -447,13 +447,13 @@ function TemplateStep({ state, update, search, projectId, onNext }: { state: Wiz
                 </table>
               </div>
             )}
-            {hits.length > 20 && <button className="btn btn-ghost btn-sm" style={{ justifySelf: "start" }} onClick={() => setAll(!all)}>{all ? "Mostra i primi 20" : `Mostra tutti (${hits.length})`}</button>}
-            <p className="small text-2">Ordine per punteggio 0–100 (identità rispetto alla curva di Rost, copertura, risoluzione…): clic su una riga per sceglierla, sulla freccia per tutti i dati, le componenti del punteggio e l'allineamento. Una catena per voce PDB.</p>
+            {hits.length > 20 && <button className="btn btn-ghost btn-sm" style={{ justifySelf: "start" }} onClick={() => setAll(!all)}>{all ? T.showTheFirst20 : T.showAll(hits.length)}</button>}
+            <p className="small text-2">{T.sortedByScore0100}</p>
           </div>
         )}
         <div className="row" style={{ marginTop: 10 }}>
-          {state.templates.length > 0 && issues.length === 0 && <span className="small text-2">Scelti: {state.templates.map(templateLabel).join(", ")}</span>}
-          <button className="btn btn-primary right" disabled={!!issues.length} onClick={onNext}>Avanti: allineamento <Icon name="chevron" size={13} /></button>
+          {state.templates.length > 0 && issues.length === 0 && <span className="small text-2">{T.chosen2(state.templates.map(templateLabel).join(", "))}</span>}
+          <button className="btn btn-primary right" disabled={!!issues.length} onClick={onNext}>{T.nextAlignment} <Icon name="chevron" size={13} /></button>
         </div>
       </Card>
     </div>
@@ -474,23 +474,22 @@ function AlignmentStep({ state, update, align, projectId, onNext }: { state: Wiz
   const ready = !!result || !!state.pirDoc;
   return (
     <div className="stack">
-      <Card title="3. Allineamento del bersaglio sui template" icon="wand" sub={`${state.templates.map(templateLabel).join(", ")} · MODELLER align2d (salign con più template)`}>
+      <Card title={T.n3AlignmentOfTheTarget} icon="wand" sub={T.modellerAlign2dSalignWithSeveral(state.templates.map(templateLabel).join(", "))}>
         <div className="stack">
-          <p className="small text-2">MODELLER allinea la sequenza sulla struttura dei template (align2d, con penalità per i gap nelle eliche e nei filamenti).</p>
-          <Disclosure title="Controllare e correggere l'allineamento">
-            La modalità Confidenza colora l'identità locale e segna la zona crepuscolare e i residui senza template: correggi l'allineamento
-            nell'Editor PIR dove serve (loop, sito attivo) e salvalo come documento del progetto per usarlo qui.
+          <p className="small text-2">{T.modellerAlignsTheSequenceOn}</p>
+          <Disclosure title={T.checkAndCorrectTheAlignment}>
+            {T.theConfidenceModeColorsThe}
           </Disclosure>
           <PreflightPanel state={preflight} />
           <div className="row">
             <LaunchButton preflight={preflight} disabled={running} onLaunch={async () => {
               const j = await api.align2d(request);
               update((s) => withAlignJob(s, j.id));
-            }}>{state.alignJob ? "Allinea di nuovo" : "Allinea con MODELLER"}</LaunchButton>
-            {result && <Link className="btn btn-sm" to={`/pir?fromjob=${state.alignJob}`} title="Apre l'allineamento nell'Editor PIR: correggilo e salvalo come documento"><Icon name="file" size={13} /> Apri nell'Editor PIR</Link>}
-            <Field label="Oppure un documento PIR del progetto">
+            }}>{state.alignJob ? T.alignAgain : T.alignWithModeller}</LaunchButton>
+            {result && <Link className="btn btn-sm" to={`/pir?fromjob=${state.alignJob}`} title={T.opensTheAlignmentInThe}><Icon name="file" size={13} /> {T.openInThePirEditor}</Link>}
+            <Field label={T.orAPirDocumentOf}>
               <select className="input" value={state.pirDoc ?? ""} onChange={(e) => update((s) => withPirDoc(s, e.target.value || null))}>
-                <option value="">— allineamento di MODELLER —</option>
+                <option value="">{T.modellerAlignment}</option>
                 {pirDocs.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
               </select>
             </Field>
@@ -498,17 +497,17 @@ function AlignmentStep({ state, update, align, projectId, onNext }: { state: Wiz
           {state.alignJob && align.summary && !state.pirDoc && <JobPanel summary={align.summary} log={align.log} onCancel={align.cancel} compact />}
           {!state.pirDoc && result?.warnings?.map((w) => <Alert key={w} tone="warn">{w}</Alert>)}
           {state.pirDoc && doc && (((doc.meta?.templates as TemplateRef[] | undefined) ?? []).length
-            ? <p className="small text-2">Template del documento: {((doc.meta.templates as TemplateRef[]) ?? []).map(templateLabel).join(", ")} (usati per la modellazione).</p>
-            : <p className="small text-2">Il documento non indica i template: si usano quelli scelti al passo 2, nello stesso ordine.</p>)}
+            ? <p className="small text-2">{T.templatesOfTheDocumentUsed(((doc.meta.templates as TemplateRef[]) ?? []).map(templateLabel).join(", "))}</p>
+            : <p className="small text-2">{T.theDocumentDoesNotSpecify}</p>)}
         </div>
       </Card>
       {entries.length > 1 && (
-        <Card title={state.pirDoc ? `Documento ${doc?.name ?? ""}` : "Allineamento di MODELLER"} icon="align" sub={`${entries.length} sequenze · ${entries[0].sequence.length} colonne`}>
+        <Card title={state.pirDoc ? T.document(doc?.name ?? "") : T.modellerAlignment2} icon="align" sub={T.sequencesColumns(entries.length, entries[0].sequence.length)}>
           <AlignmentView ids={entries.map((e) => e.code)} aligned={entries.map((e) => e.sequence)} reference={pirReference(entries.map((e) => e.kind))} initialMode="confidence" />
         </Card>
       )}
       <div className="row">
-        <button className="btn btn-primary right" disabled={!ready} onClick={onNext}>Avanti: opzioni <Icon name="chevron" size={13} /></button>
+        <button className="btn btn-primary right" disabled={!ready} onClick={onNext}>{T.nextOptions} <Icon name="chevron" size={13} /></button>
       </div>
     </div>
   );
@@ -554,22 +553,22 @@ function OptionsStep({ state, update, align, projectId, library, onLaunched }: {
   const set = (patch: Partial<typeof o>) => update((s) => withOptions(s, patch));
   return (
     <div className="split">
-      <Card title="4. Opzioni di modellazione" icon="settings" sub="valori predefiniti ragionati: ogni scelta ha la sua spiegazione">
+      <Card title={T.n4ModelingOptions} icon="settings" sub={T.reasonedDefaultValuesEachChoice}>
         <div className="stack">
-          <Field label="Numero di modelli" hint={notes.models}>
+          <Field label={T.numberOfModels} hint={notes.models}>
             <input className="input" type="number" min={1} max={100} value={o.models} onChange={(e) => set({ models: Number(e.target.value) })} />
           </Field>
-          <Field label="Raffinamento" hint={notes.refinement}>
-            <Segmented label="Raffinamento" value={o.refinement} onChange={(v) => set({ refinement: v })} options={REFINEMENTS.map((r) => ({ value: r.value, label: r.label }))} />
+          <Field label={T.refinement} hint={notes.refinement}>
+            <Segmented label={T.refinement} value={o.refinement} onChange={(v) => set({ refinement: v })} options={REFINEMENTS.map((r) => ({ value: r.value, label: r.label }))} />
           </Field>
-          <Field label="Analisi di qualità" hint={notes.quality}>
+          <Field label={T.qualityAnalysis} hint={notes.quality}>
             <select className="input" value={o.quality} onChange={(e) => set({ quality: e.target.value as typeof o.quality })}>
-              <option value="best">Solo sul modello migliore</option>
-              <option value="all">Su tutti i modelli</option>
-              <option value="none">Nessuna</option>
+              <option value="best">{T.onlyOnTheBestModel}</option>
+              <option value="all">{T.onAllTheModels}</option>
+              <option value="none">{T.none}</option>
             </select>
           </Field>
-          {o.quality !== "none" && <label className="check"><input type="checkbox" checked={o.extended} onChange={(e) => set({ extended: e.target.checked })} /> Includi PROCHECK e ProSA II</label>}
+          {o.quality !== "none" && <label className="check"><input type="checkbox" checked={o.extended} onChange={(e) => set({ extended: e.target.checked })} /> {T.includeProcheckAndProSAIi}</label>}
           <div className="stack-sm">
             <LigandPicker templates={templates} known={analyses ?? {}} enabled={o.ligands} onEnabled={(v) => set({ ligands: v })} selection={o.ligandSel}
               onSelection={(sel, refs, ready) => {
@@ -586,21 +585,21 @@ function OptionsStep({ state, update, align, projectId, library, onLaunched }: {
             </div>
           )}
           {issues.map((m) => <Alert key={m} tone="err">{m}</Alert>)}
-          {!alignment && <Alert tone="warn">Allineamento non ancora disponibile: torna al passo 3.</Alert>}
+          {!alignment && <Alert tone="warn">{T.alignmentNotAvailableYetGo}</Alert>}
         </div>
       </Card>
-      <Card title="Controlli e avvio" icon="shield">
+      <Card title={T.checksAndStart} icon="shield">
         <div className="stack">
-          <Disclosure title="Riepilogo della richiesta" extra={optionsSummary(o, ctx.predicted)}>
+          <Disclosure title={T.summaryOfTheRequest} extra={optionsSummary(o, ctx.predicted)}>
             <DetailGrid items={[
-              { label: "Bersaglio", value: stepSummary(state, 1) ?? "—" },
-              { label: "Allineamento", value: state.pirDoc ? `documento ${doc?.name ?? ""}` : "MODELLER align2d (passo 3)" },
-              { label: "Opzioni", value: optionsSummary(o, ctx.predicted) },
-              { label: "Ligandi", value: o.ligands ? `${ligandRefs.length} ${ligandRefs.length === 1 ? "gruppo" : "gruppi"} da trasferire` : "non trasferiti" },
+              { label: T.target, value: stepSummary(state, 1) ?? "—" },
+              { label: T.alignment2, value: state.pirDoc ? T.document2(doc?.name ?? "") : T.modellerAlign2dStep3 },
+              { label: T.options, value: optionsSummary(o, ctx.predicted) },
+              { label: T.ligands, value: o.ligands ? T.toTransfer(ligandRefs.length, ligandRefs.length === 1 ? T.group : T.groups) : T.notTransferred },
               ...templates.map((t) => {
                 const a = analyses?.[t.id];
-                const detail = a ? [a.header.method || a.meta.method, a.header.resolution ? `${fmtNum(a.header.resolution, 2)} Å` : a.meta.predicted ? plddtLabel(a.meta.plddt_mean) : null].filter(Boolean).join(" · ") : "analisi in corso…";
-                return { label: `Template ${templateLabel(t)}`, value: detail || "—" };
+                const detail = a ? [a.header.method || a.meta.method, a.header.resolution ? `${fmtNum(a.header.resolution, 2)} Å` : a.meta.predicted ? plddtLabel(a.meta.plddt_mean) : null].filter(Boolean).join(" · ") : T.analyzing;
+                return { label: T.template(templateLabel(t)), value: detail || "—" };
               }),
             ]} />
           </Disclosure>
@@ -609,8 +608,8 @@ function OptionsStep({ state, update, align, projectId, library, onLaunched }: {
             if (!request) return;
             const j = await api.model(request);
             onLaunched(j.id);
-          }}>Avvia modellazione</LaunchButton>
-          {o.ligands && !ligandsReady && <span className="small text-2">Lettura dei ligandi dei template in corso…</span>}
+          }}>{T.startModeling}</LaunchButton>
+          {o.ligands && !ligandsReady && <span className="small text-2">{T.readingTheLigandsOfThe}</span>}
         </div>
       </Card>
     </div>
@@ -623,46 +622,46 @@ function ResultsStep({ jobId, result, onNew, navigate }: { jobId: string; result
   const best = result.models.find((m) => m.best);
   const { data: report } = useAsync<QualityReport | null>(() => (best ? api.modelQuality(jobId, best.file).catch(() => null) : Promise.resolve(null)), [jobId, best?.file]);
   const summary = resultSummary(result, report);
-  const compare = best ? compareTargets(jobId, best.file, result.models, result.templates).find((t) => t.label.startsWith("Template")) : undefined;
-  if (!summary || !best) return <Card><Empty icon="cube" title="Nessun modello valido nel risultato">Controlla il log del passo 5: la modellazione non ha prodotto modelli utilizzabili.</Empty></Card>;
+  const compare = best ? compareTargets(jobId, best.file, result.models, result.templates).find((t) => t.label.startsWith(T.templates)) : undefined;
+  if (!summary || !best) return <Card><Empty icon="cube" title={T.noValidModelInThe}>{T.checkTheLogOfStep}</Empty></Card>;
   const gTone = gradeTone(summary.grade);
   const models = [...result.models].sort((a, b) => Number(!!a.failure) - Number(!!b.failure) || (a.dope ?? Infinity) - (b.dope ?? Infinity));
   return (
     <div className="stack">
       {summary.warnings.map((w) => <Alert key={w} tone="warn">{w}</Alert>)}
       <div className="grid grid-4">
-        <Stat label="Modello migliore (DOPE minimo)" value={<span className="row" style={{ gap: 8 }}><Grade grade={summary.grade} large /> <span className="small">{summary.file}</span></span>}
-          note={summary.gradeScore !== null ? `voto ${fmtNum(summary.gradeScore, 1)}/100` : "analisi di qualità non calcolata"} tone={gTone === "muted" ? undefined : gTone}
-          detail="Voto MakPhi sul modello con il DOPE più basso: 100 meno le penalità per outlier di Ramachandran, contatti sterici e DOPE normalizzato; A ≥ 85, B ≥ 70, C ≥ 55, altrimenti D. Il dettaglio è nella pagina Qualità." />
-        <Stat label="Consenso fra i metodi" value={summary.consensus !== null ? <>{fmtNum(summary.consensus, 1)}<small>/100</small></> : "—"} note={summary.consensusBand ? `fascia ${summary.consensusBand}` : "senza analisi di qualità"}
+        <Stat label={T.bestModelLowestDope} value={<span className="row" style={{ gap: 8 }}><Grade grade={summary.grade} large /> <span className="small">{summary.file}</span></span>}
+          note={summary.gradeScore !== null ? T.grade100(fmtNum(summary.gradeScore, 1)) : T.qualityAnalysisNotComputed} tone={gTone === "muted" ? undefined : gTone}
+          detail={T.makPhiGradeOfTheModel} />
+        <Stat label={T.consensusAmongTheMethods} value={summary.consensus !== null ? <>{fmtNum(summary.consensus, 1)}<small>/100</small></> : "—"} note={summary.consensusBand ? T.band(summary.consensusBand) : T.withoutQualityAnalysis}
           tone={summary.consensusBand ? RANK_BAND_TONE[summary.consensusBand as RankBand] : undefined}
-          detail="Media pesata dei metodi di validazione disponibili, ciascuno riportato su una scala 0–100: fasce buona ≥ 70, intermedia 40–70, scarsa < 40." />
+          detail={T.weightedMeanOfTheAvailable} />
         <Stat label="DOPE" value={fmtNum(summary.dope, 0)} note={`zDOPE ${fmtNum(summary.zdope, 2)} · GA341 ${fmtNum(summary.ga341, 2)}`}
-          detail="Energia statistica di MODELLER (più bassa è meglio) per scegliere fra i modelli dello stesso allineamento; lo zDOPE la normalizza (sotto −1 simile alle strutture native), il GA341 va da 0 a 1 (vicino a 1 = ripiegamento affidabile)." />
-        <Stat label="Modelli costruiti" value={summary.models} note="il migliore ha il DOPE più basso" />
+          detail={T.modellerStatisticalEnergyLowerIs} />
+        <Stat label={T.modelsBuilt} value={summary.models} note={T.theBestHasTheLowest} />
       </div>
-      <Card title="6. Risultati" icon="cube" sub={`${summary.file} · modello migliore`} right={
+      <Card title={T.n6Results} icon="cube" sub={T.bestModel(summary.file)} right={
         <>
-          <button className="btn btn-sm btn-primary" onClick={() => navigate(`/quality?job=${jobId}&file=${encodeURIComponent(best.file)}`)}><Icon name="shield" size={13} /> Qualità</button>
-          {compare && <button className="btn btn-sm" onClick={() => navigate(compare.href)} title={`Confronto strutturale con ${compare.label}`}><Icon name="compare" size={13} /> Confronta con il template</button>}
+          <button className="btn btn-sm btn-primary" onClick={() => navigate(`/quality?job=${jobId}&file=${encodeURIComponent(best.file)}`)}><Icon name="shield" size={13} /> {T.quality}</button>
+          {compare && <button className="btn btn-sm" onClick={() => navigate(compare.href)} title={T.structuralComparisonWith(compare.label)}><Icon name="compare" size={13} /> {T.compareWithTheTemplate}</button>}
           <ReportButton jobId={jobId} model={best.file} viewer={viewer} />
-          <Link className="btn btn-sm btn-ghost" to={`/modeling?job=${jobId}`}>Tutti i modelli</Link>
-          <button className="btn btn-sm btn-ghost" onClick={onNew}><Icon name="plus" size={13} /> Nuovo modello guidato</button>
+          <Link className="btn btn-sm btn-ghost" to={`/modeling?job=${jobId}`}>{T.allTheModels}</Link>
+          <button className="btn btn-sm btn-ghost" onClick={onNew}><Icon name="plus" size={13} /> {T.guidedNewModel}</button>
         </>
       }>
         <div className="stack">
           <Viewer3D url={api.jobFileUrl(jobId, best.file)} handle={viewer} />
-          <Disclosure title="Tutti i modelli costruiti" extra={`${result.models.length} · per DOPE`}>
+          <Disclosure title={T.allTheModelsBuilt} extra={T.byDope(result.models.length)}>
             <div className="table-wrap" style={{ maxHeight: 360, overflowY: "auto" }}>
               <table className="table">
                 <thead>
-                  <tr><th>Modello</th><th className="num">DOPE</th><th className="num">zDOPE</th><th className="num">GA341</th><th className="num">molpdf</th><th>Voto</th></tr>
+                  <tr><th>{T.model}</th><th className="num">DOPE</th><th className="num">zDOPE</th><th className="num">GA341</th><th className="num">molpdf</th><th>{T.grade}</th></tr>
                 </thead>
                 <tbody>
                   {models.map((m) => (
                     <tr key={m.file} className={m.best ? "selected" : undefined}>
                       <td className="nowrap">
-                        <span className="mono">{m.file}</span> {m.best && <Badge tone="ok">migliore</Badge>}
+                        <span className="mono">{m.file}</span> {m.best && <Badge tone="ok">{T.best}</Badge>}
                         {m.failure && <div className="small" style={{ color: "var(--err)" }}>{m.failure}</div>}
                       </td>
                       <td className="num">{fmtNum(m.dope, 0)}</td>

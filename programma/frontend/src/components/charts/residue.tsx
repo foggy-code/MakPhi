@@ -12,6 +12,7 @@ import { ChartFrame, ZoomBar } from "../ChartFrame";
 import { RefLine, useChartWidth, useFollowSelection, useTooltip, ZOOM_HINT } from "./common";
 import { firstResnum, inView, manyChains, residueLabel, residueSpan, residueTicks, runs, tickDigits } from "./linearHelpers";
 import { ScaleLegend } from "./ScaleLegend";
+import { RESIDUE as T } from "../../text/components/charts";
 
 // ---------------------------------------------------------------------------------- profili per residuo
 const SS_COLOR: Record<string, string> = { H: "var(--helix)", E: "var(--strand)", C: "var(--coil)" };
@@ -24,7 +25,7 @@ export function SSStrip({ ss3 }: { ss3: string }) {
     else segs.push({ c, n: 1 });
   }
   return (
-    <div className="ss-strip" title="Struttura secondaria: elica (rosa), filamento β (giallo), coil (grigio)">
+    <div className="ss-strip" title={T.secondaryStructureHelixPinkStrand}>
       {segs.map((s, i) => (
         <div key={i} style={{ flex: s.n, background: SS_COLOR[s.c] ?? "var(--coil)", opacity: s.c === "C" ? 0.45 : 1 }} />
       ))}
@@ -34,10 +35,10 @@ export function SSStrip({ ss3 }: { ss3: string }) {
 
 type Metric = "dope" | "bfactor" | "rsa" | "plddt";
 const METRIC_INFO: Record<Metric, { label: string; short: string; unit: string; hint: string }> = {
-  dope: { label: "Energia DOPE per residuo", short: "DOPE", unit: "", hint: "Media mobile calcolata da MODELLER (finestra 15): valori più alti (meno negativi) indicano regioni potenzialmente mal modellate." },
-  bfactor: { label: "B-factor medio per residuo", short: "B-factor", unit: "Å²", hint: "Nei modelli MODELLER il B-factor non ha significato sperimentale." },
-  rsa: { label: "Accessibilità relativa al solvente", short: "RSA", unit: "", hint: "RSA < 0,2 = residuo sepolto." },
-  plddt: { label: "pLDDT per residuo (modello predetto)", short: "pLDDT", unit: "", hint: "Confidenza del predittore (AlphaFold, ESMFold) nella colonna B-factor: > 90 molto alta, 70–90 alta, 50–70 bassa, < 50 molto bassa." },
+  dope: { label: T.dopeEnergyPerResidue, short: "DOPE", unit: "", hint: T.movingAverageComputedByModeller },
+  bfactor: { label: T.meanBFactorPerResidue, short: "B-factor", unit: "Å²", hint: T.inModellerModelsTheB },
+  rsa: { label: T.relativeSolventAccessibility, short: "RSA", unit: "", hint: T.rsa02BuriedResidue },
+  plddt: { label: T.pLDDTPerResiduePredictedModel, short: "pLDDT", unit: "", hint: T.confidenceOfThePredictorAlphaFold },
 };
 
 /** ampiezza minima dello zoom (residui) e ampiezza sotto la quale la linea mostra anche i punti */
@@ -89,30 +90,30 @@ export function ResidueProfile({ residues, metric = "dope", values: custom, labe
       <p className="muted small" role="note">
         <b className="text-2">{info.label}</b>:{" "}
         {metric === "dope" && !custom
-          ? "non calcolato. Attiva «Calcola il profilo DOPE (MODELLER)» e rilancia l'analisi."
-          : "dato non disponibile per questa struttura."}
+          ? T.notComputedEnableComputeThe
+          : T.dataNotAvailableForThis}
       </p>
     );
   }
   const data = (): ChartData => ({
     columns: [
-      { key: "residuo", label: "Residuo" },
-      { key: "catena", label: "Catena" },
-      { key: "numero", label: "Numero" },
-      { key: "nome", label: "Nome" },
+      { key: "residue", label: T.residue2 },
+      { key: "chain", label: T.chain2 },
+      { key: "number", label: T.number2 },
+      { key: "name", label: T.name2 },
       { key: "dssp", label: "DSSP" },
-      { key: "ss", label: "Struttura secondaria" },
-      { key: "valore", label: info.unit ? `${info.short} (${info.unit})` : info.short, num: true },
+      { key: "ss", label: T.secondaryStructure },
+      { key: "value", label: info.unit ? `${info.short} (${info.unit})` : info.short, num: true },
     ],
     rows: residues.map((r, i) => ({
-      residuo: residueName(r), catena: r.chain, numero: r.resnum, nome: r.resname, dssp: r.ss, ss: SS3_LABEL[r.ss3] ?? r.ss3, valore: values[i] ?? null,
+      residue: residueName(r), chain: r.chain, number: r.resnum, name: r.resname, dssp: r.ss, ss: SS3_LABEL[r.ss3] ?? r.ss3, value: values[i] ?? null,
     })),
   });
   return (
     <ChartFrame
       title={info.label}
       subtitle={info.hint || undefined}
-      filename={filename ?? `profilo_${label ?? metric}`}
+      filename={filename ?? `profile_${label ?? metric}`}
       controls={<ZoomBar zoom={zoom} format={(lo, hi) => residueSpan(residues, { lo, hi }, multi)} />}
       hint={ZOOM_HINT}
       data={data}
@@ -194,7 +195,7 @@ function ProfileSvg({ expanded, title, residues, values, ss, zoom, min, max, hei
         className="chart zoomable"
         viewBox={`0 0 ${W} ${H}`}
         role="img"
-        aria-label={`${title}: ${n} residui`}
+        aria-label={T.residues(title, n)}
         {...axis.handlers}
         onMouseMove={(e) => {
           const i = axis.brush ? null : indexAt(e);

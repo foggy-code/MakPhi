@@ -50,24 +50,24 @@ class Component:
 # dipende già da identità e lunghezza. Ligandi e stato oligomerico sono informativi (peso 0): dicono se il template
 # è olo o apo e com'è assemblato, ma non rendono un template migliore di un altro in assoluto.
 COMPONENTS: tuple[Component, ...] = (
-    Component("identity", "Identità", 30.0,
-              "Rost 1999 (curva della zona crepuscolare in funzione dei residui allineati); Baker & Šali 2001 "
-              "(oltre il 50% modelli di alta accuratezza)"),
-    Component("coverage", "Copertura del bersaglio", 30.0,
-              "frazione del modello costruita con i vincoli del template: i residui non coperti MODELLER li costruisce "
-              "senza template"),
-    Component("evalue", "E-value", 5.0, "Pearson 2013: E < 10⁻³ omologia affidabile in una ricerca su database"),
-    Component("resolution", "Risoluzione", 12.0,
-              "Wlodawer et al. 2008 (raggi X e crio-EM); NMR e modelli predetti con regole esplicite"),
-    Component("rfree", "R-free", 5.0, "Brünger 1992; Kleywegt & Brünger 1996 (oltre 0,40 errori gravi)"),
-    Component("method", "Metodo", 8.0, "affidabilità delle coordinate per metodo sperimentale; predetto = ipotesi"),
-    Component("gaps", "Lacune dell'allineamento", 7.0,
-              "Fiser, Do & Šali 2000: l'errore dei loop ricostruiti cresce con la lunghezza"),
-    Component("date", "Data di rilascio", 3.0,
-              "R-free dal 1992 (Brünger 1992), fattori di struttura obbligatori dal 2008, rapporti di validazione "
-              "wwPDB dal 2014 (Read et al. 2011; Gore et al. 2017)"),
-    Component("ligands", "Ligandi e cofattori", 0.0, "informativo: olo o apo"),
-    Component("oligomer", "Stato oligomerico", 0.0, "informativo: assemblaggio biologico 1 di RCSB"),
+    Component("identity", "Identity", 30.0,
+              "Rost 1999 (twilight zone curve as a function of the aligned residues); Baker & Šali 2001 (above 50% "
+              "high-accuracy models)"),
+    Component("coverage", "Target coverage", 30.0,
+              "fraction of the model built with the restraints of the template: MODELLER builds the uncovered residues "
+              "without a template"),
+    Component("evalue", "E-value", 5.0, "Pearson 2013: E < 10⁻³ reliable homology in a database search"),
+    Component("resolution", "Resolution", 12.0,
+              "Wlodawer et al. 2008 (X-ray and cryo-EM); NMR and predicted models with explicit rules"),
+    Component("rfree", "R-free", 5.0, "Brünger 1992; Kleywegt & Brünger 1996 (above 0.40 serious errors)"),
+    Component("method", "Method", 8.0, "reliability of the coordinates by experimental method; predicted = hypothesis"),
+    Component("gaps", "Alignment gaps", 7.0,
+              "Fiser, Do & Šali 2000: the error of the rebuilt loops grows with the length"),
+    Component("date", "Release date", 3.0,
+              "R-free since 1992 (Brünger 1992), mandatory structure factors since 2008, wwPDB validation reports "
+              "since 2014 (Read et al. 2011; Gore et al. 2017)"),
+    Component("ligands", "Ligands and cofactors", 0.0, "informative: holo or apo"),
+    Component("oligomer", "Oligomeric state", 0.0, "informative: RCSB biological assembly 1"),
 )
 COMPONENT = {c.key: c for c in COMPONENTS}
 
@@ -94,8 +94,8 @@ PLDDT_POINTS = ((50.0, 0.0), (70.0, 40.0), (90.0, 70.0), (100.0, 100.0))
 RFREE_POINTS = ((0.20, 100.0), (0.25, 70.0), (0.30, 40.0), (0.40, 0.0))
 # Metodo → punteggio (scelta MakPhi): pesa solo per ciò che la risoluzione non dice.
 METHOD_SCORE = {"xray": 100.0, "em": 90.0, "nmr": 80.0, "other": 50.0, "predicted": 40.0}
-METHOD_LABEL = {"xray": "diffrazione", "em": "microscopia elettronica", "nmr": "NMR",
-                "other": "altro metodo sperimentale", "predicted": "modello predetto"}
+METHOD_LABEL = {"xray": "diffraction", "em": "electron microscopy", "nmr": "NMR",
+                "other": "other experimental method", "predicted": "predicted model"}
 # Lacuna più lunga (residui) → punteggio (Fiser, Do & Šali 2000): fino a circa 8 residui un loop ricostruito è in
 # genere accettabile, oltre 15 poco affidabile. Ogni lacuna oltre la seconda toglie 2 punti: è un punto in più dove
 # l'allineamento può essere spostato.
@@ -137,7 +137,7 @@ MIN_COMPLEMENT_SCORE = 40.0
 
 # ---------------------------------------------------------------------------------------------- utilità
 def _n(value: float, digits: int = 1) -> str:
-    return f"{value:.{digits}f}".replace(".", ",").replace("-", "−")
+    return f"{value:.{digits}f}".replace("-", "−")
 
 
 def _sci(value: float) -> str:
@@ -145,9 +145,9 @@ def _sci(value: float) -> str:
     if value == 0:
         return "0"
     if value >= 1e-3:
-        return f"{value:.2g}".replace(".", ",")
+        return f"{value:.2g}"
     mant, exp = f"{value:.1e}".split("e")
-    return f"{mant.replace('.', ',')}·10^{int(exp)}"
+    return f"{mant}·10^{int(exp)}"
 
 
 def _number(value) -> Optional[float]:
@@ -262,13 +262,13 @@ def _oligomer_text(state: str, count) -> str:
     n = _number(count)
     m = re.match(r"^(Homo|Hetero)\s+(\d+)-mer$", state, re.IGNORECASE)
     if state.lower() == "monomer" or (not state and n == 1):
-        return "monomero"
+        return "monomer"
     if m:
-        kind = "omo" if m.group(1).lower() == "homo" else "etero"
-        return f"{kind}-oligomero di {m.group(2)} catene"
+        kind = "homo" if m.group(1).lower() == "homo" else "hetero"
+        return f"{kind}-oligomer with {m.group(2)} chains"
     if state:
-        return state.lower() + (f" ({int(n)} catene)" if n else "")
-    return f"{int(n)} catene" if n else ""
+        return state.lower() + (f" ({int(n)} chains)" if n else "")
+    return f"{int(n)} chains" if n else ""
 
 
 # ---------------------------------------------------------------------------------------------- componenti
@@ -282,7 +282,7 @@ def _identity(hit: dict, stats: dict) -> tuple[Optional[float], str, bool]:
         identity = raw
         length = _number(hit.get("align_length"))
     else:
-        return None, "identità non disponibile", False
+        return None, "identity not available", False
     identity = max(0.0, min(100.0, identity))
     threshold = rost_threshold(length)
     high = max(HIGH_ACCURACY_IDENTITY, threshold + 10.0)
@@ -292,48 +292,48 @@ def _identity(hit: dict, stats: dict) -> tuple[Optional[float], str, bool]:
     if threshold < 100.0:
         points.append((100.0, 100.0))
     score = piecewise(identity, tuple(points))
-    where = f"su {int(length)} residui allineati" if length else "(lunghezza allineata non nota: soglia asintotica)"
+    where = f"over {int(length)} aligned residues" if length else "(aligned length unknown: asymptotic threshold)"
     diff = identity - threshold
-    head = (f"{_n(identity)}% {where}, {_n(abs(diff))} punti {'sopra' if diff >= 0 else 'sotto'} la curva di Rost "
+    head = (f"{_n(identity)}% {where}, {_n(abs(diff))} points {'above' if diff >= 0 else 'below'} the Rost curve "
             f"({_n(threshold)}%)")
     if diff < 0:
-        text = (f"{head}: zona crepuscolare, l'identità non basta a dimostrare l'omologia e gli errori di allineamento "
-                "sono probabili.")
+        text = (f"{head}: twilight zone, the identity is not enough to demonstrate homology and alignment errors are "
+                "likely.")
     elif identity >= HIGH_ACCURACY_IDENTITY:
-        text = f"{head}: omologia sicura; oltre il 50% modelli di alta accuratezza (Baker & Šali 2001)."
+        text = f"{head}: certain homology; above 50% high-accuracy models (Baker & Šali 2001)."
     else:
-        text = (f"{head}: omologia probabile; sotto il 50% accuratezza media, con errori concentrati nei loop e dove "
-                "l'allineamento è incerto (Baker & Šali 2001).")
+        text = (f"{head}: probable homology; below 50% medium accuracy, with errors concentrated in the loops and "
+                "where the alignment is uncertain (Baker & Šali 2001).")
     return score, text, diff < 0
 
 
 def _coverage(hit: dict) -> tuple[Optional[float], str]:
     cov = _number(hit.get("coverage"))
     if cov is None:
-        return None, "copertura non disponibile"
+        return None, "coverage not available"
     cov = max(0.0, min(100.0, cov))
     start, end = hit.get("query_start"), hit.get("query_end")
-    span = f" (residui {start}–{end})" if isinstance(start, int) and isinstance(end, int) else ""
+    span = f" (residues {start}–{end})" if isinstance(start, int) and isinstance(end, int) else ""
     if cov >= 95:
-        note = "quasi tutto il bersaglio ha vincoli dal template."
+        note = "almost the whole target has restraints from the template."
     elif cov >= 40:
-        note = "i residui non coperti si costruiscono senza vincoli del template: valuta un secondo template."
+        note = "the uncovered residues are built without restraints from the template: consider a second template."
     else:
-        note = "la maggior parte del modello sarebbe costruita senza template (poco affidabile)."
-    return piecewise(cov, COVERAGE_POINTS), f"{_n(cov)}% del bersaglio{span}: {note}"
+        note = "most of the model would be built without a template (unreliable)."
+    return piecewise(cov, COVERAGE_POINTS), f"{_n(cov)}% of the target{span}: {note}"
 
 
 def _evalue(hit: dict) -> tuple[Optional[float], str]:
     value = _number(hit.get("evalue"))
     if value is None or value < 0:
-        return None, "E-value non disponibile"
+        return None, "E-value not available"
     score = 100.0 if value == 0 else piecewise(-math.log10(value), EVALUE_POINTS)
     if value <= 1e-3:
-        note = "omologia significativa (sotto 10^−3)."
+        note = "significant homology (below 10^−3)."
     elif value <= 1e-2:
-        note = "significatività debole (tra 10^−3 e 10^−2): verifica l'allineamento."
+        note = "weak significance (between 10^−3 and 10^−2): check the alignment."
     else:
-        note = "non significativo (sopra 10^−2): l'omologia è dubbia."
+        note = "not significant (above 10^−2): the homology is doubtful."
     return score, f"E-value {_sci(value)}: {note}"
 
 
@@ -342,120 +342,120 @@ def _resolution(hit: dict, kind: Optional[str]) -> tuple[Optional[float], str, s
     if kind == "predicted":
         plddt = _number(hit.get("plddt"))
         if plddt is None:
-            return None, "modello predetto senza pLDDT medio", "Confidenza (pLDDT medio)"
+            return None, "predicted model without a mean pLDDT", "Confidence (mean pLDDT)"
         if plddt >= 90:
-            note = "molto alta (≥ 90): scheletro e catene laterali in genere accurati"
+            note = "very high (≥ 90): backbone and side chains generally accurate"
         elif plddt >= 70:
-            note = "confidente (70–90): scheletro in genere corretto"
+            note = "confident (70–90): backbone generally correct"
         elif plddt >= 50:
-            note = "bassa (50–70): da usare con cautela"
+            note = "low (50–70): to be used with caution"
         else:
-            note = "molto bassa (< 50): spesso regioni disordinate"
+            note = "very low (< 50): often disordered regions"
         return (piecewise(plddt, PLDDT_POINTS),
-                f"pLDDT medio {_n(plddt)}, {note} (Tunyasuvunakool et al. 2021); i residui sotto 70 si possono "
-                "togliere prima della modellazione.", "Confidenza (pLDDT medio)")
+                f"mean pLDDT {_n(plddt)}, {note} (Tunyasuvunakool et al. 2021); the residues below 70 can be removed "
+                "before the modeling.", "Confidence (mean pLDDT)")
     if kind == "nmr":
-        return (NMR_RESOLUTION_SCORE, "struttura NMR, senza risoluzione: valore fisso 60 (fascia intermedia, scelta "
-                "MakPhi), perché è un insieme di conformazioni con loop e catene laterali meno definiti; si usa il "
-                "primo modello.", "Risoluzione")
+        return (NMR_RESOLUTION_SCORE, "NMR structure, without a resolution: fixed value 60 (intermediate band, MakPhi "
+                                      "choice), because it is an ensemble of conformations with less defined loops and "
+                                      "side chains; the first model is used.", "Resolution")
     res = _number(hit.get("resolution"))
     if res is None or res <= 0:
-        return None, "risoluzione non disponibile", "Risoluzione"
+        return None, "resolution not available", "Resolution"
     if res <= 2.5:
-        note = "fino a 2,5 Å catene laterali ben definite"
+        note = "up to 2.5 Å well-defined side chains"
     elif res <= 3.5:
-        note = "tra 2,5 e 3,5 Å scheletro tracciabile, catene laterali incerte"
+        note = "between 2.5 and 3.5 Å traceable backbone, uncertain side chains"
     else:
-        note = "oltre 3,5 Å è affidabile solo lo scheletro"
+        note = "above 3.5 Å only the backbone is reliable"
     text = f"{_n(res, 2)} Å: {note} (Wlodawer et al. 2008)"
     if kind == "em":
-        text += "; per la crio-EM è la risoluzione globale della mappa: loop e periferia sono in genere peggiori"
-    return piecewise(res, RESOLUTION_POINTS), text + ".", "Risoluzione"
+        text += "; for cryo-EM it is the global resolution of the map: loops and periphery are generally worse"
+    return piecewise(res, RESOLUTION_POINTS), text + ".", "Resolution"
 
 
 def _rfree(hit: dict, kind: Optional[str]) -> tuple[Optional[float], str]:
     if kind != "xray":
-        return None, "si applica solo alle strutture da diffrazione"
+        return None, "it applies only to structures from diffraction"
     value = _number(hit.get("rfree"))
     if value is None or not 0 < value < 1:
-        return None, "R-free non depositato (strutture precedenti al 1992 o dato assente)"
+        return None, "R-free not deposited (structures before 1992 or missing data)"
     if value <= 0.25:
-        note = "affinamento buono (fino a 0,25)"
+        note = "good refinement (up to 0.25)"
     elif value <= 0.30:
-        note = "affinamento accettabile (0,25–0,30)"
+        note = "acceptable refinement (0.25–0.30)"
     elif value < 0.40:
-        note = "alto (oltre 0,30): modello meno affidabile"
+        note = "high (above 0.30): less reliable model"
     else:
-        note = "molto alto (0,40 o più): probabili errori gravi (Kleywegt & Brünger 1996)"
+        note = "very high (0.40 or more): probable serious errors (Kleywegt & Brünger 1996)"
     return piecewise(value, RFREE_POINTS), f"R-free {_n(value, 3)}: {note}."
 
 
 def _method(hit: dict, kind: Optional[str]) -> tuple[Optional[float], str]:
     if kind is None:
-        return None, "metodo non disponibile"
+        return None, "method not available"
     method = str(hit.get("method") or "").strip()
     detail = f" ({method})" if method and kind != "predicted" else ""
     notes = {
-        "xray": "coordinate da una mappa di densità, con risoluzione e R-free per valutarle.",
-        "em": "la risoluzione locale varia nella mappa.",
-        "nmr": "insieme di conformazioni vincolate da NOE; regioni flessibili meno definite.",
-        "other": "informazione strutturale limitata.",
-        "predicted": "un'ipotesi, non un dato sperimentale: a parità del resto vince una struttura sperimentale.",
+        "xray": "coordinates from a density map, with resolution and R-free to assess them.",
+        "em": "the local resolution varies in the map.",
+        "nmr": "ensemble of conformations restrained by NOEs; less defined flexible regions.",
+        "other": "limited structural information.",
+        "predicted": "a hypothesis, not experimental data: all else being equal, an experimental structure wins.",
     }
     return METHOD_SCORE[kind], f"{METHOD_LABEL[kind]}{detail}: {notes[kind]}"
 
 
 def _gaps(stats: dict) -> tuple[Optional[float], str]:
     if stats["openings"] is None:
-        return None, "allineamento non disponibile"
+        return None, "alignment not available"
     n, longest = stats["openings"], stats["longest"]
     if not n:
-        return 100.0, "nessuna lacuna nell'allineamento."
+        return 100.0, "no gaps in the alignment."
     score = max(0.0, piecewise(longest, GAP_POINTS) - GAP_EXTRA_PENALTY * max(0, n - 2))
-    count = "1 lacuna" if n == 1 else f"{n} lacune"
+    count = "1 gap" if n == 1 else f"{n} gaps"
     if longest <= 8:
-        note = "loop ricostruiti da MODELLER con accuratezza in genere accettabile fino a circa 8 residui"
+        note = "loops rebuilt by MODELLER with generally acceptable accuracy up to about 8 residues"
     elif longest <= 15:
-        note = "lacuna lunga: il tratto si ricostruisce con accuratezza scarsa"
+        note = "long gap: the segment is rebuilt with poor accuracy"
     else:
-        note = "lacuna molto lunga: il tratto è in pratica senza template"
-    return score, f"{count}, la più lunga di {longest} residui: {note} (Fiser, Do & Šali 2000)."
+        note = "very long gap: the segment practically has no template"
+    return score, f"{count}, the longest of {longest} residues: {note} (Fiser, Do & Šali 2000)."
 
 
 def _date(hit: dict, kind: Optional[str]) -> tuple[Optional[float], str]:
     if kind == "predicted":
-        return None, "non si applica ai modelli predetti"
+        return None, "it does not apply to predicted models"
     year = _release_year(hit.get("released"))
     if year is None:
-        return None, "data di rilascio non disponibile"
+        return None, "release date not available"
     y = int(year)
     if year < 1992:
-        note = "prima dell'R-free e dei rapporti di validazione: standard di affinamento meno rigorosi"
+        note = "before R-free and the validation reports: less rigorous refinement standards"
     elif year < 2008:
-        note = "prima del deposito obbligatorio dei dati sperimentali (2008)"
+        note = "before the mandatory deposition of the experimental data (2008)"
     elif year < 2014:
-        note = "con i dati sperimentali depositati, prima dei rapporti di validazione wwPDB (2014)"
+        note = "with the experimental data deposited, before the wwPDB validation reports (2014)"
     else:
-        note = "con i rapporti di validazione wwPDB"
-    return piecewise(year, DATE_POINTS), f"rilasciata nel {y}: {note}."
+        note = "with the wwPDB validation reports"
+    return piecewise(year, DATE_POINTS), f"released in {y}: {note}."
 
 
 def _ligands(hit: dict) -> tuple[Optional[float], str]:
     if "ligands" not in hit or hit.get("ligands") is None:
-        return None, "ligandi non noti (metadati di RCSB assenti)"
+        return None, "ligands unknown (RCSB metadata missing)"
     found = relevant_ligands(hit)
     if found:
-        shown = ", ".join(found[:8]) + (f" e altri {len(found) - 8}" if len(found) > 8 else "")
-        return None, (f"struttura olo con {shown}: utile se il bersaglio lega gli stessi cofattori (opzione «Ligandi» "
-                      "della modellazione per trasferirli); informativo, non cambia il punteggio.")
-    return None, "nessun ligando oltre ad acqua e additivi di cristallizzazione (apo); informativo, nessuna penalità."
+        shown = ", ".join(found[:8]) + (f" and {len(found) - 8} more" if len(found) > 8 else "")
+        return None, (f"holo structure with {shown}: useful if the target binds the same cofactors (\"Ligands\" option "
+                      "of the modeling to transfer them); informative, it does not change the score.")
+    return None, "no ligands other than water and crystallization additives (apo); informative, no penalty."
 
 
 def _oligomer(hit: dict) -> tuple[Optional[float], str]:
     text = _oligomer_text(str(hit.get("oligomeric_state") or ""), hit.get("oligomeric_count"))
     if not text:
-        return None, "stato oligomerico non noto"
-    return None, f"assemblaggio biologico: {text}; informativo, non cambia il punteggio."
+        return None, "oligomeric state unknown"
+    return None, f"biological assembly: {text}; informative, it does not change the score."
 
 
 # ---------------------------------------------------------------------------------------------- punteggio
@@ -474,8 +474,8 @@ def score_hit(hit: dict) -> dict:
         # Regola della zona crepuscolare (scelta MakPhi): coprire il bersaglio con un allineamento incerto non dà
         # vincoli affidabili, quindi la copertura conta al più quanto l'identità. Così un template sotto la curva di
         # Rost non arriva mai alla fascia buona (al massimo 0,3 × 40 + 0,3 × 40 + 0,4 × 100 = 64).
-        coverage_text += (f" In zona crepuscolare la copertura conta al più quanto l'identità ({_n(coverage)} → "
-                          f"{_n(identity)}).")
+        coverage_text += (f" In the twilight zone the coverage counts at most as much as the identity ({_n(coverage)} "
+                          f"→ {_n(identity)}).")
         coverage = identity
     values = {
         "identity": (identity, identity_text),
@@ -646,9 +646,9 @@ def select_complementary(hits: list[dict], query_length: int, *, max_templates: 
     for hit in ordered:
         cov = coverage_map(hit)
         if not chosen:
-            note = (" È in zona crepuscolare (identità sotto la curva di Rost): il modello va verificato con "
-                    "attenzione." if _twilight(hit) else "")
-            choose(hit, cov, "principale", f"miglior punteggio fra i template trovati ({_n(_score(hit))}/100)."
+            note = (" It is in the twilight zone (identity below the Rost curve): the model must be checked "
+                    "carefully." if _twilight(hit) else "")
+            choose(hit, cov, "primary", f"best score among the templates found ({_n(_score(hit))}/100)."
                    + note, set(cov))
             continue
         if len(chosen) >= max_templates:
@@ -656,12 +656,12 @@ def select_complementary(hits: list[dict], query_length: int, *, max_templates: 
             continue
         tid = hit.get("template_id")
         if _twilight(hit):
-            excluded.append({"template_id": tid, "reason": "identità sotto la curva di Rost (zona crepuscolare): i "
-                             "suoi vincoli rischiano di peggiorare il modello."})
+            excluded.append({"template_id": tid, "reason": "identity below the Rost curve (twilight zone): its "
+                                                           "restraints are likely to make the model worse."})
             continue
         if _score(hit) < MIN_COMPLEMENT_SCORE:
-            excluded.append({"template_id": tid, "reason": f"punteggio {_n(_score(hit))} in fascia scarsa (sotto "
-                             f"{_n(MIN_COMPLEMENT_SCORE, 0)})."})
+            excluded.append({"template_id": tid, "reason": f"score {_n(_score(hit))} in the poor band (below "
+                                                           f"{_n(MIN_COMPLEMENT_SCORE, 0)})."})
             continue
         new = set(cov) - covered
         twin = None
@@ -674,35 +674,36 @@ def select_complementary(hits: list[dict], query_length: int, *, max_templates: 
         shared_max = max((sum(1 for p in cov if p in other_map) for other_map in chosen_maps), default=0)
         same_entry = bool(hit.get("pdb_id")) and any(o.get("pdb_id") == hit.get("pdb_id") for o in chosen)
         if len(new) >= min_new:
-            reason = f"copre {len(new)} residui del bersaglio non coperti ({_ranges(new)})"
+            reason = f"covers {len(new)} uncovered target residues ({_ranges(new)})"
             if twin:
-                reason += (f"; nella regione comune è quasi identico a {twin[0]} (identità reciproca {_n(twin[1])}% "
-                           f"su {twin[2]} residui)")
+                reason += (f"; in the shared region it is almost identical to {twin[0]} (mutual identity "
+                           f"{_n(twin[1])}% over {twin[2]} residues)")
             unanchored = shared_max < MIN_SHARED and not same_entry
             if unanchored:
-                common = "nessun residuo" if not shared_max else \
-                    f"solo {shared_max} {'residuo' if shared_max == 1 else 'residui'}"
-                reason += (f"; {common} in comune con i template già scelti (minimo {MIN_SHARED}) e un'altra "
-                           "struttura: l'orientamento relativo delle regioni non è vincolato")
-            choose(hit, cov, "complementare", reason + ".", new)
+                common = "no residues" if not shared_max else \
+                    f"only {shared_max} {'residue' if shared_max == 1 else 'residues'}"
+                reason += (f"; {common} in common with the templates already chosen (minimum {MIN_SHARED}) and a "
+                           "different structure: the relative orientation of the regions is not restrained")
+            choose(hit, cov, "complementary", reason + ".", new)
             chosen[-1]["unanchored"] = unanchored
             continue
         if twin:
-            excluded.append({"template_id": tid, "reason": f"ridondante: quasi identico a {twin[0]} (identità "
-                             f"reciproca {_n(twin[1])}% su {twin[2]} residui in comune) e con {len(new)} residui "
-                             f"nuovi (minimo {min_new})."})
+            excluded.append({"template_id": tid, "reason": f"redundant: almost identical to {twin[0]} (mutual identity "
+                                                           f"{_n(twin[1])}% over {twin[2]} shared residues) and with "
+                                                           f"{len(new)} new residues (minimum {min_new})."})
             continue
         own = _local_identity(cov, letters, length)
         gains = {p: own[p] - best_local[p] for p in own if p in best_local}
         improved = {p for p, g in gains.items() if g >= LOCAL_GAIN}
         if len(improved) >= min_new and letters:
             top = max(gains[p] for p in improved)
-            choose(hit, cov, "complementare",
-                   f"migliora l'identità locale in {len(improved)} residui ({_ranges(improved)}), fino a "
-                   f"+{_n(top, 0)} punti sulla finestra di {LOCAL_WINDOW} residui.", improved)
+            choose(hit, cov, "complementary",
+                   f"improves the local identity in {len(improved)} residues ({_ranges(improved)}), up to "
+                   f"+{_n(top, 0)} points over the {LOCAL_WINDOW}-residue window.", improved)
             continue
-        excluded.append({"template_id": tid, "reason": f"non aggiunge copertura ({len(new)} residui nuovi, minimo "
-                         f"{min_new}) né migliora l'identità locale in almeno {min_new} residui."})
+        excluded.append({"template_id": tid, "reason": f"adds no coverage ({len(new)} new residues, minimum {min_new}) "
+                                                       f"and does not improve the local identity in at least {min_new} "
+                                                       "residues."})
     return {
         "templates": chosen, "excluded": excluded, "not_examined": not_examined,
         "coverage": round(min(100.0, 100.0 * len(covered) / length), 1), "covered_residues": len(covered),

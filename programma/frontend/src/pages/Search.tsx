@@ -19,6 +19,7 @@ import { fmtEvalue, fmtNum, relTime } from "../lib/format";
 import { useAsync, useJob } from "../lib/hooks";
 import { modelingLink, rankTone, rankTooltip, suggestedRoles, suggestionTemplates } from "../lib/templateRank";
 import { hitTracks, remoteSearchNotice } from "../lib/workflowView";
+import { SEARCH as T } from "../text/pages/search";
 
 type SortKey = "rank_score" | "evalue" | "identity" | "coverage" | "bitscore" | "resolution";
 
@@ -125,7 +126,7 @@ export default function Search() {
     try {
       // modelli AlphaFold: pdb_id è già l'id della libreria (AF-<ACC>-F<n>)
       const t = hit.predicted ? await api.fetchAlphaFold(hit.pdb_id) : await api.fetchTemplate(hit.pdb_id);
-      toast.push(t.cached ? `${hit.pdb_id} era già in libreria` : `${hit.pdb_id} scaricato in libreria`);
+      toast.push(t.cached ? T.wasAlreadyInTheLibrary(hit.pdb_id) : T.downloadedToTheLibrary(hit.pdb_id));
       reloadLibrary();
     } catch (e) {
       toast.error(e);
@@ -144,10 +145,10 @@ export default function Search() {
 
   return (
     <div className="page">
-      <PageHead title="Ricerca template" lead="Cerca strutture sperimentali omologhe alla sequenza bersaglio. RCSB è immediato; NCBI BLAST è più sensibile per omologie lontane ma richiede alcuni minuti; BLAST+ e MMseqs2 locali funzionano senza internet sul database pdbaa. AlphaFold DB offre modelli predetti per le proteine senza strutture sperimentali omologhe." />
+      <PageHead title={T.templateSearch} lead={T.searchForExperimentalStructuresHomologous} />
       <div className="split">
         <div className="stack">
-          <Card title="Query" icon="search" sub="sequenza, motore e soglie">
+          <Card title="Query" icon="search" sub={T.sequenceEngineAndThresholds}>
             <div className="stack">
               <SequencePicker
                 value={query}
@@ -162,39 +163,39 @@ export default function Search() {
                   }
                 }}
               />
-              <Field label="Motore" hint={remoteSearchNotice(engine) ?? undefined}>
-                <Segmented label="Motore di ricerca" value={engine} onChange={setEngine} options={[{ value: "rcsb", label: "RCSB (rapido)" }, { value: "ncbi", label: "NCBI BLAST" }, { value: "local", label: "BLAST+ locale" }, { value: "mmseqs", label: "MMseqs2 locale" }, { value: "alphafold", label: "AlphaFold DB" }]} />
+              <Field label={T.engine} hint={remoteSearchNotice(engine) ?? undefined}>
+                <Segmented label={T.searchEngine} value={engine} onChange={setEngine} options={[{ value: "rcsb", label: T.rcsbFast }, { value: "ncbi", label: "NCBI BLAST" }, { value: "local", label: T.localBlast }, { value: "mmseqs", label: T.localMMseqs2 }, { value: "alphafold", label: "AlphaFold DB" }]} />
               </Field>
               {engine === "alphafold" && (
                 <Field
-                  label="Accessione UniProt (facoltativa)"
+                  label={T.uniProtAccessionOptional}
                   hint={uniprotInvalid
-                    ? <span style={{ color: "var(--err)" }}>Accessione non valida: formato UniProtKB, es. P69905 (le isoforme non sono supportate).</span>
-                    : "Con l'accessione si usano direttamente i suoi modelli AlphaFold. Senza, NCBI BLAST su Swiss-Prot trova le proteine più simili (1–5 min) e se ne prendono i modelli. L'accessione va a EBI; senza accessione la sequenza va a NCBI."}
+                    ? <span style={{ color: "var(--err)" }}>{T.invalidAccessionUniProtKBFormatE}</span>
+                    : T.withTheAccessionItsAlphaFold}
                 >
-                  <input className="input" style={{ textTransform: "uppercase" }} placeholder="es. P69905" maxLength={20} value={uniprot} onChange={(e) => { autoAcc.current = null; setUniprot(e.target.value); }} />
+                  <input className="input" style={{ textTransform: "uppercase" }} placeholder={T.eGP69905} maxLength={20} value={uniprot} onChange={(e) => { autoAcc.current = null; setUniprot(e.target.value); }} />
                 </Field>
               )}
               <div className="grid grid-2">
-                <Field label="E-value massimo">
+                <Field label={T.maximumEValue}>
                   <select className="input" value={evalue} onChange={(e) => setEvalue(Number(e.target.value))}>
                     {[1e-10, 1e-5, 1e-3, 0.01, 0.1, 1, 10].map((v) => (
                       <option key={v} value={v}>{v >= 0.01 ? v : v.toExponential(0)}</option>
                     ))}
                   </select>
                 </Field>
-                <Field label="Risultati massimi">
+                <Field label={T.maximumResults}>
                   <input className="input" type="number" min={5} max={500} value={maxHits} onChange={(e) => setMaxHits(Number(e.target.value))} />
                 </Field>
               </div>
               <RecomputeOption checked={recompute} onChange={setRecompute} />
               <button className="btn btn-primary" style={{ justifySelf: "start" }} disabled={!query.sequence.trim() || uniprotInvalid} onClick={submit}>
-                <Icon name="search" /> Avvia ricerca
+                <Icon name="search" /> {T.startSearch}
               </button>
             </div>
           </Card>
-          <Card title="Ricerche recenti" icon="list" sub={recent?.length ? `ultime ${recent.length}` : undefined}>
-            {!recent?.length ? <Empty icon="search" title="Nessuna ricerca in questo progetto">Le ricerche avviate compaiono qui e si riaprono con un clic.</Empty> : (
+          <Card title={T.recentSearches} icon="list" sub={recent?.length ? T.last(recent.length) : undefined}>
+            {!recent?.length ? <Empty icon="search" title={T.noSearchesInThisProject}>{T.theSearchesYouStartAppear}</Empty> : (
               <div className="stack-sm">
                 {recent.map((r) => (
                   <button key={r.id} type="button" className="btn btn-ghost" aria-current={r.id === jobId ? "true" : undefined}
@@ -214,22 +215,22 @@ export default function Search() {
           {jobId && <JobPanel summary={summary} log={log} onCancel={cancel} />}
           {!jobId && (
             <Card>
-              <Empty icon="search" title="Avvia una ricerca per vedere i template omologhi">
-                Scegli la sequenza e il motore a sinistra: i risultati arrivano qui, ordinati per punteggio, con il dettaglio di ogni template.
+              <Empty icon="search" title={T.startASearchToSee}>
+                {T.chooseTheSequenceAndThe}
               </Empty>
             </Card>
           )}
           {result && (
             <Card
-              title={`${result.hits.length} template trovati`}
+              title={T.templatesFound(result.hits.length)}
               icon="list"
               sub={<>{result.engine_label} · query {result.query.name} ({result.query_length} aa) <CachedBadge result={result} /></>}
               right={
                 <>
-                  <input className="input input-sm wf-filter" placeholder="Filtra (codice, titolo, organismo)" aria-label="Filtra i template" value={filter} onChange={(e) => setFilter(e.target.value)} />
+                  <input className="input input-sm wf-filter" placeholder={T.filterCodeTitleOrganism} aria-label={T.filterTheTemplates} value={filter} onChange={(e) => setFilter(e.target.value)} />
                   {hits.length > 0 && (
-                    <ExpandAll masculine noun="template" allOpen={allOpen} onExpand={() => open.expandAll(expandable)} onCollapse={open.collapseAll}
-                      label={hits.length > EXPAND_ALL ? `Apri i primi ${EXPAND_ALL}` : undefined} />
+                    <ExpandAll noun={T.templates} allOpen={allOpen} onExpand={() => open.expandAll(expandable)} onCollapse={open.collapseAll}
+                      label={hits.length > EXPAND_ALL ? T.openTheFirst(EXPAND_ALL) : undefined} />
                   )}
                 </>
               }
@@ -241,47 +242,45 @@ export default function Search() {
                 {/* cosa sono i risultati di AlphaFold DB: in chiaro, accanto ai risultati */}
                 {result.engine === "alphafold" && result.hits.length > 0 && (
                   <Alert tone="info">
-                    Modelli predetti da AlphaFold DB {result.uniprot ? `per l'accessione ${result.uniprot}` : "delle proteine Swiss-Prot più simili (NCBI BLAST)"}, non strutture sperimentali.
-                    Identità e copertura vengono dal riallineamento locale (Smith-Waterman, BLOSUM62) sulla sequenza del modello; l'E-value è quello di BLAST o, con l'accessione, del solo confronto a coppie.
-                    In modellazione i residui con pLDDT &lt; 70 (confidenza bassa, spesso regioni disordinate) vengono tolti dal template (opzione).
+                    {T.modelsPredictedByAlphaFoldDb(result.uniprot ? T.forTheAccession(result.uniprot) : T.ofTheMostSimilarSwiss)}
                   </Alert>
                 )}
                 {!!result.suggested?.templates.length && (
                   <div className="wf-suggested">
                     <div className="row">
                       <Icon name="check" size={15} />
-                      <b>Template consigliati</b>
+                      <b>{T.suggestedTemplates}</b>
                       <span className="small text-2">
-                        copertura complessiva {fmtNum(result.suggested.coverage, 1)}% ({result.suggested.covered_residues} di {result.suggested.query_length} residui) · al massimo {result.suggested.max_templates}
+                        {T.overallCoveragePercentOfResidues(fmtNum(result.suggested.coverage, 1), result.suggested.covered_residues, result.suggested.query_length, result.suggested.max_templates)}
                       </span>
-                      <button className="btn btn-sm btn-primary right" disabled={!suggestedLink} onClick={() => navigate(suggestedLink)} title="Apre la Modellazione con la sequenza e i template consigliati">
-                        <Icon name="cube" size={13} /> Usa i consigliati per la modellazione
+                      <button className="btn btn-sm btn-primary right" disabled={!suggestedLink} onClick={() => navigate(suggestedLink)} title={T.opensModelingWithTheSequence}>
+                        <Icon name="cube" size={13} /> {T.suggestedForModelingAction}
                       </button>
                     </div>
                     <ul className="small">
                       {result.suggested.templates.map((t) => (
                         <li key={t.template_id}>
-                          <b>{t.template_id}</b> <Badge tone={t.role === "principale" ? "ok" : "info"}>{t.role}</Badge> punteggio {fmtNum(t.rank_score, 1)}: {t.reason}
+                          <b>{t.template_id}</b> <Badge tone={t.role === "primary" ? "ok" : "info"}>{t.role}</Badge> {T.score(fmtNum(t.rank_score, 1), t.reason)}
                         </li>
                       ))}
                     </ul>
                     {(result.suggested.excluded.length > 0 || result.suggested.not_examined > 0) && (
-                      <Disclosure title="Candidati esclusi" extra={`${result.suggested.excluded.length}${result.suggested.not_examined ? ` + ${result.suggested.not_examined} non esaminati` : ""}`}>
+                      <Disclosure title={T.excludedCandidates} extra={`${result.suggested.excluded.length}${result.suggested.not_examined ? T.notExamined(result.suggested.not_examined) : ""}`}>
                         <ul style={{ margin: 0, paddingLeft: 18 }}>
                           {result.suggested.excluded.map((e) => <li key={e.template_id}><b>{e.template_id}</b>: {e.reason}</li>)}
                         </ul>
-                        {result.suggested.not_examined > 0 && <p style={{ marginTop: 6 }}>{result.suggested.not_examined} candidati non esaminati: numero massimo di template raggiunto.</p>}
+                        {result.suggested.not_examined > 0 && <p style={{ marginTop: 6 }}>{T.candidatesNotExaminedMaximumNumber(result.suggested.not_examined)}</p>}
                       </Disclosure>
                     )}
                   </div>
                 )}
                 {result.best && result.hits.length > 0 && (
                   <Disclosure
-                    title={`Disordine e domini del bersaglio con il template consigliato ${result.best}`}
-                    extra={coverage.loading ? "verifica in corso…" : bestBadge || domainsNote ? (
+                    title={T.disorderAndDomainsOfThe(result.best)}
+                    extra={coverage.loading ? T.checking : bestBadge || domainsNote ? (
                       <>
                         {bestBadge && <Badge tone="warn" title={bestBadge.title}>{bestBadge.label}</Badge>}
-                        {domainsNote && <Badge title={domainsNote}>domini non verificati</Badge>}
+                        {domainsNote && <Badge title={domainsNote}>{T.domainsNotChecked}</Badge>}
                       </>
                     ) : undefined}
                     defaultOpen={!!bestBadge}
@@ -290,28 +289,28 @@ export default function Search() {
                   </Disclosure>
                 )}
                 {!hits.length ? (
-                  result.hits.length ? <Empty icon="search" title="Nessun template corrisponde al filtro">Cancella o cambia il testo del filtro.</Empty>
+                  result.hits.length ? <Empty icon="search" title={T.noTemplateMatchesTheFilter}>{T.clearOrChangeTheFilter}</Empty>
                     : result.engine === "alphafold" ? (
                       // l'E-value non c'entra (con l'accessione non si usa): si mostra il perché
-                      <Empty icon="search" title="Nessun modello AlphaFold trovato">
-                        {result.notes?.length ? result.notes.join(" ") : "Nessuna proteina di Swiss-Prot simile ha un modello in AlphaFold DB: indica l'accessione UniProt della sequenza o prova un altro motore."}
+                      <Empty icon="search" title={T.noAlphaFoldModelFound}>
+                        {result.notes?.length ? result.notes.join(" ") : T.noSimilarSwissProtProtein}
                       </Empty>
                     )
-                    : <Empty icon="search" title="Nessun template sotto la soglia di E-value">Prova ad aumentare l'E-value o a usare NCBI BLAST.</Empty>
+                    : <Empty icon="search" title={T.noTemplateBelowTheE}>{T.tryIncreasingTheEValue}</Empty>
                 ) : (
                   <div className="table-wrap">
                     <table className="table">
                       <thead>
                         <tr>
-                          <th style={{ width: 34 }} aria-label="Dettagli" />
+                          <th style={{ width: 34 }} aria-label={T.details} />
                           <th>Template</th>
-                          <th>Descrizione</th>
-                          {header("rank_score", "Punteggio")}
-                          {header("identity", "Identità")}
-                          {header("coverage", "Copertura")}
+                          <th>{T.description}</th>
+                          {header("rank_score", T.score2)}
+                          {header("identity", T.identity)}
+                          {header("coverage", T.coverage)}
                           {header("evalue", "E-value")}
-                          {header("resolution", "Ris. (Å)")}
-                          <th aria-label="Azioni" />
+                          {header("resolution", T.res)}
+                          <th aria-label={T.actions} />
                         </tr>
                       </thead>
                       <tbody>
@@ -322,18 +321,18 @@ export default function Search() {
                           return (
                             <Fragment key={h.template_id}>
                               <tr className={`clickable${isOpen ? " row-open" : ""}${roles.has(h.template_id) ? " wf-recommended" : ""}`} onClick={() => open.toggle(h.template_id)}>
-                                <td><ExpandButton open={isOpen} onClick={() => open.toggle(h.template_id)} label={`dettagli di ${h.template_id}`} /></td>
+                                <td><ExpandButton open={isOpen} onClick={() => open.toggle(h.template_id)} label={T.detailsOf(h.template_id)} /></td>
                                 <td className="nowrap">
                                   <b>{h.template_id}</b>{" "}
-                                  {roles.has(h.template_id) && (role?.role === "complementare"
-                                    ? <Badge tone="info" title={role.reason}>complementare</Badge>
-                                    : <Badge tone="ok" title={role?.reason ?? "Miglior punteggio"}>consigliato</Badge>)}
-                                  {inLibrary.has(h.pdb_id) && <> <Badge tone="accent">in libreria</Badge></>}
+                                  {roles.has(h.template_id) && (role?.role === "complementary"
+                                    ? <Badge tone="info" title={role.reason}>{T.complementary}</Badge>
+                                    : <Badge tone="ok" title={role?.reason ?? T.bestScore}>{T.suggested}</Badge>)}
+                                  {inLibrary.has(h.pdb_id) && <> <Badge tone="accent">{T.inTheLibrary}</Badge></>}
                                   {badge && <div style={{ marginTop: 3 }}><Badge tone={badge.tone} title={badge.title}>{badge.label}</Badge></div>}
                                   {h.predicted && (
                                     <div className="row" style={{ gap: 4, marginTop: 3 }}>
-                                      <Badge tone="warn" title="Modello di AlphaFold DB: non è una struttura sperimentale">modello predetto</Badge>
-                                      <Badge tone={plddtTone(h.plddt)} title="Confidenza media della predizione (0–100)">{plddtLabel(h.plddt)}</Badge>
+                                      <Badge tone="warn" title={T.alphaFoldDbModelItIs}>{T.predictedModel}</Badge>
+                                      <Badge tone={plddtTone(h.plddt)} title={T.meanConfidenceOfThePrediction}>{plddtLabel(h.plddt)}</Badge>
                                     </div>
                                   )}
                                 </td>
@@ -343,7 +342,7 @@ export default function Search() {
                                 </td>
                                 <td className="num nowrap" title={rankTooltip(h)}>
                                   {h.rank_score !== undefined ? <Badge tone={rankTone(h.rank_score)}>{fmtNum(h.rank_score, 1)}</Badge> : "—"}
-                                  {h.rank_twilight && <div className="tiny" style={{ color: "var(--warn)" }}>crepuscolare</div>}
+                                  {h.rank_twilight && <div className="tiny" style={{ color: "var(--warn)" }}>{T.twilight}</div>}
                                 </td>
                                 <td className="num"><BarCell value={h.identity} /></td>
                                 <td className="num">
@@ -356,13 +355,13 @@ export default function Search() {
                                 <td className="num">{h.resolution ? fmtNum(h.resolution, 2) : "—"}</td>
                                 <td className="nowrap" onClick={(e) => e.stopPropagation()}>
                                   <button className="btn btn-sm" disabled={fetching === h.pdb_id || inLibrary.has(h.pdb_id)} onClick={() => addToLibrary(h)}
-                                    title="Scarica la struttura nella libreria" aria-label={`Scarica ${h.pdb_id} nella libreria`}>
+                                    title={T.downloadTheStructureToThe} aria-label={T.downloadToTheLibrary(h.pdb_id)}>
                                     <Icon name="download" size={13} />
                                   </button>{" "}
                                   <button
                                     className="btn btn-sm btn-primary"
-                                    title="Modella con questo template"
-                                    aria-label={`Modella con ${h.template_id}`}
+                                    title={T.modelWithThisTemplate}
+                                    aria-label={T.modelWith(h.template_id)}
                                     onClick={() => navigate(`/modeling?name=${encodeURIComponent(result.query.name)}&seqtext=${encodeURIComponent(result.query.sequence)}&t=${h.pdb_id}:${h.chain}`)}
                                   >
                                     <Icon name="cube" size={13} />
@@ -374,7 +373,7 @@ export default function Search() {
                                   <td colSpan={COLUMNS}>
                                     <HitPanel hit={h} queryLength={result.query_length}>
                                       <div className="stack-sm">
-                                        <h4>Disordine e domini con questo template</h4>
+                                        <h4>{T.disorderAndDomainsWithThis}</h4>
                                         <CoverageAlerts check={coverage.check} assessment={assessments.get(h.template_id)} loading={coverage.loading} error={coverage.error} />
                                       </div>
                                     </HitPanel>
@@ -388,30 +387,29 @@ export default function Search() {
                     </table>
                   </div>
                 )}
-                <p className="small text-2">Clic su una riga per tutti i dati del template, le componenti del punteggio e l'allineamento.</p>
-                <Disclosure title="Come si legge il punteggio">
+                <p className="small text-2">{T.clickARowForAll}</p>
+                <Disclosure title={T.howToReadTheScore}>
                   <div className="stack-sm">
                     <p>
-                      Punteggio 0–100: media pesata di identità (rispetto alla curva della zona crepuscolare di Rost 1999 per la lunghezza allineata), copertura, E-value, risoluzione o pLDDT, R-free, metodo, lacune e data; ligandi e stato oligomerico sono informativi.
-                      Fasce: buona ≥ 70, intermedia 40–70, scarsa &lt; 40.
+                      {T.score0100WeightedMean}
                     </p>
-                    <p>I consigliati sono il migliore più i template complementari che coprono almeno 10 residui nuovi o migliorano l'identità locale, senza ridondanze.</p>
-                    <p>L'E-value della ricerca RCSB è stimato con la statistica di Karlin-Altschul.</p>
+                    <p>{T.theSuggestedOnesAreThe}</p>
+                    <p>{T.theEValueOfThe}</p>
                   </div>
                 </Disclosure>
               </div>
             </Card>
           )}
           {result && hits.length > 0 && (
-            <Card title="Copertura della query" icon="align" sub={`primi ${Math.min(MAP_HITS, hits.length)} template nell'ordine della tabella${coverage.check?.disorder ? ", con disordine e domini del bersaglio" : ""}`}
+            <Card title={T.queryCoverage} icon="align" sub={T.firstTemplatesInTheOrder(Math.min(MAP_HITS, hits.length), coverage.check?.disorder ? T.withDisorderAndDomainsOf : "")}
               collapsible storageKey="search.coverage-map">
               <FeatureMap
                 length={result.query_length}
                 tracks={mapTracks}
-                title={`Template allineati su ${result.query.name}`}
+                title={T.templatesAlignedOn(result.query.name)}
                 titleHidden
-                subtitle={`${result.query.name} · ${result.engine_label} · ${result.query_length} residui · colore per fascia del punteggio`}
-                filename={`copertura_${result.query.name}`}
+                subtitle={T.residuesColorByScoreBand(result.query.name, result.engine_label, result.query_length)}
+                filename={`coverage_${result.query.name}`}
               />
             </Card>
           )}

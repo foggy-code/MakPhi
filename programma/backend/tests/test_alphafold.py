@@ -181,7 +181,7 @@ def test_parse_ignores_urls_outside_alphafold_db():
 def test_invalid_accession_rejected_without_requests(afdb, bad):
     with pytest.raises(AppError) as err:
         remote.alphafold_entries(bad)
-    assert err.value.code == "invalid_accession" and "Accessione UniProt non valida" in err.value.message
+    assert err.value.code == "invalid_accession" and "Invalid UniProt accession" in err.value.message
     assert afdb.calls == []
 
 
@@ -198,7 +198,7 @@ def test_entries_404_is_a_clear_not_found_and_is_not_cached(afdb):
         with pytest.raises(NotFound) as err:
             remote.alphafold_entries("P69905")
         assert err.value.code == "alphafold_not_found" and err.value.status == 404
-        assert "AlphaFold DB non ha un modello per l'accessione UniProt P69905" in err.value.message
+        assert "AlphaFold DB has no model for the UniProt accession P69905" in err.value.message
     assert len(afdb.api_calls()) == 2
     afdb.predictions["P69905"] = []  # risposta senza voci utilizzabili: stesso esito
     with pytest.raises(NotFound):
@@ -230,10 +230,10 @@ def test_download_pdb_then_cif_and_validation(afdb):
     afdb.files["AF-P0CG48-F1-model_v6.cif"] = (200, "data_AF\nloop_\n_atom_site.id\nATOM 1 N N . MET A 1 1\n")
     assert remote.alphafold_download(entry)[1] == "cif"
     afdb.files["AF-P0CG48-F1-model_v6.cif"] = (200, "<html>manutenzione</html>")  # pagina d'errore con stato 200
-    with pytest.raises(RemoteServiceError, match="non contiene coordinate"):
+    with pytest.raises(RemoteServiceError, match="contains no atomic coordinates"):
         remote.alphafold_download(entry)
     del afdb.files["AF-P0CG48-F1-model_v6.cif"]
-    with pytest.raises(NotFound, match="né PDB né mmCIF"):
+    with pytest.raises(NotFound, match="neither PDB nor mmCIF"):
         remote.alphafold_download(entry)
 
 
@@ -244,8 +244,8 @@ def test_library_saves_the_model_with_meta_and_original_records(client, afdb):
     t = r.json()
     assert t["id"] == "AF-P0CG48-F1" and t["cached"] is False and t["format"] == "pdb"
     assert t["source"] == "alphafold" and t["predicted"] is True
-    assert t["note"] == "modello predetto, non struttura sperimentale"
-    assert t["plddt_mean"] == 88.62 and t["method"] == "Modello predetto (AlphaFold)" and t["resolution"] is None
+    assert t["note"] == "predicted model, not an experimental structure"
+    assert t["plddt_mean"] == 88.62 and t["method"] == "Predicted model (AlphaFold)" and t["resolution"] is None
     af = t["alphafold"]
     assert (af["accession"], af["version"], af["fragment"], af["uniprot_start"], af["uniprot_end"]) == \
         ("P0CG48", 6, 1, 1, 76)
@@ -427,9 +427,9 @@ def test_templates_registered_before_the_predicted_flag_are_completed(tmp_path, 
     assert by_id["MIO_AF"]["plddt_mean"] == round((5 * 40 + 6 * 30 + 65 * 90) / 76, 2)
     assert library.is_predicted("MIO_AF") and not library.is_predicted("1UBQ")
     described = library.describe("MIO_AF")
-    assert described["predicted"] is True and described["note"] == "modello predetto, non struttura sperimentale"
+    assert described["predicted"] is True and described["note"] == "predicted model, not an experimental structure"
     assert described["plddt_fractions"]["very_high"] == round(65 / 76, 3)
-    assert described["method"] == "Modello predetto (AlphaFold)" and described["source"] == "caricamento utente"
+    assert described["method"] == "Predicted model (AlphaFold)" and described["source"] == "user upload"
     saved = json.loads((root / "MIO_AF.meta.json").read_text(encoding="utf-8"))
     assert saved["predicted"] is True and saved["added_at"] == old["added_at"]  # riscritto, il resto invariato
     assert json.loads((root / "1UBQ.meta.json").read_text(encoding="utf-8"))["predicted"] is False
@@ -437,7 +437,7 @@ def test_templates_registered_before_the_predicted_flag_are_completed(tmp_path, 
 
 def test_uploaded_alphafold_files_are_recognized_only_by_certain_signs(client):
     up = client.post("/api/templates/upload", files={"file": ("mio_af.pdb", af_pdb().encode())}).json()
-    assert up["predicted"] is True and up["source"] == "caricamento utente"
+    assert up["predicted"] is True and up["source"] == "user upload"
     assert up["plddt_mean"] == round((5 * 40 + 6 * 30 + 65 * 90) / 76, 2)
     exp = client.post("/api/templates/upload", files={"file": ("1UBQ.pdb", (DATA / "1UBQ.pdb").read_bytes())}).json()
     assert exp["predicted"] is False
@@ -467,8 +467,8 @@ def test_search_with_the_uniprot_accession(client, afdb, no_ncbi):
     assert done["status"] == "completed", done
     res = done["result"]
     assert res["engine"] == "alphafold" and res["uniprot"] == "P0CG48" and res["best"] == "AF-P0CG48-F1"
-    assert res["engine_label"] == "AlphaFold DB, modelli predetti dell'accessione UniProt P0CG48"
-    assert done["title"] == "Ricerca template (AlphaFold DB) · q"
+    assert res["engine_label"] == "AlphaFold DB, predicted models of the UniProt accession P0CG48"
+    assert done["title"] == "Template search (AlphaFold DB) · q"
     [hit] = res["hits"]
     # lievito contro uomo: 3 differenze su 76 (P19S, E24D, A28S), di cui E→D e A→S simili in BLOSUM62
     assert hit["identity"] == 96.1 and hit["positives"] == 98.7 and hit["coverage"] == 100.0
@@ -565,9 +565,9 @@ def test_search_without_accession_uses_ncbi_blast_on_swissprot(client, afdb, fak
     # consigliato: massimo identità × copertura (100% contro 96%), non il primo per E-value
     assert done["result"]["best"] == "AF-P62990-F1"
     log = _log(client, done["id"])
-    assert "Proteine Swiss-Prot più simili: P0CG48, P0CG47, P62990" in log
-    assert "P0CG47: nessun modello in AlphaFold DB" in log
-    assert done["result"]["notes"] == ["Senza modello in AlphaFold DB: P0CG47."]  # anche nell'interfaccia
+    assert "Most similar Swiss-Prot proteins: P0CG48, P0CG47, P62990" in log
+    assert "P0CG47: no model in AlphaFold DB" in log
+    assert done["result"]["notes"] == ["Without a model in AlphaFold DB: P0CG47."]  # anche nell'interfaccia
     assert sorted(u.rsplit("/", 1)[1] for u in afdb.api_calls()) == ["P0CG47", "P0CG48", "P62990"]
 
 
@@ -589,7 +589,7 @@ def test_alphafold_unavailable_for_every_protein_fails_the_search(client, afdb, 
     afdb.fail_api = 99  # EBI non risponde per nessuna accessione: errore, non "0 template trovati"
     done = _search(client)
     assert done["status"] == "failed"
-    assert "AlphaFold DB non disponibile" in done["error"] and "P0CG48, P0CG47, P62990" in done["error"]
+    assert "AlphaFold DB not available" in done["error"] and "P0CG48, P0CG47, P62990" in done["error"]
     afdb.fail_api = 0
     again = _search(client)
     assert again["status"] == "completed" and not again["result"].get("cached") and again["result"]["hits"]
@@ -602,22 +602,22 @@ def test_partial_alphafold_results_are_not_cached(client, afdb, fake_swissprot):
     assert done["status"] == "completed", done
     assert [h["template_id"] for h in done["result"]["hits"]] == ["AF-P62990-F1"]
     notes = done["result"]["notes"]
-    assert "Senza modello in AlphaFold DB: P0CG47." in notes
-    assert any(n.startswith("AlphaFold DB non disponibile per P0CG48: risultato parziale") for n in notes)
+    assert "Without a model in AlphaFold DB: P0CG47." in notes
+    assert any(n.startswith("AlphaFold DB not available for P0CG48: partial result") for n in notes)
     again = _search(client)
     assert not again["result"].get("cached") and len(again["result"]["hits"]) == 2
-    assert again["result"]["notes"] == ["Senza modello in AlphaFold DB: P0CG47."]
+    assert again["result"]["notes"] == ["Without a model in AlphaFold DB: P0CG47."]
 
 
 def test_alphafold_search_with_an_accession_reports_why_there_are_no_models(client, afdb, no_ncbi):
     # accessione senza modello: il job fallisce con il messaggio di AlphaFold DB (non un elenco vuoto)
     missing = _search(client, uniprot="P69905")
     assert missing["status"] == "failed"
-    assert "AlphaFold DB non ha un modello per l'accessione UniProt P69905" in missing["error"]
+    assert "AlphaFold DB has no model for the UniProt accession P69905" in missing["error"]
     # EBI non raggiungibile
     afdb.fail_api = 99
     down = _search(client, uniprot="P0CG48")
-    assert down["status"] == "failed" and "AlphaFold DB non disponibile per l'accessione P0CG48" in down["error"]
+    assert down["status"] == "failed" and "AlphaFold DB not available for the accession P0CG48" in down["error"]
     afdb.fail_api = 0
     ok = _search(client, uniprot="P0CG48")
     assert ok["status"] == "completed" and ok["result"]["notes"] == [] and not ok["result"].get("cached")
@@ -692,7 +692,7 @@ def test_too_few_residues_left_is_a_clear_error(tmp_path):
     with pytest.raises(AppError) as err:
         modeller.prepare_template(few, modeller.TemplateSpec("FEW", ["A"], plddt_min=70), tmp_path / "few")
     assert err.value.code == "plddt_too_few"
-    assert "ne restano 29 su 76 (minimo 30)" in err.value.message and "Abbassa la soglia" in err.value.message
+    assert "leaves 29 of 76 (minimum 30)" in err.value.message and "Lower the pLDDT threshold" in err.value.message
 
 
 def fragments_profile(resnum: int) -> float:
@@ -723,9 +723,9 @@ def test_isolated_fragments_are_removed_after_the_threshold(tmp_path):
     library.save_upload("AF-P0CG48-F1.pdb", src.read_bytes())
     service = ComputeService(SimpleNamespace(register=lambda *a, **k: None, set_resource_capacity=lambda *a: None), library, tmp_path / "u", tmp_path / "d")
     [t] = service._prepare_templates(ctx, [modeller.TemplateSpec("AF-P0CG48-F1", ["A"])], tmp_path / "w", plddt_min=70)
-    assert ("rimossi 20 residui con pLDDT < 70 e 4 in frammenti isolati di meno di 5 residui (11–27:A, 34–40:A), "
-            "restano 52 di 76") in ctx.logs[-1]
-    assert "rimossi 20 residui con pLDDT < 70 e 4 in frammenti isolati" in service._predicted_notes([t])[0]
+    assert ("removed 20 residues with pLDDT < 70 and 4 in isolated fragments of fewer than 5 residues (11–27:A, 34–40:A), "
+            "52 of 76 left") in ctx.logs[-1]
+    assert "removed 20 residues with pLDDT < 70 and 4 in isolated fragments" in service._predicted_notes([t])[0]
 
 
 def test_experimental_templates_are_never_trimmed(tmp_path, ubq_path):
@@ -743,7 +743,7 @@ def test_model_options_validate_the_plddt_threshold():
     assert opts.plddt_trim is False and opts.plddt_min == 50.0
     assert modeller.parse_options({"plddt_min": None}).plddt_min == 70.0
     for bad in (-1, 101, "alto", float("nan")):
-        with pytest.raises(AppError, match="soglia pLDDT"):
+        with pytest.raises(AppError, match="pLDDT threshold"):
             modeller.parse_options({"plddt_min": bad})
 
 
@@ -778,15 +778,15 @@ def test_prepare_templates_fetches_alphafold_and_trims_only_predicted(service, t
     # 1UBQ ha B-factor tutti sotto 70: se fosse ritagliato non resterebbe nulla
     assert "plddt" not in exp and not exp.get("predicted") and exp["sequence"] == HUMAN_UB
     log = "\n".join(ctx.logs)
-    assert "download da AlphaFold DB (EBI)" in log
-    assert "rimossi 11 residui con pLDDT < 70 (1–5:A, 71–76:A), restano 65 di 76" in log
+    assert "downloading from AlphaFold DB (EBI)" in log
+    assert "removed 11 residues with pLDDT < 70 (1–5:A, 71–76:A), 65 of 76 left" in log
     notes = service._predicted_notes([af, exp])
-    assert len(notes) == 1 and "modello predetto (AlphaFold DB), non una struttura sperimentale" in notes[0]
+    assert len(notes) == 1 and "predicted model (AlphaFold DB), not an experimental structure" in notes[0]
     assert all("_residues" not in t for t in service._public([af, exp]))
     # ritaglio disattivato: il modello si usa intero, e il log lo dice
     ctx = Ctx()
     [whole] = service._prepare_templates(ctx, [modeller.TemplateSpec("AF-P0CG48-F1", ["A"])], tmp_path / "w2")
-    assert "plddt" not in whole and whole["sequence"] == HUMAN_UB and "senza ritaglio pLDDT" in ctx.logs[-1]
+    assert "plddt" not in whole and whole["sequence"] == HUMAN_UB and "without pLDDT trimming" in ctx.logs[-1]
 
 
 def _pir(template_row: str, first: str = "1", last: str = "76", target: str = YEAST_UB) -> str:
@@ -811,13 +811,13 @@ def test_user_pir_is_brought_onto_the_trimmed_template(service, tmp_path):
     assert again.sequence == tmpl.sequence and again.fields[:4] == ["6", "A", "70", "A"]
     # riga del template che non è né il modello completo né quello ritagliato (un residuo in più): errore chiaro
     row = HUMAN_UB[:2] + "Q" + HUMAN_UB[2:]
-    with pytest.raises(AppError, match="non corrisponde al file del template"):
+    with pytest.raises(AppError, match="does not match the template file"):
         ComputeService._normalize_pir(_pir(row, target=YEAST_UB[:2] + "-" + YEAST_UB[2:]), [t])
     # intervallo FIRST/LAST: nessun numero da aggiornare, sequenza con i gap
     first_last = ComputeService._normalize_pir(_pir(HUMAN_UB, "FIRST", "LAST"), [t])[0]
     fl = next(e for e in sequences.parse_pir(first_last) if e.is_template)
     assert fl.fields[:4] == ["FIRST", "A", "LAST", "A"] and fl.sequence.startswith("-----")
-    with pytest.raises(AppError, match="non esiste nel template"):
+    with pytest.raises(AppError, match="does not exist in the template"):
         ComputeService._normalize_pir(_pir(HUMAN_UB, "200", "276"), [t])
 
 
@@ -862,7 +862,7 @@ def test_end_to_end_modeling_with_a_trimmed_alphafold_template(client, afdb):
     [t] = res["templates"]
     assert t["predicted"] is True and t["plddt"]["removed"] == 11 and "_residues" not in t
     assert res["plddt_removed"] == 11 and res["options"]["plddt_min"] == 70.0
-    assert any("modello predetto (AlphaFold DB)" in w for w in res["warnings"])
+    assert any("predicted model (AlphaFold DB)" in w for w in res["warnings"])
     best = next(m for m in res["models"] if m["best"])
     pdb = client.get(f"/api/jobs/{job['id']}/files/{best['file']}").text
     assert pdb.count(" CA ") == 76  # anche le code senza template sono nel modello
@@ -870,7 +870,7 @@ def test_end_to_end_modeling_with_a_trimmed_alphafold_template(client, afdb):
     # l'allineamento automatico usa la sequenza ritagliata del template
     tmpl = next(e for e in sequences.parse_pir(res["alignment"]) if e.is_template)
     assert re.sub(r"[^A-Z]", "", tmpl.sequence) == HUMAN_UB[5:70]
-    assert "rimossi 11 residui con pLDDT < 70" in _log(client, job["id"])
+    assert "removed 11 residues with pLDDT < 70" in _log(client, job["id"])
 
     # stesso template con un PIR scritto sul modello completo: coerente con il ritaglio
     job = client.post("/api/model", json={"alignment": _pir(HUMAN_UB),

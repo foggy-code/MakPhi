@@ -64,7 +64,7 @@ class _FolderJobs:
         path = safe_join(self.root, *relpath.replace("\\", "/").split("/"))
         if path.is_file():
             return path
-        raise NotFound(f"File {relpath} non trovato nel job {job_id}.")
+        raise NotFound(f"File {relpath} not found in job {job_id}.")
 
 
 _worker: dict = {}
@@ -78,7 +78,7 @@ def _init_worker(root: str, job: dict, library: dict) -> None:
 
 def _render(row: dict, context: ItemContext) -> tuple[Optional[str], Optional[str], dict]:
     """(report, errore, esito) di un elemento: l'esito ha `consensus` (punteggio e fascia del rapporto di qualità,
-    per metriche.csv) e `qmean` (il report include il QMEAN)."""
+    per metrics.csv) e `qmean` (il report include il QMEAN)."""
     return _render_with(_worker["service"], _worker["job"], row, context)
 
 
@@ -110,7 +110,7 @@ class ZipBuilder:
         from .pipeline import ITEM_COLUMNS, is_cross  # services/pipeline importa questo modulo
 
         job = self.jobs.get(self.job_id)
-        self.progress(0.01, "Lettura degli elementi, dei QMEAN e degli strumenti della pipeline")
+        self.progress(0.01, "Reading the items, the QMEAN results and the tools of the pipeline")
         rows = self.db.query(f"SELECT {ITEM_COLUMNS}, sequence FROM pipeline_items WHERE job_id=? "
                              "AND status='completed' ORDER BY idx", (self.job_id,))
         self._qmean = self.pipeline.qmean_jobs_by_file(self.job_id)  # impronte verificate a ogni report
@@ -210,7 +210,7 @@ class ZipBuilder:
 
     def _tick(self, done: int, total: int) -> None:
         if done % PROGRESS_EVERY == 0 or done == total:
-            self.progress(0.02 + 0.95 * done / max(total, 1), f"ZIP: {done} di {total} modelli")
+            self.progress(0.02 + 0.95 * done / max(total, 1), f"ZIP: {done} of {total} models")
 
     def _record(self, row: dict, info: dict) -> None:
         if info.get("qmean"):
@@ -223,16 +223,16 @@ class ZipBuilder:
     # -------------------------------------------------------------- disposizioni dell'archivio
     def _plain(self, job: dict, rows: list[dict]) -> None:
         """Pipeline di sequenze: `modelli/`, `qualita/`, `report/` con un nome unico per elemento (`_zip_stem`),
-        `riepilogo.csv`, `LEGGIMI.txt`, `parametri.json`."""
+        `summary.csv`, `README.txt`, `parameters.json`."""
         from .pipeline import README_ZIP, _zip_stem
 
         missing: list[str] = []
         used: set[str] = set()
         with zipfile.ZipFile(self.dest, "w", zipfile.ZIP_DEFLATED) as zf:
-            zf.writestr("LEGGIMI.txt", README_ZIP)
+            zf.writestr("README.txt", README_ZIP)
             for row, text, error, info in self._reports(self._saved(rows)):
                 stem = _zip_stem(row["name"], int(row["idx"]), used)
-                self._write_model(zf, row, f"modelli/{stem}.pdb", f"qualita/{stem}.quality.json")
+                self._write_model(zf, row, f"models/{stem}.pdb", f"quality/{stem}.quality.json")
                 if text is None:
                     missing.append(f"{stem}: {error}")
                     continue
@@ -240,14 +240,14 @@ class ZipBuilder:
                 self.summary["reports"] += 1
                 self._record(row, info)
             if missing:
-                zf.writestr("report/non_generati.txt", "Report non generati\n\n" + "\n".join(missing) + "\n")
-            zf.writestr("riepilogo.csv", self.pipeline.export_csv(self.job_id, qmean=self._valid_qmean))
-            zf.writestr("parametri.json", json.dumps(job["params"], indent=2, ensure_ascii=False))
+                zf.writestr("report/not_generated.txt", "Reports not generated\n\n" + "\n".join(missing) + "\n")
+            zf.writestr("summary.csv", self.pipeline.export_csv(self.job_id, qmean=self._valid_qmean))
+            zf.writestr("parameters.json", json.dumps(job["params"], indent=2, ensure_ascii=False))
         self.summary["missing"] = len(missing)
 
     def _cross(self, job: dict, rows: list[dict]) -> None:
         """Pipeline M × N: `template/<template>/<sequenza>/<sequenza>__<template>` (modello, rapporto di qualità,
-        report), `metriche.csv`, `migliori.csv`, `LEGGIMI.txt`, `parametri.json`."""
+        report), `metrics.csv`, `best.csv`, `README.txt`, `parameters.json`."""
         from .pipeline import (BEST_FIELDS, CROSS_FIELDS, ITEM_COLUMNS, README_CROSS_ZIP, _best_rows, _metric_rows,
                                _write_csv, pair_axes, pair_names, pair_of)
 
@@ -256,7 +256,7 @@ class ZipBuilder:
         missing: list[str] = []
         files: dict[int, str] = {}
         with zipfile.ZipFile(self.dest, "w", zipfile.ZIP_DEFLATED) as zf:
-            zf.writestr("LEGGIMI.txt", README_CROSS_ZIP)
+            zf.writestr("README.txt", README_CROSS_ZIP)
             for row, text, error, info in self._reports(self._saved(rows)):
                 s, t = pair_of(row["idx"], params)
                 label = names["templates"][t] if t < len(names["templates"]) else pair_names(row["name"])[1]
@@ -271,8 +271,8 @@ class ZipBuilder:
                 self.summary["reports"] += 1
                 self._record(row, info)
             if missing:
-                zf.writestr("report_non_generati.txt", "Report non generati\n\n" + "\n".join(missing) + "\n")
-            self.progress(0.98, "ZIP: tabelle delle metriche")
+                zf.writestr("reports_not_generated.txt", "Reports not generated\n\n" + "\n".join(missing) + "\n")
+            self.progress(0.98, "ZIP: metrics tables")
             every = self.db.query(f"SELECT {ITEM_COLUMNS} FROM pipeline_items WHERE job_id=? ORDER BY idx",
                                   (self.job_id,))
 
@@ -281,9 +281,9 @@ class ZipBuilder:
                 return self._consensus[idx] if idx in self._consensus else self.pipeline._consensus(self.job_id, r)
 
             metric_rows = _metric_rows(every, params, files, consensus_of, self._valid_qmean)
-            zf.writestr("metriche.csv", _write_csv(CROSS_FIELDS, metric_rows))
-            zf.writestr("migliori.csv", _write_csv(BEST_FIELDS, _best_rows(metric_rows, params)))
-            zf.writestr("parametri.json", json.dumps(params, indent=2, ensure_ascii=False))
+            zf.writestr("metrics.csv", _write_csv(CROSS_FIELDS, metric_rows))
+            zf.writestr("best.csv", _write_csv(BEST_FIELDS, _best_rows(metric_rows, params)))
+            zf.writestr("parameters.json", json.dumps(params, indent=2, ensure_ascii=False))
         self.summary["missing"] = len(missing)
 
     def _saved(self, rows: list[dict]) -> list[dict]:
@@ -322,9 +322,9 @@ class PipelineExportService:
         avvia un altro)."""
         job = self.jobs.get(pipeline_id, include_result=False)
         if job["kind"] != "pipeline":
-            raise AppError("Lo ZIP dei modelli si prepara solo per le pipeline.", code="export_unsupported")
+            raise AppError("The ZIP of the models can be prepared only for pipelines.", code="export_unsupported")
         if job["status"] not in TERMINAL:
-            raise Conflict("La pipeline è ancora in corso: lo ZIP si prepara quando è terminata.")
+            raise Conflict("The pipeline is still running: the ZIP can be prepared when it has finished.")
         active = self.latest(pipeline_id, active=True)
         if active is not None:
             return active
@@ -349,10 +349,10 @@ class PipelineExportService:
         job = self.jobs.get(pipeline_id, include_result=False)  # NotFound se eliminata nel frattempo
         name = f"pipeline_{pipeline_id}.zip"
         workers = export_workers()
-        ctx.log(f"ZIP della pipeline «{job.get('title') or pipeline_id}»: report generati da {workers} "
-                f"{'processo' if workers == 1 else 'processi'}")
+        ctx.log(f"ZIP of the pipeline \"{job.get('title') or pipeline_id}\": reports generated by {workers} "
+                f"{'process' if workers == 1 else 'processes'}")
         out = ZipBuilder(self.pipeline, pipeline_id, ctx.path(name), workers=workers, progress=ctx.progress,
                          check=ctx.check).run()
-        ctx.log(f"Archivio pronto: {out['models']} modelli, {out['reports']} report ({out['qmean']} con QMEAN), "
-                f"{out['size'] / 1e9:.2f} GB" + (f"; {out['missing']} report non generati" if out["missing"] else ""))
+        ctx.log(f"Archive ready: {out['models']} models, {out['reports']} reports ({out['qmean']} with QMEAN), "
+                f"{out['size'] / 1e9:.2f} GB" + (f"; {out['missing']} reports not generated" if out["missing"] else ""))
         return {"pipeline": pipeline_id, "file": name, **out}

@@ -2,15 +2,15 @@
 # Avviatore di MakPhi per macOS e Linux (e Git Bash su Windows): avvia i container Docker, trova il
 # disco con UniClust30, applica le licenze e apre il browser.
 #
-#   makphi.sh                   avvio con menu        makphi.sh arresta     arresto
-#   makphi.sh stato | log | verifica                  makphi.sh prepara <cartella>   copia portatile
+#   makphi.sh                   avvio con menu        makphi.sh stop        arresto
+#   makphi.sh status | logs | check                   makphi.sh prepare <cartella>   copia portatile
 #   makphi.sh server            avvio da server (server.env: rete, chiave d'accesso, percorsi)
-#   makphi.sh aggiorna          porta le immagini al codice in programma/ (file in immagini/ o costruzione) e,
+#   makphi.sh update            porta le immagini al codice in programma/ (file in immagini/ o costruzione) e,
 #                                se MakPhi è attivo, lo riavvia come era partito (desktop o server)
-#   opzioni: --no-browser --no-menu --senza-dati --senza-qmean
+#   opzioni: --no-browser --no-menu --no-data --no-qmean
 #            --uniclust <cartella>  cartella con UniClust30/UniRef30 (qualunque versione; auto = ricerca automatica)
-#            --con-licenze  la copia portatile include chiavi di licenza, posta.env e chiave d'accesso (solo per sé)
-#            --sposta-prosa  sposta su questo computer, senza chiedere, la licenza ProSA attiva su un altro
+#            --with-licenses  la copia portatile include chiavi di licenza, posta.env e chiave d'accesso (solo per sé)
+#            --move-prosa  sposta su questo computer, senza chiedere, la licenza ProSA attiva su un altro
 #   porta: dal desktop la prima libera da 8765 a 8800 (si riparte dall'ultima usata); MAKPHI_PORT=<porta> nell'ambiente
 #          ne chiede una precisa (se è occupata ci si ferma). Da server quella di server.env (o di MAKPHI_PORT).
 set -u
@@ -22,19 +22,22 @@ ENV_FILE="$BASE/.env.locale"
 DATA_DIR="$BASE/data"
 IMAGES_DIR="$BASE/immagini"
 VERSION="$(head -n1 "$ROOT/launcher/VERSION" 2>/dev/null | tr -d '[:space:]')"   # unica fonte della versione
-ACTION="avvia"; DEST=""; NO_BROWSER=0; NO_MENU=0; NO_DATA=0; NO_QMEAN=0; WITH_LICENSES=0; MOVE_PROSA=0
+ACTION="start"; DEST=""; UNKNOWN=""; NO_BROWSER=0; NO_MENU=0; NO_DATA=0; NO_QMEAN=0; WITH_LICENSES=0; MOVE_PROSA=0
 UNICLUST_CHOICE=""; UNICLUST_CHOICE_SET=0; UNICLUST_MANUAL=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --no-browser) NO_BROWSER=1 ;;
     --no-menu) NO_MENU=1 ;;
-    --senza-dati) NO_DATA=1 ;;
-    --con-licenze) WITH_LICENSES=1 ;;
-    --senza-qmean) NO_QMEAN=1 ;;
-    --sposta-prosa) MOVE_PROSA=1 ;;
+    --no-data) NO_DATA=1 ;;
+    --with-licenses) WITH_LICENSES=1 ;;
+    --no-qmean) NO_QMEAN=1 ;;
+    --move-prosa) MOVE_PROSA=1 ;;
     --uniclust) UNICLUST_CHOICE="${2:-}"; UNICLUST_CHOICE_SET=1; shift
-                case "$UNICLUST_CHOICE" in auto|automatica) UNICLUST_CHOICE="" ;; esac ;;
-    avvia|arresta|stato|log|verifica|prepara|server|aggiorna) ACTION="$1" ;;
+                case "$UNICLUST_CHOICE" in auto|automatic) UNICLUST_CHOICE="" ;; esac ;;
+    start|stop|status|logs|check|prepare|server|update) ACTION="$1" ;;
+    # dalla 6.0.0 le azioni non hanno alias italiani: una parola sconosciuta diventerebbe la destinazione di
+    # prepare (`makphi.sh arresta` avvierebbe MakPhi), quindi si distingue e ci si ferma più sotto, con fail()
+    -*) UNKNOWN="$1" ;;
     *) DEST="$1" ;;
   esac
   shift
@@ -53,6 +56,15 @@ title() { printf '\n  %s%s%s\n' "$c_cyan" "$*" "$c_off"; }
 warn()  { printf '  %s%s%s\n' "$c_yellow" "$*" "$c_off"; }
 fail()  { printf '\n  %s[!] %s%s\n\n' "$c_red" "$*" "$c_off"; exit 1; }
 
+# Argomenti sconosciuti (si controllano qui perché fail() è definita ora): un'azione o un'opzione con il nome
+# vecchio non deve far fare all'avviatore un'altra cosa senza dirlo
+if [ -n "$UNKNOWN" ]; then
+  fail "Unknown option: $UNKNOWN (--no-browser, --no-menu, --no-data, --no-qmean, --with-licenses, --move-prosa, --uniclust <folder>)."
+fi
+if [ -n "$DEST" ] && [ "$ACTION" != prepare ]; then
+  fail "Unknown action: $DEST (start, stop, status, logs, check, prepare, server, update). A folder is only given to prepare."
+fi
+
 # ------------------------------------------------------------------------------------- da BioLoom (fino alla 4.4.0)
 # Il programma si chiamava BioLoom: variabili BIOLOOM_*, progetto compose "bioloom" (container e volumi bioloom_*).
 # Le variabili della shell valgono come le MAKPHI_* (che prevalgono); .env.locale e server.env si riscrivono una volta
@@ -66,11 +78,11 @@ for _f in "$BASE/.env.locale" "$BASE/server.env"; do
   [ -f "$_f" ] && grep -q '^[[:space:]]*BIOLOOM_' "$_f" || continue
   # cp -p e poi la riscrittura nello stesso file: server.env conserva permessi e proprietario (contiene la chiave)
   cp -p "$_f" "$_f.bioloom" && sed 's/BIOLOOM_/MAKPHI_/g' "$_f.bioloom" > "$_f" \
-    && printf '  %s\n' "$(basename "$_f"): variabili di BioLoom rinominate in MAKPHI_* (originale in $(basename "$_f").bioloom)"
+    && printf '  %s\n' "$(basename "$_f"): BioLoom variables renamed to MAKPHI_* (the original is in $(basename "$_f").bioloom)"
 done
 unset _k _n _f
 
-[ -n "$VERSION" ] || fail "Manca il file programma/launcher/VERSION (versione di MakPhi): la cartella programma è incompleta, copiala di nuovo."
+[ -n "$VERSION" ] || fail "The file programma/launcher/VERSION (the MakPhi version) is missing: the programma folder is incomplete, copy it again."
 # Le variabili della shell prevalgono su --env-file: una MAKPHI_VERSION vecchia in .env.locale o server.env non conta
 export MAKPHI_VERSION="$VERSION"
 # Porta chiesta con MAKPHI_PORT. Non resta nell'ambiente: compose la preferirebbe alla porta che l'avviatore sceglie e
@@ -79,7 +91,7 @@ REQ_PORT="${MAKPHI_PORT:-}"
 unset MAKPHI_PORT
 
 # comando da suggerire nei messaggi: quello della Guida, con il percorso (questo script non è nel PATH)
-LAUNCH_CMD="$BASE/avvia-makphi.sh"; [ -f "$LAUNCH_CMD" ] || LAUNCH_CMD="$ROOT/launcher/makphi.sh"
+LAUNCH_CMD="$BASE/start-makphi.sh"; [ -f "$LAUNCH_CMD" ] || LAUNCH_CMD="$ROOT/launcher/makphi.sh"
 case "$LAUNCH_CMD" in *' '*) LAUNCH_CMD="\"$LAUNCH_CMD\"" ;; esac
 
 compose() {
@@ -102,7 +114,7 @@ legacy_volumes() {
     body="$body  $v:"$'\n'"    name: bioloom_$v"$'\n'"    external: true"$'\n'
   done
   if [ -z "$body" ]; then rm -f "$file"; LEGACY_VOLUMES=-; return 0; fi
-  printf '# Scritto dall'"'"'avviatore a ogni esecuzione: volumi di BioLoom (fino alla 4.4.0) riusati da MakPhi\nvolumes:\n%s' \
+  printf '# Written by the launcher on every run: BioLoom volumes (up to 4.4.0) reused by MakPhi\nvolumes:\n%s' \
     "$body" > "$file" && LEGACY_VOLUMES="$file"
 }
 
@@ -111,17 +123,17 @@ legacy_containers() {  # prima di avviare: i container di BioLoom (progetto "bio
   local answer=""
   [ -n "$(docker ps -aq --filter label=com.docker.compose.project=bioloom 2>/dev/null)" ] || return 0
   if [ -n "$(docker ps -q --filter label=com.docker.compose.project=bioloom 2>/dev/null)" ]; then
-    warn "È in esecuzione BioLoom, il nome di MakPhi fino alla 4.4.0: per continuare va arrestato"
-    warn "(i calcoli in corso vengono interrotti; i dati restano nella sua cartella dati)."
-    if [ "$NO_MENU" = 0 ]; then read -r -p "  Arrestarlo e continuare? [s/N] " answer || answer=""; fi
+    warn "BioLoom is running, the name of MakPhi up to 4.4.0: it has to be stopped to continue"
+    warn "(the running computations are interrupted; the data stays in its own data folder)."
+    if [ "$NO_MENU" = 0 ]; then read -r -p "  Stop it and continue? [y/N] " answer || answer=""; fi
     case "$answer" in
-      [sS]*) ;;
-      *) fail "$1: resta in esecuzione BioLoom. Arrestalo prima (Arresta BioLoom, oppure docker compose -p bioloom down) e riprova." ;;
+      [yY]*) ;;
+      *) fail "$1: BioLoom is still running. Stop it first (Stop BioLoom, or docker compose -p bioloom down) and try again." ;;
     esac
   fi
-  say "Rimozione dei container di BioLoom (volumi e dati restano)..."
+  say "Removing the BioLoom containers (volumes and data stay)..."
   docker compose -p bioloom down --remove-orphans >/dev/null 2>&1 \
-    || fail "Container di BioLoom non rimossi: prova docker compose -p bioloom down e riprova."
+    || fail "The BioLoom containers were not removed: try docker compose -p bioloom down and try again."
 }
 
 env_val() {  # valore di $1 nel file $2 letto come fa docker compose: ultima riga, senza spazi ai lati, virgolette e
@@ -153,39 +165,39 @@ server_data() {  # cartella dati di server.env (MAKPHI_DATA_PATH; predefinita qu
 docker_desktop_note() {  # licenza di Docker Desktop (termini di Docker: abbonamento a pagamento per l'uso professionale
   # negli enti pubblici, di qualunque dimensione, e nelle organizzazioni con almeno 250 dipendenti o almeno 10 milioni di
   # dollari di fatturato annuo) e alternative
-  warn "Docker Desktop è gratuito per uso personale, didattico e nelle aziende piccole (meno di 250 dipendenti e meno di"
-  warn "10 milioni di dollari di fatturato annuo); negli enti pubblici, anche piccoli, e nelle altre organizzazioni, se"
-  warn "l'uso non è didattico, verifica la licenza (https://www.docker.com/pricing/). In alternativa un programma che"
-  local alt="Rancher Desktop o Podman Desktop con la compatibilità Docker"
+  warn "Docker Desktop is free for personal use, for education and in small companies (fewer than 250 employees and less"
+  warn "than 10 million dollars in annual revenue); in public bodies, even small ones, and in other organizations, if the"
+  warn "use is not educational, check the license (https://www.docker.com/pricing/). As an alternative, any program that"
+  local alt="Rancher Desktop or Podman Desktop with Docker compatibility"
   [ "$OS" = mac ] && alt="Colima, $alt"
-  warn "dia i comandi docker e docker compose (non provati con MakPhi): $alt."
+  warn "provides the docker and docker compose commands (not tested with MakPhi): $alt."
 }
 
 ensure_docker() {
   if ! command -v docker >/dev/null 2>&1; then
-    warn "Docker non è installato. MakPhi gira dentro Docker:"
+    warn "Docker is not installed. MakPhi runs inside Docker:"
     case "$OS" in
-      mac) warn "installa Docker Desktop per Mac (https://www.docker.com/products/docker-desktop/)."; docker_desktop_note ;;
-      windows) warn "installa Docker Desktop (https://www.docker.com/products/docker-desktop/)."; docker_desktop_note ;;
-      *) warn "installa Docker Engine con il plugin compose (gratuito: https://docs.docker.com/engine/install/)." ;;
+      mac) warn "install Docker Desktop for Mac (https://www.docker.com/products/docker-desktop/)."; docker_desktop_note ;;
+      windows) warn "install Docker Desktop (https://www.docker.com/products/docker-desktop/)."; docker_desktop_note ;;
+      *) warn "install Docker Engine with the compose plugin (free: https://docs.docker.com/engine/install/)." ;;
     esac
     exit 1
   fi
   local out
   out="$(docker info --format '{{.ServerVersion}}' 2>&1)" && return 0
   if printf '%s' "$out" | grep -qi "permission denied"; then
-    fail "L'utente non può usare Docker: aggiungilo al gruppo docker (sudo usermod -aG docker \$USER) e rientra nella sessione."
+    fail "This user cannot use Docker: add it to the docker group (sudo usermod -aG docker \$USER) and log in again."
   fi
   if [ "$OS" = mac ]; then
-    printf '  %sAvvio di Docker Desktop' "$c_yellow"
-    open -a Docker >/dev/null 2>&1 || fail "Impossibile avviare Docker Desktop: aprilo manualmente."
+    printf '  %sStarting Docker Desktop' "$c_yellow"
+    open -a Docker >/dev/null 2>&1 || fail "Docker Desktop could not be started: open it by hand."
     for _ in $(seq 1 90); do
       sleep 2; printf '.'
       docker info >/dev/null 2>&1 && { printf '%s\n' "$c_off"; return 0; }
     done
-    printf '%s\n' "$c_off"; fail "Docker Desktop non ha risposto entro 3 minuti."
+    printf '%s\n' "$c_off"; fail "Docker Desktop did not answer within 3 minutes."
   fi
-  fail "Docker non è in esecuzione: avvialo (es. sudo systemctl start docker) e riprova."
+  fail "Docker is not running: start it (e.g. sudo systemctl start docker) and try again."
 }
 
 have_image() { docker image inspect "$1" >/dev/null 2>&1; }
@@ -195,12 +207,12 @@ LOADED_TAR=""   # ultimo file di immagini/ caricato: aggiornare l'immagine non l
 ensure_image() {  # $1 immagine  $2 file tar  $3 servizio compose
   have_image "$1" && return 0
   if [ -f "$IMAGES_DIR/$2" ]; then
-    warn "Caricamento dell'immagine $1 dalla cartella 'immagini' (qualche minuto)..."
+    warn "Loading image $1 from the 'immagini' folder (a few minutes)..."
     docker load -i "$IMAGES_DIR/$2" >/dev/null && have_image "$1" && { LOADED_TAR="$IMAGES_DIR/$2"; return 0; }
-    warn "Caricamento non riuscito: provo a costruire l'immagine."
+    warn "Loading failed: trying to build the image."
   fi
   if [ -f "$ROOT/docker/Dockerfile" ]; then
-    warn "Prima installazione: costruzione dell'immagine $1 (serve internet, 10-20 minuti)."
+    warn "First installation: building image $1 (internet needed, 10-20 minutes)."
     compose build "$3" && return 0
   fi
   return 1
@@ -265,71 +277,71 @@ warn_vendor() {  # avviso, una volta sola, prima di una costruzione che perdereb
   [ -n "$missing" ] || return 1
   [ "$VENDOR_WARNED" = 1 ] && return 0
   VENDOR_WARNED=1
-  warn "La nuova immagine non avrà $missing: i pacchetti non sono in programma/docker/vendor/ (vedi il README lì)."
+  warn "The new image will not have $missing: the packages are not in programma/docker/vendor/ (see the README there)."
 }
 
 update_makphi_image() {  # porta makphi:$VERSION al codice: prima il file in immagini/, poi la costruzione
   local img="makphi:$VERSION" tarfile="$IMAGES_DIR/makphi-$VERSION.tar"
   if [ -f "$tarfile" ] && [ "$LOADED_TAR" != "$tarfile" ]; then
-    warn "Caricamento dell'immagine $img dalla cartella 'immagini' (qualche minuto)..."
+    warn "Loading image $img from the 'immagini' folder (a few minutes)..."
     if docker load -i "$tarfile" >/dev/null && have_image "$img"; then
       LOADED_TAR="$tarfile"
-      if ! image_outdated "$img"; then say "${c_green}Immagine $img aggiornata dalla cartella 'immagini'.${c_off}"; return 0; fi
-      warn "Anche l'immagine nella cartella 'immagini' viene da un codice diverso."
+      if ! image_outdated "$img"; then say "${c_green}Image $img updated from the 'immagini' folder.${c_off}"; return 0; fi
+      warn "The image in the 'immagini' folder comes from different code too."
     else
-      warn "Caricamento non riuscito."
+      warn "Loading failed."
     fi
   fi
   if [ ! -f "$ROOT/docker/Dockerfile" ]; then
-    warn "L'immagine $img non corrisponde al codice in programma/ e non si può ricostruire (manca programma/docker/Dockerfile)."
+    warn "Image $img does not match the code in programma/ and cannot be rebuilt (programma/docker/Dockerfile is missing)."
     return 1
   fi
-  warn "Costruzione dell'immagine $img dal codice in programma/ (serve internet; pochi minuti, 10-20 la prima volta)."
+  warn "Building image $img from the code in programma/ (internet needed; a few minutes, 10-20 the first time)."
   warn_vendor
-  compose build makphi || { warn "Costruzione dell'immagine $img non riuscita (vedi i messaggi sopra)."; return 1; }
+  compose build makphi || { warn "Building image $img failed (see the messages above)."; return 1; }
   if image_outdated "$img"; then
-    warn "L'immagine $img costruita non corrisponde ancora al codice in programma/."
+    warn "The image $img that was built still does not match the code in programma/."
     return 1
   fi
-  say "${c_green}Immagine $img ricostruita dal codice in programma/.${c_off}"
+  say "${c_green}Image $img rebuilt from the code in programma/.${c_off}"
 }
 
 update_qmean_image() {  # $1 cartella di UniClust configurata; QMEAN si aggiorna se è in uso o se c'è il suo file
   local img="makphi-qmean:$VERSION" tarfile="$IMAGES_DIR/makphi-qmean-$VERSION.tar"
   have_image "$img" || [ -f "$tarfile" ] || [ -n "$1" ] || return 0
   if [ -f "$tarfile" ]; then
-    warn "Caricamento dell'immagine $img dalla cartella 'immagini' (qualche minuto)..."
+    warn "Loading image $img from the 'immagini' folder (a few minutes)..."
     if docker load -i "$tarfile" >/dev/null && have_image "$img"; then
-      say "${c_green}Immagine $img aggiornata dalla cartella 'immagini'.${c_off}"; return 0
+      say "${c_green}Image $img updated from the 'immagini' folder.${c_off}"; return 0
     fi
-    warn "Caricamento non riuscito: provo a costruire l'immagine."
+    warn "Loading failed: trying to build the image."
   fi
   if [ -f "$ROOT/docker/qmean/Dockerfile" ]; then
-    warn "Costruzione dell'immagine $img (serve internet)..."
-    if compose --profile qmean build qmean; then say "${c_green}Immagine $img aggiornata.${c_off}"; return 0; fi
+    warn "Building image $img (internet needed)..."
+    if compose --profile qmean build qmean; then say "${c_green}Image $img updated.${c_off}"; return 0; fi
   fi
-  warn "Immagine $img non aggiornata: QMEAN locale resta con l'immagine che aveva (se c'era)."
+  warn "Image $img was not updated: local QMEAN keeps the image it had (if it had one)."
 }
 
 check_image() {  # all'avvio, dopo ensure_image: immagine costruita da un codice diverso da quello in programma/
-  local server="${1:-0}" answer="" ask="[S/n]" tarfile="$IMAGES_DIR/makphi-$VERSION.tar"
+  local server="${1:-0}" answer="" ask="[Y/n]" tarfile="$IMAGES_DIR/makphi-$VERSION.tar"
   image_outdated "makphi:$VERSION" || return 0
   if [ "$server" = 0 ] && [ "$NO_MENU" = 0 ]; then
-    warn "L'immagine di MakPhi non corrisponde al codice in programma/ (aggiornato senza ricostruire l'immagine)."
+    warn "The MakPhi image does not match the code in programma/ (updated without rebuilding the image)."
     # senza un file in immagini/ da caricare si ricostruisce: se così si perdono PROCHECK o ProSA, Invio vale "no"
-    if { [ ! -f "$tarfile" ] || [ "$LOADED_TAR" = "$tarfile" ]; } && warn_vendor; then ask="[s/N]"; fi
-    read -r -p "  Aggiornarla ora? $ask " answer || answer="n"
+    if { [ ! -f "$tarfile" ] || [ "$LOADED_TAR" = "$tarfile" ]; } && warn_vendor; then ask="[y/N]"; fi
+    read -r -p "  Update it now? $ask " answer || answer="n"
     case "$answer" in
-      [sS]*) answer=s ;;
+      [yY]*) answer=y ;;
       [nN]*) answer=n ;;
-      *) if [ "$ask" = "[s/N]" ]; then answer=n; else answer=s; fi ;;
+      *) if [ "$ask" = "[y/N]" ]; then answer=n; else answer=y; fi ;;
     esac
-    [ "$answer" = s ] && update_makphi_image && return 0
-    warn "Avvio con l'immagine esistente: per aggiornarla usa $LAUNCH_CMD aggiorna"
+    [ "$answer" = y ] && update_makphi_image && return 0
+    warn "Starting with the existing image: to update it use $LAUNCH_CMD update"
     return 0
   fi
-  warn "L'immagine di MakPhi non corrisponde al codice in programma/ (aggiornato senza ricostruire l'immagine):"
-  warn "per aggiornarla usa $LAUNCH_CMD aggiorna. Avvio con l'immagine esistente."
+  warn "The MakPhi image does not match the code in programma/ (updated without rebuilding the image):"
+  warn "to update it use $LAUNCH_CMD update. Starting with the existing image."
 }
 
 stale_running() {  # vero se un container di MakPhi in esecuzione usa un'immagine diversa da quella attuale
@@ -422,21 +434,21 @@ single_instance() {  # prima di avviare: il MakPhi partito da un'altra cartella 
   legacy_containers "$1"
   find_other
   [ -n "$OTHER_DIR" ] || return 0
-  warn "È già in esecuzione MakPhi da un'altra cartella: $OTHER_DIR"
-  warn "Le copie di MakPhi su questo computer usano gli stessi container: per continuare va arrestato"
-  warn "(i calcoli in corso vengono interrotti; i suoi dati restano in ${OTHER_DATA:-quella cartella})."
-  if [ "$NO_MENU" = 0 ]; then read -r -p "  Arrestarlo e continuare? [s/N] " answer || answer=""; fi
+  warn "MakPhi is already running from another folder: $OTHER_DIR"
+  warn "The copies of MakPhi on this computer use the same containers: it has to be stopped to continue"
+  warn "(the running computations are interrupted; its data stays in ${OTHER_DATA:-that folder})."
+  if [ "$NO_MENU" = 0 ]; then read -r -p "  Stop it and continue? [y/N] " answer || answer=""; fi
   case "$answer" in
-    [sS]*) ;;
-    *) fail "$1: resta in esecuzione il MakPhi di $OTHER_DIR. Per usare questa copia arrestalo prima ($LAUNCH_CMD arresta) e riprova." ;;
+    [yY]*) ;;
+    *) fail "$1: the MakPhi of $OTHER_DIR is still running. To use this copy stop it first ($LAUNCH_CMD stop) and try again." ;;
   esac
-  warn "Arresto del MakPhi partito da $OTHER_DIR..."
-  compose --profile qmean down --remove-orphans || fail "Arresto non riuscito (vedi i messaggi sopra)."
+  warn "Stopping the MakPhi started from $OTHER_DIR..."
+  compose --profile qmean down --remove-orphans || fail "Stopping failed (see the messages above)."
 }
 
 note_other() {  # stato, log, verifica: avviso se mostrano il MakPhi di un'altra cartella
   find_other
-  [ -z "$OTHER_DIR" ] || warn "Il MakPhi in esecuzione è partito da un'altra cartella: $OTHER_DIR"
+  [ -z "$OTHER_DIR" ] || warn "The running MakPhi was started from another folder: $OTHER_DIR"
 }
 
 # ------------------------------------------------------------------------------------------- UniClust30/UniRef30 e QMTL
@@ -485,11 +497,11 @@ find_databases() {  # imposta UNICLUST (cartella da montare), UNICLUST_NAMES, QM
   if [ -n "$found" ]; then
     UNICLUST="$SAVED_UNICLUST"
   elif [ -n "${SAVED_MANUAL:-}" ] && [ -n "${SAVED_UNICLUST:-}" ]; then
-    warn "La cartella indicata per UniClust30 ($SAVED_UNICLUST) non è raggiungibile: cerco sui dischi."
+    warn "The folder given for UniClust30 ($SAVED_UNICLUST) cannot be reached: searching the disks."
     UNICLUST_MANUAL=""
   fi
   if [ -z "$UNICLUST" ]; then
-    say "${c_dim}Ricerca di UniClust30/UniRef30 sui dischi collegati...${c_off}"
+    say "${c_dim}Searching the connected disks for UniClust30/UniRef30...${c_off}"
     local root best="" best_key="" dir key names drive
     while IFS= read -r root; do
       [ -d "$root" ] || continue
@@ -530,11 +542,11 @@ find_databases() {  # imposta UNICLUST (cartella da montare), UNICLUST_NAMES, QM
 
 ask_uniclust() {  # cartella indicata a mano (menu U o --uniclust)
   local path
-  say "Indica la cartella che contiene UniClust30/UniRef30 (anche quella superiore, se ci sono più versioni)."
-  read -r -p "  Percorso (invio = ricerca automatica): " path || return 1
+  say "Give the folder that contains UniClust30/UniRef30 (the parent one too, if there are several versions)."
+  read -r -p "  Path (enter = automatic search): " path || return 1
   path="${path%\"}"; path="${path#\"}"
   if [ -n "$path" ] && [ -z "$(uniclust_below "$path")" ]; then
-    warn "Nessun database HH-suite in $path (cerco file *_a3m.ffindex o *_a3m_db.index)."
+    warn "No HH-suite database in $path (looking for *_a3m.ffindex or *_a3m_db.index files)."
     return 1
   fi
   UNICLUST_CHOICE="$path"; UNICLUST_CHOICE_SET=1
@@ -601,28 +613,28 @@ PROSA_STATE=""   # licenza ProSA: vuoto (nessuna), attivata, questo, spostata, a
 prosa_check() {  # $1 MAC della licenza  $2 cartella dati  $3 1 = si può chiedere; vero se il MAC si può applicare
   local file="$2/licenses/prosa/computer" id bound="" answer=""
   id="$(computer_id)"
-  if [ -z "$id" ]; then PROSA_STATE=senza-id; return 0; fi
+  if [ -z "$id" ]; then PROSA_STATE=no-id; return 0; fi
   [ -f "$file" ] && bound="$(tr -d '\r' < "$file" \
     | awk -v m="$1" 'BEGIN { gsub(/:/, "", m) } { k = tolower($1); gsub(/[^0-9a-f]/, "", k) } k == m { print tolower($2); exit }')"
-  if [ "$bound" = "$id" ]; then PROSA_STATE=questo; return 0; fi
+  if [ "$bound" = "$id" ]; then PROSA_STATE=this; return 0; fi
   if [ -z "$bound" ]; then
-    prosa_bind "$1" "$id" "$file" || warn "ProSA: impossibile registrare il computer della licenza in $file."
-    PROSA_STATE=attivata; return 0
+    prosa_bind "$1" "$id" "$file" || warn "ProSA: the license computer could not be recorded in $file."
+    PROSA_STATE=activated; return 0
   fi
-  warn "ProSA: la licenza è attiva su un altro computer (vale per un computer alla volta)."
-  warn "Per usarla qui chiedi una chiave per questo computer, oppure spostala qui (l'altro computer la perde)."
+  warn "ProSA: the license is active on another computer (it is valid for one computer at a time)."
+  warn "To use it here ask for a key for this computer, or move it here (the other computer loses it)."
   if [ "$MOVE_PROSA" = 1 ]; then
-    answer=s
+    answer=y
   elif [ "$3" = 1 ]; then
-    read -r -p "  Spostare la licenza ProSA su questo computer? [s/N] " answer || answer=""
+    read -r -p "  Move the ProSA license to this computer? [y/N] " answer || answer=""
   else
-    warn "Per spostarla qui rilancia con --sposta-prosa."
+    warn "To move it here run again with --move-prosa."
   fi
   case "$answer" in
-    [sS]*) if prosa_bind "$1" "$id" "$file"; then PROSA_STATE=spostata; return 0; fi
-           warn "ProSA: impossibile registrare lo spostamento in $file: licenza non spostata." ;;
+    [yY]*) if prosa_bind "$1" "$id" "$file"; then PROSA_STATE=moved; return 0; fi
+           warn "ProSA: the move could not be recorded in $file: the license was not moved." ;;
   esac
-  PROSA_STATE=altro
+  PROSA_STATE=other
   return 1
 }
 
@@ -666,7 +678,7 @@ probe_host() {  # indirizzo dove guardare se la porta di MAKPHI_BIND=$1 è occup
 
 port_hint() {  # come vedere quali programmi ascoltano sulle porte, per i messaggi
   case "$OS" in
-    windows) printf 'netstat -ano | findstr LISTENING, il numero in fondo è il processo in Gestione attività' ;;
+    windows) printf 'netstat -ano | findstr LISTENING, the number at the end is the process in Task Manager' ;;
     mac) printf 'lsof -nP -iTCP -sTCP:LISTEN' ;;
     *) printf 'ss -ltnp' ;;
   esac
@@ -764,7 +776,7 @@ wait_healthy() {  # $1 porta  $2 indirizzo (127.0.0.1)  $3 1 = smette di aspetta
 open_url() {
   case "$OS" in
     mac) open "$1" ;;
-    linux) xdg-open "$1" >/dev/null 2>&1 || say "Apri nel browser: $1" ;;
+    linux) xdg-open "$1" >/dev/null 2>&1 || say "Open in the browser: $1" ;;
     windows) cmd //c start "" "$1" ;;
   esac
 }
@@ -780,11 +792,11 @@ loopback() { case "$1" in ""|127.*|localhost|::1|"[::1]") return 0 ;; *) return 
 start_local() {
   title "MakPhi $VERSION"
   ensure_docker
-  mkdir -p "$DATA_DIR" || fail "Impossibile creare la cartella dati $DATA_DIR."
-  if ! touch "$DATA_DIR/.scrittura" 2>/dev/null; then fail "La cartella dati $DATA_DIR non è scrivibile."; fi
+  mkdir -p "$DATA_DIR" || fail "The data folder $DATA_DIR could not be created."
+  if ! touch "$DATA_DIR/.scrittura" 2>/dev/null; then fail "The data folder $DATA_DIR is not writable."; fi
   rm -f "$DATA_DIR/.scrittura"
   ensure_env
-  single_instance "Avvio annullato"
+  single_instance "Startup canceled"
   read_saved
   if [ "$UNICLUST_CHOICE_SET" = 1 ]; then
     SAVED_UNICLUST="$UNICLUST_CHOICE"
@@ -805,16 +817,16 @@ start_local() {
   ensure_env
   run_port="$(own_port "$port")"
   if [ -n "$REQ_PORT" ]; then
-    port="$(valid_port "$REQ_PORT")" || fail "MAKPHI_PORT=$REQ_PORT non è una porta valida (un numero da 1 a 65535)."
+    port="$(valid_port "$REQ_PORT")" || fail "MAKPHI_PORT=$REQ_PORT is not a valid port (a number from 1 to 65535)."
     [ "$port" = "$run_port" ] || port_free "$port" \
-      || fail "La porta $port (MAKPHI_PORT) è già usata da un altro programma: chiudilo (per vedere quale: $(port_hint)) oppure scegli un'altra porta con MAKPHI_PORT."
+      || fail "Port $port (MAKPHI_PORT) is already used by another program: close it (to see which one: $(port_hint)) or choose another port with MAKPHI_PORT."
   elif ! port="$(pick_port "$port" "$run_port")"; then
     port="$(valid_port "$SAVED_PORT")" || port=8765
     if [ "$port" -ge 8765 ] && [ "$port" -le 8800 ]; then port=""; fi   # già nell'intervallo: non si ripete
-    fail "Nessuna porta libera per MakPhi: ${port:+la $port e }le porte da 8765 a 8800 sono tutte usate da altri programmi. Chiudine uno (per vedere quali: $(port_hint)) oppure scegli una porta libera, per esempio: MAKPHI_PORT=9000 $LAUNCH_CMD"
+    fail "No free port for MakPhi: ${port:+port $port and }ports 8765 to 8800 are all used by other programs. Close one of them (to see which ones: $(port_hint)) or choose a free port, for example: MAKPHI_PORT=9000 $LAUNCH_CMD"
   fi
   {
-    echo "# Generato dall'avviatore di MakPhi: configurazione di questo computer (non va copiata altrove)."
+    echo "# Written by the MakPhi launcher: the configuration of this computer (it is not to be copied elsewhere)."
     echo "MAKPHI_VERSION=$VERSION"
     echo "MAKPHI_PORT=$port"
     echo "MAKPHI_MAC=$mac"
@@ -828,41 +840,41 @@ start_local() {
     fi
   } > "$ENV_FILE"
   ensure_image "makphi:$VERSION" "makphi-$VERSION.tar" makphi \
-    || fail "Immagine MakPhi non disponibile: copia la cartella 'immagini' dalla chiavetta originale oppure collegati a internet."
+    || fail "The MakPhi image is not available: copy the 'immagini' folder from the original USB drive or connect to the internet."
   check_image
   if [ -n "$UNICLUST" ] && ! ensure_image "makphi-qmean:$VERSION" "makphi-qmean-$VERSION.tar" qmean; then
-    warn "Immagine QMEAN non disponibile: QMEAN locale resta spento."
+    warn "The QMEAN image is not available: local QMEAN stays off."
     sed -i.bak '/^UNICLUST_PATH=/d;/^COMPOSE_PROFILES=/d;/^QMTL_PATH=/d;/^MAKPHI_QMEAN_URL=/d' "$ENV_FILE" && rm -f "$ENV_FILE.bak"
     UNICLUST=""
   fi
-  say "${c_dim}Avvio dei container...${c_off}"
+  say "${c_dim}Starting the containers...${c_off}"
   [ -z "$UNICLUST" ] && compose --profile qmean rm -sf qmean >/dev/null 2>&1
-  compose up -d --remove-orphans || fail "Docker non è riuscito ad avviare MakPhi (vedi i messaggi sopra)."
-  wait_healthy "$port" || fail "MakPhi non risponde: controlla con $LAUNCH_CMD log"
+  compose up -d --remove-orphans || fail "Docker could not start MakPhi (see the messages above)."
+  wait_healthy "$port" || fail "MakPhi is not answering: check with $LAUNCH_CMD logs"
   local url="http://127.0.0.1:$port" hint=""
-  title "MakPhi è pronto: $url"
-  say "Dati:        $DATA_DIR"
+  title "MakPhi is ready: $url"
+  say "Data:        $DATA_DIR"
   if [ -n "$UNICLUST" ]; then
-    say "${c_green}QMEAN:       locale, ${UNICLUST_NAMES:-?} in $UNICLUST${QMTL:+ + QMTL (QMEANDisCo)}${c_off}"
-    case "$UNICLUST_NAMES" in *,*) say "${c_dim}             versione da usare: Impostazioni > Database (predefinita la più recente)${c_off}" ;; esac
+    say "${c_green}QMEAN:       local, ${UNICLUST_NAMES:-?} in $UNICLUST${QMTL:+ + QMTL (QMEANDisCo)}${c_off}"
+    case "$UNICLUST_NAMES" in *,*) say "${c_dim}             version to use: Settings > Databases (the most recent one by default)${c_off}" ;; esac
   elif [ -n "$ARCHIVE" ]; then
-    say "${c_yellow}QMEAN:       trovato l'archivio $ARCHIVE ma non è estratto: estrailo sul disco e usa R (Riavvia)${c_off}"
+    say "${c_yellow}QMEAN:       found the archive $ARCHIVE but it is not extracted: extract it on the disk and press R (Restart)${c_off}"
   else
-    say "${c_yellow}QMEAN:       locale spento (nessun disco con UniClust30/UniRef30; U per indicare la cartella)${c_off}"
+    say "${c_yellow}QMEAN:       local is off (no disk with UniClust30/UniRef30; press U to give the folder)${c_off}"
   fi
   case "$PROSA_STATE" in
-    attivata) say "ProSA:       licenza attivata su questo computer, MAC applicato" ;;
-    questo)   say "ProSA:       licenza di questo computer, MAC applicato" ;;
-    spostata) say "ProSA:       licenza spostata su questo computer, MAC applicato" ;;
-    senza-id) say "ProSA:       licenza trovata, MAC applicato (computer non identificato: nessun controllo)" ;;
-    altro)    if [ "$NO_MENU" = 1 ]; then hint="per spostarla qui: --sposta-prosa"; else hint="R per spostarla qui"; fi
-              say "${c_yellow}ProSA:       licenza attiva su un altro computer, MAC non applicato ($hint)${c_off}" ;;
-    *)        say "ProSA:       nessuna licenza (si carica da Impostazioni > Licenze)" ;;
+    activated) say "ProSA:       license activated on this computer, MAC applied" ;;
+    this)     say "ProSA:       license of this computer, MAC applied" ;;
+    moved)    say "ProSA:       license moved to this computer, MAC applied" ;;
+    no-id)    say "ProSA:       license found, MAC applied (computer not identified: no check)" ;;
+    other)    if [ "$NO_MENU" = 1 ]; then hint="to move it here: --move-prosa"; else hint="press R to move it here"; fi
+              say "${c_yellow}ProSA:       license active on another computer, MAC not applied ($hint)${c_off}" ;;
+    *)        say "ProSA:       no license (it is uploaded from Settings > Licenses)" ;;
   esac
   # le immagini sono amd64 (MODELLER, ProSA, QMEAN esistono solo per x86); ProSA è x86 a 32 bit, che Rosetta 2 non esegue
   if apple_silicon; then
-    say "Mac ARM:     container amd64 in emulazione, più lenti; ProSA (x86 a 32 bit) potrebbe non funzionare"
-    say "             in Docker Desktop si consiglia: Use Rosetta for x86_64/amd64 emulation on Apple Silicon"
+    say "ARM Mac:     amd64 containers under emulation, slower; ProSA (32-bit x86) may not work"
+    say "             in Docker Desktop turn on: Use Rosetta for x86_64/amd64 emulation on Apple Silicon"
   fi
   [ "$NO_BROWSER" = 1 ] || open_url "$url"
   [ "$NO_MENU" = 1 ] || menu "$url"
@@ -871,10 +883,10 @@ start_local() {
 menu() {
   local key
   while true; do
-    printf '\n  [A] Apri nel browser   [V] Verifica strumenti   [L] Log   [R] Riavvia (rileva di nuovo i dischi)\n'
-    printf '  [U] Indica la cartella di UniClust30/UniRef30   [S] Arresta MakPhi ed esci\n'
-    printf '  [C] Chiudi (MakPhi resta attivo)\n'
-    read -r -p "  Scelta: " key || return 0
+    printf '\n  [A] Open in the browser   [V] Check the tools   [L] Logs   [R] Restart (search the disks again)\n'
+    printf '  [U] Give the UniClust30/UniRef30 folder   [S] Stop MakPhi and quit\n'
+    printf '  [C] Close (MakPhi keeps running)\n'
+    read -r -p "  Choice: " key || return 0
     case "$(printf '%s' "$key" | tr '[:lower:]' '[:upper:]')" in
       A) open_url "$1" ;;
       V) compose exec makphi python -m makphi.selftest ;;
@@ -893,16 +905,16 @@ stop_all() {
   if [ "$SERVER_MODE" = 1 ]; then
     data="$(server_data)"; [ -d "$data" ] && data="$(cd "$data" && pwd)"
   fi
-  # MakPhi partito da un'altra copia: si arresta lo stesso (i container sono gli stessi, "Arresta MakPhi" non chiede
+  # MakPhi partito da un'altra copia: si arresta lo stesso (i container sono gli stessi, "Stop MakPhi" non chiede
   # e la cartella di quella copia può non esserci più, per esempio una chiavetta tolta), dicendo quale è
   find_other
   if [ -n "$OTHER_DIR" ]; then
-    warn "Il MakPhi in esecuzione è partito da un'altra cartella: $OTHER_DIR"
+    warn "The running MakPhi was started from another folder: $OTHER_DIR"
     data="${OTHER_DATA:-$OTHER_DIR}"
   fi
-  warn "Arresto di MakPhi (i calcoli in corso vengono interrotti)..."
+  warn "Stopping MakPhi (the running computations are interrupted)..."
   compose --profile qmean down
-  printf '  %sMakPhi è arrestato. I dati restano in %s.%s\n' "$c_green" "$data" "$c_off"
+  printf '  %sMakPhi is stopped. The data stays in %s.%s\n' "$c_green" "$data" "$c_off"
 }
 
 portable_data() {  # copia di data/ nella copia portatile; gli argomenti sono esclusioni in più
@@ -915,13 +927,13 @@ leftover() {  # primo file nei percorsi dati, esclusi README.md e i file nascost
 }
 
 prepare_portable() {
-  [ -n "$DEST" ] || { [ "$NO_MENU" = 1 ] && fail "Indica la cartella di destinazione."; read -r -p "  Cartella di destinazione: " DEST; }
-  [ -n "$DEST" ] || fail "Nessuna destinazione."
+  [ -n "$DEST" ] || { [ "$NO_MENU" = 1 ] && fail "Give the destination folder."; read -r -p "  Destination folder: " DEST; }
+  [ -n "$DEST" ] || fail "No destination."
   ensure_docker
   mkdir -p "$DEST" && DEST="$(cd "$DEST" && pwd)"
   # -ef confronta il file, non la stringa: vale anche con maiuscole diverse (APFS, NTFS) e con link simbolici
-  [ "$DEST" -ef "$BASE" ] && fail "La destinazione è la cartella di MakPhi stessa: scegline un'altra."
-  title "Preparazione della copia portatile in $DEST"
+  [ "$DEST" -ef "$BASE" ] && fail "The destination is the MakPhi folder itself: choose another one."
+  title "Preparing the portable copy in $DEST"
   ensure_env
   # Prima le immagini: se quella di MakPhi non corrisponde al codice in programma/ la si aggiorna, e se non si può
   # la copia si ferma qui (una copia con immagine vecchia e codice nuovo non deve uscire)
@@ -930,56 +942,56 @@ prepare_portable() {
   for spec in "makphi:$VERSION makphi-$VERSION.tar makphi" "makphi-qmean:$VERSION makphi-qmean-$VERSION.tar qmean"; do
     read -r name tarname service <<< "$spec"
     [ "$service" = qmean ] && [ "$NO_QMEAN" = 1 ] && continue
-    ensure_image "$name" "$tarname" "$service" || { warn "Immagine $name non disponibile: non inclusa."; continue; }
+    ensure_image "$name" "$tarname" "$service" || { warn "Image $name is not available: not included."; continue; }
     if [ "$service" = makphi ] && image_outdated "$name"; then
-      warn "L'immagine $name non corrisponde al codice in programma/: la aggiorno prima di salvarla."
-      update_makphi_image || fail "Immagine $name non aggiornata: la copia avrebbe un'immagine diversa dal codice. Copia interrotta."
+      warn "Image $name does not match the code in programma/: updating it before saving it."
+      update_makphi_image || fail "Image $name was not updated: the copy would hold an image different from the code. Copy stopped."
     fi
-    say "Salvataggio dell'immagine $name (qualche minuto)..."
-    docker save -o "$DEST/immagini/$tarname" "$name" || fail "Salvataggio di $name non riuscito."
+    say "Saving image $name (a few minutes)..."
+    docker save -o "$DEST/immagini/$tarname" "$name" || fail "Saving $name failed."
   done
   local f
   # LICENSE e THIRD_PARTY_NOTICES.md: licenza di MakPhi e avvisi (con l'offerta del sorgente) del software nelle immagini
-  for f in "Avvia MakPhi.bat" "Arresta MakPhi.bat" "Avvia MakPhi.command" "Arresta MakPhi.command" avvia-makphi.sh \
-           README.md LEGGIMI.txt LICENSE THIRD_PARTY_NOTICES.md .gitattributes .gitignore; do
+  for f in "Start MakPhi.bat" "Stop MakPhi.bat" "Start MakPhi.command" "Stop MakPhi.command" start-makphi.sh \
+           README.md "READ ME.txt" LICENSE THIRD_PARTY_NOTICES.md .gitattributes .gitignore; do
     [ -e "$BASE/$f" ] && cp -p "$BASE/$f" "$DEST/"
   done
   # Pacchetti con licenza (PROCHECK, ProSA: vedi docker/vendor/README.md) mai nella copia. vendor/ resta con il
   # README e le sottocartelle vuote perché il Dockerfile la copia (COPY docker/vendor/prosa/ fallisce se manca):
   # senza pacchetti la build prosegue e MakPhi mostra quegli strumenti come "non installato".
   tar -C "$BASE" --exclude=node_modules --exclude=dist --exclude=__pycache__ --exclude=.pytest_cache \
-      --exclude=programma/docker/vendor -cf - Guida programma | tar -C "$DEST" -xf - || fail "Copia dei programmi non riuscita."
-  mkdir -p "$DEST/programma/docker/vendor/procheck" "$DEST/programma/docker/vendor/prosa" || fail "Copia dei programmi non riuscita."
+      --exclude=programma/docker/vendor -cf - Guida programma | tar -C "$DEST" -xf - || fail "Copying the program failed."
+  mkdir -p "$DEST/programma/docker/vendor/procheck" "$DEST/programma/docker/vendor/prosa" || fail "Copying the program failed."
   [ -f "$ROOT/docker/vendor/README.md" ] && cp -p "$ROOT/docker/vendor/README.md" "$DEST/programma/docker/vendor/"
   # Chiavi di licenza, posta.env (password SMTP) e chiave d'accesso del server: solo con --con-licenze
   if [ "$NO_DATA" = 0 ] && [ -d "$DATA_DIR" ]; then
     if [ "$WITH_LICENSES" = 1 ]; then
-      say "Copia dei dati (progetti, risultati, licenze, database)..."
-      portable_data || fail "Copia dei dati non riuscita."
+      say "Copying the data (projects, results, licenses, database)..."
+      portable_data || fail "Copying the data failed."
     else
-      say "Copia dei dati (progetti, risultati, database; senza licenze e chiave d'accesso)..."
-      portable_data --exclude=data/licenses --exclude=data/access_key || fail "Copia dei dati non riuscita."
+      say "Copying the data (projects, results, database; without licenses and access key)..."
+      portable_data --exclude=data/licenses --exclude=data/access_key || fail "Copying the data failed."
     fi
   fi
   # resti di una copia fatta con una versione precedente, che copiava pacchetti e chiavi: si segnalano, non si cancellano
   local left=""
-  [ -n "$(leftover "$DEST/programma/docker/vendor")" ] && left="pacchetti con licenza in programma/docker/vendor"
+  [ -n "$(leftover "$DEST/programma/docker/vendor")" ] && left="licensed packages in programma/docker/vendor"
   if [ "$WITH_LICENSES" = 0 ] && [ -n "$(leftover "$DEST/data/licenses" "$DEST/data/access_key")" ]; then
-    left="${left:+$left, }licenze o chiave d'accesso in data"
+    left="${left:+$left, }licenses or access key in data"
   fi
-  title "Copia portatile pronta: $DEST"
-  say "Sul computer di destinazione serve solo Docker: doppio clic su 'Avvia MakPhi' (.bat, .command o avvia-makphi.sh)."
+  title "The portable copy is ready: $DEST"
+  say "The destination computer only needs Docker: double-click 'Start MakPhi' (.bat, .command or start-makphi.sh)."
   if [ "$NO_DATA" = 1 ] || [ ! -d "$DATA_DIR" ]; then
-    warn "Dati e licenze non copiati: sul computer di destinazione le licenze si inseriscono da Impostazioni > Licenze."
+    warn "Data and licenses not copied: on the destination computer the licenses are entered in Settings > Licenses."
   elif [ "$WITH_LICENSES" = 1 ]; then
-    warn "La copia contiene chiavi di licenza e password personali (data/licenses, data/access_key): non darla ad altri."
+    warn "The copy holds license keys and personal passwords (data/licenses, data/access_key): do not give it to anyone."
   else
-    warn "Licenze non copiate: sul computer di destinazione si inseriscono da Impostazioni > Licenze (MODELLER, ProSA)"
-    warn "e posta.env, se serve, va ricreato in data/licenses. Per includerle rifai la copia con --con-licenze."
+    warn "Licenses not copied: on the destination computer they are entered in Settings > Licenses (MODELLER, ProSA)"
+    warn "and posta.env, if needed, has to be created again in data/licenses. To include them redo the copy with --with-licenses."
   fi
-  [ -n "$left" ] && warn "Nella destinazione restano file di una copia precedente ($left): cancellali se la copia va ad altri."
-  warn "Le immagini in 'immagini' contengono MODELLER e, se installati, PROCHECK e ProSA II: la copia è per uso"
-  warn "personale (o del gruppo, se le licenze lo consentono) e non va redistribuita."
+  [ -n "$left" ] && warn "Files of an earlier copy are left in the destination ($left): delete them if the copy goes to someone else."
+  warn "The images in 'immagini' contain MODELLER and, if installed, PROCHECK and ProSA II: the copy is for personal"
+  warn "use (or for the group, if the licenses allow it) and is not to be redistributed."
 }
 
 start_server() {
@@ -990,15 +1002,15 @@ start_server() {
     key="$(LC_ALL=C tr -dc 'A-Za-z0-9' < /dev/urandom | head -c 24)"
     sed "s/^MAKPHI_ACCESS_KEY=.*/MAKPHI_ACCESS_KEY=$key/" "$ROOT/launcher/server.env.example" > "$server_env"
     chmod 600 "$server_env"
-    title "Creato $server_env"
-    say "Chiave d'accesso generata: $key"
-    say "MakPhi ascolterà solo su 127.0.0.1 (MAKPHI_BIND): dagli altri computer con un tunnel SSH o un reverse proxy HTTPS."
-    say "Controlla i percorsi (cartella dati, UniClust30) e la porta, poi rilancia: $LAUNCH_CMD server"
+    title "$server_env created"
+    say "Access key generated: $key"
+    say "MakPhi will listen on 127.0.0.1 only (MAKPHI_BIND): from other computers through an SSH tunnel or an HTTPS reverse proxy."
+    say "Check the paths (data folder, UniClust30) and the port, then run again: $LAUNCH_CMD server"
     exit 0
   fi
   ENV_FILE="$server_env"
   check_env_version
-  single_instance "Avvio annullato"
+  single_instance "Startup canceled"
   # valori letti come li legge compose (virgolette, commenti a fine riga); percorsi relativi a compose.yml
   local uniclust data mac lic_mac port bind origin
   uniclust="$(compose_path "$(env_val UNICLUST_PATH "$server_env")")"
@@ -1012,10 +1024,10 @@ start_server() {
   else
     origin="MAKPHI_PORT in server.env"; port="$(env_val MAKPHI_PORT "$server_env")"; port="${port:-8765}"
   fi
-  port="$(valid_port "$port")" || fail "$origin non è una porta valida (un numero da 1 a 65535): ${REQ_PORT:-$(env_val MAKPHI_PORT "$server_env")}"
+  port="$(valid_port "$port")" || fail "$origin is not a valid port (a number from 1 to 65535): ${REQ_PORT:-$(env_val MAKPHI_PORT "$server_env")}"
   [ -z "$REQ_PORT" ] || export MAKPHI_PORT="$port"   # come prima: la variabile della shell prevale su server.env
   [ "$port" = "$(own_port "$port")" ] || port_free "$port" "$(probe_host "$bind")" \
-    || fail "La porta $port ($origin) è già usata da un altro programma${bind:+ su $bind}: chiudilo (per vedere quale: $(port_hint)) oppure cambia $origin e rilancia $LAUNCH_CMD server"
+    || fail "Port $port ($origin) is already used by another program${bind:+ on $bind}: close it (to see which one: $(port_hint)) or change $origin and run $LAUNCH_CMD server again"
   # ProSA: se MAKPHI_MAC è il MAC della licenza nella cartella dati, vale un computer alla volta come sul desktop;
   # con la licenza su un altro computer il container prende il MAC predefinito di compose.yml (come senza licenza)
   mac="$(norm_mac "$(env_val MAKPHI_MAC "$server_env")")"
@@ -1023,44 +1035,44 @@ start_server() {
   if [ -n "$lic_mac" ] && [ "$mac" = "$lic_mac" ] && ! prosa_check "$lic_mac" "$data" 0; then
     export MAKPHI_MAC=02:42:b1:00:00:01
   fi
-  ensure_image "makphi:$VERSION" "makphi-$VERSION.tar" makphi || fail "Immagine MakPhi non disponibile."
+  ensure_image "makphi:$VERSION" "makphi-$VERSION.tar" makphi || fail "The MakPhi image is not available."
   check_image 1
   if [ -n "$uniclust" ]; then
-    [ -n "$(uniclust_below "$uniclust")" ] || fail "UNICLUST_PATH in server.env non contiene database UniClust30/UniRef30 (entro 3 livelli): $uniclust"
-    ensure_image "makphi-qmean:$VERSION" "makphi-qmean-$VERSION.tar" qmean || fail "Immagine QMEAN non disponibile."
-    COMPOSE_PROFILES=qmean MAKPHI_QMEAN_URL=http://qmean:8080 compose up -d --remove-orphans || fail "Avvio non riuscito."
+    [ -n "$(uniclust_below "$uniclust")" ] || fail "UNICLUST_PATH in server.env holds no UniClust30/UniRef30 database (within 3 levels): $uniclust"
+    ensure_image "makphi-qmean:$VERSION" "makphi-qmean-$VERSION.tar" qmean || fail "The QMEAN image is not available."
+    COMPOSE_PROFILES=qmean MAKPHI_QMEAN_URL=http://qmean:8080 compose up -d --remove-orphans || fail "Startup failed."
   else
-    compose up -d --remove-orphans || fail "Avvio non riuscito."
+    compose up -d --remove-orphans || fail "Startup failed."
   fi
   # compose up non aspetta MakPhi: un errore all'avvio (per esempio MAKPHI_ACCESS_KEY troppo corta, il backend esce
   # con il motivo nel log) passerebbe inosservato. Con MAKPHI_BIND=0.0.0.0 si interroga 127.0.0.1 (probe_host)
   local host rc=0
   host="$(probe_host "$bind")"
-  say "${c_dim}Attesa della risposta di MakPhi su http://$(url_host "$host"):$port ...${c_off}"
+  say "${c_dim}Waiting for MakPhi to answer on http://$(url_host "$host"):$port ...${c_off}"
   wait_healthy "$port" "$host" 1 || rc=$?
   if [ "$rc" != 0 ]; then
-    warn "Ultime righe del log di MakPhi:"
+    warn "Last lines of the MakPhi log:"
     compose logs --tail 30 makphi
     case "$rc" in
-      1) fail "MakPhi non risponde su http://$(url_host "$host"):$port dopo 2 minuti: il motivo è di solito nelle righe qui sopra (tutto il log: $LAUNCH_CMD log)." ;;
-      2) fail "MakPhi si è fermato durante l'avvio: il motivo è nelle righe qui sopra (spesso un valore di server.env, per esempio MAKPHI_ACCESS_KEY più corta di 16 caratteri). Correggilo e rilancia $LAUNCH_CMD server" ;;
-      *) fail "MakPhi si è fermato durante l'avvio: il motivo è nelle righe qui sopra (spesso un valore di server.env, per esempio MAKPHI_ACCESS_KEY più corta di 16 caratteri). Correggilo e rilancia $LAUNCH_CMD server; intanto Docker continua a riavviarlo (MAKPHI_RESTART), per fermarlo: $LAUNCH_CMD arresta" ;;
+      1) fail "MakPhi is not answering on http://$(url_host "$host"):$port after 2 minutes: the reason is usually in the lines above (the whole log: $LAUNCH_CMD logs)." ;;
+      2) fail "MakPhi stopped during startup: the reason is in the lines above (often a value in server.env, for instance a MAKPHI_ACCESS_KEY shorter than 16 characters). Fix it and run $LAUNCH_CMD server again" ;;
+      *) fail "MakPhi stopped during startup: the reason is in the lines above (often a value in server.env, for instance a MAKPHI_ACCESS_KEY shorter than 16 characters). Fix it and run $LAUNCH_CMD server again; meanwhile Docker keeps restarting it (MAKPHI_RESTART), to stop that: $LAUNCH_CMD stop" ;;
     esac
   fi
-  title "MakPhi (server) avviato sulla porta $port"
-  say "Accesso protetto dalla chiave in server.env (MAKPHI_ACCESS_KEY). Per HTTPS usa un reverse proxy (vedi Guida/5 - Chiavetta e server.md)."
+  title "MakPhi (server) started on port $port"
+  say "Access is protected by the key in server.env (MAKPHI_ACCESS_KEY). For HTTPS use a reverse proxy (see 'Guida/5 - USB drive and server.md')."
   if loopback "$bind"; then
-    say "Raggiungibile solo da questo server; dagli altri computer con un tunnel SSH: ssh -N -L $port:127.0.0.1:$port utente@server"
+    say "Reachable from this server only; from other computers through an SSH tunnel: ssh -N -L $port:127.0.0.1:$port user@server"
   else
     # la porta pubblicata da Docker passa dalle sue regole NAT, prima di quelle di firewalld o ufw
-    warn "MAKPHI_BIND=$bind: MakPhi è raggiungibile dalla rete in HTTP, con chiave d'accesso e cookie in chiaro, e la"
-    warn "porta pubblicata da Docker scavalca il firewall (firewalld, ufw). Meglio MAKPHI_BIND=127.0.0.1 con un reverse"
-    warn "proxy HTTPS o un tunnel SSH (Guida/5 - Chiavetta e server.md)."
+    warn "MAKPHI_BIND=$bind: MakPhi is reachable from the network over HTTP, with the access key and cookies in the clear, and"
+    warn "the port Docker publishes bypasses the firewall (firewalld, ufw). MAKPHI_BIND=127.0.0.1 with an HTTPS reverse"
+    warn "proxy or an SSH tunnel is better ('Guida/5 - USB drive and server.md')."
   fi
   case "$PROSA_STATE" in
-    attivata) say "ProSA: licenza attivata su questo computer, MAC applicato." ;;
-    spostata) say "ProSA: licenza spostata su questo computer, MAC applicato." ;;
-    altro)    warn "ProSA: licenza attiva su un altro computer, MAC non applicato (per spostarla qui: --sposta-prosa)." ;;
+    activated) say "ProSA: license activated on this computer, MAC applied." ;;
+    moved)     say "ProSA: license moved to this computer, MAC applied." ;;
+    other)     warn "ProSA: license active on another computer, MAC not applied (to move it here: --move-prosa)." ;;
   esac
 }
 
@@ -1071,7 +1083,7 @@ check_env_version() {  # server.env di una versione precedente: MAKPHI_VERSION n
   ENV_VERSION_CHECKED=1
   v="$(env_val MAKPHI_VERSION "$ENV_FILE")"
   [ -z "$v" ] || [ "$v" = "$VERSION" ] \
-    || warn "$(basename "$ENV_FILE"): MAKPHI_VERSION=$v viene ignorata, si usa la versione $VERSION (programma/launcher/VERSION)."
+    || warn "$(basename "$ENV_FILE"): MAKPHI_VERSION=$v is ignored, version $VERSION is used (programma/launcher/VERSION)."
 }
 
 image_ids() { printf '%s %s' "$(docker image inspect --format '{{.Id}}' "makphi:$VERSION" 2>/dev/null)" \
@@ -1082,7 +1094,7 @@ update_all() {  # azione aggiorna: immagini al codice in programma/, poi riavvio
   local running=0 ok=1 uniclust="" before
   ensure_docker
   use_running_env; ensure_env
-  title "Aggiornamento delle immagini di MakPhi $VERSION"
+  title "Updating the MakPhi $VERSION images"
   if [ "$SERVER_MODE" = 1 ]; then
     check_env_version
     uniclust="$(env_val UNICLUST_PATH "$ENV_FILE")"
@@ -1094,78 +1106,78 @@ update_all() {  # azione aggiorna: immagini al codice in programma/, poi riavvio
   compose ps --status running --services 2>/dev/null | grep -qx makphi && running=1
   before="$(image_ids)"
   if image_current "makphi:$VERSION"; then
-    say "${c_green}L'immagine makphi:$VERSION corrisponde già al codice in programma/.${c_off}"
+    say "${c_green}Image makphi:$VERSION already matches the code in programma/.${c_off}"
   else
     update_makphi_image || ok=0
   fi
   update_qmean_image "$uniclust"
   if [ "$running" = 0 ]; then
-    [ "$(image_ids)" = "$before" ] || say "MakPhi non è in esecuzione: le immagini aggiornate verranno usate al prossimo avvio."
+    [ "$(image_ids)" = "$before" ] || say "MakPhi is not running: the updated images will be used on the next start."
   elif ! stale_running; then
-    if [ "$ok" = 1 ]; then say "MakPhi è in esecuzione e usa già le immagini attuali: nessun riavvio."
-    else say "MakPhi resta in esecuzione con l'immagine che aveva: nessun riavvio."; fi
+    if [ "$ok" = 1 ]; then say "MakPhi is running and already uses the current images: no restart."
+    else say "MakPhi keeps running with the image it had: no restart."; fi
   elif [ -z "$SERVER_MODE" ]; then
-    warn "Non so se MakPhi è partito dal desktop (.env.locale) o da server (server.env): riavvialo tu per usare le"
-    warn "immagini aggiornate ($LAUNCH_CMD arresta, poi di nuovo l'avvio che usi di solito)."
+    warn "Whether MakPhi started from the desktop (.env.locale) or as a server (server.env) is unknown: restart it yourself to use"
+    warn "the updated images ($LAUNCH_CMD stop, then the start you usually use)."
   elif [ "$SERVER_MODE" = 1 ]; then
-    single_instance "Riavvio annullato"
-    warn "Riavvio di MakPhi con le immagini aggiornate e le impostazioni di server.env (i calcoli in corso vengono interrotti)..."
+    single_instance "Restart canceled"
+    warn "Restarting MakPhi with the updated images and the settings of server.env (the running computations are interrupted)..."
     start_server
   else
-    single_instance "Riavvio annullato"
+    single_instance "Restart canceled"
     if [ -n "$OTHER_DIR" ]; then
       # arrestato il MakPhi di un'altra copia: questa si avvia come dal desktop (porta, licenze, UniClust), perché il
       # suo .env.locale può non venire da un avvio
       start_local
     else
-      warn "Riavvio di MakPhi con le immagini aggiornate (i calcoli in corso vengono interrotti)..."
-      compose up -d --remove-orphans || fail "Docker non è riuscito a riavviare MakPhi (vedi i messaggi sopra)."
-      wait_healthy "${SAVED_PORT:-8765}" || fail "MakPhi non risponde: controlla con $LAUNCH_CMD log"
-      title "MakPhi è pronto: http://127.0.0.1:${SAVED_PORT:-8765}"
+      warn "Restarting MakPhi with the updated images (the running computations are interrupted)..."
+      compose up -d --remove-orphans || fail "Docker could not restart MakPhi (see the messages above)."
+      wait_healthy "${SAVED_PORT:-8765}" || fail "MakPhi is not answering: check with $LAUNCH_CMD logs"
+      title "MakPhi is ready: http://127.0.0.1:${SAVED_PORT:-8765}"
     fi
   fi
-  [ "$ok" = 1 ] || fail "L'immagine makphi:$VERSION non è stata aggiornata (vedi i messaggi sopra)."
+  [ "$ok" = 1 ] || fail "Image makphi:$VERSION was not updated (see the messages above)."
 }
 
 # Server con Podman ma senza compose (per esempio RHEL 8, Podman 2.x): le stesse azioni con podman run. L'avvio dal
 # desktop e aggiorna senza server.env finirebbero su "docker compose" con errori poco chiari: si dice cosa fare
 if command -v podman >/dev/null 2>&1 && ! docker compose version >/dev/null 2>&1; then
-  podman_opts=""; [ "$MOVE_PROSA" = 1 ] && podman_opts="--sposta-prosa"
+  podman_opts=""; [ "$MOVE_PROSA" = 1 ] && podman_opts="--move-prosa"
   [ "$NO_MENU" = 1 ] && podman_opts="$podman_opts --no-menu"
   # shellcheck disable=SC2086 # podman_opts va diviso negli spazi: una parola per opzione
   case "$ACTION" in
-    server) exec bash "$ROOT/launcher/makphi-podman.sh" avvia $podman_opts ;;
+    server) exec bash "$ROOT/launcher/makphi-podman.sh" start $podman_opts ;;
     # anche senza server.env (copia nuova, per esempio): i container hanno nomi fissi, quindi arresta ferma il MakPhi
     # acceso da qualunque cartella sia partito, come con Docker; per queste azioni bastano i predefiniti di server.env
-    arresta|stato|log|verifica) exec bash "$ROOT/launcher/makphi-podman.sh" "$ACTION" $podman_opts ;;
-    aggiorna)
+    stop|status|logs|check) exec bash "$ROOT/launcher/makphi-podman.sh" "$ACTION" $podman_opts ;;
+    update)
       # senza server.env il riavvio non saprebbe come avviare MakPhi: makphi-podman.sh creerebbe il file e uscirebbe
-      [ -f "$BASE/server.env" ] && exec bash "$ROOT/launcher/makphi-podman.sh" aggiorna $podman_opts
-      fail "Qui c'è Podman senza compose e MakPhi non è ancora configurato da server (manca server.env): crealo con $LAUNCH_CMD server, poi rilancia $LAUNCH_CMD aggiorna (Guida/5 - Chiavetta e server.md)." ;;
-    avvia)
+      [ -f "$BASE/server.env" ] && exec bash "$ROOT/launcher/makphi-podman.sh" update $podman_opts
+      fail "This computer has Podman without compose and MakPhi is not configured as a server yet (server.env is missing): create it with $LAUNCH_CMD server, then run $LAUNCH_CMD update again ('Guida/5 - USB drive and server.md')." ;;
+    start)
       # può essere un desktop (Fedora, Podman Desktop sul Mac, Docker senza il plugin compose), dove serve Docker con
       # compose, o un server con solo Podman, dove MakPhi si avvia con "server": si danno le due strade
-      warn "Qui c'è Podman ma non Docker con compose, che serve per avviare MakPhi dal desktop:"
+      warn "This computer has Podman but not Docker with compose, which is needed to start MakPhi from the desktop:"
       if [ "$OS" = mac ]; then
-        warn "installa Docker Desktop per Mac (https://www.docker.com/products/docker-desktop/; Guida/1 - Primo avvio.md)."
+        warn "install Docker Desktop for Mac (https://www.docker.com/products/docker-desktop/; 'Guida/1 - Getting started.md')."
         docker_desktop_note
       else
-        warn "installa Docker Desktop, o Docker Engine con il plugin compose (https://docs.docker.com/engine/install/;"
-        warn "Guida/1 - Primo avvio.md)."
+        warn "install Docker Desktop, or Docker Engine with the compose plugin (https://docs.docker.com/engine/install/;"
+        warn "'Guida/1 - Getting started.md')."
       fi
-      warn "Su un server con solo Podman MakPhi si avvia invece da server: $LAUNCH_CMD server"
-      warn "(la prima volta crea server.env; Guida/5 - Chiavetta e server.md)."
+      warn "On a server with Podman only, MakPhi starts as a server instead: $LAUNCH_CMD server"
+      warn "(the first time it creates server.env; 'Guida/5 - USB drive and server.md')."
       exit 1 ;;
   esac
 fi
 
 case "$ACTION" in
-  avvia) start_local ;;
-  arresta) stop_all ;;
-  stato) use_running_env; ensure_env; note_other; compose --profile qmean ps ;;
-  log) use_running_env; ensure_env; note_other; compose logs --tail 200 ;;
-  verifica) use_running_env; ensure_env; note_other; compose exec makphi python -m makphi.selftest ;;
-  prepara) prepare_portable ;;
+  start) start_local ;;
+  stop) stop_all ;;
+  status) use_running_env; ensure_env; note_other; compose --profile qmean ps ;;
+  logs) use_running_env; ensure_env; note_other; compose logs --tail 200 ;;
+  check) use_running_env; ensure_env; note_other; compose exec makphi python -m makphi.selftest ;;
+  prepare) prepare_portable ;;
   server) start_server ;;
-  aggiorna) update_all ;;
+  update) update_all ;;
 esac

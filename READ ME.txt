@@ -1,0 +1,103 @@
+MakPhi - portable copy
+=============================
+
+All you need is Docker (Docker Desktop on Windows and macOS, Docker Engine on Linux). Docker
+Desktop is free for personal use, for education and in companies with fewer than 250 employees
+and less than 10 million dollars in annual revenue; in public bodies, even small ones, and in
+other organizations, if the use is not educational, check the license
+(https://www.docker.com/pricing/). Alternatives providing the docker and docker compose
+commands, not tested with MakPhi: Rancher Desktop, Podman Desktop (with Docker compatibility),
+Colima on macOS.
+
+STARTING
+  Windows   double-click "Start MakPhi.bat"
+  macOS     double-click "Start MakPhi.command"
+  Linux     ./start-makphi.sh
+
+The browser opens at http://127.0.0.1:8765 (if the port is busy, another one up to 8800;
+to choose it yourself: guide, "Getting started", Port already in use). To close it: "Stop
+MakPhi" or the S key in the launcher window.
+
+One MakPhi runs at a time on a computer: if the one of another folder is already running (the
+installed copy, for instance), the launcher asks whether to stop it before starting.
+
+Mac with an Apple processor: the containers run under emulation, slower. In Docker Desktop turn
+on Settings > General > "Use Rosetta for x86_64/amd64 emulation on Apple Silicon".
+ProSA may not work.
+
+macOS: if the double click is blocked (files downloaded from the internet), the first time
+right-click > Open (from macOS 15: System Settings > Privacy & Security > Open Anyway),
+or in Terminal, from the MakPhi folder:
+    xattr -dr com.apple.quarantine .
+If permissions are missing:
+    chmod +x "Start MakPhi.command" "Stop MakPhi.command" start-makphi.sh programma/launcher/makphi.sh
+
+FOLDERS
+  Guida       the complete manual (getting started, features, QMEAN, data and privacy,
+              USB drive and server, licenses)
+  data        your data: projects, results, templates, licenses, databases
+  immagini    Docker images, to start MakPhi without internet
+  programma   the MakPhi code: no need to open it
+
+ON THE FIRST RUN ON A COMPUTER
+  - the Docker images are loaded from the "immagini" folder (a few minutes, no internet needed);
+  - the copy usually holds no licenses: enter the MODELLER key (and the ProSA LicenseDB file,
+    then R in the launcher window) in Settings > Licenses;
+  - the MMseqs2 search works right away; to make it faster, build the local index
+    (Settings > Databases > Build fast index).
+
+LOCAL QMEAN
+  Connect the disk holding UniClust30/UniRef30 before starting MakPhi: the launcher finds it
+  by itself, even when the drive letter changes. If you connect it afterwards, press R
+  (Restart) in the launcher window; with U you give the folder by hand.
+  Any version works, several on the same disk included: choose which one to use in
+  Settings > Databases. Old versions (uniclust30 2016-2017) are converted once from the same
+  panel.
+  On Windows and macOS press "Copy indexes" once, on every computer, in the same panel:
+  it brings only the indexes and cs219 onto the computer (a few GB), which are slow to read
+  from an external disk.
+  Local QMEAN needs a lot of memory for Docker (about 12 GB with UniRef30_2020_06): if there
+  is not enough, MakPhi reports it in Settings > Databases and explains how to raise it.
+  If the disk is not there, you can turn on the SWISS-MODEL fallback in Settings > General
+  (it sends the model to the online service: your consent and your email address are needed).
+  If it is there, the file immagini/makphi-qmean-<version>.tar is also the backup of the QMEAN
+  image, which could no longer be built if it disappeared from the SIB registry: keep it
+  (guide, "USB drive and server").
+
+FILES
+  Sequences, alignments, structures, restraints and licenses can also be loaded from files
+  ("From file" / "Upload file" buttons): FASTA, GenBank, UniProt, PIR, Clustal, Stockholm,
+  PDB, mmCIF, compressed .gz included.
+
+DATA
+  Projects, results, templates, licenses and databases live in the "data" folder and travel
+  with the USB drive. Do not unplug the drive while MakPhi is running.
+  To free space: Jobs > "Clean up jobs…" deletes the finished jobs you no longer need (with a
+  preview and a confirmation); Projects (at the top) > trash deletes a project with all of its
+  jobs. Job results are never deleted on their own.
+
+UPDATING
+  Replace programma, Guida, the launchers, README.md, "READ ME.txt", LICENSE and
+  THIRD_PARTY_NOTICES.md (and immagini, if the new version has it); data stays as it is. If you
+  have the PROCHECK and ProSA packages in programma/docker/vendor, set them aside and put them
+  back into the new programma before starting (see the README in that folder): without them, a
+  rebuilt image does not have the two tools.
+  On startup the launcher notices when the Docker image no longer matches the code and offers
+  to update it (from the "immagini" folder or by building it, with internet).
+  You can also update without starting, from the MakPhi folder (Command Prompt on Windows,
+  Terminal on macOS and Linux):
+    Windows         "Start MakPhi.bat" -Action update
+    macOS, Linux    ./start-makphi.sh update
+
+LICENSES
+  MakPhi is free software under the MIT license (the LICENSE file). The third-party programs
+  in the Docker images and in the interface have their own licenses, listed in
+  THIRD_PARTY_NOTICES.md.
+  MODELLER, ProSA II and PROCHECK are granted under a personal academic license to whoever
+  registered them: this copy is for personal use and is not to be distributed to anyone else.
+  The portable copy holds neither the PROCHECK and ProSA packages nor (unless the
+  --with-licenses / -WithLicenses option is used) license keys, mail passwords and the access
+  key; the Docker images, however, have the programs already installed.
+  The ProSA license is valid for one computer at a time: the launcher ties it to the first
+  computer that uses it; on another computer it asks whether to move it (the first one loses
+  it), otherwise a key for that computer is needed.

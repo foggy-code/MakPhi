@@ -13,6 +13,7 @@ import type { CategoricalScale } from "./colorscale";
 import { fmtNum } from "./format";
 import type { PirEntry } from "./pir";
 import { resiNumber, type ResidueColoring, type ResidueValue } from "./residueColoring";
+import { COMPLEX as T } from "../text/lib/complex";
 
 /** Stessi limiti del backend (domain/complexes.MAX_CHAINS, MAX_RESIDUES). */
 export const MAX_COMPLEX_CHAINS = 12;
@@ -47,7 +48,7 @@ export interface ComplexState {
 }
 
 export function emptyComplex(templateId = ""): ComplexState {
-  return { templateId, name: "complesso", rows: [], symmetry: true, weight: SYMMETRY_WEIGHT };
+  return { templateId, name: T.complex, rows: [], symmetry: true, weight: SYMMETRY_WEIGHT };
 }
 
 /** Lettere della sequenza (intestazione FASTA, numeri, spazi e simboli tolti), in maiuscolo. */
@@ -95,9 +96,9 @@ export interface ComplexCheck {
 export function complexRequest(state: ComplexState): ComplexCheck {
   const rows = state.rows.filter((r) => r.included);
   const errors: string[] = [];
-  if (!state.templateId) errors.push("Scegli il template (o l'assemblaggio) del complesso.");
-  if (rows.length < 2) errors.push("Scegli almeno due catene del template: per una sola catena usa l'allineamento automatico.");
-  if (rows.length > MAX_COMPLEX_CHAINS) errors.push(`Troppe catene (${rows.length}, massimo ${MAX_COMPLEX_CHAINS}).`);
+  if (!state.templateId) errors.push(T.chooseTheTemplateOrAssembly);
+  if (rows.length < 2) errors.push(T.chooseAtLeastTwoTemplate);
+  if (rows.length > MAX_COMPLEX_CHAINS) errors.push(T.tooManyChainsMaximum(rows.length, MAX_COMPLEX_CHAINS));
   const included = new Set(rows.map((r) => r.chain));
   let residues = 0;
   const bySequence = new Map<string, string[]>();
@@ -105,28 +106,28 @@ export function complexRequest(state: ComplexState): ComplexCheck {
     if (row.source === "same") {
       const ref = rows.find((r) => r.chain === row.sameAs);
       if (!row.sameAs || !included.has(row.sameAs)) {
-        errors.push(`Catena ${row.chain}: la catena di cui ripetere la sequenza non è fra quelle scelte.`);
+        errors.push(T.chainTheChainWhoseSequence(row.chain));
         continue;
       }
       if (!ref || ref.source === "same") {
-        errors.push(`Catena ${row.chain}: la catena ${row.sameAs} non ha una sequenza propria.`);
+        errors.push(T.chainChainHasNoSequence(row.chain, row.sameAs));
         continue;
       }
     }
     const seq = resolvedSequence(row, rows);
     if (!seq) {
-      if (row.source !== "same") errors.push(`Manca la sequenza del bersaglio per la catena ${row.chain}.`);
+      if (row.source !== "same") errors.push(T.theTargetSequenceForChain(row.chain));
       continue;
     }
     residues += seq.length;
     bySequence.set(seq, [...(bySequence.get(seq) ?? []), row.chain]);
   }
   if (residues > MAX_COMPLEX_RESIDUES) {
-    errors.push(`Il complesso ha ${residues} residui in tutto (massimo ${MAX_COMPLEX_RESIDUES}: il tempo di MODELLER cresce con i residui del modello).`);
+    errors.push(T.theComplexHasResiduesIn(residues, MAX_COMPLEX_RESIDUES));
   }
   const symmetric = [...bySequence.values()].filter((g) => g.length > 1);
   const request: ComplexRequest | null = errors.length ? null : {
-    name: state.name.trim() || "complesso",
+    name: state.name.trim() || T.complex,
     chains: rows.map((r) => r.source === "same"
       ? { template_chain: r.chain, same_as: r.sameAs, ...(r.name.trim() ? { name: r.name.trim() } : {}) }
       : { template_chain: r.chain, sequence: cleanSequence(r.sequence), ...(r.name.trim() ? { name: r.name.trim() } : {}) }),
@@ -164,7 +165,7 @@ export function splitPirChains(entries: PirEntry[], labels: string[] = []): Chai
   const n = pieces[target].length;
   if (pieces.some((p) => p.length !== n)) return null;
   return Array.from({ length: n }, (_, k) => ({
-    label: labels[k] ?? `Catena ${k + 1}`,
+    label: labels[k] ?? T.chain(k + 1),
     ids: entries.map((e) => e.code),
     aligned: pieces.map((p) => p[k]),
     reference: target,
@@ -178,14 +179,14 @@ export const CHAIN_COLORS = ["#93c5fd", "#c4b5fd", "#99f6e4", "#fbcfe8", "#fde68
 export const INTERFACE_CATEGORIES: CategoricalScale = {
   kind: "categorical",
   categories: [
-    { key: "conserved", color: "#15803d", label: "Interfaccia conservata dal template" },
-    { key: "new", color: "#f59e0b", label: "Interfaccia solo nel modello" },
-    { key: "lost", color: "#dc2626", label: "Interfaccia del template persa" },
+    { key: "conserved", color: "#15803d", label: T.interfaceConservedFromTheTemplate },
+    { key: "new", color: "#f59e0b", label: T.interfaceOnlyInTheModel },
+    { key: "lost", color: "#dc2626", label: T.templateInterfaceLost },
   ],
 };
 
 export const STATUS_TONE: Record<InterfaceStatus, "ok" | "warn" | "err"> = {
-  alta: "ok", media: "ok", accettabile: "warn", "non riprodotta": "err", nuova: "warn", "non valutabile": "warn",
+  high: "ok", medium: "ok", acceptable: "warn", "not reproduced": "err", new: "warn", "not assessable": "warn",
 };
 
 /** "A57" → catena A, residuo 57 (anche "A52A": residuo 52A). */
@@ -230,18 +231,18 @@ export function complexColoring(assessment: ComplexAssessment | null | undefined
   }
   for (const c of comparisons) {
     for (const label of c.lost_residues) {
-      if (!values.has(label)) values.set(label, { ...parseResidueLabel(label), value: "lost", note: "d'interfaccia nel template, non nel modello" });
+      if (!values.has(label)) values.set(label, { ...parseResidueLabel(label), value: "lost", note: T.interfaceResidueInTheTemplate });
     }
   }
   const labels = Object.fromEntries(INTERFACE_CATEGORIES.categories.map((k) => [k.key, k.label]));
   return {
     key: "interface",
-    title: pair === null ? "Catene e interfacce del complesso" : `Interfaccia ${comparisons[0]?.model_chains.map((m) => m ?? "?").join("–") ?? ""}`,
+    title: pair === null ? T.chainsAndInterfacesOfThe : T.interface(comparisons[0]?.model_chains.map((m) => m ?? "?").join("–") ?? ""),
     values: [...values.values()],
     scale: INTERFACE_CATEGORIES,
-    describe: (v) => (typeof v === "string" ? labels[v] ?? v : "fuori dall'interfaccia"),
+    describe: (v) => (typeof v === "string" ? labels[v] ?? v : T.outsideTheInterface),
     chainColors: colors,
-    legendExtra: chains.map((c) => ({ color: colors[c], label: `catena ${c}` })),
+    legendExtra: chains.map((c) => ({ color: colors[c], label: T.chain2(c) })),
   };
 }
 
@@ -252,8 +253,8 @@ export function complexColoring(assessment: ComplexAssessment | null | undefined
  */
 export function missingAssessment(selected: string, best: string): { tone: "warn" | "info"; text: string } {
   return selected === best
-    ? { tone: "warn", text: `Analisi delle interfacce non riuscita per il modello migliore (${selected}): vedi il log del job.` }
-    : { tone: "info", text: `Interfacce non analizzate per ${selected}: sono nel risultato per il modello migliore e nel rapporto dei modelli con l'analisi di qualità.` };
+    ? { tone: "warn", text: T.interfaceAnalysisFailedForThe(selected) }
+    : { tone: "info", text: T.interfacesNotAnalyzedForThey(selected) };
 }
 
 /** Residui d'interfaccia del modello di un confronto, da evidenziare e centrare nel 3D. */
@@ -267,9 +268,9 @@ export function comparisonHighlight(assessment: ComplexAssessment | null | undef
 }
 
 const OLIGOMER: Record<string, string> = {
-  monomeric: "monomero", dimeric: "dimero", trimeric: "trimero", tetrameric: "tetramero", pentameric: "pentamero",
-  hexameric: "esamero", heptameric: "eptamero", octameric: "ottamero", nonameric: "nonamero", decameric: "decamero",
-  dodecameric: "dodecamero",
+  monomeric: T.monomer, dimeric: T.dimer, trimeric: T.trimer, tetrameric: T.tetramer, pentameric: T.pentamer,
+  hexameric: T.hexamer, heptameric: T.heptamer, octameric: T.octamer, nonameric: T.nonamer, decameric: T.decamer,
+  dodecameric: T.dodecamer,
 };
 
 /** Stato oligomerico in italiano ("dimeric" → "dimero"); altrimenti dal numero di catene proteiche. */
@@ -277,25 +278,25 @@ export function oligomerLabel(details: string, proteinChains: number): string {
   const key = details.trim().toLowerCase();
   if (OLIGOMER[key]) return OLIGOMER[key];
   if (key) return key;
-  return proteinChains === 1 ? "monomero" : `${proteinChains} catene proteiche`;
+  return proteinChains === 1 ? T.monomer : T.proteinChains(proteinChains);
 }
 
-const OLIGOMER_BY_COUNT = ["", "monomero", "dimero", "trimero", "tetramero", "pentamero", "esamero", "eptamero", "ottamero", "nonamero", "decamero", "", "dodecamero"];
+const OLIGOMER_BY_COUNT = ["", T.monomer, T.dimer, T.trimer, T.tetramer, T.pentamer, T.hexamer, T.heptamer, T.octamer, T.nonamer, T.decamer, "", T.dodecamer];
 
 /** "monomero", "omo-dimero", "etero-tetramero"; oltre i nomi noti "omo-oligomero di 24 catene". */
 export function compositionLabel(kind: ChainComposition["kind"], chains: number): string {
-  if (kind === "none") return "nessuna catena proteica";
-  if (kind === "monomer" || chains === 1) return "monomero";
-  const prefix = kind === "homo" ? "omo" : "etero";
+  if (kind === "none") return T.noProteinChains;
+  if (kind === "monomer" || chains === 1) return T.monomer;
+  const prefix = kind === "homo" ? T.homo : T.hetero;
   const name = OLIGOMER_BY_COUNT[chains];
-  return name ? `${prefix}-${name}` : `${prefix}-oligomero di ${chains} catene`;
+  return name ? `${prefix}-${name}` : T.oligomerWithChains(prefix, chains);
 }
 
 /** Stechiometria come in RCSB (A2B2, AB): entità in ordine di copie decrescenti. */
 export function stoichiometry(counts: number[]): string {
   const letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
   const sorted = [...counts].sort((x, y) => y - x);
-  if (sorted.length > letters.length) return `${sorted.length} entità`;
+  if (sorted.length > letters.length) return T.entities(sorted.length);
   return sorted.map((n, i) => `${letters[i]}${n > 1 ? n : ""}`).join("");
 }
 
@@ -322,17 +323,17 @@ export function assemblyComposition(a: AssemblySummary, comp: ChainComposition |
  *  com'è (stesso nome, operatore identità). */
 export function assemblyChainLabel(c: AssemblyChain, short = false): string {
   if (c.chain === c.source && c.identity) return c.chain;
-  return short ? `${c.chain}=${c.source}·${c.operator}` : `${c.chain} = ${c.source} con l'operatore ${c.operator}`;
+  return short ? `${c.chain}=${c.source}·${c.operator}` : T.withOperator(c.chain, c.source, c.operator);
 }
 
 /** Riga di un assemblaggio: "Assemblaggio 1 · dimero · catene A, B (B = A con l'operatore 2) · dall'autore". */
 export function assemblyLabel(a: AssemblySummary): string {
   const copies = a.chains.filter((c) => c.chain !== c.source || !c.identity).map((c) => assemblyChainLabel(c));
-  const origin = a.details === "author_defined_assembly" ? "dall'autore" : a.details === "software_defined_assembly" ? `dal programma${a.method ? ` (${a.method})` : ""}` : "";
+  const origin = a.details === "author_defined_assembly" ? T.fromTheAuthor : a.details === "software_defined_assembly" ? T.fromTheProgram(a.method ? ` (${a.method})` : "") : "";
   return [
-    `Assemblaggio ${a.id}`,
+    T.assembly(a.id),
     oligomerLabel(a.oligomeric_details, a.protein_chains),
-    a.chains.length ? `catene ${a.chains.map((c) => c.chain).join(", ")}${copies.length ? ` (${copies.join("; ")})` : ""}` : "",
+    a.chains.length ? T.chains(a.chains.map((c) => c.chain).join(", "), copies.length ? ` (${copies.join("; ")})` : "") : "",
     origin,
   ].filter(Boolean).join(" · ");
 }

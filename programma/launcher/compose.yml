@@ -1,4 +1,4 @@
-# MakPhi in Docker. Di solito lo avvia l'avviatore ("Avvia MakPhi"), che scrive le variabili in
+# MakPhi in Docker. Di solito lo avvia l'avviatore ("Start MakPhi"), che scrive le variabili in
 # ../../.env.locale; su un server (dalla cartella di MakPhi): docker compose -f programma/launcher/compose.yml --env-file server.env up -d
 #
 # Variabili principali (tutte facoltative):
@@ -19,7 +19,7 @@ name: makphi
 
 services:
   makphi:
-    image: makphi:${MAKPHI_VERSION:-5.0.1}
+    image: makphi:${MAKPHI_VERSION:-6.0.0}
     build:
       context: ..
       dockerfile: docker/Dockerfile
@@ -59,7 +59,7 @@ services:
 
   qmean:
     profiles: ["qmean"]
-    image: makphi-qmean:${MAKPHI_VERSION:-5.0.1}
+    image: makphi-qmean:${MAKPHI_VERSION:-6.0.0}
     build:
       context: ../docker/qmean
     platform: linux/amd64

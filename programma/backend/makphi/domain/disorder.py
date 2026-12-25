@@ -102,12 +102,12 @@ DISORDER_UNCOVERED_FRACTION = 0.5
 METHOD = "FoldIndex (Prilusky et al. 2005)"
 SEG_METHOD = "SEG (Wootton & Federhen 1993)"
 LIMITS = (
-    "Predizione dalla sola sequenza con FoldIndex (carica netta e idropatia medie su 51 residui): non è IUPred2A né "
-    "un predittore di deep learning, ed è molto meno accurato.",
-    "Non riconosce il disordine con composizione simile alle proteine ripiegate né i loop disordinati corti; i confini "
-    "delle regioni sono incerti di circa metà finestra (25 residui).",
-    "Non conosce il contesto: regioni che si ripiegano solo con un partner, un cofattore o i ponti disolfuro "
-    "risultano disordinate.",
+    "Prediction from the sequence alone with FoldIndex (mean net charge and hydropathy over 51 residues): it is "
+    "neither IUPred2A nor a deep learning predictor, and it is much less accurate.",
+    "It does not recognize disorder with a composition similar to folded proteins, nor short disordered loops; the "
+    "boundaries of the regions are uncertain by about half a window (25 residues).",
+    "It does not know the context: regions that fold only with a partner, a cofactor or disulfide bonds appear "
+    "disordered.",
 )
 
 
@@ -129,14 +129,14 @@ def clean(sequence: str, max_length: int = MAX_LENGTH) -> str:
     if text.lstrip().startswith(">"):
         records = sequences.parse_fasta(text)
         if len(records) > 1:
-            raise AppError("Indica una sola sequenza: il FASTA ne contiene più di una.", code="multiple_sequences")
+            raise AppError("Specify a single sequence: the FASTA contains more than one.", code="multiple_sequences")
         text = records[0].sequence if records else ""
     seq, _kind = sequences.validate_sequence(text, "protein")
     if len(seq) > max_length:
-        raise AppError(f"Sequenza troppo lunga ({len(seq)} residui, massimo {max_length}).", code="sequence_too_long")
+        raise AppError(f"Sequence too long ({len(seq)} residues, maximum {max_length}).", code="sequence_too_long")
     if sequences.detect_kind(seq) == "nucleic":  # FoldIndex e SEG (parametri per proteine) valgono per le proteine
-        raise AppError("La sequenza sembra di un acido nucleico: disordine e bassa complessità si calcolano sulle "
-                       "proteine.", code="not_protein")
+        raise AppError("The sequence looks like a nucleic acid: disorder and low complexity are computed on "
+                       "proteins.", code="not_protein")
     return seq
 
 
@@ -357,7 +357,7 @@ def predict(sequence: str, *, window: int = FOLDINDEX_WINDOW, max_length: int = 
         "length": n,
         "window": min(window, n),
         "scale": {"name": "FoldIndex", "threshold": THRESHOLD, "disordered": "below",
-                  "formula": "2,785·⟨H⟩ − |⟨R⟩| − 1,151 (⟨H⟩ Kyte-Doolittle su 0–1, ⟨R⟩ carica netta media)",
+                  "formula": "2.785·⟨H⟩ − |⟨R⟩| − 1.151 (⟨H⟩ Kyte-Doolittle on 0–1, ⟨R⟩ mean net charge)",
                   "min": round(min(numeric), 4) if numeric else None,
                   "max": round(max(numeric), 4) if numeric else None},
         "scores": [None if v is None else round(v, 4) for v in scores],
@@ -468,19 +468,19 @@ def coverage_assessment(length: int, disorder_regions: list[dict], domains: list
             uncovered_disorder.append(parts)
             warnings.append({
                 "kind": "disorder_uncovered", "tone": "warn", "start": span.start, "end": span.stop - 1,
-                "text": f"La regione {text_span} ({len(span)} residui) è predetta disordinata e il template non copre "
-                        f"{parts}: MODELLER la costruirà senza vincoli dal template, come un tratto esteso senza "
-                        "significato strutturale. Nel modello sarà poco affidabile."})
+                "text": f"The region {text_span} ({len(span)} residues) is predicted to be disordered and the template "
+                        f"does not cover {parts}: MODELLER will build it without restraints from the template, as an "
+                        "extended segment without structural meaning. It will be unreliable in the model."})
         else:
             warnings.append({
                 "kind": "disorder_covered", "tone": "info", "start": span.start, "end": span.stop - 1,
                 # Due spiegazioni, nessuna da escludere a priori: FoldIndex vede solo carica e idropatia medie e
                 # sbaglia anche su proteine ripiegate molto idrofile (3IU0: GRAVY −1,07, 89% della catena in una
                 # regione "disordinata" in una struttura cristallina a 1,9 Å).
-                "text": f"La regione {text_span} è predetta disordinata ma il template la copre e il modello ne "
-                        "seguirà la conformazione. Nel template può essere ordinata per un partner, un ligando o "
-                        "l'impaccamento del cristallo, oppure la predizione è sbagliata: FoldIndex usa solo carica e "
-                        "idropatia medie e segna come disordinate anche proteine ripiegate molto idrofile."})
+                "text": f"The region {text_span} is predicted to be disordered but the template covers it and the "
+                        "model will follow its conformation. In the template it may be ordered because of a partner, a "
+                        "ligand or crystal packing, or the prediction may be wrong: FoldIndex uses only mean charge "
+                        "and hydropathy and also marks very hydrophilic folded proteins as disordered."})
     assessed = []
     for d in domains:
         span = range(int(d["start"]), int(d["end"]) + 1)
@@ -488,29 +488,29 @@ def coverage_assessment(length: int, disorder_regions: list[dict], domains: list
         status = "covered" if pct >= DOMAIN_COVERED else "uncovered" if pct < DOMAIN_UNCOVERED else "partial"
         assessed.append({**d, "covered_pct": pct, "status": status})
         label = f"{d.get('name') or d.get('accession')} ({span_text(span.start, span.stop - 1)})"
-        share = f"{pct:g}".replace(".", ",")
+        share = f"{pct:g}"
         if status == "uncovered":
             warnings.append({"kind": "domain_uncovered", "tone": "warn", "start": span.start, "end": span.stop - 1,
-                             "text": f"Il dominio {label} non è coperto dal template ({share}% dei residui): nel "
-                                     "modello non avrà un ripiegamento affidabile."})
+                             "text": f"The domain {label} is not covered by the template ({share}% of the residues): "
+                                     "it will not have a reliable fold in the model."})
         elif status == "partial":
             warnings.append({"kind": "domain_partial", "tone": "warn", "start": span.start, "end": span.stop - 1,
-                             "text": f"Il dominio {label} è coperto solo in parte ({share}% dei residui): la parte "
-                                     "scoperta sarà costruita senza vincoli dal template."})
+                             "text": f"The domain {label} is only partly covered ({share}% of the residues): the "
+                                     "uncovered part will be built without restraints from the template."})
     suggestion = None
     incomplete = [d for d in assessed if d["status"] != "covered"]
     if incomplete and len(assessed) > 1:
         parts = ", ".join(f"{d['name']} {span_text(d['start'], d['end'])}" for d in assessed)
-        suggestion = ("Modella per domini: cerca un template per ciascun dominio (Ricerca template con la sequenza del "
-                      f"solo dominio; domini: {parts}) e costruisci i domini separatamente, oppure usa insieme più "
-                      "template che coprano domini diversi.")
+        suggestion = ("Model by domains: look for a template for each domain (Template search with the sequence of the "
+                      f"domain alone; domains: {parts}) and build the domains separately, or use together several "
+                      "templates that cover different domains.")
     elif incomplete:
         d = incomplete[0]
-        suggestion = (f"Cerca un template che copra il dominio {d['name']} ({span_text(d['start'], d['end'])}), "
-                      "anche con un motore più sensibile (NCBI BLAST) o un modello di AlphaFold DB.")
+        suggestion = (f"Look for a template that covers the domain {d['name']} ({span_text(d['start'], d['end'])}), "
+                      "also with a more sensitive engine (NCBI BLAST) or an AlphaFold DB model.")
     elif uncovered_disorder:
-        suggestion = ("Valuta di escludere dal bersaglio i tratti disordinati non coperti "
-                      f"({', '.join(uncovered_disorder)}) e di modellare solo la parte coperta dal template; se li tieni, "
-                      "leggi quelle regioni del modello come ipotesi, non come struttura.")
+        suggestion = (f"Consider excluding the uncovered disordered segments ({', '.join(uncovered_disorder)}) from "
+                      "the target and modeling only the part covered by the template; if you keep them, read those "
+                      "regions of the model as hypotheses, not as structure.")
     return {"coverage": round(100.0 * len(cov) / length, 1) if length else 0.0, "covered": covered_ranges(cov),
             "warnings": warnings, "domains": assessed, "suggestion": suggestion}

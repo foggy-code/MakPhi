@@ -56,23 +56,23 @@ for _k, _aa in enumerate(AMINO):
 def validate(ids: list[str], aligned: list[str]) -> list[str]:
     """Righe maiuscole di un allineamento valido; errore chiaro altrimenti."""
     if len(aligned) < 2:
-        raise AppError("Per la conservazione servono almeno due sequenze allineate.", code="conservation_invalid")
+        raise AppError("Conservation requires at least two aligned sequences.", code="conservation_invalid")
     if len(aligned) > MAX_SEQUENCES:
-        raise AppError(f"Allineamento troppo grande: al massimo {MAX_SEQUENCES} sequenze.", code="conservation_invalid")
+        raise AppError(f"Alignment too large: at most {MAX_SEQUENCES} sequences.", code="conservation_invalid")
     if len(ids) != len(aligned):
-        raise AppError("Nomi e righe dell'allineamento non corrispondono.", code="conservation_invalid")
+        raise AppError("The names and the rows of the alignment do not match.", code="conservation_invalid")
     rows = [str(s).upper() for s in aligned]
     lengths = {len(s) for s in rows}
     if len(lengths) != 1:
-        raise AppError("Le righe dell'allineamento hanno lunghezze diverse: serve un allineamento multiplo.",
+        raise AppError("The rows of the alignment have different lengths: a multiple alignment is required.",
                        code="conservation_invalid")
     if not rows[0] or len(rows[0]) > MAX_COLUMNS:
-        raise AppError(f"L'allineamento deve avere da 1 a {MAX_COLUMNS} colonne.", code="conservation_invalid")
+        raise AppError(f"The alignment must have 1 to {MAX_COLUMNS} columns.", code="conservation_invalid")
     bad = sorted({c for s in rows for c in s if not ((c.isascii() and c.isalpha()) or c in GAPS)})
     if bad:
-        raise AppError(f"Caratteri non validi nell'allineamento: {''.join(bad)}", code="conservation_invalid")
+        raise AppError(f"Invalid characters in the alignment: {''.join(bad)}", code="conservation_invalid")
     if all(c in GAPS for s in rows for c in s):
-        raise AppError("L'allineamento contiene solo gap.", code="conservation_invalid")
+        raise AppError("The alignment contains only gaps.", code="conservation_invalid")
     return rows
 
 
@@ -80,11 +80,11 @@ def row_index(ids: list[str], aligned: list[str], row: str) -> int:
     """Indice della riga `row`: errore chiaro se non c'è o se contiene solo gap (nessun residuo da mappare)."""
     if row not in ids:
         shown = ", ".join(ids[:8]) + (" …" if len(ids) > 8 else "")
-        raise AppError(f"La riga {row} non è nell'allineamento (righe: {shown}).", code="conservation_invalid")
+        raise AppError(f"Row {row} is not in the alignment (rows: {shown}).", code="conservation_invalid")
     k = ids.index(row)
     if all(c in GAPS for c in aligned[k]):
-        raise AppError(f"La riga {row} dell'allineamento contiene solo gap: indica la riga con la sequenza della "
-                       "struttura.", code="conservation_invalid")
+        raise AppError(f"Row {row} of the alignment contains only gaps: specify the row with the sequence of the "
+                       "structure.", code="conservation_invalid")
     return k
 
 
@@ -201,15 +201,15 @@ def compute(model, ids: list[str], aligned: list[str], *, chains: Optional[list[
     positions = [[k for k, c in enumerate(s) if c not in GAPS] for s in rows]
     warnings: list[str] = []
     if len(rows) < FEW_SEQUENCES:
-        warnings.append(f"L'allineamento ha solo {len(rows)} sequenze: con meno di {FEW_SEQUENCES} la conservazione "
-                        "per colonna è poco affidabile.")
+        warnings.append(f"The alignment has only {len(rows)} sequences: with fewer than {FEW_SEQUENCES} the "
+                        "conservation per column is not very reliable.")
     fixed = row_index(ids, rows, row) if row else None
     selected = _chains(model)
     if chains:
         wanted = set(chains)
         missing = wanted - {c for c, _r in selected}
         if missing:
-            raise AppError(f"Catene non presenti nella struttura: {', '.join(sorted(missing))}", code="invalid_chain")
+            raise AppError(f"Chains not present in the structure: {', '.join(sorted(missing))}", code="invalid_chain")
         selected = [(c, r) for c, r in selected if c in wanted]
     residues_out: list[dict] = []
     chains_out: list[dict] = []
@@ -240,8 +240,8 @@ def compute(model, ids: list[str], aligned: list[str], *, chains: Optional[list[
                               "coverage": round(coverage, 1)})
             continue
         if identity < MIN_IDENTITY or coverage < MIN_COVERAGE:
-            warnings.append(f"Catena {chain_id}: la riga {ids[k]} ha identità {identity:.1f}% e copertura "
-                            f"{coverage:.1f}%: la conservazione è quella di un omologo, non della sequenza della catena.")
+            warnings.append(f"Chain {chain_id}: the row {ids[k]} has identity {identity:.1f}% and coverage "
+                            f"{coverage:.1f}%: the conservation is that of a homolog, not of the chain sequence.")
         scored = mapped = 0
         values = []
         for res, pos in zip(residues, mapping):
@@ -262,15 +262,15 @@ def compute(model, ids: list[str], aligned: list[str], *, chains: Optional[list[
                            "coverage": round(coverage, 1), "residues": len(residues), "mapped": mapped,
                            "scored": scored, "mean": round(sum(valid) / len(valid), 3) if valid else None})
     if not chains_out:
-        detail = "; ".join(f"catena {u['chain']}: al massimo {u['identity']}% di identità ({u['best_row']})"
+        detail = "; ".join(f"chain {u['chain']}: at most {u['identity']}% identity ({u['best_row']})"
                            for u in unmatched)
-        raise AppError("Nessuna catena della struttura corrisponde a una riga dell'allineamento (servono identità "
-                       f"≥ {MIN_IDENTITY:.0f}% e copertura ≥ {MIN_COVERAGE:.0f}%): {detail}. Indica la riga da usare "
-                       "oppure un allineamento che contenga la sequenza della struttura.", code="conservation_no_match")
+        raise AppError(f"No chain of the structure matches a row of the alignment (identity ≥ {MIN_IDENTITY:.0f}% and "
+                       f"coverage ≥ {MIN_COVERAGE:.0f}% are required): {detail}. Specify the row to use or an "
+                       "alignment that contains the sequence of the structure.", code="conservation_no_match")
     for u in unmatched:
-        warnings.append(f"Catena {u['chain']}: nessuna riga dell'allineamento corrisponde (al massimo {u['identity']}% "
-                        f"di identità con {u['best_row']}): conservazione non riportata.")
+        warnings.append(f"Chain {u['chain']}: no row of the alignment matches (at most {u['identity']}% identity with "
+                        f"{u['best_row']}): conservation not reported.")
     return {"version": VERSION, "source": source, "sequences": len(rows), "columns": len(rows[0]),
-            "method": "entropia di Shannon con pesi di Henikoff e penalità dei gap (Capra & Singh 2007)",
+            "method": "Shannon entropy with Henikoff weights and gap penalty (Capra & Singh 2007)",
             "gap_cutoff": GAP_CUTOFF, "chains": chains_out, "unmatched": unmatched, "residues": residues_out,
             "warnings": warnings}

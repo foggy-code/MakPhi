@@ -18,6 +18,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Iterator, Optional
 
+from ..domain import legacy
+
 # schema di base: tabelle create da `SCHEMA` (la versione 1, dalla quale partono le migrazioni)
 BASE_SCHEMA_VERSION = 1
 
@@ -138,7 +140,7 @@ def _cleanup_trigger(table: str, entity: str) -> str:
 
 
 MIGRATIONS: tuple[Migration, ...] = (
-    Migration(2, "etichette e preferiti", (
+    Migration(2, "tags and favorites", (
         f"""CREATE TABLE IF NOT EXISTS tags (
             entity_type TEXT NOT NULL CHECK ({_ENTITY_CHECK}),
             entity_id TEXT NOT NULL,
@@ -183,7 +185,7 @@ def _decode(row: sqlite3.Row) -> dict:
         value = out[key]
         if isinstance(value, str):
             try:
-                out[key] = json.loads(value)
+                out[key] = json.loads(legacy.modern_text(value) if key == "result" else value)
             except ValueError:
                 pass
     return out
@@ -240,8 +242,8 @@ class Database:
                 self._conn.close()
                 if "locked" in str(exc).lower():
                     raise DatabaseInUse(
-                        f"La cartella dati {path.parent} è già usata da un'altra istanza di MakPhi: "
-                        "chiudi l'altra istanza oppure usa un'altra cartella dati.") from exc
+                        f"The data folder {path.parent} is already in use by another MakPhi instance: close the other "
+                        "instance or use another data folder.") from exc
                 raise
             except BaseException:
                 self._conn.close()
@@ -289,8 +291,8 @@ class Database:
             self._set_version(current)
         if current > latest:
             raise MigrationError(
-                f"Il database {self.path} è stato aggiornato da una versione più recente di MakPhi (schema "
-                f"{current}, questa versione conosce fino allo schema {latest}): aggiorna MakPhi.")
+                f"The database {self.path} was updated by a newer version of MakPhi (schema {current}, this version "
+                f"knows up to schema {latest}): update MakPhi.")
         pending = [m for m in migrations if m.version > current]
         if not pending:
             return
@@ -308,10 +310,10 @@ class Database:
                     self._conn.execute("ROLLBACK")
                 if isinstance(exc, sqlite3.OperationalError) and "locked" in str(exc).lower():
                     raise
-                where = f" (copia di sicurezza: {self.backup})" if self.backup else ""
+                where = f" (backup copy: {self.backup})" if self.backup else ""
                 raise MigrationError(
-                    f"Aggiornamento del database allo schema {migration.version} ({migration.description}) non "
-                    f"riuscito: {exc}. Il database è rimasto allo schema {self._stored_version()}{where}.") from exc
+                    f"Database update to schema {migration.version} ({migration.description}) failed: {exc}. The "
+                    f"database is still at schema {self._stored_version()}{where}.") from exc
             self.migrated.append((migration.version, migration.description))
 
     def _optional_indexes(self) -> None:
@@ -349,7 +351,7 @@ class Database:
             finally:
                 target.close()
             if str(check).lower() != "ok":
-                raise sqlite3.DatabaseError(f"copia non integra ({check})")
+                raise sqlite3.DatabaseError(f"corrupted copy ({check})")
             os.replace(partial, final)
         except (OSError, sqlite3.Error) as exc:
             for leftover in (partial, Path(f"{partial}-journal")):
@@ -358,8 +360,8 @@ class Database:
                 except OSError:
                     pass
             raise MigrationError(
-                f"Copia di sicurezza del database non riuscita ({exc}): il database (schema {version}) non è stato "
-                "aggiornato. Libera spazio nella cartella dati e riavvia MakPhi.") from exc
+                f"Database backup failed ({exc}): the database (schema {version}) was not updated. Free up space in "
+                "the data folder and restart MakPhi.") from exc
         return final
 
     def execute(self, sql: str, params: tuple | dict = ()) -> int:

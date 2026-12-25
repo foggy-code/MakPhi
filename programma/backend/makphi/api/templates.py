@@ -12,7 +12,7 @@ from pydantic import BaseModel, Field
 from ..core.container import Core
 from .deps import get_core, read_upload
 
-router = APIRouter(prefix="/api/templates", tags=["Template"])
+router = APIRouter(prefix="/api/templates", tags=["Templates"])
 
 
 class FetchIn(BaseModel):
@@ -21,15 +21,15 @@ class FetchIn(BaseModel):
 
 
 class AlphaFoldIn(BaseModel):
-    accession: str = Field(..., max_length=40, description="Accessione UniProt (es. P69905) oppure identificativo "
-                                                           "AlphaFold DB AF-<ACC>-F<n>")
+    accession: str = Field(..., max_length=40, description="UniProt accession (e.g. P69905) or AlphaFold DB identifier "
+                                                           "AF-<ACC>-F<n>")
 
 
 @router.get("")
-def list_templates(tag: Optional[str] = Query(None, max_length=200, description="Solo i template con questa etichetta"),
-                   favorite: Optional[bool] = Query(None, description="true = solo con la stella, false = solo senza"),
+def list_templates(tag: Optional[str] = Query(None, max_length=200, description="Only the templates with this tag"),
+                   favorite: Optional[bool] = Query(None, description="true = only starred, false = only not starred"),
                    core: Core = Depends(get_core)) -> list[dict]:
-    """Template della libreria con `tags` e `favorite` (F8b)."""
+    """Templates of the library with `tags` and `favorite` (F8b)."""
     return core.labels.filter("template", core.library.list(), tag=tag, favorite=favorite)
 
 
@@ -40,19 +40,19 @@ def fetch_template(body: FetchIn, core: Core = Depends(get_core)) -> dict:
 
 @router.post("/alphafold")
 def fetch_alphafold(body: AlphaFoldIn, core: Core = Depends(get_core)) -> dict:
-    """Modello predetto di AlphaFold DB (EBI) nella libreria, con id AF-<ACC>-F<n>: l'accessione va a EBI."""
+    """Predicted model of AlphaFold DB (EBI) into the library, with id AF-<ACC>-F<n>: the accession is sent to EBI."""
     return core.library.fetch_alphafold(body.accession)
 
 
 @router.post("/upload")
 async def upload_template(file: UploadFile = File(...), template_id: Optional[str] = Form(None),
-                          overwrite: bool = Form(False, description="true (o 1, on) = sostituisce il template con lo "
-                                                                    "stesso id, se c'è già"),
+                          overwrite: bool = Form(False, description="true (or 1, on) = replaces the template with the "
+                                                                    "same id, if there already is one"),
                           core: Core = Depends(get_core)) -> dict:
-    """Struttura caricata come template (id da `template_id` o dal nome del file), con `replaced` nella risposta.
+    """Structure uploaded as a template (id from `template_id` or from the file name), with `replaced` in the response.
 
-    Id già in libreria senza `overwrite`: 409 `template_exists` (in `details`: `id`, `jobs`, `projects`), libreria
-    invariata. Con `overwrite` il file si sostituisce solo se si legge: uno rovinato lascia intatto il template.
+    Id already in the library without `overwrite`: 409 `template_exists` (in `details`: `id`, `jobs`, `projects`), library
+    unchanged. With `overwrite` the file is replaced only if it can be read: a damaged one leaves the template intact.
     """
     data = await read_upload(file)
     name = file.filename or "template.pdb"
@@ -79,14 +79,14 @@ def analyze_template(template_id: str, core: Core = Depends(get_core)) -> dict:
 
 @router.get("/{template_id}/assemblies")
 def template_assemblies(template_id: str, core: Core = Depends(get_core)) -> dict:
-    """Assemblaggi biologici del file (REMARK 350 o pdbx_struct_assembly): stato oligomerico e catene generate."""
+    """Biological assemblies of the file (REMARK 350 or pdbx_struct_assembly): oligomeric state and generated chains."""
     return core.library.assemblies(template_id)
 
 
 @router.post("/{template_id}/assemblies/{assembly_id}")
 def import_assembly(template_id: str, assembly_id: str = Path(..., pattern=r"^[A-Za-z0-9_-]{1,12}$"),
                     core: Core = Depends(get_core)) -> dict:
-    """Importa un assemblaggio come template `<ID>_ASM<n>` (coordinate generate con gli operatori di simmetria)."""
+    """Imports an assembly as template `<ID>_ASM<n>` (coordinates generated with the symmetry operators)."""
     return core.library.import_assembly(template_id, assembly_id)
 
 

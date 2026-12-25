@@ -2,6 +2,7 @@
 // consigliati e collegamento alla Modellazione, template scelti di un elemento di pipeline in modalità multi.
 import type { PipelineItem, RankBand, RankReason, SearchHit, SearchResult, SuggestedTemplate, TemplateRef } from "../api/types";
 import { fmtNum } from "./format";
+import { TEMPLATE_RANK as T } from "../text/lib/templateRank";
 
 /** Confini delle fasce, come nel backend (e nel consenso di qualità): buona ≥ 70, intermedia 40–70, scarsa < 40. */
 export const RANK_GOOD = 70;
@@ -13,12 +14,12 @@ export const MAX_TEMPLATES_MIN = 2;
 export const MAX_TEMPLATES_MAX = 5;
 
 export function rankBand(score: number): RankBand {
-  if (score >= RANK_GOOD) return "buona";
-  if (score >= RANK_POOR) return "intermedia";
-  return "scarsa";
+  if (score >= RANK_GOOD) return "good";
+  if (score >= RANK_POOR) return "intermediate";
+  return "poor";
 }
 
-export const RANK_BAND_TONE: Record<RankBand, "ok" | "warn" | "err"> = { buona: "ok", intermedia: "warn", scarsa: "err" };
+export const RANK_BAND_TONE: Record<RankBand, "ok" | "warn" | "err"> = { good: "ok", intermediate: "warn", poor: "err" };
 
 /** Colore del badge del punteggio; undefined per i risultati senza punteggio (versioni precedenti). */
 export function rankTone(score: number | null | undefined): "ok" | "warn" | "err" | undefined {
@@ -28,14 +29,14 @@ export function rankTone(score: number | null | undefined): "ok" | "warn" | "err
 
 /** Riga di una componente: "Identità · 97,6/100 (peso 30): …"; informativa o non disponibile senza punteggio. */
 export function reasonLine(r: RankReason): string {
-  const head = r.score === null ? (r.weight > 0 ? `${r.label} · non conteggiata` : `${r.label} · informativa`) : `${r.label} · ${fmtNum(r.score, 1)}/100 (peso ${fmtNum(r.weight, 0)})`;
+  const head = r.score === null ? (r.weight > 0 ? T.notCounted(r.label) : T.informative(r.label)) : T.n100Weight(r.label, fmtNum(r.score, 1), fmtNum(r.weight, 0));
   return `${head}: ${r.text}`;
 }
 
 /** Testo del tooltip del punteggio: punteggio, fascia e una riga per componente. */
 export function rankTooltip(hit: Pick<SearchHit, "rank_score" | "rank_reasons" | "rank_twilight">): string {
-  if (hit.rank_score === undefined) return "Punteggio non disponibile: ricerca di una versione precedente (rilanciala).";
-  const lines = [`Punteggio ${fmtNum(hit.rank_score, 1)}/100, fascia ${rankBand(hit.rank_score)}${hit.rank_twilight ? " · zona crepuscolare (sotto la curva di Rost)" : ""}`];
+  if (hit.rank_score === undefined) return T.scoreNotAvailableSearchFrom;
+  const lines = [T.score100Band(fmtNum(hit.rank_score, 1), rankBand(hit.rank_score), hit.rank_twilight ? T.twilightZoneBelowTheRost : "")];
   for (const r of hit.rank_reasons ?? []) lines.push(`• ${reasonLine(r)}`);
   return lines.join("\n");
 }
@@ -89,7 +90,7 @@ export function clampMaxTemplates(value: number): number {
 
 export interface ItemTemplate {
   id: string;
-  role?: "principale" | "complementare";
+  role?: "primary" | "complementary";
   reason?: string;
 }
 
@@ -111,8 +112,8 @@ export function itemTemplatesTooltip(item: Pick<PipelineItem, "template" | "metr
   if (!list.length) return undefined;
   const lines = list.map((t) => `${t.id} (${t.role}): ${t.reason ?? ""}`.trim());
   const cov = item.metrics?.combined_coverage;
-  if (typeof cov === "number") lines.push(`Copertura complessiva ${fmtNum(cov, 1)}%`);
+  if (typeof cov === "number") lines.push(T.overallCoveragePercent(fmtNum(cov, 1)));
   const excluded = item.metrics?.excluded_templates;
-  if (typeof excluded === "number" && excluded > 0) lines.push(`${excluded} ${excluded === 1 ? "candidato escluso" : "candidati esclusi"} (motivi nel log)`);
+  if (typeof excluded === "number" && excluded > 0) lines.push(T.excludedReasonsInTheLog(excluded, excluded === 1 ? T.candidate : T.candidates));
   return lines.join("\n");
 }

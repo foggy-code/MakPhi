@@ -26,22 +26,22 @@ describe("sequenza e composizione", () => {
   it("classi in percentuale sulla lunghezza, righe per conteggio con gli assenti a zero", () => {
     const comp = { A: 2, K: 1, D: 1, S: 1, G: 3 };
     const parts = compositionParts(comp, 10);
-    expect(parts.map((p) => [p.label, p.value])).toEqual([["Idrofobici", 20], ["Carichi +", 10], ["Carichi −", 10], ["Polari", 10], ["G, P, C", 30]]);
+    expect(parts.map((p) => [p.label, p.value])).toEqual([["Hydrophobic", 20], ["Charged +", 10], ["Charged −", 10], ["Polar", 10], ["G, P, C", 30]]);
     const rows = compositionRows(comp, 10);
     expect(rows).toHaveLength(20);
-    expect(rows[0]).toEqual({ letter: "G", name: "Glicina", group: "G, P, C", count: 3, pct: 30 });
+    expect(rows[0]).toEqual({ letter: "G", name: "Glycine", group: "G, P, C", count: 3, pct: 30 });
     expect(rows[1].letter).toBe("A");
     expect(rows[rows.length - 1].count).toBe(0);
   });
 
   it("titoli dei commenti di UniProtKB", () => {
-    expect(uniprotCommentLabel("SUBCELLULAR LOCATION")).toBe("Localizzazione");
+    expect(uniprotCommentLabel("SUBCELLULAR LOCATION")).toBe("Localization");
     expect(uniprotCommentLabel("WEB RESOURCE")).toBe("Web resource");
   });
 
   it("struttura secondaria a tre stati in percentuale, con i nomi comuni (stato E: filamento β)", () => {
-    expect(ssParts("HHHHEECCCC").map((p) => p.label)).toEqual(["Elica", "Filamento β", "Coil"]);
-    expect(ssLabel("E")).toBe("Filamento β");
+    expect(ssParts("HHHHEECCCC").map((p) => p.label)).toEqual(["Helix", "β-strand", "Coil"]);
+    expect(ssLabel("E")).toBe("β-strand");
     expect(ssParts("HHHHEECCCC").map((p) => p.value)).toEqual([40, 20, 40]);
     expect(ssParts("").map((p) => p.value)).toEqual([0, 0, 0]);
     expect(ssParts("HT-").map((p) => Math.round(p.value))).toEqual([33, 0, 67]); // tutto ciò che non è H o E è coil
@@ -61,8 +61,8 @@ describe("template", () => {
     expect(resolutionTone(3.1)).toBe("warn");
     expect(resolutionTone(4.2)).toBe("err");
     expect(resolutionTone(null)).toBeUndefined();
-    expect(resolutionNote(3.1)).toContain("catene laterali incerte");
-    expect(resolutionNote(undefined)).toContain("non disponibile");
+    expect(resolutionNote(3.1)).toContain("uncertain side chains");
+    expect(resolutionNote(undefined)).toContain("not available");
   });
 
   it("filtro della libreria su codice, titolo, AlphaFold ed etichette", () => {
@@ -100,8 +100,8 @@ describe("mappa di copertura degli hit", () => {
     ], 2);
     expect(tracks).toHaveLength(2);
     expect(tracks[0]).toMatchObject({ label: "1UBQ_A", color: "var(--ok)", items: [{ start: 3, end: 70 }] });
-    expect(tracks[0].items[0].title).toContain("identità 96,1%");
-    expect(tracks[0].items[0].title).toContain("punteggio 82,0");
+    expect(tracks[0].items[0].title).toContain("identity 96.1%");
+    expect(tracks[0].items[0].title).toContain("score 82.0");
     expect(tracks[1].color).toBe("var(--err)");
     expect(hitTracks([hit("3OLD_A")])[0].color).toBe("var(--accent)"); // senza punteggio (versioni precedenti)
   });
@@ -120,23 +120,23 @@ describe("riepilogo della procedura guidata", () => {
     expect(stepSummary(s, 4)).toBeNull();
     s = withAlignJob(s, "a1");
     expect(stepSummary(s, 3)).toBe("MODELLER align2d");
-    expect(stepSummary(s, 4)).toBe("5 modelli · Rapido");
-    expect(stepSummary(withPirDoc(s, "d1"), 3)).toBe("documento PIR del progetto");
-    expect(stepSummary(withModelJob(s, "m1"), 5)).toBe("modellazione avviata");
+    expect(stepSummary(s, 4)).toBe("5 models · Fast");
+    expect(stepSummary(withPirDoc(s, "d1"), 3)).toBe("PIR document of the project");
+    expect(stepSummary(withModelJob(s, "m1"), 5)).toBe("modeling started");
     expect(stepSummary(s, 6)).toBeNull();
   });
 
   it("opzioni in una riga", () => {
     const o = defaultOptions();
-    expect(optionsSummary(o)).toBe("5 modelli · Rapido · qualità sul migliore con PROCHECK e ProSA");
-    expect(optionsSummary({ ...o, models: 1, quality: "none", ligands: true }, true)).toBe("1 modello · Rapido · senza analisi di qualità · ligandi trasferiti · ritaglio pLDDT < 70");
+    expect(optionsSummary(o)).toBe("5 models · Fast · quality on the best with PROCHECK and ProSA");
+    expect(optionsSummary({ ...o, models: 1, quality: "none", ligands: true }, true)).toBe("1 model · Fast · without quality analysis · ligands transferred · pLDDT trimming < 70");
   });
 });
 
 describe("avviso dei motori remoti", () => {
   it("RCSB e NCBI ricevono la sequenza, i motori locali no", () => {
-    expect(remoteSearchNotice("rcsb")).toContain("inviata a RCSB PDB");
-    expect(remoteSearchNotice("ncbi")).toContain("inviata a NCBI");
+    expect(remoteSearchNotice("rcsb")).toContain("sent to RCSB PDB");
+    expect(remoteSearchNotice("ncbi")).toContain("is sent to NCBI");
     expect(remoteSearchNotice("local")).toBeNull();
     expect(remoteSearchNotice("mmseqs")).toBeNull();
     expect(remoteSearchNotice("alphafold")).toBeNull(); // ha il suo avviso (EBI, NCBI)

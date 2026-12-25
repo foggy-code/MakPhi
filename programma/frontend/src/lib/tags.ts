@@ -1,4 +1,5 @@
 import type { EntityType, TagCount } from "../api/types";
+import { TAGS as T } from "../text/lib/common";
 
 /**
  * Etichette: la stessa normalizzazione del backend (`domain/labels.py`), per mostrare subito l'etichetta che verrà
@@ -19,9 +20,9 @@ export function normalizeTag(raw: string): TagCheck {
   let text = (raw ?? "").normalize("NFC").trim().toLowerCase();
   text = text.replace(/^#+/, "").trim();
   text = text.replace(/\s+/g, "-").replace(/-{2,}/g, "-").replace(/^[-_.:]+|[-_.:]+$/g, "");
-  if (!text) return { ok: false, error: "Etichetta vuota." };
-  if ([...text].length > TAG_MAX_LENGTH) return { ok: false, error: `Etichetta troppo lunga: al massimo ${TAG_MAX_LENGTH} caratteri.` };
-  if (!VALID.test(text)) return { ok: false, error: "Etichetta non valida: usa lettere, cifre e i caratteri - _ . : +" };
+  if (!text) return { ok: false, error: T.emptyTag };
+  if ([...text].length > TAG_MAX_LENGTH) return { ok: false, error: T.tagTooLongAtMost(TAG_MAX_LENGTH) };
+  if (!VALID.test(text)) return { ok: false, error: T.invalidTagUseLettersDigits };
   return { ok: true, tag: text };
 }
 
@@ -29,7 +30,7 @@ export function normalizeTag(raw: string): TagCheck {
 export type LabelFilter = { kind: "all" } | { kind: "favorites" } | { kind: "tag"; tag: string };
 
 export const FILTER_ALL: LabelFilter = { kind: "all" };
-const FAVORITES_VALUE = "*preferiti"; // un'etichetta non può cominciare con "*": nessuna ambiguità
+const FAVORITES_VALUE = "*favorites"; // un'etichetta non può cominciare con "*": nessuna ambiguità
 
 export function filterValue(f: LabelFilter): string {
   return f.kind === "all" ? "" : f.kind === "favorites" ? FAVORITES_VALUE : f.tag;
@@ -61,8 +62,8 @@ export function filterOptions(counts: TagCount[] | null | undefined, type: Entit
     .filter((c) => c.n > 0)
     .sort((a, b) => b.n - a.n || a.tag.localeCompare(b.tag));
   return [
-    { value: "", label: "Tutti" },
-    { value: FAVORITES_VALUE, label: "★ Preferiti" },
+    { value: "", label: T.all },
+    { value: FAVORITES_VALUE, label: T.favorites },
     ...tags.map((t) => ({ value: t.tag, label: `#${t.tag} (${t.n})` })),
   ];
 }

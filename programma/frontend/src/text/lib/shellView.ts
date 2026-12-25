@@ -1,0 +1,38 @@
+/** Testi rivolti all'utente di src/lib/shellView.ts. */
+export const SHELL_VIEW = {
+  goodMorning: "Good morning",
+  goodAfternoon: "Good afternoon",
+  goodEvening: "Good evening",
+  sequence: "sequence",
+  sequences: "sequences",
+  search: "search",
+  searches: "searches",
+  alignment: "alignment",
+  alignments: "alignments",
+  analysis: "analysis",
+  allStatuses: "All statuses",
+  active: "Active",
+  completed: "Completed",
+  failedAndCancelled: "Failed and cancelled",
+  statisticalEnergyOfTheModel:
+    "statistical energy of the model, more negative is better; compare it between models of the same sequence",
+  n1SimilarToNativeStructures: "−1 similar to native structures",
+  normalizedDopeBelow1Similar: "normalized DOPE: below −1 similar to native structures, above 0 probably poor",
+  n07ReliableFold: "0.7 reliable fold",
+  foldReliability01From: "fold reliability (0–1): from 0.7 the fold is considered correct",
+  modellerObjectiveFunctionViolationsOf:
+    "MODELLER objective function (violations of the spatial restraints): lower is better",
+  makPhiGrade: "MakPhi grade",
+  qualityScore0100Ramachandran:
+    "quality score 0–100 (Ramachandran, steric contacts, zDOPE): A from 85, B from 70, C from 55",
+  model: "Model",
+  grade: "Grade",
+  gradeScore: "Grade score",
+  ramachandranFavoredPercent: "Ramachandran favored (%)",
+  best: "Best",
+  error: "Error",
+  yes: "yes",
+  models: "models",
+  analyses: "analyses",
+  model2: "model",
+};

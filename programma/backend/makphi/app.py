@@ -48,20 +48,20 @@ def create_app(paths: Optional[Paths] = None, frontend_dist: Optional[Path] = FR
             # reverse proxy fidati per l'indirizzo del client nel freno ai tentativi (MAKPHI_TRUSTED_PROXIES)
             app.state.trusted_proxies = auth.trusted_proxies() if app.state.auth.enabled else ()
         except auth.AccessKeyError as exc:  # l'avvio si ferma: il motivo ben visibile, non solo nel traceback
-            print(f"\n  ERRORE: {exc}\n", flush=True)
+            print(f"\n  ERROR: {exc}\n", flush=True)
             raise
         if app.state.auth.enabled and app.state.auth.epoch_file is None:
             app.state.auth.attach(resolved.data)  # configurazione passata da chi crea l'app (test): stessa epoca
         app.state.allowed_hosts = guard.allowed_hosts()  # MAKPHI_ALLOWED_HOSTS, letta all'avvio come MAKPHI_AUTH
         app.state.core = build_core(resolved, server=app.state.auth.enabled)
         if app.state.auth.enabled and app.state.auth.generated:
-            print(f"\n  Accesso protetto: chiave d'accesso generata in {resolved.data / 'access_key'}\n"
-                  f"  Chiave: {app.state.auth.key}\n", flush=True)
+            print(f"\n  Protected access: access key generated in {resolved.data / 'access_key'}\n  Key: "
+                  f"{app.state.auth.key}\n", flush=True)
         yield
         app.state.core.close()
 
     app = FastAPI(title="MakPhi", version=__version__, lifespan=lifespan,
-                  description="Suite per la modellazione di proteine per omologia (MODELLER).")
+                  description="Suite for homology modeling of proteins (MODELLER).")
     app.state.login_limiter = auth.LoginLimiter()  # tentativi di accesso per indirizzo (api/auth.py)
     # Corpo oltre il più grande caricamento legittimo: 413 prima che Starlette scriva il multipart su disco
     # (core/bodylimit). Aggiunto per primo, quindi il più interno: richieste di altri siti (guardia) e senza chiave
@@ -93,7 +93,7 @@ def create_app(paths: Optional[Paths] = None, frontend_dist: Optional[Path] = FR
     async def validation_error(_request: Request, exc: RequestValidationError):
         details = [{"field": ".".join(str(p) for p in e.get("loc", [])[1:]), "message": e.get("msg")}
                    for e in exc.errors()]
-        message = "; ".join(f"{d['field']}: {d['message']}" for d in details[:5]) or "Richiesta non valida."
+        message = "; ".join(f"{d['field']}: {d['message']}" for d in details[:5]) or "Invalid request."
         return JSONResponse(status_code=422, content={"error": {"code": "validation_error", "message": message,
                                                                 "details": details}})
 
@@ -103,11 +103,11 @@ def create_app(paths: Optional[Paths] = None, frontend_dist: Optional[Path] = FR
         # file) solo nel log, con lo stesso codice per ritrovarlo.
         code = secrets.token_hex(4)
         detail = "".join(traceback.format_exception(type(exc), exc, exc.__traceback__))
-        print(f"[MakPhi] Errore interno (codice {code}) su {request.method} {request.url.path}:\n{detail}",
+        print(f"[MakPhi] Internal error (code {code}) on {request.method} {request.url.path}:\n{detail}",
               flush=True)
         return JSONResponse(status_code=500, content={"error": {
             "code": "internal_error",
-            "message": f"Errore interno (codice {code}): i dettagli sono nel log di MakPhi."}})
+            "message": f"Internal error (code {code}): the details are in the MakPhi log."}})
 
     for module in (auth_api, system, licenses, notify, databases, files, projects, bio, templates, jobs, compute):
         app.include_router(module.router)
@@ -121,7 +121,7 @@ def create_app(paths: Optional[Paths] = None, frontend_dist: Optional[Path] = FR
     @app.get("/api/{rest:path}", include_in_schema=False)
     async def api_not_found(rest: str):
         return JSONResponse(status_code=404, content={"error": {"code": "not_found",
-                                                                "message": f"Endpoint /api/{rest} inesistente."}})
+                                                                "message": f"Endpoint /api/{rest} does not exist."}})
 
     dist = Path(frontend_dist) if frontend_dist else None
     if dist and (dist / "index.html").exists():
@@ -136,12 +136,13 @@ def create_app(paths: Optional[Paths] = None, frontend_dist: Optional[Path] = FR
             if full_path.startswith("assets/") or Path(full_path).suffix:
                 # Un asset mancante (es. build più recente) deve dare 404, non la pagina HTML.
                 return JSONResponse(status_code=404, content={"error": {"code": "not_found",
-                                                                        "message": f"File {full_path} inesistente."}})
+                                                                        "message": f"File {full_path} does not "
+                                                                                   "exist."}})
             return FileResponse(index, headers={"Cache-Control": "no-cache"})
     else:
         @app.get("/", include_in_schema=False)
         async def no_frontend():
-            return JSONResponse({"message": "MakPhi API attiva. Interfaccia web non compilata: "
-                                            "esegui 'npm run build' in frontend/ oppure apri /docs."})
+            return JSONResponse({"message": "MakPhi API running. Web interface not built: run 'npm run build' in "
+                                            "frontend/ or open /docs."})
 
     return app

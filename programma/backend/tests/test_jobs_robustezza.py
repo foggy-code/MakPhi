@@ -48,11 +48,11 @@ def test_unusable_scratch_fails_the_job_instead_of_leaving_it_running(tmp_path):
         first = wait(mgr, mgr.submit("demo", {})["id"], timeout=10)
         second = wait(mgr, mgr.submit("demo", {})["id"], timeout=10)
         for job in (first, second):
-            assert job["status"] == "failed" and job["stage"] == "Fallito", job
-            assert job["error"].startswith("Cartella di lavoro del job non creata") and "scratch" in job["error"]
+            assert job["status"] == "failed" and job["stage"] == "Failed", job
+            assert job["error"].startswith("Working folder of the job not created") and "scratch" in job["error"]
             _wait_idle(mgr, job["id"])
         assert not runs  # l'handler non è mai partito
-        assert "ERRORE: Cartella di lavoro del job non creata" in mgr.read_log(first["id"])["text"]
+        assert "ERROR: Working folder of the job not created" in mgr.read_log(first["id"])["text"]
         assert mgr.cancel(first["id"])["status"] == "failed"  # già terminato: niente da annullare
         # chiuso davvero: si elimina e si riprende subito, senza Conflict
         mgr.delete(second["id"])
@@ -87,7 +87,7 @@ def test_unknown_kind_at_start_fails_the_job(tmp_path):
         gate.set()
         assert wait(mgr, busy)["status"] == "completed"
         job = wait(mgr, job_id, timeout=10)
-        assert job["status"] == "failed" and job["error"] == "Tipo di job sconosciuto: gone"
+        assert job["status"] == "failed" and job["error"] == "Unknown job type: gone"
         mgr.delete(job_id)  # senza Conflict
     finally:
         gate.set()
@@ -118,7 +118,7 @@ def test_failure_while_starting_fails_the_job(tmp_path, monkeypatch, where):
         _wait_idle(mgr, job["id"])
         if where == "contesto":
             log = mgr.read_log(job["id"])["text"]
-            assert "ERRORE INATTESO" in log and "contesto non creato" in log
+            assert "UNEXPECTED ERROR" in log and "contesto non creato" in log
         assert not mgr.live_dir(job["id"]).exists()  # la cartella di lavoro creata si toglie comunque
         mgr.delete(job["id"])
     finally:

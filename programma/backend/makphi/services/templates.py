@@ -19,7 +19,7 @@ from typing import Callable, Optional
 from ..core.errors import AppError, Conflict, NotFound, RemoteServiceError
 from ..core.storage import atomic_write_bytes, atomic_write_json, atomic_write_text, read_json, remove_tree, safe_join
 from ..domain import assembly as assembly_mod
-from ..domain import composition, ligands, plddt, secondary, structure
+from ..domain import composition, legacy, ligands, plddt, secondary, structure
 from ..engines import remote
 
 EXTENSIONS = {".pdb": "pdb", ".ent": "pdb", ".cif": "cif", ".mmcif": "cif"}
@@ -33,10 +33,10 @@ STAGING_PREFIX = ".upload-"
 # 5: entità dichiarate nel file e composizione delle catene (domain/composition: monomero, omo- o etero-oligomero)
 ANALYSIS_VERSION = 5
 SOURCE_ALPHAFOLD = "alphafold"
-PREDICTED_NOTE = "modello predetto, non struttura sperimentale"
-PREDICTED_METHOD = "Modello predetto (AlphaFold)"
+PREDICTED_NOTE = "predicted model, not an experimental structure"
+PREDICTED_METHOD = "Predicted model (AlphaFold)"
 # metodo mostrato per predittore (domain/plddt.predictor); una predizione di ESMFold (F9.3) caricata nella libreria
-PREDICTED_METHODS = {"alphafold": PREDICTED_METHOD, "esmfold": "Modello predetto (ESMFold)"}
+PREDICTED_METHODS = {"alphafold": PREDICTED_METHOD, "esmfold": "Predicted model (ESMFold)"}
 # Campi della voce di AlphaFold DB conservati nei metadati del template
 ALPHAFOLD_META = ("entry_id", "accession", "fragment", "version", "uniprot_start", "uniprot_end", "uniprot_id",
                   "gene", "description", "organism", "tax_id", "created", "tool", "pae_url")
@@ -53,7 +53,7 @@ def _clean_id(raw: str) -> str:
 def normalize_id(raw: str) -> str:
     clean = _clean_id(raw)[:MAX_ID]
     if not clean:
-        raise AppError("Identificativo del template non valido.")
+        raise AppError("Invalid template identifier.", code="invalid_template_id")
     return clean
 
 
@@ -76,9 +76,10 @@ def exists_conflict(tid: str, jobs: int = 0, projects: int = 0) -> Conflict:
     sostituzione. `jobs` e `projects`: job che citano il template nei parametri e loro progetti, se noti."""
     used = ""
     if jobs:
-        used = f", usato da {jobs} job" + (f" in {projects} progett{'o' if projects == 1 else 'i'}" if projects else "")
-    return Conflict(f"Nella libreria c'è già un template {tid}{used}. Per sostituirlo conferma la sovrascrittura (i "
-                    f"calcoli successivi useranno il nuovo file); altrimenti scegli un altro identificativo.",
+        used = f", used by {jobs} {'job' if jobs == 1 else 'jobs'}" + (f" in {projects} "
+                                           f"{'project' if projects == 1 else 'projects'}" if projects else "")
+    return Conflict(f"The library already has a template {tid}{used}. To replace it, confirm the overwrite (later "
+                    "computations will use the new file); otherwise choose another identifier.",
                     code="template_exists", details={"id": tid, "jobs": jobs, "projects": projects})
 
 
@@ -119,7 +120,7 @@ class TemplateLibrary:
             try:
                 listener(event, tid)
             except Exception as exc:  # l'operazione sulla libreria è già fatta: un ascoltatore non la annulla
-                print(f"[MakPhi] notifica della libreria ({event} {tid}) non riuscita: {exc}")
+                print(f"[MakPhi] library notification ({event} {tid}) failed: {exc}")
 
     def ids(self) -> list[str]:
         """Identificativi dei template presenti, dai soli nomi dei file (nessuna lettura dei metadati)."""
@@ -139,7 +140,7 @@ class TemplateLibrary:
             candidate = safe_join(self.root, f"{tid}{ext}")
             if candidate.exists():
                 return candidate
-        raise NotFound(f"Template {tid} non presente nella libreria.")
+        raise NotFound(f"Template {tid} is not in the library.")
 
     def exists(self, template_id: str) -> bool:
         try:
@@ -159,7 +160,7 @@ class TemplateLibrary:
         """Metadati di un template. Quelli registrati prima dei modelli predetti (senza `predicted`) si completano
         alla prima lettura con lo stesso riconoscimento dei template nuovi (`_predicted_meta`) e si riscrivono:
         elenco, dettaglio e modellazione (`is_predicted`) usano così la stessa informazione."""
-        meta = read_json(self._meta_path(tid), default={}) or {}
+        meta = legacy.template_meta(read_json(self._meta_path(tid), default={}) or {})
         if "predicted" in meta:
             return meta
         try:
@@ -206,7 +207,7 @@ class TemplateLibrary:
             meta = self._meta(tid, path)
             items.append({
                 "id": tid, "format": path.suffix.lstrip(".").lower(), "size": path.stat().st_size,
-                "source": meta.get("source", "sconosciuta"), "added_at": meta.get("added_at"),
+                "source": meta.get("source", "unknown"), "added_at": meta.get("added_at"),
                 "title": meta.get("title", ""), "method": meta.get("method", ""),
                 "resolution": meta.get("resolution"), "chains": meta.get("chains", []),
                 "predicted": bool(meta.get("predicted")), "plddt_mean": meta.get("plddt_mean"),
@@ -251,7 +252,7 @@ class TemplateLibrary:
             else:
                 entry = next((e for e in entries if e["fragment"] == fragment), None)
                 if entry is None:
-                    raise NotFound(f"AlphaFold DB non ha il frammento F{fragment} di {acc} (disponibili: "
+                    raise NotFound(f"AlphaFold DB does not have the fragment F{fragment} of {acc} (available: "
                                    f"{', '.join(e['entry_id'] for e in entries)}).", code="alphafold_not_found")
             tid = normalize_id(entry["entry_id"])
             if self.exists(tid):  # accessione secondaria di un modello già in libreria
@@ -261,7 +262,7 @@ class TemplateLibrary:
                 try:
                     installed = self._install(tid, fmt, text.encode("utf-8"))
                 except AppError as exc:
-                    raise RemoteServiceError(f"AlphaFold DB: il modello {tid} scaricato non è leggibile "
+                    raise RemoteServiceError(f"AlphaFold DB: the downloaded model {tid} cannot be read "
                                              f"({exc.message}).")
                 if installed is None:  # caricato dall'utente nel frattempo: il download non lo sostituisce
                     return {**self.describe(tid), "cached": True}
@@ -289,7 +290,7 @@ class TemplateLibrary:
             try:
                 installed = self._install(pid, fmt, text.encode("utf-8"))
             except AppError as exc:
-                raise RemoteServiceError(f"RCSB PDB: la struttura {pid} scaricata non è leggibile ({exc.message}).")
+                raise RemoteServiceError(f"RCSB PDB: the downloaded structure {pid} cannot be read ({exc.message}).")
             if installed is None:  # arrivata nel frattempo (caricamento, altro job): il download non la sostituisce
                 return {**self.describe(pid), "cached": True}
             return {**self._register(pid, safe_join(self.root, f"{pid}.{fmt}"), source="RCSB PDB"), "cached": False}
@@ -306,9 +307,10 @@ class TemplateLibrary:
         """
         suffix = Path(filename or "").suffix.lower()
         if suffix not in EXTENSIONS:
-            raise AppError("Formato non supportato: carica un file .pdb, .ent, .cif o .mmcif.")
+            raise AppError("Unsupported format: upload a .pdb, .ent, .cif or .mmcif file.",
+                           code="unsupported_file")
         if not data.strip():
-            raise AppError("Il file caricato è vuoto.")
+            raise AppError("The uploaded file is empty.", code="empty_file")
         tid = normalize_id(template_id or Path(filename).stem)
         fmt = EXTENSIONS[suffix]
 
@@ -322,7 +324,7 @@ class TemplateLibrary:
             if replaced is None:  # caricato da un'altra richiesta mentre questo file si leggeva
                 raise conflict()
             try:
-                described = self._register(tid, safe_join(self.root, f"{tid}.{fmt}"), source="caricamento utente")
+                described = self._register(tid, safe_join(self.root, f"{tid}.{fmt}"), source="user upload")
             except BaseException:
                 # analisi non riuscita: i metadati del file sostituito non descrivono il nuovo (si rifanno alla
                 # lettura); sotto il lock per id sono di questa richiesta, non di una sostituzione arrivata dopo
@@ -440,11 +442,11 @@ class TemplateLibrary:
         meta = self._meta(tid, path)
         out = {"template": tid, **assembly_mod.describe(path)}
         if meta.get("assembly"):
-            out["note"] = (f"{tid} è già l'assemblaggio {meta['assembly'].get('assembly_id')} di "
+            out["note"] = (f"{tid} is already assembly {meta['assembly'].get('assembly_id')} of "
                            f"{meta['assembly'].get('source_id')}.")
             out["assemblies"] = []
         elif meta.get("predicted"):
-            out["note"] = "Modello predetto: nessun assemblaggio biologico."
+            out["note"] = "Predicted model: no biological assembly."
             out["assemblies"] = []
         return out
 
@@ -460,7 +462,7 @@ class TemplateLibrary:
         tid = normalize_id(template_id)
         path = self.path(tid)
         if self._meta(tid, path).get("assembly"):
-            raise AppError(f"{tid} è già un assemblaggio biologico.", code="invalid_assembly")
+            raise AppError(f"{tid} is already a biological assembly.", code="invalid_assembly")
         aid = str(assembly_id or "").strip()
         info = assembly_mod.read(path)
         chosen = assembly_mod.find(info, aid)
@@ -471,8 +473,8 @@ class TemplateLibrary:
             if self.exists(new_id):
                 existing = self._meta(new_id).get("assembly") or {}
                 if existing.get("source_id") != tid or existing.get("assembly_id") != chosen.id:
-                    raise Conflict(f"In libreria c'è già un template {new_id} che non è l'assemblaggio {chosen.id} di "
-                                   f"{tid}: eliminalo o rinominalo prima di importare l'assemblaggio.")
+                    raise Conflict(f"The library already has a template {new_id} that is not assembly {chosen.id} of "
+                                   f"{tid}: delete or rename it before importing the assembly.")
                 if existing.get("source_sha256") == fingerprint:
                     return {**self.describe(new_id), "cached": True}
             model = structure.first_model(structure.load_structure(path, tid))
@@ -486,5 +488,5 @@ class TemplateLibrary:
             with self._write_lock(new_id):
                 # un assemblaggio rigenerato (file d'origine cambiato) sostituisce il vecchio
                 atomic_write_text(dest, text)
-                described = self._register(new_id, dest, source=f"assemblaggio {chosen.id} di {tid}", extra=extra)
+                described = self._register(new_id, dest, source=f"assembly {chosen.id} of {tid}", extra=extra)
         return {**described, "cached": False}

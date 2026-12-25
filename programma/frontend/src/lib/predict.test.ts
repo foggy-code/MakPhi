@@ -23,10 +23,10 @@ describe("confronto con una predizione (F9.3)", () => {
     expect(needsConsent("esmfold", { esmfold_remote: true })).toBe(false);
     expect(needsConsent("alphafold", { esmfold_remote: false })).toBe(false);
     const text = consentText(ESMFOLD_PUBLIC_URL, 76);
-    expect(text).toContain("(76 residui)");
+    expect(text).toContain("(76 residues)");
     expect(text).toContain(ESMFOLD_PUBLIC_URL);
-    expect(text).toContain("Le coordinate del modello non lasciano il computer");
-    expect(consentText("https://esm.example.org", null)).toContain("la sequenza della catena viene inviata");
+    expect(text).toContain("The coordinates of the model do not leave the computer");
+    expect(consentText("https://esm.example.org", null)).toContain("the sequence of the chain is sent");
   });
 
   it("indirizzo del servizio: quello delle Impostazioni o il pubblico", () => {
@@ -36,12 +36,12 @@ describe("confronto con una predizione (F9.3)", () => {
   });
 
   it("richiesta e controlli preventivi del job predict", () => {
-    expect(predictRequest("esmfold", null).error).toBe("Scegli la struttura da confrontare.");
+    expect(predictRequest("esmfold", null).error).toBe("Choose the structure to compare.");
     expect(predictRequest("esmfold", UBQ, { projectId: "p1" })).toEqual({
       body: { project_id: "p1", predictor: "esmfold", source: UBQ, chain: "A" }, error: null,
     });
     expect(predictRequest("esmfold", { type: "job", job_id: "j", file: "m.pdb" }).body?.chain).toBeNull();
-    expect(predictRequest("alphafold", UBQ, { accession: " " }).error).toBe("Indica l'accessione UniProt del modello di AlphaFold DB.");
+    expect(predictRequest("alphafold", UBQ, { accession: " " }).error).toBe("Specify the UniProt accession of the AlphaFold DB model.");
     const af = predictRequest("alphafold", UBQ, { accession: " P0CG48 ", chain: "B" }).body;
     expect(af).toEqual({ predictor: "alphafold", source: UBQ, chain: "B", accession: "P0CG48" });
     expect(predictPreflight(af)).toEqual({ kind: "predict", params: af });
@@ -82,16 +82,16 @@ describe("confronto con una predizione (F9.3)", () => {
   });
 
   it("esito, metriche e origine", () => {
-    expect(STATUS_TONE["divergenze locali"]).toBe("warn");
-    expect(STATUS_TONE["ripiegamento diverso"]).toBe("err");
-    expect(verdictTitle({ status: "concordano" })).toBe("Il modello concorda con la predizione");
+    expect(STATUS_TONE["local divergences"]).toBe("warn");
+    expect(STATUS_TONE["different fold"]).toBe("err");
+    expect(verdictTitle({ status: "agree" })).toBe("The model agrees with the prediction");
     expect(metricsLine({ tm_score: 0.9271, lddt: 0.8778, lddt_confident: 0.8721, confident_residues: 76, pairs: 76 }))
-      .toBe("TM-score 0,927 · lDDT 0,878 (0,872 sui 76 residui su 76 dove la predizione è sicura)");
-    expect(metricsLine({ tm_score: 0.3, lddt: 0.4, lddt_confident: null, confident_residues: 0, pairs: 50 })).toBe("TM-score 0,300 · lDDT 0,400");
-    expect(originText(result())).toBe(`servizio ${ESMFOLD_PUBLIC_URL} · pLDDT del servizio su 0–1, riportato a 0–100`);
-    expect(originText(result({ origin: { service: "x", cached: true, scale: "0-100" } }))).toBe("servizio x · dalla cache di questo computer");
+      .toBe("TM-score 0.927 · lDDT 0.878 (0.872 over the 76 residues out of 76 where the prediction is confident)");
+    expect(metricsLine({ tm_score: 0.3, lddt: 0.4, lddt_confident: null, confident_residues: 0, pairs: 50 })).toBe("TM-score 0.300 · lDDT 0.400");
+    expect(originText(result())).toBe(`service ${ESMFOLD_PUBLIC_URL} · pLDDT from the service on 0–1, rescaled to 0–100`);
+    expect(originText(result({ origin: { service: "x", cached: true, scale: "0-100" } }))).toBe("service x · from the cache of this computer");
     expect(originText(result({ predictor: "alphafold", origin: { service: "y", cached: false, entry: "AF-P0CG48-F1" } })))
-      .toBe("AlphaFold DB, modello AF-P0CG48-F1 (a EBI va solo l'accessione)");
+      .toBe("AlphaFold DB, model AF-P0CG48-F1 (only the accession is sent to EBI)");
   });
 
   it("link a Qualità e Confronto: il modello come riferimento (A), la predizione come B", () => {
@@ -106,7 +106,7 @@ describe("confronto con una predizione (F9.3)", () => {
   it("nota del consenso solo con il confronto incluso", () => {
     expect(consensusPredictorNote(null)).toBeNull();
     expect(consensusPredictorNote({ predictor: undefined } as unknown as ConsensusResult)).toBeNull();
-    const c = { predictor: { text: "Stesso ripiegamento…", status: "divergenze locali" } } as unknown as ConsensusResult;
+    const c = { predictor: { text: "Stesso ripiegamento…", status: "local divergences" } } as unknown as ConsensusResult;
     expect(consensusPredictorNote(c)).toEqual({ text: "Stesso ripiegamento…", tone: "warn" });
   });
 });

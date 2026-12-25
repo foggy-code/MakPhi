@@ -12,6 +12,7 @@ import { dsspLabel } from "../lib/qualityView";
 import { SS3_LABEL } from "../lib/residues";
 import { Icon } from "./Icon";
 import "../styles/pir.css";
+import { PIR_GRID as T } from "../text/components/pirGrid";
 
 // Geometria fissa delle celle: la colonna sotto il puntatore si ricava dalla posizione, senza misurare gli span.
 const CW = 14;
@@ -33,11 +34,11 @@ const IDENT: CSSProperties = { background: "#22c55e55" };
 const CONS: CSSProperties[] = [{}, { background: "#3b82f622" }, { background: "#3b82f640" }, { background: "#3b82f666" }];
 const HYDRO: Record<string, CSSProperties> = { phobic: { background: "#f59e0b4d" }, philic: { background: "#3b82f64d" }, mid: {} };
 const MODE_LEGEND: Record<ColorMode, string> = {
-  class: "classi chimiche di Clustal X",
-  identity: "verde: residuo uguale a quello del bersaglio nella stessa colonna",
-  conservation: "blu più intenso: colonna più conservata (≥ 50%, 70%, 90% delle voci con lo stesso residuo)",
-  hydro: "arancio: idrofobico · blu: idrofilo (Kyte & Doolittle)",
-  none: "senza colori",
+  class: T.clustalXChemicalClasses,
+  identity: T.greenResidueEqualToThat,
+  conservation: T.darkerBlueMoreConservedColumn,
+  hydro: T.orangeHydrophobicBlueHydrophilicKyte,
+  none: T.noColors,
 };
 
 function readColorMode(): ColorMode {
@@ -239,7 +240,7 @@ export function PirGrid({ ids, kinds, headers, rows, onEdit, onUndo, onRedo, can
   const edit = (next: string[] | null, refusal: string, dc = 0) => {
     const squared = next ? squareUp(next) : null;
     if (!squared || sameRows(squared, rows)) {
-      say(refusal || "Nessun cambiamento.");
+      say(refusal || T.noChange);
       return false;
     }
     say(null);
@@ -255,15 +256,15 @@ export function PirGrid({ ids, kinds, headers, rows, onEdit, onUndo, onRedo, can
   };
 
   const actions = {
-    insert: () => edit(insertGaps(rows, sel, sel.c0), "Un gap in coda non cambia l'allineamento.", 1),
-    deleteAt: () => edit(deleteGaps(rows, sel, sel.c0), "Nessun gap da togliere nella colonna selezionata."),
+    insert: () => edit(insertGaps(rows, sel, sel.c0), T.aTrailingGapDoesNot, 1),
+    deleteAt: () => edit(deleteGaps(rows, sel, sel.c0), T.noGapToRemoveIn),
     deleteBefore: () => sel.c0 > 0
-      ? edit(deleteGaps(rows, sel, sel.c0 - 1), "Nessun gap da togliere prima della selezione.", -1)
-      : (say("Sei alla prima colonna."), false),
+      ? edit(deleteGaps(rows, sel, sel.c0 - 1), T.noGapToRemoveBefore, -1)
+      : (say(T.youAreAtTheFirst), false),
     slide: (dir: -1 | 1) => edit(slideBlock(rows, sel, dir), isGapBlock(rows, sel)
-      ? "I gap non scavalcano il bordo, un separatore di catena «/» o un ligando «.»."
-      : dir < 0 ? "Il blocco non può andare a sinistra: c'è un residuo o il bordo." : "Il blocco non può andare a destra: c'è un residuo di fronte.", dir),
-    squeeze: () => edit(removeGapColumns(rows), "Nessuna colonna fatta solo di gap."),
+      ? T.gapsDoNotJumpOver
+      : dir < 0 ? T.theBlockCannotMoveLeft : T.theBlockCannotMoveRight, dir),
+    squeeze: () => edit(removeGapColumns(rows), T.noColumnMadeOnlyOf),
     /** colonna di marcatori prima della selezione: "/" in tutte le voci, "." nelle righe selezionate */
     marker: (mark: "/" | ".") => {
       const marked = new Set(Array.from({ length: sel.r1 - sel.r0 + 1 }, (_, i) => sel.r0 + i));
@@ -272,15 +273,15 @@ export function PirGrid({ ids, kinds, headers, rows, onEdit, onUndo, onRedo, can
     /** sostituisce il residuo sotto il cursore */
     substitute: (aa: string) => {
       const up = aa.toUpperCase();
-      if (!isStandardAa(up)) return edit(null, `«${up}» non è uno dei 20 amminoacidi standard.`);
+      if (!isStandardAa(up)) return edit(null, T.isNotOneOfThe(up));
       if (isLocked(kinds[cursor.r], templatesEditable)) {
         return edit(null, lockToggle
-          ? "I residui dei template sono bloccati: devono corrispondere al file della struttura. Sbloccali dalla barra solo se serve davvero."
-          : "I residui delle strutture non si sostituiscono: devono restare quelli dei file.");
+          ? T.theTemplateResiduesAreLocked
+          : T.theResiduesOfTheStructures);
       }
       const cur = rows[cursor.r]?.[cursor.c];
-      if (!cur || !/[A-Za-z]/.test(cur)) return edit(null, "Qui non c'è un residuo: si sostituiscono solo i residui (per aggiungerne usa il testo PIR).");
-      if (cur.toUpperCase() === up) return edit(null, `Il residuo è già ${residueText(up)}.`);
+      if (!cur || !/[A-Za-z]/.test(cur)) return edit(null, T.thereIsNoResidueHere);
+      if (cur.toUpperCase() === up) return edit(null, T.theResidueIsAlready(residueText(up)));
       return edit(substitute(rows, cursor.r, cursor.c, up), "");
     },
   };
@@ -323,7 +324,7 @@ export function PirGrid({ ids, kinds, headers, rows, onEdit, onUndo, onRedo, can
         const r = next.row ?? cursor.r;
         moveTo(r, next.from, false);
         lastIssue.current = { issue: next, r, c: Math.min(Math.max(0, next.from), Math.max(0, width - 1)) };
-      } else say("Nessun controllo da guardare.");
+      } else say(T.noChecksToLookAt);
     } else if (k === "Enter") {
       setPaletteOpen((o) => !o);
     } else if (k === "Escape") {
@@ -446,62 +447,62 @@ export function PirGrid({ ids, kinds, headers, rows, onEdit, onUndo, onRedo, can
 
   return (
     <div className={`stack-sm pirg-root${full ? " pirg-full" : ""}`}>
-      <div className="pirg-tools" role="toolbar" aria-label="Strumenti della griglia">
-        <button type="button" className="btn btn-sm" disabled={!canUndo} onClick={run(onUndo)} title="Annulla (Ctrl+Z)" aria-label="Annulla"><Icon name="undo" size={14} /></button>
-        <button type="button" className="btn btn-sm" disabled={!canRedo} onClick={run(onRedo)} title="Ripristina (Ctrl+Y)" aria-label="Ripristina"><Icon name="redo" size={14} /></button>
+      <div className="pirg-tools" role="toolbar" aria-label={T.gridTools}>
+        <button type="button" className="btn btn-sm" disabled={!canUndo} onClick={run(onUndo)} title={T.undoCtrlZ} aria-label={T.undo}><Icon name="undo" size={14} /></button>
+        <button type="button" className="btn btn-sm" disabled={!canRedo} onClick={run(onRedo)} title={T.redoCtrlY} aria-label={T.redo}><Icon name="redo" size={14} /></button>
         <span className="pirg-sep" />
-        <button type="button" className="btn btn-sm" onClick={run(actions.insert)} title="Inserisce un gap prima della selezione nelle righe selezionate (Spazio o -)">+ gap</button>
-        <button type="button" className="btn btn-sm" onClick={run(actions.deleteAt)} title="Toglie il gap nella prima colonna della selezione (Canc)">− gap</button>
-        <button type="button" className="btn btn-sm" onClick={run(() => actions.slide(-1))} title="Sposta il blocco selezionato a sinistra; un blocco di soli gap scavalca i residui (Alt+←)" aria-label="Sposta il blocco a sinistra">← blocco</button>
-        <button type="button" className="btn btn-sm" onClick={run(() => actions.slide(1))} title="Sposta il blocco selezionato a destra; un blocco di soli gap scavalca i residui (Alt+→)" aria-label="Sposta il blocco a destra">blocco →</button>
+        <button type="button" className="btn btn-sm" onClick={run(actions.insert)} title={T.insertsAGapBeforeThe}>+ gap</button>
+        <button type="button" className="btn btn-sm" onClick={run(actions.deleteAt)} title={T.removesTheGapInThe}>− gap</button>
+        <button type="button" className="btn btn-sm" onClick={run(() => actions.slide(-1))} title={T.movesTheSelectedBlockTo} aria-label={T.moveTheBlockToThe}>{T.block}</button>
+        <button type="button" className="btn btn-sm" onClick={run(() => actions.slide(1))} title={T.movesTheSelectedBlockToThe} aria-label={T.moveTheBlockToTheRight}>{T.block2}</button>
         <button type="button" className="btn btn-sm" onClick={() => { setPaletteOpen((o) => !o); refocus(); }} aria-expanded={paletteOpen}
-          title="Tavolozza delle sostituzioni per il residuo sotto il cursore (Invio o doppio clic; una lettera sostituisce subito)">Sostituisci…</button>
+          title={T.substitutionPaletteForTheResidue}>{T.replace}</button>
         <span className="pirg-sep" />
         <label className="check" title={MODE_LEGEND[colorMode]}>
-          Colori
-          <select className="input input-sm" value={colorMode} onChange={(e) => { setColorMode(e.target.value as ColorMode); refocus(); }} aria-label="Colori della griglia">
+          {T.colors}
+          <select className="input input-sm" value={colorMode} onChange={(e) => { setColorMode(e.target.value as ColorMode); refocus(); }} aria-label={T.colorsOfTheGrid}>
             {COLOR_MODES.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
           </select>
         </label>
         <details className="pirg-more" ref={moreRef}>
-          <summary className="btn btn-sm">Altro ▾</summary>
+          <summary className="btn btn-sm">{T.more}</summary>
           <div className="pirg-menu" role="menu">
-            <button type="button" role="menuitem" onClick={more(actions.squeeze)}>Togli colonne di soli gap</button>
-            {onEditHeader && <button type="button" role="menuitem" onClick={more(() => onEditHeader(cursor.r))}>Seconda riga della voce…</button>}
-            {markers && <button type="button" role="menuitem" onClick={more(() => actions.marker("/"))}>Inserisci colonna «/» (separatore di catena)</button>}
-            {markers && <button type="button" role="menuitem" onClick={more(() => actions.marker("."))}>Inserisci colonna «.» (ligando) nelle righe selezionate</button>}
-            {onAnnotate && <button type="button" role="menuitem" onClick={more(() => onAnnotate(sel.c0, sel.c1))}>Annota la selezione…</button>}
-            {onTrimEnds && <button type="button" role="menuitem" onClick={more(onTrimEnds)}>Ritaglia le estremità senza template</button>}
+            <button type="button" role="menuitem" onClick={more(actions.squeeze)}>{T.removeGapOnlyColumns}</button>
+            {onEditHeader && <button type="button" role="menuitem" onClick={more(() => onEditHeader(cursor.r))}>{T.secondLineOfTheEntry}</button>}
+            {markers && <button type="button" role="menuitem" onClick={more(() => actions.marker("/"))}>{T.insertColumnChainSeparator}</button>}
+            {markers && <button type="button" role="menuitem" onClick={more(() => actions.marker("."))}>{T.insertColumnLigandInThe}</button>}
+            {onAnnotate && <button type="button" role="menuitem" onClick={more(() => onAnnotate(sel.c0, sel.c1))}>{T.annotateTheSelection}</button>}
+            {onTrimEnds && <button type="button" role="menuitem" onClick={more(onTrimEnds)}>{T.trimTheEndsWithoutA}</button>}
             {lockToggle && (
-              <label className="check" title="I residui dei template devono corrispondere al file della struttura: sbloccali solo per correggere un PIR che non corrisponde già">
+              <label className="check" title={T.theTemplateResiduesMustMatch}>
                 <input type="checkbox" checked={templatesEditable} onChange={(e) => { if (moreRef.current) moreRef.current.open = false; onTemplatesEditable(e.target.checked); }} />
-                Residui dei template modificabili
+                {T.templateResiduesEditable}
               </label>
             )}
           </div>
         </details>
         <span className="right row" style={{ gap: 6 }}>
           {issues.length > 0 && (
-            <button type="button" className="btn btn-sm btn-ghost pirg-issues" title="Controlli da guardare: F8 / Maiusc+F8 portano il cursore al successivo / precedente"
+            <button type="button" className="btn btn-sm btn-ghost pirg-issues" title={T.checksToLookAtF8}
               onClick={() => { refocus(); boxRef.current?.dispatchEvent(new KeyboardEvent("keydown", { key: "F8", bubbles: true })); }}>
               {issueSummary(issues)} · F8
             </button>
           )}
           <button type="button" className="btn btn-sm" onClick={() => { setFull((f) => !f); refocus(); }} aria-pressed={full}
-            title={full ? "Torna alla pagina (Esc)" : "Griglia a schermo intero"}>
-            <Icon name={full ? "minimize" : "maximize"} size={14} /> {full ? "Riduci" : "Espandi"}
+            title={full ? T.backToThePageEsc : T.fullScreenGrid}>
+            <Icon name={full ? "minimize" : "maximize"} size={14} /> {full ? T.shrink : T.expand}
           </button>
         </span>
       </div>
-      {isRagged(rows) && <div className="small" style={{ color: "var(--warn)" }}>Le voci hanno lunghezze diverse: la prima modifica le pareggia con gap in coda.</div>}
+      {isRagged(rows) && <div className="small" style={{ color: "var(--warn)" }}>{T.theEntriesHaveDifferentLengths}</div>}
       <div className="pirg-wrap">
       <div
         ref={boxRef}
         className="pirg"
         tabIndex={0}
         role="application"
-        aria-roledescription="griglia dell'allineamento"
-        aria-label="Allineamento modificabile: frecce per muoversi, Spazio inserisce un gap, Canc lo toglie, Alt+frecce sposta il blocco, una lettera sostituisce il residuo"
+        aria-roledescription={T.alignmentGrid}
+        aria-label={T.editableAlignmentArrowsToMove}
         aria-describedby={statusId}
         onKeyDown={onKeyDown}
         onScroll={(e) => setView({ top: e.currentTarget.scrollTop, height: e.currentTarget.clientHeight })}
@@ -526,12 +527,12 @@ export function PirGrid({ ids, kinds, headers, rows, onEdit, onUndo, onRedo, can
             return (
               <div key={b} className="pirg-block" style={{ top: b * blockH, height: blockH - BG }}>
                 <div className="pirg-ruler">
-                  <div className="pirg-name">{b === 0 ? "colonna" : ""}</div>
+                  <div className="pirg-name">{b === 0 ? T.column2 : ""}</div>
                   {marks.map((c) => <span key={c} style={{ left: local(c - 1) }}>{c}</span>)}
                   {issues.filter(clip).map((x, i) => <i key={`i${i}`} className={`pirg-issue pirg-issue-${x.severity}`} style={span(x.from, x.to)} />)}
                 </div>
                 <div className="pirg-hist">
-                  <div className="pirg-name">{b === 0 ? "conservazione" : ""}</div>
+                  <div className="pirg-name">{b === 0 ? T.conservation : ""}</div>
                   {conservation.slice(from, to).map((v, i) => (v > 0 ? (
                     <i key={i} style={{ left: local(from + i), height: Math.max(1, Math.round(v * (HH - 2))) }} className={v >= 0.999 ? "pirg-hist-full" : undefined} />
                   ) : null))}
@@ -546,8 +547,8 @@ export function PirGrid({ ids, kinds, headers, rows, onEdit, onUndo, onRedo, can
                 {rows.map((s, r) => (
                   <div key={r} className={`pirg-row${kinds[r] === "sequence" ? " pirg-target" : ""}`} style={{ top: top + r * stride }}>
                     <div className="pirg-name" title={`${ids[r]} · ${kinds[r]}`}>
-                      <span className="pirg-kind">{rowLabels?.[r] ?? (kinds[r] === "sequence" ? "bersaglio" : "template")}</span>{ids[r]}
-                      <span className="pirg-num" title="Numero del primo residuo della riga">{firstNumber(r, from)}</span>
+                      <span className="pirg-kind">{rowLabels?.[r] ?? (kinds[r] === "sequence" ? T.target : "template")}</span>{ids[r]}
+                      <span className="pirg-num" title={T.numberOfTheFirstResidue}>{firstNumber(r, from)}</span>
                     </div>
                     <div className="pirg-seq" style={{ left: NAME_W }}>
                       {s.slice(from, to).split("").map((x, i) => (
@@ -580,26 +581,26 @@ export function PirGrid({ ids, kinds, headers, rows, onEdit, onUndo, onRedo, can
       )}
       </div>
       <div className="aln-status" id={statusId} aria-live="polite" aria-atomic="true">
-        Colonna <b>{cursor.c + 1}</b> di {width} · <b>{ids[cursor.r]}</b>:{" "}
+        {T.column} <b>{cursor.c + 1}</b> {T.of(width)} <b>{ids[cursor.r]}</b>:{" "}
         {pos === null
-          ? (ch === "/" ? "separatore di catena" : ch === "." ? "blocco di ligando" : "gap")
-          : <>{pos.multichain ? <>catena <b>{pos.chain}</b> · </> : null}<b>{residueText(ch)}</b> {pos.number}{cls ? ` · ${cls.one}` : ""}</>}
+          ? (ch === "/" ? T.chainSeparator : ch === "." ? T.ligandBlock : "gap")
+          : <>{pos.multichain ? <>{T.chain} <b>{pos.chain}</b> · </> : null}<b>{residueText(ch)}</b> {pos.number}{cls ? ` · ${cls.one}` : ""}</>}
         {ssText && <> · {ssText}</>}
-        {bands.filter((b) => b.from <= cursor.c && cursor.c <= b.to).map((b) => <span key={b.label}> · annotazione: <b>{b.label}</b></span>)}
+        {bands.filter((b) => b.from <= cursor.c && cursor.c <= b.to).map((b) => <span key={b.label}> {T.annotation} <b>{b.label}</b></span>)}
         {firstIssue && (
           <> · <span className={`pirg-issue-text pirg-issue-text-${firstIssue.severity}`}>
             {firstIssue.text}{firstIssue.row !== null && firstIssue.row !== cursor.r ? ` (${ids[firstIssue.row]})` : ""}
           </span>{shownIssues.length > 1 ? ` (+${shownIssues.length - 1})` : ""}</>
         )}
-        {(selCols > 1 || selRows > 1) && <> · selezione {selRows} × {selCols}</>}
+        {(selCols > 1 || selRows > 1) && <> {T.selection(selRows, selCols)}</>}
         {message && <span key={message.n}> · <span style={{ color: "var(--warn)" }}>{message.text}</span></span>}
       </div>
-      <div className="tiny text-2">Tasti: frecce, Spazio / Canc per i gap, Alt+frecce per i blocchi, una lettera per sostituire, F8 per i controlli · elenco completo con «?»</div>
+      <div className="tiny text-2">{T.keysArrowsSpaceDelFor}</div>
     </div>
   );
 }
 
-const TONE_TEXT = { conservative: "conservativa", neutral: "neutra", radical: "radicale", same: "" } as const;
+const TONE_TEXT = { conservative: T.conservative, neutral: T.neutral, radical: T.radical, same: "" } as const;
 const signed = (n: number) => (n > 0 ? `+${n}` : String(n).replace("-", "−"));
 
 /**
@@ -609,14 +610,14 @@ const signed = (n: number) => (n > 0 ? `+${n}` : String(n).replace("-", "−"));
 function Palette({ current, locked, onPick, onClose }: { current: string; locked: boolean; onPick: (aa: string) => void; onClose: () => void }) {
   const wt = current.toUpperCase();
   const residue = /^[A-Z]$/.test(wt);
-  const reason = !residue ? "porta il cursore su un residuo" : locked ? "residuo di una struttura: bloccato" : null;
+  const reason = !residue ? T.moveTheCursorOntoA : locked ? T.residueOfAStructureLocked : null;
   return (
-    <div className="pirg-palette" role="group" aria-label="Sostituzione del residuo sotto il cursore">
+    <div className="pirg-palette" role="group" aria-label={T.replacementOfTheResidueUnder}>
       <div className="pirg-palette-head small">
-        <b>Sostituisci</b>
+        <b>{T.replace2}</b>
         {residue && <span className="mono">{residueText(wt)}</span>}
-        <span className="text-2">{reason ?? "clic su un amminoacido o premi la sua lettera · BLOSUM62 dal residuo attuale: + conservativa, − radicale"}</span>
-        <button type="button" className="btn btn-sm btn-ghost right" onClick={onClose} aria-label="Chiudi la tavolozza (Esc)"><Icon name="x" size={14} /></button>
+        <span className="text-2">{reason ?? T.clickAnAminoAcidOr}</span>
+        <button type="button" className="btn btn-sm btn-ghost right" onClick={onClose} aria-label={T.closeThePaletteEsc}><Icon name="x" size={14} /></button>
       </div>
       <div className="pirg-palette-groups">
         {RESIDUE_CLASSES.map((cls) => (
@@ -629,9 +630,9 @@ function Palette({ current, locked, onPick, onClose }: { current: string; locked
                 const tone = same ? "same" : blosumTone(score);
                 return (
                   <button key={aa} type="button" className={`pirg-aa pirg-aa-${tone}`} disabled={!!reason || same} onClick={() => onPick(aa)}
-                    title={same ? `${AMINO[aa]}: residuo attuale` : `${AMINO[aa]}${score !== null ? ` · BLOSUM62 ${signed(score)} (${TONE_TEXT[tone]})` : ""}`}>
+                    title={same ? T.currentResidue(AMINO[aa]) : `${AMINO[aa]}${score !== null ? ` · BLOSUM62 ${signed(score)} (${TONE_TEXT[tone]})` : ""}`}>
                     <b>{aa}</b>
-                    <span>{same ? "attuale" : score === null ? " " : signed(score)}</span>
+                    <span>{same ? T.current : score === null ? " " : signed(score)}</span>
                   </button>
                 );
               })}
@@ -647,9 +648,9 @@ function Palette({ current, locked, onPick, onClose }: { current: string; locked
 function secondaryText(secondary: GridSecondary, r: number, c: number): string | null {
   const state = secondary.states[r]?.[c];
   if (!state || state === " ") return null;
-  if (state === "?") return "struttura secondaria sconosciuta";
+  if (state === "?") return T.unknownSecondaryStructure;
   if (secondary.sources[r] === "dssp") return `${dsspLabel(secondary.codes[r]?.[c] ?? state)} (DSSP)`;
-  return `${SS3_LABEL[state]} (predetta)`;
+  return T.predictedState(SS3_LABEL[state]);
 }
 
 /** Tratti consecutivi con lo stesso valore nelle colonne [c0, c1). */
@@ -671,7 +672,7 @@ const SS_CLASS: Record<string, string> = { H: "pirg-ss-h", E: "pirg-ss-e", C: "p
 function Track({ top, from, to, states, source, conflicts }: { top: number; from: number; to: number; states: SS3[] | null; source: string | null; conflicts: GapConflict[] }) {
   return (
     <div className={`pirg-track${source === "gor" ? " pirg-track-pred" : ""}`} style={{ top }}>
-      <div className="pirg-track-name">{source === "dssp" ? "DSSP" : source === "gor" ? "predetta (GOR)" : "—"}</div>
+      <div className="pirg-track-name">{source === "dssp" ? "DSSP" : source === "gor" ? T.predictedGor : "—"}</div>
       {states && runs(states, from, to, (v) => v === " ").map((x) => (
         <i key={x.from} className={SS_CLASS[x.value]} style={{ left: NAME_W + (x.from - from) * CW, width: (x.to - x.from + 1) * CW }} />
       ))}

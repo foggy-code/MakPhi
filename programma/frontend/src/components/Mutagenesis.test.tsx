@@ -37,7 +37,7 @@ const RESULT: MutateResult = {
     signals: [{ level: "strong", code: "proline_helix", text: "Prolina in un'α-elica oltre il primo giro (posizione 8 di 12)" }, { level: "moderate", code: "steric_clash", text: "1 contatto sterico grave" }],
   },
   quality: { wild_type: Q, mutant: { ...Q, clashscore: 3.33 } },
-  comparison: [{ key: "clashscore", label: "Clashscore", before: 1.66, after: 3.33, delta: 1.67, verdict: "peggio", higher_is_better: false }],
+  comparison: [{ key: "clashscore", label: "Clashscore", before: 1.66, after: 3.33, delta: 1.67, verdict: "worse", higher_is_better: false }],
   rmsd: { outside: 0, outside_atoms: 236, all: 0.035, atoms: 304 }, residues: 76, warnings: ["Gruppi eteroatomici esclusi dal calcolo: ZN A101."],
   caveat: "Stima qualitativa: non è un ΔΔG sperimentale.",
 };
@@ -46,17 +46,17 @@ describe("risultati della mutagenesi", () => {
   it("classe con le motivazioni pesate, DOPE, siti, confronto, link e avvertenza", () => {
     const html = render(<MutationResults jobId="j1" result={RESULT} />);
     expect(html).toContain("probabilmente destabilizzante");
-    expect(html).toContain("+305 (+2,93 residui equivalenti)");
-    expect(html).toContain(">forte</span>");
+    expect(html).toContain("+305 (+2.93 equivalent residues)");
+    expect(html).toContain(">strong</span>");
     expect(html).toContain("Prolina in un&#x27;α-elica oltre il primo giro");
-    expect(html).toContain("α-elica (8 di 12) · sepolto (RSA 4%) · BLOSUM62 −3");
-    expect(html).toContain("VAL A26 (legame H, NH della catena principale)");
+    expect(html).toContain("α-helix (8 of 12) · buried (RSA 4%) · BLOSUM62 −3");
+    expect(html).toContain("VAL A26 (H-bond, NH della catena principale)");
     expect(html).toContain("Stima qualitativa: non è un ΔΔG sperimentale.");
     expect(html).toContain("Gruppi eteroatomici esclusi dal calcolo: ZN A101.");
     expect(html).toContain('href="/quality?job=j1&amp;file=1UBQ_I30P.pdb"');
-    expect(html).toContain("Confronta con il selvatico");
-    expect(html).toContain("non calcolata"); // energia
-    expect(html).not.toContain("Rifinito (OpenMM)");
+    expect(html).toContain("Compare with the wild type");
+    expect(html).toContain("not computed"); // energia
+    expect(html).not.toContain("Refined (OpenMM)");
   });
 
   it("scansione: conteggi, righe nell'ordine del server, esclusi", () => {
@@ -75,10 +75,10 @@ describe("risultati della mutagenesi", () => {
     } as AlaScanResult;
     const html = render(<AlaScanResults jobId="j2" result={scan} />);
     expect(html.indexOf("A:L43A")).toBeLessThan(html.indexOf("A:K48A"));
-    expect(html).toContain("3 residui indicati; 1 esclusi");
+    expect(html).toContain("3 residui indicati; 1 excluded");
     expect(html).toContain("motivo A:L43A");
-    expect(html).toContain("Esclusi: GLY A10 (glicina)");
-    expect(html).toContain("struttura con una sola catena");
+    expect(html).toContain("Excluded: GLY A10 (glicina)");
+    expect(html).toContain("structure with a single chain");
     expect(html).toContain('href="/api/jobs/j2/files/alascan.csv?download=true"');
   });
 });

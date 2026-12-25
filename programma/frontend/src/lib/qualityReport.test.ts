@@ -44,12 +44,12 @@ describe("struttura del rapporto mostrato", () => {
 describe("evidenza nel 3D", () => {
   // Zn di ubq_zn.pdb coordinato da His68 (valori del backend)
   const zinc = {
-    resname: "ZN", chain: "A", resnum: "101", atoms: 1, class: "metal", label: "metallo", status: "da controllare", summary: "", reasons: [],
+    resname: "ZN", chain: "A", resnum: "101", atoms: 1, class: "metal", label: "metallo", status: "to be checked", summary: "", reasons: [],
     contacts: [], clashes: [], links: [],
     metals: [{
       atom: "ZN", element: "ZN", symbol: "Zn", coord: [20.137, 35.131, 16.359], coordination_number: 1, geometry: null, cn_range: [4, 6], reference: true,
       donors: [{ chain: "A", resnum: "68", resname: "HIS", atom: "NE2", protein: true, label: "His A68 NE2", category: "N_his", donor: "N (His)", distance: 2.1,
-        expected: 2.03, status: "nella norma", water: false, same_group: false, coord: [22.045, 35.455, 17.173] }],
+        expected: 2.03, status: "normal", water: false, same_group: false, coord: [22.045, 35.455, 17.173] }],
     }],
   } as unknown as LigandGroupCheck;
 

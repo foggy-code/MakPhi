@@ -50,7 +50,7 @@ class FlakyWorker:
                 return httpx.Response(404, json={"error": "job sconosciuto"})
             if self.poll_errors > 0:
                 self.poll_errors -= 1
-                raise httpx.ReadTimeout("nessuna risposta", request=request)
+                raise httpx.ReadTimeout("no response", request=request)
             return httpx.Response(200, json={"status": "completed", "result": QMEAN_OUTPUT})
         return httpx.Response(200, json={"status": "cancelled"})
 
@@ -84,16 +84,16 @@ def test_an_unreachable_worker_is_waited_for_instead_of_failing(flaky, ubq_path)
     result = qmean_local.score(ubq_path.read_text(), ctx, sleep=sleeps)
     assert result["source"] == "local" and result["qmean4_z"] == 0.35
     assert w.posts == 1 and sleeps.total >= 3 * qmean_local.RETRY_SECONDS
-    assert any("non risponde" in m for m in ctx.logs) and any("di nuovo" in m for m in ctx.logs)
-    assert any(s and "nuovo tentativo" in s for s in ctx.stages)
+    assert any("does not respond" in m for m in ctx.logs) and any("responding again" in m for m in ctx.logs)
+    assert any(s and "retrying" in s for s in ctx.stages)
 
 
 def test_the_wait_has_a_limit_and_then_fails_with_the_real_reason(flaky, ubq_path, monkeypatch):
     monkeypatch.setattr(qmean_local, "WAIT_MINUTES", 1.0)  # 4 tentativi da 15 s
     w = flaky(FlakyWorker(down=10 ** 6))
-    with pytest.raises(ToolUnavailable, match="non risponde") as err:
+    with pytest.raises(ToolUnavailable, match="does not respond") as err:
         qmean_local.score(ubq_path.read_text(), Ctx(), sleep=Sleeps())
-    assert "collega il disco" not in err.value.message  # il servizio c'è: non è un disco mancante
+    assert "connect the disk" not in err.value.message  # il servizio c'è: non è un disco mancante
     assert w.count("/status") == 5 and w.posts == 0  # prima lettura + un tentativo per attesa
 
 
@@ -108,7 +108,7 @@ def test_a_job_lost_by_a_restarted_worker_is_sent_again(flaky, ubq_path):
     ctx = Ctx()
     result = qmean_local.score(ubq_path.read_text(), ctx, sleep=Sleeps())
     assert result["qmean4_z"] == 0.35 and w.posts == 2
-    assert any("perso il calcolo" in m and "Nuovo invio" in m for m in ctx.logs)
+    assert any("was restarted and lost the computation" in m for m in ctx.logs)
 
 
 def test_polling_errors_do_not_fail_the_calculation(flaky, ubq_path):
@@ -213,7 +213,7 @@ def test_the_server_uses_a_fixed_number_of_threads(qw):  # noqa: F811
                 state["now"] -= 1
             body = b"ok"
             self.send_response(200)
-            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Submitting again", str(len(body)))
             self.end_headers()
             self.wfile.write(body)
 
@@ -244,7 +244,7 @@ def test_requests_left_waiting_too_long_are_closed_without_work(qw):  # noqa: F8
             served.append(1)
             time.sleep(0.5)
             self.send_response(200)
-            self.send_header("Content-Length", "2")
+            self.send_header("Submitting again", "2")
             self.end_headers()
             self.wfile.write(b"ok")
 

@@ -20,13 +20,13 @@ def databases_status(core: Core = Depends(get_core)) -> dict:
 
 @router.post("/pdbaa/update")
 def update_pdbaa(core: Core = Depends(get_core)) -> dict:
-    return core.jobs.submit("db_update_pdbaa", {}, title="Aggiornamento del database pdbaa (NCBI)")
+    return core.jobs.submit("db_update_pdbaa", {}, title="Update of the pdbaa database (NCBI)")
 
 
 @router.post("/mmseqs/build")
 def build_mmseqs(index: bool = True, core: Core = Depends(get_core)) -> dict:
-    """Database MMseqs2 da pdbaa (nella cartella dati) e, se richiesto, indice veloce su questo computer."""
-    return core.jobs.submit("db_build_mmseqs", {"index": index}, title="Database MMseqs2 da pdbaa")
+    """MMseqs2 database from pdbaa (in the data folder) and, if requested, fast index on this computer."""
+    return core.jobs.submit("db_build_mmseqs", {"index": index}, title="MMseqs2 database from pdbaa")
 
 
 class ConvertIn(BaseModel):
@@ -35,9 +35,9 @@ class ConvertIn(BaseModel):
 
 @router.post("/uniclust/convert")
 def convert_uniclust(body: ConvertIn, core: Core = Depends(get_core)) -> dict:
-    """Converte per HH-suite 3 un database UniClust30 in formato HH-suite 2 (ricrea il cs219, una volta sola)."""
+    """Converts a UniClust30 database in HH-suite 2 format for HH-suite 3 (it recreates the cs219, only once)."""
     return core.jobs.submit("db_convert_uniclust", {"database": body.database},
-                            title=f"Conversione di {body.database.rsplit('/', 1)[-1]} per HH-suite 3")
+                            title=f"Conversion of {body.database.rsplit('/', 1)[-1]} for HH-suite 3")
 
 
 class LocalCopyIn(BaseModel):
@@ -47,15 +47,15 @@ class LocalCopyIn(BaseModel):
 
 @router.post("/uniclust/local")
 def local_uniclust(body: LocalCopyIn, core: Core = Depends(get_core)) -> dict:
-    """Copia su questo computer indici e cs219 di un database UniClust30 (HHblits molto più veloce con
-    Docker Desktop), oppure elimina la copia."""
+    """Copies the indexes and cs219 of a UniClust30 database to this computer (much faster HHblits with
+    Docker Desktop), or deletes the copy."""
     name = body.database.rsplit("/", 1)[-1]
-    title = (f"Copia locale degli indici di {name}" if body.action == "copy"
-             else f"Rimozione della copia locale di {name}")
+    title = (f"Local copy of the indexes of {name}" if body.action == "copy"
+             else f"Removal of the local copy of {name}")
     return core.jobs.submit("db_local_uniclust", {"database": body.database, "action": body.action}, title=title)
 
 
 @router.post("/mmseqs/index")
 def index_mmseqs(core: Core = Depends(get_core)) -> dict:
-    """Solo l'indice veloce locale (es. dopo aver portato la chiavetta su un altro computer)."""
-    return core.jobs.submit("db_index_mmseqs", {}, title="Indice veloce MMseqs2 su questo computer")
+    """Only the local fast index (e.g. after moving the USB drive to another computer)."""
+    return core.jobs.submit("db_index_mmseqs", {}, title="Fast MMseqs2 index on this computer")

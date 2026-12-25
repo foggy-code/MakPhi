@@ -11,6 +11,7 @@ import { CONTEXT_COLOR, type CategoricalScale } from "./colorscale";
 import { compareLink } from "./compare";
 import { fmtNum, fmtSigned, STATUS_LABEL } from "./format";
 import { resiNumber, residueKey, type ResidueColoring, type ResidueValue } from "./residueColoring";
+import { MUTATIONS as T } from "../text/lib/mutations";
 
 /** I 20 amminoacidi standard (lettera → codice a tre lettere). */
 export const AMINO: Record<string, string> = {
@@ -51,24 +52,24 @@ function amino(code: string): string | null {
  */
 export function parseMutations(text: string): { items: ParsedMutation[]; error: string | null } {
   const tokens = text.trim().split(/[,;\s]+/).filter(Boolean);
-  if (!tokens.length) return { items: [], error: "Indica almeno una mutazione (es. A:K48R)." };
-  if (tokens.length > MAX_MUTATIONS) return { items: [], error: `Troppe mutazioni in una variante (${tokens.length}, al massimo ${MAX_MUTATIONS}).` };
+  if (!tokens.length) return { items: [], error: T.specifyAtLeastOneMutation };
+  if (tokens.length > MAX_MUTATIONS) return { items: [], error: T.tooManyMutationsInOne(tokens.length, MAX_MUTATIONS) };
   const items: ParsedMutation[] = [];
   for (const token of tokens) {
     const m = TOKEN.exec(token);
     const body = m ? BODY.exec(m[2].toUpperCase()) : null;
-    if (!m || !body) return { items, error: `Mutazione non valida: «${token}». Esempio: A:K48R.` };
+    if (!m || !body) return { items, error: T.invalidMutation(token) };
     const rest = body[3];
     const [icode, mutCode] = rest.length === 2 || rest.length === 4 ? [rest[0], rest.slice(1)] : ["", rest];
     const wt = amino(body[1]);
     const mut = amino(mutCode);
-    if (!wt || !mut) return { items, error: `Amminoacido non valido in «${token}» (ammessi i 20 standard).` };
-    if (wt === mut) return { items, error: `«${token}» non cambia il residuo.` };
+    if (!wt || !mut) return { items, error: T.invalidAminoAcidInOnly(token) };
+    if (wt === mut) return { items, error: T.doesNotChangeTheResidue(token) };
     items.push({ chain: m[1] ?? null, resnum: `${parseInt(body[2], 10)}${icode}`, wt, mut, token });
   }
   const sites = items.map((p) => `${p.chain ?? ""}:${p.resnum}`);
   const dup = sites.find((s, i) => sites.indexOf(s) !== i);
-  if (dup) return { items, error: `Il residuo ${dup.replace(/^:/, "")} compare in più mutazioni.` };
+  if (dup) return { items, error: T.residueAppearsInMoreThan(dup.replace(/^:/, "")) };
   return { items, error: null };
 }
 
@@ -91,9 +92,9 @@ export function addNotation(text: string, notation: string): string {
 
 // ---------------------------------------------------------------------------------- classi e segnali
 export const CLASS_LABEL: Record<MutationClass, string> = {
-  destabilizing: "probabilmente destabilizzante",
-  uncertain: "incerta",
-  neutral: "probabilmente neutra",
+  destabilizing: T.probablyDestabilizing,
+  uncertain: T.uncertain,
+  neutral: T.probablyNeutral,
 };
 export const CLASS_TONE: Record<MutationClass, "err" | "warn" | "ok"> = { destabilizing: "err", uncertain: "warn", neutral: "ok" };
 /** Colori delle classi nel 3D: tavolozza di Okabe & Ito (2008), distinguibile con le discromatopsie più comuni. */
@@ -102,37 +103,37 @@ export const CLASS_COLOR: Record<MutationClass | "excluded", string> = {
 };
 /** Residui non scanditi: il grigio di contesto (più scuro nel tema chiaro), così i residui scanditi risaltano. */
 export const OUTSIDE_COLOR = CONTEXT_COLOR;
-export const LEVEL_LABEL: Record<MutationSignalLevel, string> = { strong: "forte", moderate: "moderato", gain: "possibile guadagno", info: "informativo" };
+export const LEVEL_LABEL: Record<MutationSignalLevel, string> = { strong: T.strong, moderate: T.moderate, gain: T.possibleGain, info: T.informative };
 export const LEVEL_TONE: Record<MutationSignalLevel, "err" | "warn" | "info"> = { strong: "err", moderate: "warn", gain: "info", info: "info" };
 
 /** "+349 (+3,35 residui equivalenti)". */
 export function dopeText(d: Pick<MutationDope, "delta" | "delta_eq"> | null | undefined): string {
   if (!d || d.delta == null) return "—";
-  return `${fmtSigned(d.delta, 0)}${d.delta_eq != null ? ` (${fmtSigned(d.delta_eq, 2)} residui equivalenti)` : ""}`;
+  return `${fmtSigned(d.delta, 0)}${d.delta_eq != null ? T.equivalentResidues(fmtSigned(d.delta_eq, 2)) : ""}`;
 }
 
 /** "+73 kJ/mol (+17,4 kcal/mol)"; il motivo se l'energia non c'è. */
 export function energyText(e: MutationEnergy | null | undefined): string {
-  if (!e) return "non calcolata";
-  if (!e.available) return "OpenMM non disponibile";
-  if (e.error) return `non riuscita (${e.error})`;
+  if (!e) return T.notComputed;
+  if (!e.available) return T.openMMNotAvailable;
+  if (e.error) return T.failed(e.error);
   if (e.ddE == null) return "—";
   return `${fmtSigned(e.ddE, 0)} kJ/mol${e.ddE_kcal != null ? ` (${fmtSigned(e.ddE_kcal, 1)} kcal/mol)` : ""}`;
 }
 
-const SS_TEXT: Record<string, string> = { H: "α-elica", G: "elica 3₁₀", I: "π-elica", E: "filamento β", B: "ponte β", T: "turn", S: "bend" };
+const SS_TEXT: Record<string, string> = { H: T.helix, G: T.n3Helix, I: T.helix2, E: T.strand, B: T.bridge, T: "turn", S: "bend" };
 
 /** "α-elica (8 di 12) · sepolto (RSA 4%) · BLOSUM62 −3". */
 export function siteSummary(s: Pick<MutationSite, "ss" | "ss_position" | "ss_length" | "rsa_wt" | "core" | "blosum62">): string {
-  const ss = SS_TEXT[s.ss] ? `${SS_TEXT[s.ss]}${s.ss_length > 1 ? ` (${s.ss_position + 1} di ${s.ss_length})` : ""}` : "coil";
-  const rsa = s.rsa_wt != null ? `${s.core ? "sepolto" : "esposto"} (RSA ${fmtNum(s.rsa_wt * 100, 0)}%)` : "esposizione non calcolata";
+  const ss = SS_TEXT[s.ss] ? `${SS_TEXT[s.ss]}${s.ss_length > 1 ? T.of(s.ss_position + 1, s.ss_length) : ""}` : "coil";
+  const rsa = s.rsa_wt != null ? T.rsaPercent(s.core ? T.buried : T.exposed, fmtNum(s.rsa_wt * 100, 0)) : T.exposureNotComputed;
   return `${ss} · ${rsa} · BLOSUM62 ${fmtSigned(s.blosum62, 0)}`;
 }
 
 // ---------------------------------------------------------------------------------- richieste
 /** Corpo di POST /api/mutate dalle scelte del pannello, oppure il motivo per cui non si può lanciare. */
 export function mutateRequest(o: { source: StructureSource | null; text: string; energy: boolean; projectId?: string | null }): { body: MutateRequest | null; error: string | null } {
-  if (!o.source) return { body: null, error: "Scegli la struttura." };
+  if (!o.source) return { body: null, error: T.chooseTheStructure };
   const parsed = parseMutations(o.text);
   if (parsed.error) return { body: null, error: parsed.error };
   return { body: { project_id: o.projectId ?? undefined, source: o.source, mutations: parsed.items.map(formatMutation).join(", "), energy: o.energy }, error: null };
@@ -143,14 +144,14 @@ export function scanRequest(o: {
   source: StructureSource | null; mode: ScanMode; residues: string; chain: string; pocketJob: string | null; pocket: number | null;
   energy: boolean; projectId?: string | null;
 }): { body: AlaScanRequest | null; error: string | null } {
-  if (!o.source) return { body: null, error: "Scegli la struttura." };
+  if (!o.source) return { body: null, error: T.chooseTheStructure };
   const base = { project_id: o.projectId ?? undefined, source: o.source, energy: o.energy };
   if (o.mode === "residues") {
-    if (!o.residues.trim()) return { body: null, error: "Indica i residui (es. A:30, A:43, A:45-48)." };
+    if (!o.residues.trim()) return { body: null, error: T.specifyTheResiduesEG };
     return { body: { ...base, selection: { mode: "residues", residues: o.residues.trim() } }, error: null };
   }
   if (o.mode === "interface") return { body: { ...base, selection: { mode: "interface", chain: o.chain.trim() || null } }, error: null };
-  if (!o.pocketJob || o.pocket == null) return { body: null, error: "Scegli una tasca (calcolo delle tasche della scheda Tasche)." };
+  if (!o.pocketJob || o.pocket == null) return { body: null, error: T.chooseAPocketPocketComputation };
   return { body: { ...base, selection: { mode: "pocket", pocket_job: o.pocketJob, pocket: o.pocket } }, error: null };
 }
 
@@ -204,14 +205,14 @@ export function scanColoring(result: Pick<AlaScanResult, "rows" | "skipped"> | n
   for (const s of result.skipped) values.push({ chain: s.chain, resnum: s.resnum, value: "excluded", note: s.reason });
   const categories: CategoricalScale["categories"] = (["destabilizing", "uncertain", "neutral"] as MutationClass[])
     .map((k) => ({ key: k, color: CLASS_COLOR[k], label: CLASS_LABEL[k] }));
-  if (result.skipped.length) categories.push({ key: "excluded", color: CLASS_COLOR.excluded, label: "escluso (Gly, Pro, Ala)" });
+  if (result.skipped.length) categories.push({ key: "excluded", color: CLASS_COLOR.excluded, label: T.excludedGlyProAla });
   const scale: CategoricalScale = { kind: "categorical", categories };
   const all = new Set<string>([...chains, ...result.rows.map((r) => r.mutation.chain)]);
   return {
-    key: "mutation", title: "Scansione di alanina: effetto stimato", values, scale,
-    describe: (v) => (v == null ? "non scandito" : v === "excluded" ? "escluso" : CLASS_LABEL[v as MutationClass] ?? String(v)),
+    key: "mutation", title: T.alanineScanEstimatedEffect, values, scale,
+    describe: (v) => (v == null ? T.notScanned : v === "excluded" ? T.excluded : CLASS_LABEL[v as MutationClass] ?? String(v)),
     chainColors: Object.fromEntries([...all].map((c) => [c, OUTSIDE_COLOR])),
-    legendExtra: [{ color: OUTSIDE_COLOR, label: "non scandito" }],
+    legendExtra: [{ color: OUTSIDE_COLOR, label: T.notScanned }],
   };
 }
 
@@ -222,10 +223,10 @@ export function scanRowOf(result: Pick<AlaScanResult, "rows"> | null | undefined
 }
 
 // ---------------------------------------------------------------------------------- varianti di UniProt
-export const CATEGORY_LABEL: Record<MappedVariant["category"], string> = { malattia: "associata a malattia", naturale: "naturale", mutagenesi: "mutagenesi sperimentale" };
-export const CATEGORY_TONE: Record<MappedVariant["category"], "err" | "info" | "accent"> = { malattia: "err", naturale: "info", mutagenesi: "accent" };
+export const CATEGORY_LABEL: Record<MappedVariant["category"], string> = { disease: T.associatedWithDisease, natural: T.natural, mutagenesis: T.experimentalMutagenesis };
+export const CATEGORY_TONE: Record<MappedVariant["category"], "err" | "info" | "accent"> = { disease: "err", natural: "info", mutagenesis: "accent" };
 
-export type VariantFilter = "all" | "applicable" | "malattia" | "mutagenesi";
+export type VariantFilter = "all" | "applicable" | "disease" | "mutagenesis";
 
 /** Varianti da mostrare: filtro e testo libero (posizione, residuo, notazione, descrizione); le applicabili prima,
  *  poi per posizione. */
@@ -242,13 +243,13 @@ export function variantRows(mapping: Pick<VariantMapping, "variants"> | null | u
 /** "K53R (UniProt) → A:K48R"; il motivo se non è applicabile. */
 export function variantText(v: MappedVariant): string {
   const uni = `${v.original}${v.position}${v.variation}`;
-  return v.applicable && v.notation ? `${uni} → ${v.notation}` : `${uni}: ${v.reason ?? "non applicabile"}`;
+  return v.applicable && v.notation ? `${uni} → ${v.notation}` : `${uni}: ${v.reason ?? T.notApplicable}`;
 }
 
 /** Riga della cronologia: "Mutagenesi A:K48R (con energia)" o "Scansione di alanina". */
 export function historyText(item: MutationHistoryItem): string {
-  if (item.kind === "alascan") return item.title.replace(/^Scansione di alanina · [^(]*/, "Scansione di alanina ").trim();
-  return `Mutagenesi ${item.mutations ?? ""}${item.energy ? " (con energia)" : ""}`.trim();
+  if (item.kind === "alascan") return item.title.replace(/^(?:Alanine scan|Scansione\sdi\salanina) · [^(]*/, T.alanineScan).trim();
+  return `${T.mutagenesis(item.mutations ?? "")}${item.energy ? T.withEnergy : ""}`.trim();
 }
 
 /** Voce del menu della cronologia: il calcolo e, se completato, quando (`when`), altrimenti lo stato in italiano. */

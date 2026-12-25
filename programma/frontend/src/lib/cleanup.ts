@@ -7,6 +7,7 @@ import { ApiError } from "../api/client";
 import type { CleanupPreview, CleanupRequest, CleanupRun, CleanupStatus, ProjectDeleteResult, ProjectUsage } from "../api/types";
 import { fmtBytes, fmtInt } from "./format";
 import { realTimers, type Timers } from "./live";
+import { CLEANUP as T } from "../text/lib/cleanup";
 
 export type CleanupScope = CleanupRequest["scope"];
 
@@ -14,19 +15,19 @@ export type CleanupScope = CleanupRequest["scope"];
 export const CLEANUP_STATUSES: CleanupStatus[] = ["failed", "cancelled", "completed"];
 
 export const STATUS_LABEL: Record<CleanupStatus, string> = {
-  failed: "Falliti",
-  cancelled: "Annullati",
-  completed: "Completati",
+  failed: T.failed,
+  cancelled: T.cancelled,
+  completed: T.completed,
 };
 
 export const DEFAULT_AGE_DAYS = 7;
 
 /** Età minima dei job da eliminare; un job fallito da pochi minuti è probabilmente ancora in diagnosi. */
 export const AGE_OPTIONS: { value: number | null; label: string }[] = [
-  { value: 7, label: "oltre 7 giorni" },
-  { value: 30, label: "oltre 30 giorni" },
-  { value: 90, label: "oltre 90 giorni" },
-  { value: null, label: "qualsiasi età" },
+  { value: 7, label: T.olderThan7Days },
+  { value: 30, label: T.olderThan30Days },
+  { value: 90, label: T.olderThan90Days },
+  { value: null, label: T.anyAge },
 ];
 
 /** Criteri scelti nel dialogo (diventano una `CleanupRequest` con `buildCleanupRequest`). */
@@ -222,13 +223,13 @@ export function makePreviewLoop(o: {
 
 /** Byte di un'anteprima o dell'uso di un progetto: «almeno» se il calcolo non è finito in tempo. */
 export function bytesText(bytes: number, complete: boolean): string {
-  return `${complete ? "" : "almeno "}${fmtBytes(bytes)}`;
+  return `${complete ? "" : T.atLeast}${fmtBytes(bytes)}`;
 }
 
 /** «42 job, 1,4 GB», «42 job, almeno 1,4 GB», «Nessun job corrisponde». */
 export function previewLine(p: CleanupPreview): string {
-  if (!p.matched) return "Nessun job corrisponde";
-  return `${fmtInt(p.matched)} job, ${bytesText(p.bytes, p.bytes_complete)}`;
+  if (!p.matched) return T.noMatchingJobs;
+  return T.jobsAndSpace(p.matched, fmtInt(p.matched), bytesText(p.bytes, p.bytes_complete));
 }
 
 /**
@@ -343,7 +344,7 @@ export function emptyTotals(): CleanupTotals {
 const count = (v: unknown) => Number(v) || 0;
 
 /** Messaggio di una risposta della pulizia senza la forma attesa. */
-export const INVALID_RUN_MESSAGE = "Risposta del server non valida per la pulizia.";
+export const INVALID_RUN_MESSAGE = T.invalidResponseFromTheServer;
 
 /**
  * Risposta di una chiamata della pulizia controllata: un oggetto con conteggi numerici (finiti, non negativi) e
@@ -425,26 +426,26 @@ export function progressFraction(t: CleanupTotals): number {
 
 /** «Eliminati 120 di 840 job · liberati 1,4 GB». */
 export function progressText(t: CleanupTotals): string {
-  if (t.total === null) return "Avvio della pulizia…";
-  return `Eliminati ${fmtInt(t.deleted)} di ${fmtInt(t.total)} job · liberati ${fmtBytes(t.freedBytes)}`;
+  if (t.total === null) return T.startingTheCleanup;
+  return T.deletedOfJobsFreed(fmtInt(t.deleted), fmtInt(t.total), fmtBytes(t.freedBytes));
 }
 
 /** Riepilogo a fine pulizia, qualunque esito, con i job saltati, quelli in errore e le cartelle rimaste in parte. */
 export function cleanupSummary(t: CleanupTotals): string {
   const parts: string[] = [];
-  const freed = `liberati ${fmtBytes(t.freedBytes)}`;
+  const freed = T.freed(fmtBytes(t.freedBytes));
   if (t.outcome === "error") {
-    parts.push(`La pulizia si è interrotta per un errore: ${clause(t.error ?? "")}. Eliminati finora ${fmtInt(t.deleted)} job, ${freed}`);
+    parts.push(T.theCleanupWasInterruptedBy(clause(t.error ?? ""), fmtInt(t.deleted), freed));
   } else if (t.outcome === "done") {
-    parts.push(t.deleted ? `${t.deleted === 1 ? "Eliminato" : "Eliminati"} ${fmtInt(t.deleted)} job, ${freed}` : "Nessun job eliminato");
+    parts.push(t.deleted ? T.deletedJobs(t.deleted, fmtInt(t.deleted), freed) : T.noJobsDeleted);
   } else if (!t.calls) {
-    parts.push("Interrotto prima di iniziare: nessun job eliminato");
+    parts.push(T.stoppedBeforeStartingNoJobs);
   } else {
     const left = Math.max(0, (t.total ?? 0) - t.deleted);
-    parts.push(`Interrotto: eliminati ${fmtInt(t.deleted)}, ne restano ${fmtInt(left)}; ripeti la pulizia per continuare`);
+    parts.push(T.stoppedDeletedLeftRunThe(fmtInt(t.deleted), fmtInt(left)));
   }
   if (t.skipped > 0) parts.push(skippedText(t.skipped));
-  if (t.errors > 0) parts.push(`${plural(t.errors, "job non eliminato", "job non eliminati")} per un errore imprevisto`);
+  if (t.errors > 0) parts.push(T.becauseOfAnUnexpectedError(plural(t.errors, T.jobNotDeleted, T.jobsNotDeleted)));
   if (t.leftover > 0) parts.push(leftoverText(t.leftover));
   return `${parts.join(". ")}.`;
 }
@@ -455,8 +456,8 @@ export function cleanupSummary(t: CleanupTotals): string {
  */
 function skippedText(n: number): string {
   return n === 1
-    ? "1 job saltato: in uso, ripreso, già eliminato altrove o non più corrispondente ai criteri (per esempio per una stella o un'etichetta aggiunta nel frattempo)"
-    : `${fmtInt(n)} job saltati: in uso, ripresi, già eliminati altrove o non più corrispondenti ai criteri (per esempio per una stella o un'etichetta aggiunta nel frattempo)`;
+    ? T.n1JobSkippedInUse
+    : T.jobsSkippedInUseResumed(fmtInt(n));
 }
 
 /** Tono del riepilogo: errore, avviso (interrotto, saltati, resti: non tutto ciò che corrispondeva è stato eliminato) o tutto a posto. */
@@ -467,8 +468,8 @@ export function summaryTone(t: CleanupTotals): "ok" | "warn" | "err" {
 
 function leftoverText(n: number): string {
   return n === 1
-    ? "1 cartella non rimossa del tutto (file in uso?): chiudi i programmi che la usano e premi «Pulisci file temporanei» in Impostazioni"
-    : `${fmtInt(n)} cartelle non rimosse del tutto (file in uso?): chiudi i programmi che le usano e premi «Pulisci file temporanei» in Impostazioni`;
+    ? T.n1FolderNotCompletelyRemoved
+    : T.foldersNotCompletelyRemovedFiles(fmtInt(n));
 }
 
 // ---------------------------------------------------------------------------------------------- progetti
@@ -495,7 +496,7 @@ export function needsTypedName(u: ProjectUsage): boolean {
 export function deleteBlockedReason(u: ProjectUsage): string | null {
   const n = u.jobs.active;
   if (!(n > 0)) return null;
-  return `Il progetto ha ${fmtInt(n)} job in coda o in esecuzione: ${n === 1 ? "annullalo" : "annullali"} dalla pagina Job prima di eliminarlo.`;
+  return T.theProjectHasQueuedOr(fmtInt(n), n === 1 ? T.jobCancelIt : T.jobsCancelThem);
 }
 
 /** Svuotamento del progetto prima del DELETE: tutti i job terminati, senza eccezioni (l'utente elimina il progetto). */
@@ -519,8 +520,8 @@ export function projectDeleteToast(name: string, r: ProjectDeleteResult, drained
   const jobs = count(r.jobs_deleted) + (drained?.deleted ?? 0);
   const freed = count(r.freed_bytes) + (drained?.freedBytes ?? 0);
   const leftover = count(r.leftover) + (drained?.leftover ?? 0);
-  let text = `Progetto «${name}» eliminato${jobs || freed ? ` (${fmtInt(jobs)} job, ${fmtBytes(freed)} liberati)` : ""}.`;
-  if (r.replacement) text += ` Ne ho creato uno vuoto, «${r.replacement.name}»: MakPhi ne richiede almeno uno.`;
+  let text = T.projectDeleted(name, jobs || freed ? T.jobsFreed(fmtInt(jobs), fmtBytes(freed)) : "");
+  if (r.replacement) text += T.anEmptyOneWasCreated(r.replacement.name);
   if (leftover > 0) text += ` ${leftoverText(leftover)}.`;
   return text;
 }
@@ -574,11 +575,11 @@ export async function deleteProjectFlow(
   } catch (e) {
     if (definiteRefusal(e)) {
       const message = totals?.deleted
-        ? `Il progetto è stato svuotato in parte (eliminati ${fmtInt(totals.deleted)} job), ma non eliminato: ${e.message}`
+        ? T.theProjectWasPartlyEmptied(fmtInt(totals.deleted), e.message)
         : e.message;
       return { kind: "refused", status: e.status, code: e.code, message, totals };
     }
-    return { kind: "unknown", message: `Non so se il progetto sia stato eliminato: ${clause(errorMessage(e))}.`, totals };
+    return { kind: "unknown", message: T.itIsNotKnownWhether(clause(errorMessage(e))), totals };
   }
 }
 
@@ -590,24 +591,24 @@ export async function deleteProjectFlow(
 function incompleteMessage(t: CleanupTotals, stopped = false): string {
   if (stopped && t.outcome === "done") {
     const head = t.skipped + t.errors > 0
-      ? `Il progetto è stato svuotato in parte: eliminati ${fmtInt(t.deleted)} job (${fmtBytes(t.freedBytes)} liberati)`
+      ? T.theProjectWasPartlyEmptiedJobs(fmtInt(t.deleted), fmtBytes(t.freedBytes))
       : t.deleted
-        ? `Tutti i job del progetto sono stati eliminati (${fmtInt(t.deleted)} job, ${fmtBytes(t.freedBytes)} liberati)`
-        : "Il progetto non ha più job da eliminare";
-    return `${head}, ma hai interrotto prima dell'eliminazione: il progetto, le sue sequenze e i suoi documenti restano. Riprova per completare l'eliminazione.`;
+        ? T.allTheJobsOfThe(fmtInt(t.deleted), fmtBytes(t.freedBytes))
+        : T.theProjectHasNoMore;
+    return T.butYouStoppedBeforeThe(head);
   }
   const head = t.deleted
-    ? `Il progetto è stato svuotato in parte: eliminati ${fmtInt(t.deleted)} job (${fmtBytes(t.freedBytes)} liberati)`
-    : "Nessun job del progetto è stato eliminato";
+    ? T.theProjectWasPartlyEmptiedJobs(fmtInt(t.deleted), fmtBytes(t.freedBytes))
+    : T.noJobsOfTheProject;
   const blocked = [
-    t.skipped > 0 ? plural(t.skipped, "job saltato (in uso, ripreso o già eliminato altrove)", "job saltati (in uso, ripresi o già eliminati altrove)") : "",
-    t.errors > 0 ? `${plural(t.errors, "job non eliminato", "job non eliminati")} per un errore imprevisto` : "",
+    t.skipped > 0 ? plural(t.skipped, T.jobSkippedInUseResumed, T.jobsSkippedInUseResumedOr) : "",
+    t.errors > 0 ? T.becauseOfAnUnexpectedError(plural(t.errors, T.jobNotDeleted, T.jobsNotDeleted)) : "",
   ].filter(Boolean);
-  const why = t.outcome === "error" ? `poi un errore: ${clause(t.error ?? "")}`
-    : t.outcome === "stalled" ? (blocked.length ? blocked.join(" e ") : "nessun progresso nelle ultime chiamate")
-    : t.outcome === "capped" ? "troppe chiamate senza finire"
-    : "interrotto prima della fine";
-  return `${head}; ${why}. Il progetto resta: riprova per completare l'eliminazione.`;
+  const why = t.outcome === "error" ? T.thenAnError(clause(t.error ?? ""))
+    : t.outcome === "stalled" ? (blocked.length ? blocked.join(T.and) : T.noProgressInTheLast)
+    : t.outcome === "capped" ? T.tooManyCallsWithoutFinishing
+    : T.stoppedBeforeTheEnd;
+  return T.theProjectRemainsTryAgain(head, why);
 }
 
 /** Messaggio senza il punto finale, da inserire in una frase. */

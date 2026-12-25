@@ -39,16 +39,16 @@ function atOptions(): WizardState {
 }
 
 describe("passo 1: sequenza", () => {
-  it("validazione: vuota, troppo lunga, acido nucleico", () => {
-    expect(sequenceIssues({ sequence: "" })).toEqual(["Inserisci la sequenza bersaglio."]);
-    expect(sequenceIssues({ sequence: "12 34 *\n" })).toEqual(["Inserisci la sequenza bersaglio."]);
+  it("validazione: vuota, troppo lunga, nucleic acid", () => {
+    expect(sequenceIssues({ sequence: "" })).toEqual(["Enter the target sequence."]);
+    expect(sequenceIssues({ sequence: "12 34 *\n" })).toEqual(["Enter the target sequence."]);
     expect(sequenceIssues({ sequence: YEAST_UB })).toEqual([]);
     expect(sequenceIssues({ sequence: "L".repeat(5000) })).toEqual([]);
-    expect(sequenceIssues({ sequence: "L".repeat(5001) })[0]).toContain("5001 residui, massimo 5000");
+    expect(sequenceIssues({ sequence: "L".repeat(5001) })[0]).toContain("5001 residues, maximum 5000");
     // limite delle Impostazioni (max_sequence_length)
     expect(sequenceIssues({ sequence: "L".repeat(5001) }, 8000)).toEqual([]);
-    expect(sequenceIssues({ sequence: "L".repeat(101) }, 100)[0]).toContain("101 residui, massimo 100");
-    expect(sequenceIssues({ sequence: "ACGUACGUUUGACCAGUAGG" })[0]).toContain("acido nucleico");
+    expect(sequenceIssues({ sequence: "L".repeat(101) }, 100)[0]).toContain("101 residues, maximum 100");
+    expect(sequenceIssues({ sequence: "ACGUACGUUUGACCAGUAGG" })[0]).toContain("nucleic acid");
     expect(cleanSequence(" mqif vk\n12*")).toBe("MQIFVK");
   });
 
@@ -75,8 +75,8 @@ describe("passo 2: template", () => {
   const result = searchResult([hit("1UBQ_A", { rank_score: 95.3 }), hit("2XYZ_B", { rank_score: 40.1, identity: 30 }), hit("3ABC_A", { rank_score: 70 })], {
     suggested: {
       templates: [
-        { template_id: "1UBQ_A", pdb_id: "1UBQ", chain: "A", rank_score: 95.3, identity: 96.1, coverage: 100, predicted: false, role: "principale", reason: "il migliore", new_residues: 76, ranges: "1–76" },
-        { template_id: "3ABC_A", pdb_id: "3ABC", chain: "A", rank_score: 70, identity: 60, coverage: 50, predicted: false, role: "complementare", reason: "copre 40–76", new_residues: 10, ranges: "40–76" },
+        { template_id: "1UBQ_A", pdb_id: "1UBQ", chain: "A", rank_score: 95.3, identity: 96.1, coverage: 100, predicted: false, role: "primary", reason: "il migliore", new_residues: 76, ranges: "1–76" },
+        { template_id: "3ABC_A", pdb_id: "3ABC", chain: "A", rank_score: 70, identity: 60, coverage: 50, predicted: false, role: "complementary", reason: "copre 40–76", new_residues: 10, ranges: "40–76" },
       ],
       excluded: [], not_examined: 0, coverage: 100, covered_residues: 76, query_length: 76, max_templates: 3, min_new_residues: 10, version: 1,
     },
@@ -86,8 +86,8 @@ describe("passo 2: template", () => {
     expect(rankedHits(result).map((h) => h.template_id)).toEqual(["1UBQ_A", "3ABC_A", "2XYZ_B"]);
     // senza punteggio (ricerche di versioni precedenti): per E-value
     expect(rankedHits(searchResult([hit("B_A", { evalue: 1e-5 }), hit("A_A", { evalue: 1e-20 })])).map((h) => h.template_id)).toEqual(["A_A", "B_A"]);
-    expect(hitRole(result, result.hits[0])).toBe("principale");
-    expect(hitRole(result, result.hits[2])).toBe("complementare");
+    expect(hitRole(result, result.hits[0])).toBe("primary");
+    expect(hitRole(result, result.hits[2])).toBe("complementary");
     expect(hitRole(result, result.hits[1])).toBeNull();
   });
 
@@ -110,8 +110,8 @@ describe("passo 2: template", () => {
     expect(toggleTemplate(list, hit("1UBQ_B"))).toEqual([]);
     const full = Array.from({ length: MAX_TEMPLATES }, (_, i) => ({ id: `${i}ABC`, chains: ["A"] }));
     expect(toggleTemplate(full, hit("9ZZZ_A"))).toBe(full);
-    expect(templatesIssues([])).toEqual(["Scegli almeno un template."]);
-    expect(templatesIssues([{ id: "1UBQ", chains: [] }])).toEqual(["Ogni template deve avere una catena."]);
+    expect(templatesIssues([])).toEqual(["Choose at least one template."]);
+    expect(templatesIssues([{ id: "1UBQ", chains: [] }])).toEqual(["Each template must have a chain."]);
   });
 
   it("template cambiati: allineamento e modello da rifare", () => {
@@ -122,12 +122,12 @@ describe("passo 2: template", () => {
   });
 
   it("suggerimento dopo la ricerca", () => {
-    expect(nextEngineHint(searchResult([]), "")).toContain("Nessun template: prova NCBI BLAST");
-    expect(nextEngineHint(searchResult([]), "P0CG48")).toContain("accessione P0CG48");
-    expect(nextEngineHint(searchResult([hit("2XYZ_B", { rank_score: 35, rank_twilight: true })]), "")).toContain("in zona crepuscolare");
-    expect(nextEngineHint(searchResult([hit("2XYZ_B", { rank_score: 35 })]), "")).toContain("fascia scarsa");
+    expect(nextEngineHint(searchResult([]), "")).toContain("No template: try NCBI BLAST");
+    expect(nextEngineHint(searchResult([]), "P0CG48")).toContain("accession P0CG48");
+    expect(nextEngineHint(searchResult([hit("2XYZ_B", { rank_score: 35, rank_twilight: true })]), "")).toContain("is in the twilight zone");
+    expect(nextEngineHint(searchResult([hit("2XYZ_B", { rank_score: 35 })]), "")).toContain("poor band");
     expect(nextEngineHint(searchResult([hit("1UBQ_A", { rank_score: 95 })]), "")).toBeNull();
-    expect(nextEngineHint(searchResult([], { engine: "ncbi" }), "")).toBe("Nessun template: prova AlphaFold DB (modelli predetti).");
+    expect(nextEngineHint(searchResult([], { engine: "ncbi" }), "")).toBe("No template: try AlphaFold DB (predicted models).");
   });
 
   it("motore consigliato: RCSB, oppure il motore locale delle Impostazioni se è pronto", () => {
@@ -141,10 +141,10 @@ describe("passo 2: template", () => {
     expect(none.choices.find((c) => c.engine === "mmseqs")?.available).toBe(false);
     const local = engineChoices({ databases: ready, defaultEngine: "mmseqs", accession: "" });
     expect(local.recommended).toBe("mmseqs");
-    expect(local.choices.find((c) => c.engine === "mmseqs")?.note).toContain("circa 2 s");
+    expect(local.choices.find((c) => c.engine === "mmseqs")?.note).toContain("about 2 s");
     const af = engineChoices({ databases: ready, defaultEngine: "rcsb", accession: "P0CG48" });
     expect(af.recommended).toBe("rcsb");
-    expect(af.choices.find((c) => c.engine === "alphafold")?.note).toContain("accessione P0CG48");
+    expect(af.choices.find((c) => c.engine === "alphafold")?.note).toContain("accession P0CG48");
     expect(af.choices.map((c) => c.engine)).toEqual(["rcsb", "ncbi", "mmseqs", "local", "alphafold"]);
   });
 });
@@ -158,25 +158,25 @@ describe("passo 4: opzioni", () => {
     expect(reasonedOptions({ ...ctx, procheck: false }).extended).toBe(false);
     expect(reasonedOptions({ ...ctx, ligandNames: ["ZN"] }).ligands).toBe(true);
     const notes = optionNotes(o, { ...ctx, ligandNames: ["ZN"] });
-    expect(notes.models).toContain("tutorial di MODELLER");
-    expect(notes.refinement).toContain("impostazioni predefinite di MODELLER");
+    expect(notes.models).toContain("MODELLER tutorial");
+    expect(notes.refinement).toContain("default settings of MODELLER");
     // quattro livelli distinti (prima Rapido e Standard coincidevano)
     const levels = (["very_fast", "fast", "normal", "thorough"] as const).map((r) => optionNotes({ ...o, refinement: r }, ctx).refinement);
     expect(new Set(levels).size).toBe(4);
     expect(levels[2]).toContain("refine.fast");
-    expect(levels[0]).toContain("i 5 modelli saranno identici");
-    expect(optionNotes({ ...o, refinement: "very_fast", models: 1 }, ctx).refinement).not.toContain("saranno identici");
+    expect(levels[0]).toContain("the 5 models will be identical");
+    expect(optionNotes({ ...o, refinement: "very_fast", models: 1 }, ctx).refinement).not.toContain("saranno identical");
     expect(notes.quality).toContain("PROCHECK");
     expect(notes.ligands).toContain("ZN");
-    expect(notes.plddt).toContain("Nessun template AlphaFold");
-    expect(optionNotes({ ...o, refinement: "thorough" }, ctx).refinement).toContain("4 volte");
+    expect(notes.plddt).toContain("No AlphaFold template");
+    expect(optionNotes({ ...o, refinement: "thorough" }, ctx).refinement).toContain("4 times");
     expect(optionNotes(o, { ...ctx, predicted: true }).plddt).toContain("pLDDT < 70");
   });
 
   it("validazione e invalidazione del modello", () => {
     expect(optionsIssues(defaultOptions())).toEqual([]);
-    expect(optionsIssues({ ...defaultOptions(), models: 0 })[0]).toContain("fra 1 e 100");
-    expect(optionsIssues({ ...defaultOptions(), models: 2.5 })[0]).toContain("intero");
+    expect(optionsIssues({ ...defaultOptions(), models: 0 })[0]).toContain("between 1 and 100");
+    expect(optionsIssues({ ...defaultOptions(), models: 2.5 })[0]).toContain("integer");
     expect(optionsIssues({ ...defaultOptions(), plddtMin: 120 })[0]).toContain("pLDDT");
     const s = { ...atOptions(), modelJob: "m1" };
     const byUser = withOptions(s, { models: 10 });
@@ -227,8 +227,8 @@ describe("passi raggiungibili", () => {
     // bozza con modelJob di un job eliminato: il passo 5 resta raggiungibile, l'errore 404 va mostrato
     const launched = withModelJob(withAlignJob(withTemplates(withTarget(initialState(), { name: "y", sequence: YEAST_UB }), [{ id: "1UBQ", chains: ["A"] }]), "a1"), "m1");
     expect(reachable(launched, { align: true, model: false })).toBe(5);
-    expect(missingModelJob(false, "Job m1 non trovato.", true)).toBe("Il job di modellazione non è più disponibile (eliminato o ripulito): Job m1 non trovato.");
-    expect(missingModelJob(false, "Failed to fetch", false)).toContain("non si legge: Failed to fetch");
+    expect(missingModelJob(false, "Job m1 non trovato.", true)).toBe("The modeling job is no longer available (deleted or cleaned up): Job m1 non trovato.");
+    expect(missingModelJob(false, "Failed to fetch", false)).toContain("cannot be read: Failed to fetch");
     expect(missingModelJob(false, null, false)).toBeNull(); // si sta ancora leggendo: rotella
     expect(missingModelJob(true, "errore passato", false)).toBeNull(); // lo stato c'è: il pannello del job
   });
@@ -307,8 +307,8 @@ describe("passo 6: risultati", () => {
       ],
       warnings: ["Orientamento relativo non vincolato"],
     } as unknown as ModelResult;
-    const s = resultSummary(result, { consensus: { score: 97.0, band: "buona" } as never });
-    expect(s).toMatchObject({ file: "t.B99990002.pdb", grade: "A", gradeScore: 98.9, dope: -8350, consensus: 97.0, consensusBand: "buona", models: 2 });
+    const s = resultSummary(result, { consensus: { score: 97.0, band: "good" } as never });
+    expect(s).toMatchObject({ file: "t.B99990002.pdb", grade: "A", gradeScore: 98.9, dope: -8350, consensus: 97.0, consensusBand: "good", models: 2 });
     expect(s?.warnings).toEqual(["Orientamento relativo non vincolato"]);
     expect(resultSummary(result, null)?.consensus).toBeNull();
     expect(resultSummary({ ...result, models: [] } as ModelResult)).toBeNull();

@@ -239,7 +239,7 @@ def test_modified_residues_are_kept_and_reported(tmp_path, fake_tools):
     assert {ln[17:20] for ln in sent if ln[22:26].strip() == "1"} == {"MET"} and not any("MSE" in ln for ln in sent)
     rows = {r["resnum"]: r for r in res["residues"]}
     assert rows["1"]["resname"] == "MET" and rows["1"]["charge"] is not None and "20" not in rows
-    assert not any("eteroatomici esclusi" in w for w in res["warnings"])
+    assert not any("excluded heteroatom" in w for w in res["warnings"])
     assert [w for w in res["warnings"] if "SEP A20" in w and "PDB2PQR" in w]
     assert res["structure"]["residues"] == 75
 
@@ -272,7 +272,7 @@ def test_electrostatics_job_on_1ubq(client_with_ubq):
     job = wait_job(client_with_ubq, r.json()["id"])
     assert job["status"] == "completed", job.get("error")
     res = job["result"]
-    assert job["title"] == "Elettrostatica · 1UBQ" and res["forcefield"] == "PARSE" and res["ph"] == 7.0
+    assert job["title"] == "Electrostatics · 1UBQ" and res["forcefield"] == "PARSE" and res["ph"] == 7.0
     # carica netta dell'ubiquitina a pH 7: 0 (pI di PROPKA 7,07); tolleranza 1 per una His68 protonata
     assert abs(res["net_charge"]) <= 1.0
     assert res["grid"]["dime"] == [97, 97, 129] and res["parameters"]["sdie"] == 78.54
@@ -314,7 +314,7 @@ def test_hetero_groups_are_excluded_with_a_warning(client):
     job = wait_job(client, client.post("/api/electrostatics", json={"source": {"type": "template", "id": "UBQZN"}})
                    .json()["id"])
     assert job["status"] == "completed", job.get("error")
-    assert any("ZN" in w and "PDB2PQR non ha parametri" in w for w in job["result"]["warnings"])
+    assert any("ZN" in w and "PDB2PQR has no parameters" in w for w in job["result"]["warnings"])
     assert abs(job["result"]["net_charge"]) <= 1.0  # la sola proteina, come 1UBQ
 
 

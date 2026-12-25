@@ -13,6 +13,7 @@ import { useProject, useToast } from "../lib/context";
 import { fileStem } from "../lib/files";
 import { downloadText, fmtBytes, relTime } from "../lib/format";
 import { useAsync, useJob } from "../lib/hooks";
+import { PIR_EDITOR as T } from "../text/pages/pirEditor";
 
 function GenerateDialog({ onClose, onDone }: { onClose: () => void; onDone: (pir: string, templates: TemplateRef[], name: string) => void }) {
   const { projectId } = useProject();
@@ -39,23 +40,23 @@ function GenerateDialog({ onClose, onDone }: { onClose: () => void; onDone: (pir
   };
   return (
     <Modal
-      title="Genera allineamento con MODELLER"
+      title={T.generateAlignmentWithModeller}
       size="wide"
       onClose={onClose}
       footer={
         <>
-          <button className="btn" onClick={onClose}>Chiudi</button>
+          <button className="btn" onClick={onClose}>{T.close}</button>
           <button className="btn btn-primary" disabled={!target.sequence || !templates.length || !!summary && summary.status === "running"} onClick={submit}>
-            <Icon name="play" size={14} /> Allinea
+            <Icon name="play" size={14} /> {T.align}
           </button>
         </>
       }
     >
       <div className="grid grid-2">
         <SequencePicker value={target} onChange={setTarget} />
-        <FormSection title="Template" hint={templates.length ? `${templates.length} scelti` : undefined}>
+        <FormSection title={T.templates} hint={templates.length ? T.chosen(templates.length) : undefined}>
           <TemplatePicker value={templates} onChange={setTemplates} ligands={false} />
-          <p className="small text-2">Con più template MODELLER li sovrappone strutturalmente (salign) e allinea il bersaglio sul profilo comune.</p>
+          <p className="small text-2">{T.withSeveralTemplatesModellerSuperposes}</p>
         </FormSection>
       </div>
       {jobId && <div style={{ marginTop: 14 }}><JobPanel summary={summary} log={log} onCancel={cancel} compact /></div>}
@@ -125,7 +126,7 @@ export default function PirEditor() {
     api.job<Align2dResult>(fromJob).then((j) => {
       if (!j.result) return;
       for (const w of j.result.warnings ?? []) toast.push(w, "warn");
-      setName(`Allineamento MODELLER (job ${fromJob.slice(0, 6)})`);
+      setName(T.modellerAlignmentJob(fromJob.slice(0, 6)));
       open(j.result.pir, { templates: j.result.templates.map((t) => ({ id: t.id, chains: t.chains })) }, true);
     }).catch(toast.error);
   }, [fromJob, toast]);
@@ -137,11 +138,11 @@ export default function PirEditor() {
       try {
         const parsed = await api.parseSequenceFile(file);
         if (!parsed.aligned || parsed.records.length < 2) {
-          toast.push("Il file non contiene un allineamento: servono almeno due sequenze allineate (PIR, FASTA allineato, Clustal…).", "warn");
+          toast.push(T.theFileDoesNotContain, "warn");
           return;
         }
         pir = await api.convertAlignment(parsed.records.map((r) => r.name), parsed.records.map((r) => r.aligned ?? r.sequence), "pir");
-        toast.push(`Allineamento ${parsed.format_label} convertito in PIR: indica quali voci sono template (structureX) prima di modellare.`, "info");
+        toast.push(T.alignmentConvertedToPirSpecify(parsed.format_label), "info");
       } catch (e) {
         toast.error(e);
         return;
@@ -155,13 +156,13 @@ export default function PirEditor() {
   const save = async (asNew = false) => {
     if (!projectId) return;
     try {
-      const d = await api.saveDocument(projectId, { name: name || "Allineamento PIR", kind: "pir", content: ws.content, meta: ws.meta }, asNew ? undefined : docId ?? undefined);
+      const d = await api.saveDocument(projectId, { name: name || T.pirAlignment, kind: "pir", content: ws.content, meta: ws.meta }, asNew ? undefined : docId ?? undefined);
       setSavedKey((k) => k + 1);
       setNameDirty(false);
       reload();
       if (d.id !== docId) justSaved.current = d.id;
       setParams({ doc: d.id });
-      toast.push("Documento salvato");
+      toast.push(T.documentSaved);
       return d;
     } catch (e) {
       toast.error(e);
@@ -173,29 +174,29 @@ export default function PirEditor() {
   return (
     <div className="page">
       <PageHead
-        title="Editor PIR"
-        lead="Allineamento bersaglio–template nel formato di MODELLER. Correggi a mano i gap nelle regioni critiche (loop, siti attivi) prima di modellare."
+        title={T.pirEditor}
+        lead={T.targetTemplateAlignmentInThe}
         actions={
           <>
-            <button className="btn" onClick={() => setGenerate(true)}><Icon name="wand" /> Genera con MODELLER</button>
-            <TextFileButton accept=".pir,.ali,.txt,.fasta,.fa,.aln,.sto,.msf" onText={openFile}>Apri file</TextFileButton>
-            <button className="btn" onClick={() => { setParams({}); setName(""); open("", {}, false); }}><Icon name="plus" /> Nuovo</button>
+            <button className="btn" onClick={() => setGenerate(true)}><Icon name="wand" /> {T.generateWithModeller}</button>
+            <TextFileButton accept=".pir,.ali,.txt,.fasta,.fa,.aln,.sto,.msf" onText={openFile}>{T.openFile}</TextFileButton>
+            <button className="btn" onClick={() => { setParams({}); setName(""); open("", {}, false); }}><Icon name="plus" /> {T.new}</button>
           </>
         }
       />
       <div className={showDocs ? "split" : "pire-docs-collapsed"}>
         {!showDocs && (
-          <aside className="pirw-rail" aria-label="Documenti del progetto (ridotti)">
-            <button type="button" className="btn btn-sm" onClick={toggleDocs} aria-expanded={false} title="Mostra i documenti del progetto">
+          <aside className="pirw-rail" aria-label={T.projectDocumentsCollapsed}>
+            <button type="button" className="btn btn-sm" onClick={toggleDocs} aria-expanded={false} title={T.showTheProjectDocuments}>
               <Icon name="chevron" size={14} />
-              <span className="pirw-rail-label">Documenti</span>
+              <span className="pirw-rail-label">{T.documents}</span>
               {!!docs?.length && <span className="pirw-count">{docs.length}</span>}
             </button>
           </aside>
         )}
-        {showDocs && <Card title="Documenti del progetto" icon="folder" sub={docs?.length ? String(docs.length) : undefined}
-          right={<button type="button" className="btn btn-sm btn-ghost" onClick={toggleDocs} aria-expanded title="Nasconde i documenti: l'editor prende tutta la larghezza"><Icon name="chevron" size={14} className="pirw-flip" /> Riduci</button>}>
-          {!docs?.length ? <Empty icon="file" title="Nessun documento">Genera un allineamento o salvane uno dalla pagina Allineamenti.</Empty> : (
+        {showDocs && <Card title={T.projectDocuments} icon="folder" sub={docs?.length ? String(docs.length) : undefined}
+          right={<button type="button" className="btn btn-sm btn-ghost" onClick={toggleDocs} aria-expanded title={T.hidesTheDocumentsTheEditor}><Icon name="chevron" size={14} className="pirw-flip" /> {T.collapse}</button>}>
+          {!docs?.length ? <Empty icon="file" title={T.noDocuments}>{T.generateAnAlignmentOrSave}</Empty> : (
             <div className="table-wrap" style={{ maxHeight: 560, overflowY: "auto" }}>
               <table className="table">
                 <tbody>
@@ -217,13 +218,13 @@ export default function PirEditor() {
             source={source}
             savedKey={savedKey}
             onState={setWs}
-            title={<input className="input" style={{ minWidth: 280, fontWeight: 600 }} placeholder="Nome del documento" aria-label="Nome del documento" value={name} onChange={(e) => { setName(e.target.value); setNameDirty(true); }} />}
+            title={<input className="input" style={{ minWidth: 280, fontWeight: 600 }} placeholder={T.documentName} aria-label={T.documentName} value={name} onChange={(e) => { setName(e.target.value); setNameDirty(true); }} />}
             right={
               <>
-                {nameDirty && !ws.dirty && <span className="tiny text-2">nome cambiato</span>}
+                {nameDirty && !ws.dirty && <span className="tiny text-2">{T.nameChanged}</span>}
                 <button className="btn btn-sm" disabled={!content} onClick={() => downloadText(`${name || "alignment"}.ali`, content)}><Icon name="download" size={14} /> .ali</button>
-                <button className="btn btn-sm" disabled={!content || !projectId} onClick={() => save(false)}><Icon name="save" size={14} /> Salva</button>
-                {docId && <button className="btn btn-sm btn-danger" onClick={() => setToDelete(true)} title="Elimina il documento" aria-label="Elimina il documento"><Icon name="trash" size={14} /></button>}
+                <button className="btn btn-sm" disabled={!content || !projectId} onClick={() => save(false)}><Icon name="save" size={14} /> {T.save}</button>
+                {docId && <button className="btn btn-sm btn-danger" onClick={() => setToDelete(true)} title={T.deleteTheDocument} aria-label={T.deleteTheDocument}><Icon name="trash" size={14} /></button>}
                 <button
                   className="btn btn-sm btn-primary"
                   disabled={!ws.valid}
@@ -232,13 +233,13 @@ export default function PirEditor() {
                     if (d) navigate(`/modeling?doc=${d.id}`);
                   }}
                 >
-                  <Icon name="cube" size={14} /> Modella
+                  <Icon name="cube" size={14} /> {T.model}
                 </button>
               </>
             }
             empty={
               <Card>
-                <Empty icon="align" title="Nessun allineamento aperto">Genera un allineamento con MODELLER, apri un file (PIR, FASTA allineato, Clustal…) o scegli un documento del progetto.</Empty>
+                <Empty icon="align" title={T.noAlignmentOpen}>{T.generateAnAlignmentWithModeller}</Empty>
               </Card>
             }
           />
@@ -250,14 +251,14 @@ export default function PirEditor() {
           onDone={(pir, templates, target) => {
             setGenerate(false);
             setParams({});
-            setName(`Allineamento ${target} · ${templates.map((t) => t.id).join(", ")}`);
+            setName(T.alignment(target, templates.map((t) => t.id).join(", ")));
             open(pir, { templates }, true);
-            toast.push("Allineamento generato: controllalo e salvalo");
+            toast.push(T.alignmentGeneratedCheckItAnd);
           }}
         />
       )}
       {toDelete && docId && projectId && (
-        <Confirm text="Eliminare questo documento?" confirmLabel="Elimina" onCancel={() => setToDelete(false)} onConfirm={() => api.deleteDocument(projectId, docId).then(() => { setToDelete(false); setParams({}); open("", {}, false); setName(""); reload(); }).catch(toast.error)} />
+        <Confirm text={T.deleteThisDocument} confirmLabel={T.delete} onCancel={() => setToDelete(false)} onConfirm={() => api.deleteDocument(projectId, docId).then(() => { setToDelete(false); setParams({}); open("", {}, false); setName(""); reload(); }).catch(toast.error)} />
       )}
     </div>
   );

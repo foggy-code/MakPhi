@@ -28,8 +28,8 @@ describe("assi dei grafici a barre", () => {
 
   it("intervallo visibile e ordine dei residui", () => {
     const items = [{ tick: "1" }, { tick: "2" }, { tick: "3" }, { tick: "4" }];
-    expect(barSpan(items, { lo: -0.5, hi: 3.5 }, "residui")).toBe("1–4 di 4 residui");
-    expect(barSpan(items, { lo: 0.6, hi: 2.4 }, "residui")).toBe("2–3 di 4 residui");
+    expect(barSpan(items, { lo: -0.5, hi: 3.5 }, "residui")).toBe("1–4 of 4 residui");
+    expect(barSpan(items, { lo: 0.6, hi: 2.4 }, "residui")).toBe("2–3 of 4 residui");
     const sorted = [{ chain: "B", resnum: "1" }, { chain: "A", resnum: "100" }, { chain: "A", resnum: "52A" }, { chain: "A", resnum: "52" }].sort(compareResidues);
     expect(sorted.map((r) => `${r.chain}${r.resnum}`)).toEqual(["A52", "A52A", "A100", "B1"]);
   });
@@ -66,7 +66,7 @@ describe("scansione di alanina", () => {
     expect(scanSeries(scan, "eq", "effect").items.map((i) => i.key)).toEqual(["A:L48A", "A:L9A"]);
     expect(scanSeries(scan, "dope", "effect").references).toEqual([]);
     expect(scanSeries({ ...scan, protocol: { thresholds: {} } } as unknown as AlaScanResult, "eq", "effect").references).toEqual([]);
-    expect(scanData(byPos.rows).rows[0]).toMatchObject({ mutazione: "A:L9A", eq: 0.1, rsa: 4.2, motivo: "motivo A:L9A" });
+    expect(scanData(byPos.rows).rows[0]).toMatchObject({ mutation: "A:L9A", eq: 0.1, rsa: 4.2, reason: "motivo A:L9A" });
   });
 
   it("valori disponibili: fra catene con più catene, ΔΔE solo se calcolata", () => {
@@ -77,16 +77,16 @@ describe("scansione di alanina", () => {
 
   it("dettaglio del sito e interazioni", () => {
     const hb: MutationInteraction = { type: "hbond", partner: "VAL A26", role: "NH della catena principale", atom: "N", inter_chain: false, distance: 2.97 };
-    expect(interactionText(hb)).toBe("VAL A26 (legame H, NH della catena principale)");
-    expect(interactionLine(hb)).toBe("VAL A26 (legame H, NH della catena principale) · atomo N · 2,97 Å");
-    expect(interactionText({ ...hb, type: "salt_bridge" })).toBe("VAL A26 (ponte salino)");
+    expect(interactionText(hb)).toBe("VAL A26 (H-bond, NH della catena principale)");
+    expect(interactionLine(hb)).toBe("VAL A26 (H-bond, NH della catena principale) · atom N · 2.97 Å");
+    expect(interactionText({ ...hb, type: "salt_bridge" })).toBe("VAL A26 (salt bridge)");
     const detail = Object.fromEntries(siteDetail(SITE).map((d) => [d.label, d.value]));
-    expect(detail["Esposizione (RSA)"]).toBe("4% → 6% · nel nucleo");
-    expect(detail["Superficie apolare sepolta"]).toBe("138 → 92 Å² (−46)");
-    expect(detail["DSSP"]).toBe("H · posizione 8 di 12");
-    expect(detail["Ramachandran (φ, ψ)"]).toBe("-65°, -40° · favorita → consentita");
-    expect(detail["Contatti sterici gravi"]).toBe("0 → 1 (peggiore 0,42 Å)");
-    expect(detail["Interfaccia"]).toBe("no");
+    expect(detail["Exposure (RSA)"]).toBe("4% → 6% · in the core");
+    expect(detail["Buried apolar surface"]).toBe("138 → 92 Å² (−46)");
+    expect(detail["DSSP"]).toBe("H · position 8 of 12");
+    expect(detail["Ramachandran (φ, ψ)"]).toBe("-65°, -40° · favored → allowed");
+    expect(detail["Severe steric contacts"]).toBe("0 → 1 (worst 0.42 Å)");
+    expect(detail["Interface"]).toBe("no");
   });
 });
 
@@ -103,9 +103,9 @@ describe("tasche, potenziale, interazioni, predizione", () => {
     expect(s.items[0]).toMatchObject({ key: "3", tick: "3", value: 0.71 });
     expect(pocketSeries([pocket], "volume").references).toEqual([]);
     const d = Object.fromEntries(pocketDetail(pocket).map((x) => [x.label, x.value]));
-    expect(d["Druggability"]).toBe("0,710 (≥ 0,5)");
-    expect(d["Centro (x, y, z)"]).toBe("1,0, 2,3, -3,0 Å");
-    expect(d["Proportion of polar atoms"]).toBe("31,500");
+    expect(d["Druggability"]).toBe("0.710 (≥ 0.5)");
+    expect(d["Center (x, y, z)"]).toBe("1.0, 2.3, -3.0 Å");
+    expect(d["Proportion of polar atoms"]).toBe("31.500");
   });
 
   it("potenziale: rosso negativo, blu positivo, attenuato entro la soglia, simmetrico", () => {
@@ -126,12 +126,12 @@ describe("tasche, potenziale, interazioni, predizione", () => {
     } as unknown as AnalysisResult;
     const key = "hbonds:B41NE2-A27O";
     const d = Object.fromEntries((interactionDetail(result, "hbonds", key) ?? []).map((x) => [x.label, x.value]));
-    expect(d["Donatore"]).toBe("GLN B41 NE2");
-    expect(d["Distanza H…A"]).toBe("2,10 Å");
-    expect(d["Angolo D–H…A"]).toBe("151°");
-    expect(d["Angolo AA–D…A"]).toBe("—");
-    expect(d["Idrogeno"]).toBe("posizionato");
-    expect(d["Fra catene diverse"]).toBe("sì");
+    expect(d["Donor"]).toBe("GLN B41 NE2");
+    expect(d["H…A distance"]).toBe("2.10 Å");
+    expect(d["D–H…A angle"]).toBe("151°");
+    expect(d["AA–D…A angle"]).toBe("—");
+    expect(d["Hydrogen"]).toBe("placed");
+    expect(d["Between different chains"]).toBe("yes");
     expect(interactionDetail(result, "hbonds", "altro")).toBeNull();
   });
 
@@ -143,17 +143,17 @@ describe("tasche, potenziale, interazioni, predizione", () => {
     const pl = lddtSeries(p, "plddt");
     expect(pl.domain).toEqual([0, 100]);
     expect(pl.items[0].color).toBe(PLDDT_SCALE.bins[0].color);
-    expect(plddtFractionsText({ very_high: 0.8, confident: 0.2, low: 0, very_low: 0 })).toBe("molto alta 80% · confidente 20%");
+    expect(plddtFractionsText({ very_high: 0.8, confident: 0.2, low: 0, very_low: 0 })).toBe("very high 80% · confident 20%");
   });
 });
 
 describe("job", () => {
   it("tempi: in coda, in corso, concluso", () => {
     const labels = (s: Parameters<typeof jobTimes>[0]) => jobTimes(s).map((t) => t.label);
-    expect(labels({ status: "queued", created_at: "2026-01-01T10:00:00Z", started_at: null, finished_at: null })).toEqual(["Creato", "In coda da"]);
-    expect(labels({ status: "running", created_at: "2026-01-01T10:00:00Z", started_at: "2026-01-01T10:00:00Z", finished_at: null })).toEqual(["Creato", "Avviato", "In corso da"]);
+    expect(labels({ status: "queued", created_at: "2026-01-01T10:00:00Z", started_at: null, finished_at: null })).toEqual(["Created", "Queued for"]);
+    expect(labels({ status: "running", created_at: "2026-01-01T10:00:00Z", started_at: "2026-01-01T10:00:00Z", finished_at: null })).toEqual(["Created", "Started", "Running for"]);
     const done = jobTimes({ status: "completed", created_at: "2026-01-01T10:00:00Z", started_at: "2026-01-01T10:01:00Z", finished_at: "2026-01-01T10:03:05Z" });
-    expect(done.map((t) => t.label)).toEqual(["Creato", "Avviato", "In coda per", "Durata", "Terminato"]);
+    expect(done.map((t) => t.label)).toEqual(["Created", "Started", "Queued for", "Duration", "Finished"]);
     expect(done[2].value).toBe("1 min 0 s");
     expect(done[3].value).toBe("2 min 5 s");
   });

@@ -67,7 +67,7 @@ def test_template_found_from_code_alone(client_with_ubq, ubq_ss):
 def test_unknown_template_has_a_message(client):
     out = post(client, pir(HUMAN_UB, HUMAN_UB, code="9XYZ_A"))
     tpl = by_code(out, "9XYZ_A")
-    assert tpl["ss"] is None and tpl["source"] is None and "non trovato" in tpl["message"]
+    assert tpl["ss"] is None and tpl["source"] is None and "not found" in tpl["message"]
 
 
 def test_letters_different_from_the_file_are_reported(client_with_ubq):
@@ -91,7 +91,7 @@ def test_start_residue_from_the_pir_header(client_with_ubq, ubq_ss):
 def test_longer_entry_than_the_chain(client_with_ubq, ubq_ss):
     out = post(client_with_ubq, pir(HUMAN_UB + "AA", HUMAN_UB + "AA"))
     tpl = by_code(out, "1UBQ_A")
-    assert tpl["ss"] == ubq_ss + "??" and "2 lettere senza residuo" in tpl["problems"][0]
+    assert tpl["ss"] == ubq_ss + "??" and "2 letters without a residue" in tpl["problems"][0]
 
 
 def test_two_chains_follow_the_slash(ubq_ss):
@@ -165,9 +165,9 @@ def test_unreadable_template_keeps_the_details_in_the_log(tmp_path, capsys):
     broken.write_text("ATOM  questo non è un PDB\n", encoding="utf-8")
     out = pir_secondary.annotate(pir(HUMAN_UB, HUMAN_UB), UBQ_A, lambda tid: broken if tid == "1UBQ" else None)
     tpl = by_code(out, "1UBQ_A")
-    assert tpl["message"] == "Struttura del template 1UBQ non leggibile (dettagli nel log di MakPhi)."
+    assert tpl["message"] == "Structure of template 1UBQ cannot be read (details in the MakPhi log)."
     assert tpl["ss"] is None and str(tmp_path) not in str(out)
-    assert "[MakPhi] Struttura del template 1UBQ non leggibile (rotto.pdb):" in capsys.readouterr().out
+    assert "[MakPhi] Structure of template 1UBQ cannot be read (rotto.pdb):" in capsys.readouterr().out
 
 def test_request_limits(client):
     r = client.post("/api/pir/secondary", json={"content": "x" * 200_001})

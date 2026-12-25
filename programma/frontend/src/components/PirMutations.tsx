@@ -1,11 +1,12 @@
 import { residueText } from "../lib/compareMetrics";
 import { blosumTone, type MutationReport, type PirMutation } from "../lib/pirMutations";
 import { Alert, Badge, Card, CopyButton } from "./ui";
+import { PIR_MUTATIONS as T } from "../text/components/pirMutations";
 
 const TONE: Record<string, { tone: "ok" | "info" | "err"; text: string }> = {
-  conservative: { tone: "ok", text: "conservativa" },
-  neutral: { tone: "info", text: "neutra" },
-  radical: { tone: "err", text: "radicale" },
+  conservative: { tone: "ok", text: T.conservative },
+  neutral: { tone: "info", text: T.neutral },
+  radical: { tone: "err", text: T.radical },
 };
 const signed = (n: number) => (n > 0 ? `+${n}` : String(n).replace("-", "−"));
 
@@ -28,46 +29,42 @@ export function PirMutations({ report, onGo, onRevert, onResetReference }: {
   const notation = [...byEntry].map(([code, list]) => `${code}: ${list.map((m) => m.label).join(", ")}`).join("\n");
   return (
     <Card
-      title="Sostituzioni"
+      title={T.substitutions}
       icon="flask"
-      sub={mutations.length ? `${mutations.length} rispetto alle sequenze originali` : undefined}
+      sub={mutations.length ? T.withRespectToTheOriginal(mutations.length) : undefined}
       right={mutations.length > 0 && (
         <>
-          <CopyButton text={notation} label="Copia elenco" />
-          <button type="button" className="btn btn-sm" onClick={() => onRevert(mutations)} title="Riporta tutti i residui a quelli originali">Annulla tutte</button>
+          <CopyButton text={notation} label={T.copyList} />
+          <button type="button" className="btn btn-sm" onClick={() => onRevert(mutations)} title={T.restoreAllTheResiduesTo}>{T.undoAll}</button>
         </>
       )}
     >
       <div className="stack">
         {onTemplates.length > 0 && (
           <Alert tone="warn">
-            {onTemplates.length === 1 ? "Un residuo di template è cambiato" : `${onTemplates.length} residui di template sono cambiati`}: MODELLER legge le
-            coordinate dal file della struttura e si ferma se il residuo nell'allineamento non corrisponde. Va bene solo per correggere un PIR che non
-            corrispondeva già.
+            {T.modellerReadsTheCoordinatesFrom(onTemplates.length === 1 ? T.oneTemplateResidueHasChanged : T.templateResiduesHaveChanged(onTemplates.length))}
           </Alert>
         )}
         {lengthChanged.length > 0 && (
           <Alert tone="info">
             <div className="stack-sm">
               <span>
-                {lengthChanged.join(", ")}: il numero di residui è cambiato nel testo PIR, quindi le sostituzioni (contate per posizione) non si possono
-                più elencare per {lengthChanged.length === 1 ? "questa voce" : "queste voci"}.
+                {T.theNumberOfResiduesChanged(lengthChanged.join(", "), lengthChanged.length === 1 ? T.thisEntry : T.theseEntries)}
               </span>
-              <span><button type="button" className="btn btn-sm" onClick={onResetReference}>Usa le sequenze attuali come riferimento</button></span>
+              <span><button type="button" className="btn btn-sm" onClick={onResetReference}>{T.currentSequencesAction}</button></span>
             </div>
           </Alert>
         )}
         {duplicated.length > 0 && (
           <Alert tone="info">
-            Codici ripetuti ({duplicated.join(", ")}): quelle voci non si confrontano con l'originale, perché non si saprebbe a quale riferirle.
-            Dai a ogni voce un codice diverso.
+            {T.repeatedCodesThoseEntriesAre(duplicated.join(", "))}
           </Alert>
         )}
         {mutations.length > 0 && (
           <div className="table-wrap" style={{ maxHeight: 320, overflowY: "auto" }}>
             <table className="table">
               <thead>
-                <tr><th>Voce</th><th>Sostituzione</th><th>BLOSUM62</th><th className="num">Colonna</th><th /></tr>
+                <tr><th>{T.entry}</th><th>{T.substitution}</th><th>BLOSUM62</th><th className="num">{T.column}</th><th /></tr>
               </thead>
               <tbody>
                 {mutations.map((m) => {
@@ -76,7 +73,7 @@ export function PirMutations({ report, onGo, onRevert, onResetReference }: {
                     <tr key={`${m.row}-${m.index}`}>
                       <td>
                         <b className="mono">{m.code}</b>{" "}
-                        {m.kind.startsWith("structure") ? <Badge tone="warn">template</Badge> : <Badge tone="accent">bersaglio</Badge>}
+                        {m.kind.startsWith("structure") ? <Badge tone="warn">template</Badge> : <Badge tone="accent">{T.target}</Badge>}
                       </td>
                       <td>
                         <b className="mono">{m.label}</b>
@@ -85,8 +82,8 @@ export function PirMutations({ report, onGo, onRevert, onResetReference }: {
                       <td>{m.blosum === null ? "—" : <Badge tone={tone.tone}>{signed(m.blosum)} · {tone.text}</Badge>}</td>
                       <td className="num">{m.column + 1}</td>
                       <td className="num" style={{ whiteSpace: "nowrap" }}>
-                        <button type="button" className="btn btn-sm btn-ghost" onClick={() => onGo(m)} title="Porta il cursore della griglia su questo residuo">Vai</button>
-                        <button type="button" className="btn btn-sm" onClick={() => onRevert([m])} title={`Riporta il residuo a ${residueText(m.wt)}`}>Annulla</button>
+                        <button type="button" className="btn btn-sm btn-ghost" onClick={() => onGo(m)} title={T.moveTheGridCursorTo}>{T.go}</button>
+                        <button type="button" className="btn btn-sm" onClick={() => onRevert([m])} title={T.restoreTheResidueTo(residueText(m.wt))}>{T.undo}</button>
                       </td>
                     </tr>
                   );
@@ -96,10 +93,7 @@ export function PirMutations({ report, onGo, onRevert, onResetReference }: {
           </div>
         )}
         <p className="small text-2">
-          Numerazione per catena, come nei modelli di MakPhi: la prima catena parte dal primo residuo indicato nella seconda riga PIR (1 se manca),
-          le successive (dopo «/») da 1. Con più catene la sostituzione porta il nome della catena (B:K2R): la prima e l'ultima vengono dalla seconda
-          riga PIR, quelle in mezzo si presumono in ordine alfabetico. Per i template, se la numerazione del file della struttura salta, i numeri
-          successivi sono solo progressivi.
+          {T.numberingByChainAsIn}
         </p>
       </div>
     </Card>

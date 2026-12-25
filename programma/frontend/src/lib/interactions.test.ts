@@ -18,9 +18,9 @@ const PAIR: InterfacePair = {
     B: [{ chain: "B", resnum: "57", resname: "SER", aa: "S", delta: 37.9, apolar_delta: 10 }],
   },
   counts: { A: 2, B: 1 },
-  composition: { counts: { apolari: 0, polari: 3, carichi: 0, altri: 0 }, percent: { apolari: 0, polari: 100, carichi: 0, altri: 0 } },
+  composition: { counts: { apolar: 0, polar: 3, charged: 0, other: 0 }, percent: { apolar: 0, polar: 100, charged: 0, other: 0 } },
   interactions: { hbonds: 0, salt_bridges: 0, disulfides: 0, pi_stacking: 0, cation_pi: 0 },
-  plausibility: { level: "bassa", text: "area sotto 400 Å²", limits: "…", thresholds: { low: 400, high: 600 } },
+  plausibility: { level: "low", text: "area sotto 400 Å²", limits: "…", thresholds: { low: 400, high: 600 } },
 };
 
 const IFACE: InterfacesResult = {
@@ -70,17 +70,17 @@ function result(extra: Partial<AnalysisResult> = {}): AnalysisResult {
 describe("righe delle interazioni", () => {
   it("legami idrogeno, ponti salini, disolfuri e aromatiche in righe uniformi", () => {
     const hb = interactionRows(result(), "hbonds");
-    expect(hb.map((r) => r.type)).toEqual(["scheletro–scheletro", "catene laterali", "scheletro–catena laterale"]);
-    expect(hb[0].detail).toBe("H…A 2,02 Å · D–H…A 166° (H posizionato)");
-    expect(hb[1].detail).toBe("senza H: AA–D…A 93°");
-    expect(hb[2].detail).toBe("H…A 2,10 Å · D–H…A 151°");
+    expect(hb.map((r) => r.type)).toEqual(["backbone–backbone", "side chains", "backbone–side chain"]);
+    expect(hb[0].detail).toBe("H…A 2.02 Å · D–H…A 166° (H placed)");
+    expect(hb[1].detail).toBe("without H: AA–D…A 93°");
+    expect(hb[2].detail).toBe("H…A 2.10 Å · D–H…A 151°");
     expect(new Set(hb.map((r) => r.key)).size).toBe(3);
     const sb = interactionRows(result(), "salt_bridges");
-    expect(sb[0]).toMatchObject({ distance: 2.9, type: "ionico", detail: "1 coppia N–O entro 4 Å" });
-    expect(interactionRows(result(), "disulfides")[0].detail).toBe("Cα–Cα 5,60 Å · χ3 -87°"); // come fmtNum
+    expect(sb[0]).toMatchObject({ distance: 2.9, type: "ionic", detail: "1 pair N–O within 4 Å" });
+    expect(interactionRows(result(), "disulfides")[0].detail).toBe("Cα–Cα 5.60 Å · χ3 -87°"); // come fmtNum
     const ar = interactionRows(result(), "aromatic");
-    expect(ar.map((r) => r.type)).toEqual(["π-stacking a T", "catione-π"]);
-    expect(ar[1].detail).toBe("angolo con la normale 0° · spostamento 0,00 Å");
+    expect(ar.map((r) => r.type)).toEqual(["T-shaped π-stacking", "cation–π"]);
+    expect(ar[1].detail).toBe("angle with the normal 0° · offset 0.00 Å");
     expect(interactionRows(null, "hbonds")).toEqual([]);
     expect(interactionCounts(result())).toEqual({ hbonds: 3, salt_bridges: 1, disulfides: 1, aromatic: 2 });
   });
@@ -150,9 +150,9 @@ describe("colorazioni", () => {
     expect(colorFor(CONSERVATION_SCALE, 0)).toBe("#10c8d1");
     expect(colorFor(CONSERVATION_SCALE, 0.5)).toBe("#ffffff");
     expect(hasMissing(c)).toBe(true);
-    expect(describeResidue(c, { chain: "A", resnum: "20" })).toBe("— (colonna 20: oltre il 30% di gap)");
-    expect(describeResidue(c, { chain: "A", resnum: "21" })).toBe("— (non allineato alla riga)");
-    expect(describeResidue(c, { chain: "A", resnum: "1" })).toBe("1,00 (colonna 1)");
+    expect(describeResidue(c, { chain: "A", resnum: "20" })).toBe("— (column 20: more than 30% gaps)");
+    expect(describeResidue(c, { chain: "A", resnum: "21" })).toBe("— (not aligned to the row)");
+    expect(describeResidue(c, { chain: "A", resnum: "1" })).toBe("1.00 (column 1)");
     expect(conservationColoring(null)).toBeNull();
     const legend = legendFor(c.scale, c.title);
     expect(legend.kind).toBe("gradient");
@@ -167,8 +167,8 @@ describe("colorazioni", () => {
     expect(map.get("A:60")).toBe("#b91c1c");
     expect(colorFor(INTERFACE_SCALE, 1)).toBe(CONTEXT_COLOR);
     expect(colorFor(INTERFACE_SCALE, 1.01)).toBe("#facc15");
-    expect(describeResidue(c, { chain: "A", resnum: "57" })).toBe("ΔSASA 37,3 Å² · interfaccia");
-    expect(describeResidue(c, { chain: "A", resnum: "56" })).toBe("ΔSASA 0,4 Å²");
+    expect(describeResidue(c, { chain: "A", resnum: "57" })).toBe("ΔSASA 37.3 Å² · interface");
+    expect(describeResidue(c, { chain: "A", resnum: "56" })).toBe("ΔSASA 0.4 Å²");
     expect(interfaceColoring({ ...IFACE, pairs: [], residues: [] })).toBeNull();
   });
 
@@ -186,10 +186,10 @@ describe("colorazioni", () => {
 describe("allineamento per la conservazione", () => {
   it("richiesta da job o da testo, con i motivi di blocco", () => {
     expect(msaRequest("none", "", "", "")).toEqual({ msa: null, error: null });
-    expect(msaRequest("job", "", "", "").error).toBe("Scegli un job di allineamento.");
+    expect(msaRequest("job", "", "", "").error).toBe("Choose an alignment job.");
     expect(msaRequest("job", "j1", "", " s0 ")).toEqual({ msa: { job_id: "j1", row: "s0" }, error: null });
-    expect(msaRequest("text", "", " ", "").error).toMatch(/Incolla/);
-    expect(msaRequest("text", "", ">a\nAAA\n", "").error).toBe("Servono almeno due sequenze.");
+    expect(msaRequest("text", "", " ", "").error).toMatch(/Paste/);
+    expect(msaRequest("text", "", ">a\nAAA\n", "").error).toBe("At least two sequences are needed.");
     expect(msaRequest("text", "", ">a\nAAA\n>b\nAAC\n", "")).toEqual({ msa: { text: ">a\nAAA\n>b\nAAC\n", row: undefined }, error: null });
     expect(msaRequest("text", "", "CLUSTAL W\n\na AAA\nb AAC\n", "").error).toBeNull();
   });

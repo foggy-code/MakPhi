@@ -62,7 +62,7 @@ class Housekeeping:
                     report[key] += 1
                     report["freed_bytes"] += size
             except OSError as exc:
-                print(f"[MakPhi] pulizia automatica: {path} non eliminato: {exc}")
+                print(f"[MakPhi] automatic cleanup: {path} not deleted: {exc}")
 
         try:
             days = int(getattr(self.settings_provider(), "uploads_retention_days", 30) or 0)
@@ -99,7 +99,7 @@ class Housekeeping:
                     if _older_than(path, SCRATCH_TMP_MAX_AGE_HOURS * 3600, now):
                         drop(path, "scratch")
         except Exception as exc:  # es. cartella illeggibile: i resti dei job eliminati si tolgono comunque
-            print(f"[MakPhi] pulizia automatica incompleta: {exc}")
+            print(f"[MakPhi] automatic cleanup incomplete: {exc}")
         count, size = self.jobs.purge_tombstones()  # "jobs" = resti di job eliminati
         report["jobs"] += count
         report["freed_bytes"] += size
@@ -132,7 +132,7 @@ class Housekeeping:
                 try:
                     self.run()
                 except Exception as exc:  # la pulizia non deve mai fermare il server
-                    print(f"[MakPhi] pulizia automatica non riuscita: {exc}")
+                    print(f"[MakPhi] automatic cleanup failed: {exc}")
 
         self._thread = threading.Thread(target=loop, name="makphi-housekeeping", daemon=True)
         self._thread.start()

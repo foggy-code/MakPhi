@@ -11,6 +11,8 @@
  * `/`, `?` e `g` sono caratteri da scrivere. Con un dialogo aperto non si cambia pagina sotto di lui.
  */
 
+import { SHORTCUTS as T } from "../text/lib/shortcuts";
+
 export const PENDING_MS = 1500;
 
 export interface NavShortcut {
@@ -20,30 +22,30 @@ export interface NavShortcut {
 }
 
 export const NAV_SHORTCUTS: NavShortcut[] = [
-  { key: "h", path: "/", label: "Panoramica" },
-  { key: "s", path: "/sequences", label: "Sequenze" },
-  { key: "r", path: "/search", label: "Ricerca template" },
-  { key: "t", path: "/templates", label: "Libreria template" },
-  { key: "a", path: "/alignment", label: "Allineamenti" },
-  { key: "e", path: "/pir", label: "Editor PIR" },
-  { key: "m", path: "/modeling", label: "Modellazione" },
-  { key: "q", path: "/quality", label: "Qualità" },
-  { key: "c", path: "/compare", label: "Confronto" },
-  { key: "p", path: "/pipeline", label: "Pipeline batch" },
-  { key: "j", path: "/jobs", label: "Job" },
-  { key: "i", path: "/settings", label: "Impostazioni" },
+  { key: "h", path: "/", label: T.overview },
+  { key: "s", path: "/sequences", label: T.sequences },
+  { key: "r", path: "/search", label: T.templateSearch },
+  { key: "t", path: "/templates", label: T.templateLibrary },
+  { key: "a", path: "/alignment", label: T.alignments },
+  { key: "e", path: "/pir", label: T.pirEditor },
+  { key: "m", path: "/modeling", label: T.modeling },
+  { key: "q", path: "/quality", label: T.quality },
+  { key: "c", path: "/compare", label: T.comparison },
+  { key: "p", path: "/pipeline", label: T.batchPipeline },
+  { key: "j", path: "/jobs", label: T.jobs },
+  { key: "i", path: "/settings", label: T.settings },
 ];
 
 /** Righe del pannello "?": tasti (per la piattaforma) e descrizione. */
 export function shortcutHelp(mac: boolean): { keys: string[]; label: string }[] {
   const mod = mac ? "⌘" : "Ctrl";
   return [
-    { keys: [`${mod} K`, "/"], label: "Ricerca globale (progetti, sequenze, documenti, job, template, etichette)" },
-    { keys: ["↑", "↓", "Invio"], label: "Nella ricerca: scegli un risultato e aprilo" },
-    { keys: ["#etichetta", "tipo:job"], label: "Nella ricerca: solo gli elementi con un'etichetta, solo un tipo" },
-    { keys: ["?"], label: "Questo pannello" },
-    { keys: ["Esc"], label: "Chiude il dialogo o la ricerca" },
-    ...NAV_SHORTCUTS.map((n) => ({ keys: ["g", n.key], label: `Vai a ${n.label}` })),
+    { keys: [`${mod} K`, "/"], label: T.globalSearchProjectsSequencesDocuments },
+    { keys: ["↑", "↓", T.enter], label: T.inTheSearchChooseA },
+    { keys: ["#tag", "type:job"], label: T.inTheSearchOnlyItems },
+    { keys: ["?"], label: T.thisPanel },
+    { keys: ["Esc"], label: T.closesTheDialogOrThe },
+    ...NAV_SHORTCUTS.map((n) => ({ keys: ["g", n.key], label: T.goTo(n.label) })),
   ];
 }
 
@@ -115,16 +117,16 @@ export function shortcutFor(e: KeyLike, state: ShortcutState): ShortcutAction {
 export function gridHelp(mac: boolean): { keys: string[]; label: string }[] {
   const mod = mac ? "⌘" : "Ctrl";
   return [
-    { keys: ["← → ↑ ↓", `${mod} ← →`], label: "Muovi il cursore (di 10 colonne con il modificatore); Inizio / Fine: capo della riga" },
-    { keys: ["Maiusc + frecce"], label: "Seleziona un blocco (anche trascinando; clic sul nome: tutta la riga)" },
-    { keys: ["Spazio", "-"], label: "Inserisce un gap prima della selezione, nelle righe selezionate" },
-    { keys: ["Canc", "Backspace"], label: "Toglie il gap nella colonna / prima della colonna" },
-    { keys: ["Alt ←", "Alt →"], label: "Sposta il blocco selezionato; un blocco di soli gap scavalca i residui" },
-    { keys: ["A…Y"], label: "Sostituisce il residuo sotto il cursore (template bloccati)" },
-    { keys: ["Invio"], label: "Tavolozza delle sostituzioni con BLOSUM62 (anche doppio clic)" },
-    { keys: ["F8", "Maiusc F8"], label: "Controllo successivo / precedente" },
-    { keys: [`${mod} Z`, `${mod} Y`], label: "Annulla / ripristina" },
-    { keys: [`${mod} A`], label: "Seleziona tutto" },
-    { keys: ["Esc"], label: "Chiude la tavolozza, riduce la selezione, esce dallo schermo intero" },
+    { keys: ["← → ↑ ↓", `${mod} ← →`], label: T.moveTheCursorBy10 },
+    { keys: [T.shiftArrows], label: T.selectABlockAlsoBy },
+    { keys: [T.space, "-"], label: T.insertsAGapBeforeThe },
+    { keys: [T.deleteKey, "Backspace"], label: T.removesTheGapInThe },
+    { keys: ["Alt ←", "Alt →"], label: T.movesTheSelectedBlockA },
+    { keys: ["A…Y"], label: T.replacesTheResidueUnderThe },
+    { keys: [T.enter], label: T.substitutionPaletteWithBlosum62Also },
+    { keys: ["F8", T.shiftF8], label: T.nextPreviousCheck },
+    { keys: [`${mod} Z`, `${mod} Y`], label: T.undoRedo },
+    { keys: [`${mod} A`], label: T.selectAll },
+    { keys: ["Esc"], label: T.closesThePaletteShrinksThe },
   ];
 }

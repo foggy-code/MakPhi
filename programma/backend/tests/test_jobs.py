@@ -134,8 +134,8 @@ def test_requeue_concurrent_requests_start_one_execution(manager):
     assert len(runs) == 2  # una sola nuova esecuzione
     log = manager.read_log(job_id)["text"]
     # il log precedente resta e continua
-    assert log.index("primo tentativo fallito") < log.index("Ripresa del job: prova") < log.index("esecuzione 2")
-    assert log.count("Ripresa del job") == 1
+    assert log.index("primo tentativo fallito") < log.index("Job resumed: prova") < log.index("esecuzione 2")
+    assert log.count("Job resumed") == 1
 
 
 def test_requeue_refuses_active_completed_and_missing_jobs(manager):
@@ -143,11 +143,11 @@ def test_requeue_refuses_active_completed_and_missing_jobs(manager):
     manager.register("slow", lambda ctx, p: gate.wait(10) and {})
     manager.register("ok", lambda ctx, p: {})
     done = wait(manager, manager.submit("ok", {})["id"])
-    with pytest.raises(Conflict, match="già completato"):
+    with pytest.raises(Conflict, match="already completed"):
         manager.requeue(done["id"])
     active = manager.submit("slow", {})["id"]
     t0 = time.time()
-    with pytest.raises(Conflict, match="in esecuzione"):
+    with pytest.raises(Conflict, match="queued or running"):
         manager.requeue(active)
     assert time.time() - t0 < 2  # nessuna attesa per un job attivo
     gate.set()
@@ -174,7 +174,7 @@ def test_requeue_waits_in_queue_and_can_be_cancelled_again(tmp_path):
         busy = mgr.submit("block", {})["id"]
         assert started.wait(5)  # l'unico worker è occupato: la ripresa resta in coda
         queued = mgr.requeue(failed["id"])
-        assert queued["status"] == "queued" and queued["stage"] == "In coda (ripresa)" and queued["error"] is None
+        assert queued["status"] == "queued" and queued["stage"] == "Queued (resumed)" and queued["error"] is None
         assert mgr.cancel(failed["id"])["status"] == "cancelled"
         # annullata mentre era in coda, si riprende di nuovo: nel pool restano due esecuzioni in attesa
         assert mgr.requeue(failed["id"])["status"] == "queued"
@@ -183,7 +183,7 @@ def test_requeue_waits_in_queue_and_can_be_cancelled_again(tmp_path):
         final = wait(mgr, failed["id"])
         assert final["status"] == "failed" and final["error"] == "guasto"
         log = mgr.read_log(failed["id"])["text"]
-        assert log.count("Ripresa del job") == 2 and log.count("Job once avviato") == 2  # parte una sola volta
+        assert log.count("Job resumed") == 2 and log.count("Job once started") == 2  # parte una sola volta
     finally:
         mgr.shutdown()
         db.close()
@@ -201,7 +201,7 @@ def test_requeue_completed_only_when_explicitly_allowed(manager):
 
     manager.register("twice", handler)
     job_id = wait(manager, manager.submit("twice", {})["id"])["id"]
-    with pytest.raises(Conflict, match="già completato"):
+    with pytest.raises(Conflict, match="already completed"):
         manager.requeue(job_id)  # predefinito: solo falliti e annullati
     with pytest.raises(ValueError):
         manager.requeue(job_id, statuses=frozenset({"completed", "running"}))  # mai da uno stato attivo
@@ -384,8 +384,8 @@ def test_final_state_is_written_even_if_saving_the_files_fails(tmp_path):
     try:
         failed = wait(mgr, mgr.submit("app_err", {})["id"], timeout=10)
         assert failed["status"] == "failed" and failed["error"].startswith("errore chiaro")
-        assert "salvataggio dei file non riuscito" in failed["error"]
-        assert "salvataggio dei file non riuscito" in mgr.read_log(failed["id"])["text"]
+        assert "saving the files failed" in failed["error"]
+        assert "saving the files failed" in mgr.read_log(failed["id"])["text"]
         ok = wait(mgr, mgr.submit("ok", {})["id"], timeout=10)
         assert ok["status"] == "failed" and "No space left on device" in ok["error"]
         # chiuso davvero: si può riprendere subito, senza attendere
@@ -408,8 +408,8 @@ def test_requeue_prepare_failure_leaves_job_failed(manager):
     with pytest.raises(AppError, match="disco pieno"):
         manager.requeue(job_id, prepare=broken)
     job = manager.get(job_id)
-    assert job["status"] == "failed" and job["error"] == "Ripresa non riuscita: disco pieno"
-    assert "Ripresa non riuscita: disco pieno" in manager.read_log(job_id)["text"]
+    assert job["status"] == "failed" and job["error"] == "Resume failed: disco pieno"
+    assert "Resume failed: disco pieno" in manager.read_log(job_id)["text"]
     manager.register("once", lambda ctx, p: {"ok": True})
     manager.requeue(job_id)  # dopo l'errore la ripresa resta possibile
     assert wait(manager, job_id)["status"] == "completed"

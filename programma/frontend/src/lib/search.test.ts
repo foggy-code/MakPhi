@@ -20,12 +20,13 @@ describe("lettura della ricerca", () => {
     expect(parseSearchQuery("#")).toMatchObject({ tag: null, text: "#" }); // un # da solo è testo
   });
 
-  it("tipo: e in: con nomi italiani e inglesi, anche più gruppi", () => {
-    expect(parseSearchQuery("tipo:job ubq").types).toEqual(["job"]);
-    expect(parseSearchQuery("in:Sequenze,template x")).toMatchObject({ text: "x", types: ["sequence", "template"] });
-    expect(parseSearchQuery("type:jobs tipo:job").types).toEqual(["job"]);
-    expect(parseSearchQuery("tipo:pianeta x")).toMatchObject({ types: [], invalid: ["tipo:pianeta"], text: "x" });
-    expect(parseSearchQuery("tipo: x").invalid).toEqual(["tipo:"]);
+  it("type: e in: con nomi al singolare e al plurale, anche più gruppi; tipo: resta testo", () => {
+    expect(parseSearchQuery("type:job ubq").types).toEqual(["job"]);
+    expect(parseSearchQuery("in:Sequences,template x")).toMatchObject({ text: "x", types: ["sequence", "template"] });
+    expect(parseSearchQuery("type:jobs in:job").types).toEqual(["job"]);
+    expect(parseSearchQuery("type:planet x")).toMatchObject({ types: [], invalid: ["type:planet"], text: "x" });
+    expect(parseSearchQuery("type: x").invalid).toEqual(["type:"]);
+    expect(parseSearchQuery("tipo:job ubq")).toMatchObject({ text: "tipo:job ubq", types: [], invalid: [] });
     expect(parseSearchQuery("ratio:2").text).toBe("ratio:2"); // non è un filtro
   });
 
@@ -34,7 +35,7 @@ describe("lettura della ricerca", () => {
   });
 
   it("chiave della richiesta", () => {
-    expect(queryKey(parseSearchQuery("UBQ tipo:job,template"))).toBe(queryKey(parseSearchQuery("ubq  in:template,job")));
+    expect(queryKey(parseSearchQuery("UBQ type:job,template"))).toBe(queryKey(parseSearchQuery("ubq  in:templates,job")));
     expect(queryKey(parseSearchQuery("ubq"))).not.toBe(queryKey(parseSearchQuery("ubq #x")));
   });
 });
@@ -79,16 +80,16 @@ describe("destinazione dei risultati", () => {
 
   it("un'etichetta scelta diventa il filtro della ricerca", () => {
     expect(queryForTag("urgente", parseSearchQuery("urg"))).toBe("#urgente ");
-    expect(queryForTag("urgente", parseSearchQuery("urg tipo:job"))).toBe("#urgente tipo:job ");
-    // tipi con il nome italiano, che si rilegge uguale
+    expect(queryForTag("urgente", parseSearchQuery("urg type:job"))).toBe("#urgente type:jobs ");
+    // i tipi scritti nella ricerca si rileggono uguali
     const written = queryForTag("urgente", parseSearchQuery("x type:sequence,projects"));
-    expect(written).toBe("#urgente tipo:sequenze,progetti ");
+    expect(written).toBe("#urgente type:sequences,projects ");
     expect(parseSearchQuery(written).types).toEqual(["sequence", "project"]);
   });
 
-  it("i filtri di tipo hanno etichette italiane, rilette come alias", () => {
-    expect(parseSearchQuery("tipo:sequenze,progetti,documenti").types.map((t) => TYPE_LABEL[t])).toEqual(["sequenze", "progetti", "documenti"]);
-    for (const [type, label] of Object.entries(TYPE_LABEL)) expect(parseSearchQuery(`tipo:${label}`).types).toEqual([type]);
+  it("le etichette dei tipi si rileggono come alias", () => {
+    expect(parseSearchQuery("type:sequences,projects,documents").types.map((t) => TYPE_LABEL[t])).toEqual(["sequences", "projects", "documents"]);
+    for (const [type, label] of Object.entries(TYPE_LABEL)) expect(parseSearchQuery(`type:${label}`).types).toEqual([type]);
   });
 });
 

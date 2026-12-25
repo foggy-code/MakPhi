@@ -419,41 +419,41 @@ describe("ciclo della pulizia a tempo", () => {
   });
 
   it("avanzamento e riepiloghi per ogni esito", () => {
-    expect(progressText(emptyTotals())).toBe("Avvio della pulizia…");
+    expect(progressText(emptyTotals())).toBe("Starting the cleanup…");
     const partial = totals({ deleted: 120, total: 840, remaining: 720, freedBytes: Math.round(1.4 * GB), calls: 3 });
-    expect(progressText(partial)).toBe("Eliminati 120 di 840 job · liberati 1,4 GB");
+    expect(progressText(partial)).toBe("Deleted 120 of 840 jobs · 1.4 GB freed");
     expect(progressFraction(partial)).toBeCloseTo(120 / 840);
     expect(progressFraction(emptyTotals())).toBe(0);
     expect(progressFraction(totals({ deleted: 5, skipped: 1, total: 6, outcome: "done" }))).toBe(1);
 
     expect(cleanupSummary(totals({ deleted: 840, freedBytes: Math.round(3.2 * GB), total: 840, remaining: 0, calls: 4, outcome: "done" })))
-      .toBe("Eliminati 840 job, liberati 3,2 GB.");
-    expect(cleanupSummary(totals({ deleted: 1, freedBytes: 12 * 1024, calls: 1, outcome: "done" }))).toBe("Eliminato 1 job, liberati 12 KB.");
-    expect(cleanupSummary(totals({ calls: 1, outcome: "done" }))).toBe("Nessun job eliminato.");
-    expect(cleanupSummary({ ...partial, outcome: "stopped" })).toBe("Interrotto: eliminati 120, ne restano 720; ripeti la pulizia per continuare.");
-    expect(cleanupSummary(totals({ outcome: "stopped" }))).toBe("Interrotto prima di iniziare: nessun job eliminato.");
+      .toBe("Deleted 840 jobs, 3.2 GB freed.");
+    expect(cleanupSummary(totals({ deleted: 1, freedBytes: 12 * 1024, calls: 1, outcome: "done" }))).toBe("Deleted 1 job, 12 KB freed.");
+    expect(cleanupSummary(totals({ calls: 1, outcome: "done" }))).toBe("No jobs deleted.");
+    expect(cleanupSummary({ ...partial, outcome: "stopped" })).toBe("Stopped: 120 deleted, 720 left; run the cleanup again to continue.");
+    expect(cleanupSummary(totals({ outcome: "stopped" }))).toBe("Stopped before starting: no jobs deleted.");
     // saltati: in uso, ripresi, già eliminati altrove o non più corrispondenti (stella o etichetta aggiunta nel frattempo)
     expect(cleanupSummary(totals({ deleted: 5, skipped: 3, calls: 2, outcome: "done" }))).toBe(
-      "Eliminati 5 job, liberati 0 B. 3 job saltati: in uso, ripresi, già eliminati altrove o non più corrispondenti ai criteri "
-      + "(per esempio per una stella o un'etichetta aggiunta nel frattempo).",
+      "Deleted 5 jobs, 0 B freed. 3 jobs skipped: in use, resumed, already deleted elsewhere, or no longer matching the criteria "
+      + "(for example because a star or tag was added in the meantime).",
     );
     expect(cleanupSummary(totals({ deleted: 5, skipped: 1, calls: 2, outcome: "done" }))).toContain(
-      "1 job saltato: in uso, ripreso, già eliminato altrove o non più corrispondente ai criteri (per esempio per una stella o un'etichetta",
+      "1 job skipped: in use, resumed, already deleted elsewhere, or no longer matching the criteria (for example because a star or tag",
     );
-    expect(cleanupSummary(totals({ deleted: 5, skipped: 3, calls: 2, outcome: "done" }))).not.toContain("non eliminabil");
-    expect(cleanupSummary(totals({ deleted: 5, errors: 2, calls: 2, outcome: "done" }))).toContain("2 job non eliminati per un errore imprevisto");
+    expect(cleanupSummary(totals({ deleted: 5, skipped: 3, calls: 2, outcome: "done" }))).not.toContain("not deleted bec");
+    expect(cleanupSummary(totals({ deleted: 5, errors: 2, calls: 2, outcome: "done" }))).toContain("2 jobs not deleted because of an unexpected error");
     expect(cleanupSummary(totals({ deleted: 5, leftover: 2, calls: 2, outcome: "done" }))).toContain(
-      "2 cartelle non rimosse del tutto (file in uso?): chiudi i programmi che le usano e premi «Pulisci file temporanei» in Impostazioni",
+      "2 folders not completely removed (files in use?): close the programs using them and press \"Clean temporary files\" in Settings",
     );
-    expect(cleanupSummary(totals({ deleted: 5, leftover: 1, calls: 2, outcome: "done" }))).toContain("1 cartella non rimossa del tutto");
+    expect(cleanupSummary(totals({ deleted: 5, leftover: 1, calls: 2, outcome: "done" }))).toContain("1 folder not completely removed");
     const failed = cleanupSummary(totals({ deleted: 120, freedBytes: 2048, calls: 3, outcome: "error", error: "Progetto non trovato." }));
-    expect(failed).toBe("La pulizia si è interrotta per un errore: Progetto non trovato. Eliminati finora 120 job, liberati 2 KB.");
+    expect(failed).toBe("The cleanup was interrupted by an error: Progetto non trovato. Deleted so far: 120, 2 KB freed.");
     expect(cleanupSummary(totals({ deleted: 9, total: 12, skipped: 3, calls: 2, outcome: "stalled" }))).toBe(
-      "Interrotto: eliminati 9, ne restano 3; ripeti la pulizia per continuare. 3 job saltati: in uso, ripresi, già eliminati altrove "
-      + "o non più corrispondenti ai criteri (per esempio per una stella o un'etichetta aggiunta nel frattempo).",
+      "Stopped: 9 deleted, 3 left; run the cleanup again to continue. 3 jobs skipped: in use, resumed, already deleted "
+      + "elsewhere, or no longer matching the criteria (for example because a star or tag was added in the meantime).",
     );
     expect(cleanupSummary(totals({ deleted: 1, freedBytes: 1024, calls: 2, outcome: "error", error: INVALID_RUN_MESSAGE }))).toBe(
-      "La pulizia si è interrotta per un errore: Risposta del server non valida per la pulizia. Eliminati finora 1 job, liberati 1 KB.",
+      "The cleanup was interrupted by an error: Invalid response from the server for the cleanup. Deleted so far: 1, 1 KB freed.",
     );
   });
 
@@ -465,9 +465,9 @@ describe("ciclo della pulizia a tempo", () => {
   });
 
   it("riga dell'anteprima", () => {
-    expect(previewLine(preview(42, { bytes: Math.round(1.4 * GB) }))).toBe("42 job, 1,4 GB");
-    expect(previewLine(preview(42, { bytes: Math.round(1.4 * GB), bytes_complete: false }))).toBe("42 job, almeno 1,4 GB");
-    expect(previewLine(preview(0))).toBe("Nessun job corrisponde");
+    expect(previewLine(preview(42, { bytes: Math.round(1.4 * GB) }))).toBe("42 jobs, 1.4 GB");
+    expect(previewLine(preview(42, { bytes: Math.round(1.4 * GB), bytes_complete: false }))).toBe("42 jobs, at least 1.4 GB");
+    expect(previewLine(preview(0))).toBe("No matching jobs");
   });
 });
 
@@ -501,9 +501,9 @@ describe("eliminazione dei progetti", () => {
     expect(needsTypedName(usage({}, { total: 1 }))).toBe(true);
     expect(deleteBlockedReason(usage({}, { total: 5 }))).toBeNull();
     expect(deleteBlockedReason(usage({}, { total: 5, active: 2 })))
-      .toBe("Il progetto ha 2 job in coda o in esecuzione: annullali dalla pagina Job prima di eliminarlo.");
+      .toBe("The project has 2 queued or running jobs: cancel them from the Jobs page before deleting it.");
     expect(deleteBlockedReason(usage({}, { total: 5, active: 1 })))
-      .toBe("Il progetto ha 1 job in coda o in esecuzione: annullalo dalla pagina Job prima di eliminarlo.");
+      .toBe("The project has 1 queued or running job: cancel it from the Jobs page before deleting it.");
   });
 
   it("drainRequest: tutto il progetto, senza eccezioni per stelle, etichette o pipeline riprendibili", () => {
@@ -515,16 +515,16 @@ describe("eliminazione dei progetti", () => {
 
   it("notifica di eliminazione, con e senza progetto sostitutivo", () => {
     expect(projectDeleteToast("Chinasi", result({ jobs_deleted: 12, freed_bytes: Math.round(1.4 * GB) })))
-      .toBe("Progetto «Chinasi» eliminato (12 job, 1,4 GB liberati).");
+      .toBe("Project \"Chinasi\" deleted (12 jobs, 1.4 GB freed).");
     const replacement = { id: "p2", name: "Nuovo progetto", description: "", created_at: "", updated_at: "" };
     expect(projectDeleteToast("Chinasi", result({ jobs_deleted: 12, freed_bytes: Math.round(1.4 * GB), replacement }))).toBe(
-      "Progetto «Chinasi» eliminato (12 job, 1,4 GB liberati). Ne ho creato uno vuoto, «Nuovo progetto»: MakPhi ne richiede almeno uno.",
+      "Project \"Chinasi\" deleted (12 jobs, 1.4 GB freed). An empty one, \"Nuovo progetto\", was created: MakPhi needs at least one.",
     );
-    expect(projectDeleteToast("Vuoto", result())).toBe("Progetto «Vuoto» eliminato.");
+    expect(projectDeleteToast("Vuoto", result())).toBe("Project \"Vuoto\" deleted.");
     // i job eliminati dallo svuotamento contano
     expect(projectDeleteToast("Chinasi", result({ jobs_deleted: 2, freed_bytes: 1024 }), totals({ deleted: 10, freedBytes: 1024, outcome: "done" })))
-      .toBe("Progetto «Chinasi» eliminato (12 job, 2 KB liberati).");
-    expect(projectDeleteToast("Chinasi", result({ jobs_deleted: 1, freed_bytes: 1024, leftover: 1 }))).toContain("1 cartella non rimossa del tutto");
+      .toBe("Project \"Chinasi\" deleted (12 jobs, 2 KB freed).");
+    expect(projectDeleteToast("Chinasi", result({ jobs_deleted: 1, freed_bytes: 1024, leftover: 1 }))).toContain("1 folder not completely removed");
   });
 
   function deps(cleanup: unknown[], remove: () => Promise<ProjectDeleteResult>) {
@@ -569,15 +569,15 @@ describe("eliminazione dei progetti", () => {
     if (r.kind === "incomplete") {
       expect(r.totals.outcome).toBe("stalled");
       expect(r.message).toBe(
-        "Il progetto è stato svuotato in parte: eliminati 5 job (0 B liberati); 2 job saltati (in uso, ripresi o già eliminati altrove). "
-        + "Il progetto resta: riprova per completare l'eliminazione.",
+        "The project was partly emptied: 5 jobs deleted (0 B freed); 2 jobs skipped (in use, resumed, or already deleted elsewhere). "
+        + "The project remains: try again to complete the deletion.",
       );
     }
     const one = deps([run({ skipped: 1, errors: 1, remaining: 3 }), run({ skipped: 1, errors: 1, remaining: 3 })], async () => result());
     const o = await deleteProjectFlow("p1", 5, one.deps);
     expect(o.kind === "incomplete" && o.message).toBe(
-      "Nessun job del progetto è stato eliminato; 1 job saltato (in uso, ripreso o già eliminato altrove) e 1 job non eliminato per un "
-      + "errore imprevisto. Il progetto resta: riprova per completare l'eliminazione.",
+      "No jobs of the project were deleted; 1 job skipped (in use, resumed, or already deleted elsewhere) and 1 job not deleted "
+      + "because of an unexpected error. The project remains: try again to complete the deletion.",
     );
     const stopped = deps([run({ deleted: 5, remaining: 3 })], async () => result());
     const s = await deleteProjectFlow("p1", 8, { ...stopped.deps, shouldStop: () => stopped.log.length > 0 });
@@ -604,8 +604,8 @@ describe("eliminazione dei progetti", () => {
     expect(r).toMatchObject({ kind: "incomplete", totals: { outcome: "done", deleted: 8, remaining: 0 } });
     if (r.kind === "incomplete") {
       expect(r.message).toBe(
-        "Tutti i job del progetto sono stati eliminati (8 job, 3 KB liberati), ma hai interrotto prima dell'eliminazione: il progetto, "
-        + "le sue sequenze e i suoi documenti restano. Riprova per completare l'eliminazione.",
+        "All the jobs of the project were deleted (8 jobs, 3 KB freed), but you stopped before the deletion: the project, "
+        + "its sequences, and its documents remain. Try again to complete the deletion.",
       );
     }
     // con job saltati non dice «tutti»
@@ -614,7 +614,7 @@ describe("eliminazione dei progetti", () => {
       stop2 = true;
     });
     const p = await deleteProjectFlow("p1", 5, { cleanup: partial.call, remove: async () => result(), shouldStop: () => stop2 });
-    expect(p.kind === "incomplete" && p.message).toMatch(/^Il progetto è stato svuotato in parte: eliminati 4 job \(0 B liberati\), ma hai interrotto/);
+    expect(p.kind === "incomplete" && p.message).toMatch(/^The project was partly emptied: 4 jobs deleted \(0 B freed\), but you stopped/);
   });
 
   it("risposta non valida durante lo svuotamento: incomplete con l'errore, il DELETE non parte", async () => {
@@ -622,7 +622,7 @@ describe("eliminazione dei progetti", () => {
     const r = await deleteProjectFlow("p1", 8, d.deps);
     expect(d.log).toEqual(["cleanup", "cleanup"]);
     expect(r).toMatchObject({ kind: "incomplete", totals: { outcome: "error", deleted: 5 } });
-    if (r.kind === "incomplete") expect(r.message).toContain("poi un errore: Risposta del server non valida per la pulizia.");
+    if (r.kind === "incomplete") expect(r.message).toContain("then an error: Invalid response from the server for the cleanup.");
   });
 
   it("409 sul DELETE: refused con codice e messaggio del server", async () => {
@@ -638,7 +638,7 @@ describe("eliminazione dei progetti", () => {
     const r = await deleteProjectFlow("p1", 5, drained.deps);
     expect(r).toMatchObject({ kind: "refused", code: "project_busy" });
     if (r.kind === "refused") {
-      expect(r.message).toBe("Il progetto è stato svuotato in parte (eliminati 5 job), ma non eliminato: Eliminati 0 job, ma un job è in uso: riprova tra poco.");
+      expect(r.message).toBe("The project was partly emptied (5 jobs deleted), but not deleted: Eliminati 0 job, ma un job è in uso: riprova tra poco.");
     }
   });
 
@@ -653,7 +653,7 @@ describe("eliminazione dei progetti", () => {
     const drained = deps([run({ deleted: 7, remaining: 0 })], async () => shutdown());
     const r = await deleteProjectFlow("p1", 7, drained.deps);
     expect(r).toMatchObject({ kind: "refused", status: 503, code: "shutting_down" });
-    if (r.kind === "refused") expect(r.message).toBe(`Il progetto è stato svuotato in parte (eliminati 7 job), ma non eliminato: ${message}`);
+    if (r.kind === "refused") expect(r.message).toBe(`The project was partly emptied (7 jobs deleted), but not deleted: ${message}`);
   });
 
   it("rete (status 0) o errore generico del server (5xx) sul DELETE: esito sconosciuto, da verificare", async () => {
@@ -664,7 +664,7 @@ describe("eliminazione dei progetti", () => {
       });
       const r = await deleteProjectFlow("p1", 0, d.deps);
       expect(r.kind).toBe("unknown");
-      if (r.kind === "unknown") expect(r.message).toMatch(/^Non so se il progetto sia stato eliminato: /);
+      if (r.kind === "unknown") expect(r.message).toMatch(/^It is not known whether the project was deleted: /);
     }
   });
 });

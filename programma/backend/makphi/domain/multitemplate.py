@@ -84,7 +84,7 @@ def merge_on_target(pairs: list[str]) -> list[PirEntry]:
     inserts: list[list[str]] = []
     for tgt, (tmpl,) in parsed:
         if [c for c in tgt.sequence if c.isalpha()] != letters:
-            raise ValueError(f"la sequenza del bersaglio non coincide negli allineamenti a coppie ({tmpl.code})")
+            raise ValueError(f"the target sequence differs between the pairwise alignments ({tmpl.code})")
         row = ["-"] * n
         ins = [""] * (n + 1)
         k = 0
@@ -133,11 +133,11 @@ def choose(salign: Optional[str], pairs: list[str]) -> dict:
     target, templates = _split(salign or "")
     if target is None or not templates:
         if not can_merge:
-            raise ValueError("salign non riuscito e allineamenti a coppie non utilizzabili")
+            raise ValueError("salign failed and the pairwise alignments cannot be used")
         return {"strategy": "pairwise", "text": format_pir(merge_on_target(pairs)), "templates": stats,
                 "displaced": [],
-                "message": "Allineamento strutturale dei template (salign) non riuscito: si usa l'allineamento di "
-                           "ogni template sul bersaglio (align2d), unito sul bersaglio."}
+                "message": "Structural alignment of the templates (salign) failed: the alignment of each template on "
+                           "the target (align2d) is used, merged on the target."}
     by_code = {t.code: t for t in templates}
     displaced = []
     for row in stats:
@@ -146,25 +146,25 @@ def choose(salign: Optional[str], pairs: list[str]) -> dict:
         if row["pairwise"] >= MIN_PAIR_IDENTICAL and row["salign"] < MIN_SALIGN_RATIO * row["pairwise"]:
             displaced.append(row)
     if displaced and can_merge:
-        detail = ", ".join(f"{r['code']} ({r['salign']} residui identici al bersaglio contro {r['pairwise']} "
-                           "dell'allineamento a coppie)" for r in displaced)
+        detail = ", ".join(f"{r['code']} ({r['salign']} residues identical to the target against {r['pairwise']} in "
+                           "the pairwise alignment)" for r in displaced)
         return {"strategy": "pairwise", "text": format_pir(merge_on_target(pairs)), "templates": stats,
                 "displaced": [r["code"] for r in displaced],
-                "message": f"L'allineamento strutturale dei template (salign) ha spostato {detail}: si usa "
-                           "l'allineamento di ogni template sul bersaglio (align2d), unito sul bersaglio."}
-    message = "Allineamento dei template con salign, coerente con gli allineamenti a coppie di ogni template."
+                "message": f"The structural alignment of the templates (salign) shifted {detail}: the alignment of "
+                           "each template on the target (align2d) is used, merged on the target."}
+    message = "Alignment of the templates with salign, consistent with the pairwise alignments of each template."
     if displaced:
-        detail = ", ".join(f"{r['code']} ({r['salign']} residui identici al bersaglio contro {r['pairwise']} "
-                           "dell'allineamento a coppie)" for r in displaced)
-        message = (f"Allineamento dei template con salign, che però ha probabilmente spostato {detail}: template a "
-                   "più catene o con ligandi non si possono unire sul bersaglio, quindi il modello usa questo "
-                   "allineamento. Verificalo (Editor PIR) prima di fidarti del modello.")
+        detail = ", ".join(f"{r['code']} ({r['salign']} residues identical to the target against {r['pairwise']} in "
+                           "the pairwise alignment)" for r in displaced)
+        message = (f"Alignment of the templates with salign, which however probably shifted {detail}: templates with "
+                   "several chains or with ligands cannot be merged on the target, so the model uses this alignment. "
+                   "Check it (PIR editor) before trusting the model.")
     return {"strategy": "salign", "text": salign, "templates": stats,
             "displaced": [r["code"] for r in displaced], "message": message}
 
 
 def _join(parts: list[str]) -> str:
-    return parts[0] if len(parts) == 1 else ", ".join(parts[:-1]) + " e " + parts[-1]
+    return parts[0] if len(parts) == 1 else ", ".join(parts[:-1]) + " and " + parts[-1]
 
 
 def unanchored(entries: list[PirEntry], templates: list[dict]) -> Optional[str]:
@@ -215,9 +215,9 @@ def unanchored(entries: list[PirEntry], templates: list[dict]) -> Optional[str]:
     for members in groups.values():
         positions = set().union(*(covered[m] for m in members))
         codes = [t["code"] for t in templates if entry_of[t["code"]] in members]
-        parts.append(f"{', '.join(codes)} (residui {min(positions)}–{max(positions)} del bersaglio)")
-    return (f"Orientamento relativo non vincolato: {_join(parts)} vengono da strutture diverse e hanno meno di "
-            f"{MIN_ANCHOR} residui del bersaglio in comune. MODELLER costruisce ogni regione dal suo template, ma la "
-            "posizione reciproca delle regioni non viene da nessun template ed è in pratica arbitraria: non "
-            "interpretare contatti e orientamento fra quelle regioni. Serve un template che le copra entrambe "
-            "(anche un modello AlphaFold della proteina intera) oppure un modello separato per regione.")
+        parts.append(f"{', '.join(codes)} (residues {min(positions)}–{max(positions)} of the target)")
+    return (f"Relative orientation not restrained: {_join(parts)} come from different structures and have fewer than "
+            f"{MIN_ANCHOR} target residues in common. MODELLER builds each region from its own template, but the "
+            "relative position of the regions comes from no template and is practically arbitrary: do not interpret "
+            "contacts and orientation between those regions. You need a template that covers both (an AlphaFold model "
+            "of the whole protein also works) or a separate model for each region.")

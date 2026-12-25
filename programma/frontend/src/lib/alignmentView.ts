@@ -5,6 +5,8 @@
  * Opacità (esadecimale, da aggiungere a un colore #rrggbb) dei fondi tenui: classe chimica nelle colonne non identiche
  * e identità locale nella modalità Confidenza. Il testo resta quello del tema: alignmentView.test.ts ne verifica il contrasto.
  */
+import { ALIGNMENT_VIEW as T } from "../text/lib/common";
+
 export const CLASS_TINT = "38";
 export const CONFIDENCE_TINT = "55";
 
@@ -40,9 +42,9 @@ export function residueNumberAt(seq: string, col: number): number | null {
 
 /** Simboli della riga di consenso (Clustal). */
 export const CONSERVATION_TEXT: Record<string, string> = {
-  "*": "colonna identica in tutte le sequenze",
-  ":": "sostituzioni molto simili",
-  ".": "sostituzioni poco simili",
+  "*": T.columnIdenticalInAllSequences,
+  ":": T.verySimilarSubstitutions,
+  ".": T.weaklySimilarSubstitutions,
 };
 
 /** La colonna ha lo stesso residuo in tutte le sequenze (nessun gap). */

@@ -112,7 +112,7 @@ def test_invalid_operator_expressions(expr):
 
 
 def test_operator_expression_limit():
-    with pytest.raises(AppError, match="massimo") as err:
+    with pytest.raises(AppError, match="maximum") as err:
         assembly.parse_oper_expression("(1-60)(61-120)")  # 3600 combinazioni, come i capsidi
     assert err.value.code == "assembly_too_large"
 
@@ -245,7 +245,7 @@ def test_pdb_assembly_with_continued_chain_list():
     a = info.assemblies[0]
     assert a.generators[0].chains == ["A", "B"] and a.method == "PISA"
     assert a.details == "software_defined_assembly" and a.oligomeric_details == "dimeric"
-    with pytest.raises(AppError, match="BIOMT 1 incompleto"):
+    with pytest.raises(AppError, match="Incomplete BIOMT 1"):
         assembly.from_pdb_text("\n".join(text.splitlines()[:-1]))
 
 
@@ -255,12 +255,12 @@ def test_assembly_limits():
                     for n in range(1, 64) for i, row in enumerate(np.eye(3)))
     info = assembly.from_pdb_text("REMARK 350 BIOMOLECULE: 1\nREMARK 350 APPLY THE FOLLOWING TO CHAINS: A\n" + ops)
     model = _load(DATA / "1UBQ.pdb", "ubq")
-    with pytest.raises(AppError, match="al massimo 62") as err:
+    with pytest.raises(AppError, match="at most 62") as err:
         assembly.plan(model, info, info.assemblies[0])
     assert err.value.code == "assembly_too_large"
     summary = assembly.summary(model, info, info.assemblies[0])
     assert not summary["buildable"] and "62" in summary["note"]
-    with pytest.raises(AppError, match="non presente") as err:
+    with pytest.raises(AppError, match="not present") as err:
         assembly.find(info, "7")
     assert err.value.status == 404
 
@@ -303,7 +303,7 @@ def test_library_lists_and_imports_assemblies(client, tmp_path):
     assert r.status_code == 200, r.text
     imported = r.json()
     assert imported["id"] == "C2UBQ_ASM1" and not imported["cached"] and imported["chains"] == ["A", "B"]
-    assert imported["source"] == "assemblaggio 1 di C2UBQ" and imported["method"] == "X-RAY DIFFRACTION"
+    assert imported["source"] == "assembly 1 of C2UBQ" and imported["method"] == "X-RAY DIFFRACTION"
     assert imported["assembly"]["chains"][1] == {"chain": "B", "source": "A", "operator": "2", "identity": False,
                                                  "protein": True}
     # assemblaggio 3: anche la prima copia (catena A) è trasformata (prima l'operatore 3, la traslazione)
@@ -319,7 +319,7 @@ def test_library_lists_and_imports_assemblies(client, tmp_path):
     again = client.post(f"/api/templates/{tid}/assemblies/1").json()
     assert again["cached"] and again["id"] == "C2UBQ_ASM1"
     nested = client.get("/api/templates/C2UBQ_ASM1/assemblies").json()
-    assert nested["assemblies"] == [] and "già l'assemblaggio 1 di C2UBQ" in nested["note"]
+    assert nested["assemblies"] == [] and "already assembly 1 of C2UBQ" in nested["note"]
     assert client.post("/api/templates/C2UBQ_ASM1/assemblies/1").status_code == 400
 
 
@@ -346,8 +346,8 @@ def test_assembly_route_errors(client, tmp_path):
     # un template dell'utente con il nome dell'assemblaggio non si sovrascrive
     _upload(client, DATA / "ubq_dimer.pdb", "C2UBQ_ASM2.pdb")
     r = client.post(f"/api/templates/{tid}/assemblies/2")
-    assert r.status_code == 409 and "non è l'assemblaggio 2 di C2UBQ" in r.json()["error"]["message"]
-    assert client.get("/api/templates/C2UBQ_ASM2").json()["meta"]["source"] == "caricamento utente"
+    assert r.status_code == 409 and "is not assembly 2 of C2UBQ" in r.json()["error"]["message"]
+    assert client.get("/api/templates/C2UBQ_ASM2").json()["meta"]["source"] == "user upload"
 
 
 def test_assembly_template_ids_are_never_truncated():
@@ -397,7 +397,7 @@ def test_a_different_assembly_with_the_same_name_is_a_conflict(client, tmp_path)
     meta["assembly"]["assembly_id"] = "3"
     meta_path.write_text(json.dumps(meta), encoding="utf-8")
     r = client.post(f"/api/templates/{tid}/assemblies/1")
-    assert r.status_code == 409 and "non è l'assemblaggio 1 di C2UBQ" in r.json()["error"]["message"]
+    assert r.status_code == 409 and "is not assembly 1 of C2UBQ" in r.json()["error"]["message"]
 
 
 def test_concurrent_imports_give_one_template(client, tmp_path):
