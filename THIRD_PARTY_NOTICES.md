@@ -184,7 +184,7 @@ Another 80 source packages, grouped by main license (exceptions and parts under 
   fpocket and PROCHECK. The final image keeps the compiled programs and the GCC runtime libraries of §2.1.
 - Stage `frontend` (`node:22-slim` pinned by digest,
   `node@sha256:c3de60bf2f9dd0ac6370e6117950ff62d6e339527e7472301c9c78a017978392`, with Node.js 22.23.3 and npm) with the
-  development dependencies typescript 5.9.3 (`Apache-2.0`), vite 8.4.4, @vitejs/plugin-react 6.3.1, vitest 5.1.2,
+  development dependencies typescript 6.0.3 (`Apache-2.0`), vite 8.4.4, @vitejs/plugin-react 6.3.1, vitest 5.1.2,
   @types/react 19.3.4 and @types/react-dom 19.3.0 (`MIT`). Only the compiled interface stays in the image, where Vite may add
   small helper functions (`MIT`).
 - Stage `impronta` (computes the fingerprint of the sources) and the test image `makphi-test` of

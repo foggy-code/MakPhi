@@ -69,6 +69,8 @@ programma è pensato per ricercatori e studenti anche fuori dall'Italia.
 - React 19.3.1 e font Inter 5.3.2, senza differenze visibili; fra gli strumenti di sviluppo vitest 5.1.2, Playwright
   1.66.1 e il plugin React di Vite 6.3.1.
 - pytest-cov 7.1.0 in `pyproject.toml` e nell'immagine di test; nella CI setup-python 7.1.0 e setup-node 7.2.0.
+- TypeScript 6.0.3 (prima 5.9.3) per il controllo dei tipi dell'interfaccia. Non la 7: typescript-eslint non la supporta
+  ancora, ed ESLint non partirebbe.
 
 ### Corretto
 - **Un codice esplicito a tutte le chiamate `AppError`:** 101 errori uscivano con il generico `bad_request`, che
