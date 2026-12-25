@@ -169,7 +169,8 @@ sh programma/docker/impronta.sh programma
 
 MakPhi is archived on Zenodo. To cite it in general use the concept DOI
 [10.5281/zenodo.23729820](https://doi.org/10.5281/zenodo.23729820), which always leads to the latest version; in an
-article cite the version you used instead, with the DOI Zenodo gives it (5.0.1:
+article cite the version you used instead, with the DOI Zenodo gives it (6.0.0:
+[10.5281/zenodo.25635973](https://doi.org/10.5281/zenodo.25635973); 5.0.1:
 [10.5281/zenodo.23729821](https://doi.org/10.5281/zenodo.23729821)). On GitHub **Cite this repository** gives the
 citation ready in APA and BibTeX, from [CITATION.cff](CITATION.cff).
 
