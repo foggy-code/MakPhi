@@ -975,7 +975,7 @@ prepare_portable() {
   fi
   # resti di una copia fatta con una versione precedente, che copiava pacchetti e chiavi: si segnalano, non si cancellano
   local left=""
-  [ -n "$(leftover "$DEST/programma/docker/vendor")" ] && left="pacchetti con licenza in programma/docker/vendor"
+  [ -n "$(leftover "$DEST/programma/docker/vendor")" ] && left="licensed packages in programma/docker/vendor"
   if [ "$WITH_LICENSES" = 0 ] && [ -n "$(leftover "$DEST/data/licenses" "$DEST/data/access_key")" ]; then
     left="${left:+$left, }licenses or access key in data"
   fi
@@ -1120,11 +1120,11 @@ update_all() {  # azione aggiorna: immagini al codice in programma/, poi riavvio
     warn "Whether MakPhi started from the desktop (.env.locale) or as a server (server.env) is unknown: restart it yourself to use"
     warn "the updated images ($LAUNCH_CMD stop, then the start you usually use)."
   elif [ "$SERVER_MODE" = 1 ]; then
-    single_instance "Riavvio annullato"
+    single_instance "Restart canceled"
     warn "Restarting MakPhi with the updated images and the settings of server.env (the running computations are interrupted)..."
     start_server
   else
-    single_instance "Riavvio annullato"
+    single_instance "Restart canceled"
     if [ -n "$OTHER_DIR" ]; then
       # arrestato il MakPhi di un'altra copia: questa si avvia come dal desktop (porta, licenze, UniClust), perché il
       # suo .env.locale può non venire da un avvio

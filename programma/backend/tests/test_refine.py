@@ -264,7 +264,7 @@ def test_cancelling_during_openmm_stops_the_process(client_with_ubq, monkeypatch
     jobs = client_with_ubq.app.state.core.jobs
     job_id = client_with_ubq.post("/api/refine", json={"source": UBQ, "md_ps": 50}).json()["id"]
     deadline = time.time() + 300
-    while time.time() < deadline and "Dynamics" not in (jobs.get(job_id)["stage"] or ""):
+    while time.time() < deadline and "dynamics" not in (jobs.get(job_id)["stage"] or ""):
         assert jobs.get(job_id)["status"] in ("queued", "running"), jobs.get(job_id).get("error")
         time.sleep(0.2)
     assert "dynamics" in jobs.get(job_id)["stage"]

@@ -123,7 +123,7 @@ function Get-LegacyVolumes {
         $lines += @("  ${v}:", "    name: bioloom_$v", "    external: true")
     }
     if ($lines.Count -eq 0) { Remove-Item -LiteralPath $file -ErrorAction SilentlyContinue; return "-" }
-    $lines = @("# Scritto dall'avviatore a ogni esecuzione: volumi di BioLoom (fino alla 4.4.0) riusati da MakPhi", "volumes:") + $lines
+    $lines = @("# Written by the launcher on every run: BioLoom volumes (up to 4.4.0) reused by MakPhi", "volumes:") + $lines
     [IO.File]::WriteAllLines($file, $lines, (New-Object Text.UTF8Encoding $false))
     return $file
 }
@@ -160,7 +160,7 @@ function Read-EnvFile {
 }
 
 function Write-EnvFile($values) {
-    $lines = @("# Generato dall'avviatore di MakPhi: configurazione di questo computer (non va copiata altrove).")
+    $lines = @("# Written by the MakPhi launcher: the configuration of this computer (it is not to be copied elsewhere).")
     foreach ($k in ($values.Keys | Sort-Object)) { $lines += "$k=$($values[$k])" }
     [IO.File]::WriteAllLines($EnvFile, $lines, (New-Object Text.UTF8Encoding $false))
 }

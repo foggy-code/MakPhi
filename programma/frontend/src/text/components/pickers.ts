@@ -49,8 +49,9 @@ export const PICKERS = {
   model: "Model",
   chainsDragAnotherFileTo: (chains: string) => `· chains ${chains} (drag another file to change it)`,
   fromALinkDragAnother: "(from a link; drag another file to change it)",
-  dragAFile: "Drag a file",
-  orClick: "or click",
+  dragAFile: "Drag a",
+  or: "or",
+  orClick: "file, or click",
   theFileStaysAmongThe:
     "The file stays among the uploads for the days set in the automatic cleanup; the results of the " +
     "computations stay forever.",

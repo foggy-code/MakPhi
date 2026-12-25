@@ -53,7 +53,7 @@ programma è pensato per ricercatori e studenti anche fuori dall'Italia.
 ### Aggiunto
 - **Controllo automatico della lingua** (`programma/scripts/controlla_lingua.py`, in `test.sh lint` e nella CI): cerca
   parole funzionali italiane nel testo rivolto all'utente di frontend, backend, servizio QMEAN, avviatori, `Guida/`,
-  `README.md`, `SECURITY.md` e `READ ME.txt`, e fa fallire la build se l'italiano rientra. I commenti del codice, le
+  `README.md`, `SECURITY.md`, `THIRD_PARTY_NOTICES.md` e `READ ME.txt`, e fa fallire la build se l'italiano rientra. I commenti del codice, le
   docstring interne e i test non vengono guardati.
 - **Test dei collegamenti** fra i documenti Markdown del repository (file e ancore): un capitolo rinominato non lascia
   più collegamenti rotti.

@@ -66,6 +66,7 @@ def test_non_segnala_parole_inglesi_simili():
     assert cl.trova_italiano("id -un") == []
     assert cl.trova_italiano("rilancia il comando") == ["rilancia", "il"]
     # "all" e "serve" sono anche inglesi: non stanno nella lista
+    assert cl.trova_italiano("PDB2PQR (con PROPKA)") == ["con"] and cl.trova_italiano("pros and cons") == []
     assert cl.trova_italiano("all chains") == [] and cl.trova_italiano("serve the page") == []
     # i collegamenti sono identificatori: il nome del file e l'ancora non sono testo da leggere
     assert cl.trova_italiano("see [Architecture](programma/docs/ARCHITETTURA.md#aggiornamento-delle-immagini)") == []

@@ -397,7 +397,7 @@ export default function Templates() {
                 </span>
               </FormSection>
               <FormSection title={T.fromAFile}>
-                <DropZone accept=".pdb,.ent,.cif,.mmcif" onFile={upload} label={<>{T.dragAFile} <b>.pdb</b> o <b>.cif</b> {T.orClickMax50Mb}</>} />
+                <DropZone accept=".pdb,.ent,.cif,.mmcif" onFile={upload} label={<>{T.dragAFile} <b>.pdb</b> {T.or} <b>.cif</b> {T.orClickMax50Mb}</>} />
               </FormSection>
             </div>
           </Card>

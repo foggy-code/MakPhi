@@ -379,7 +379,7 @@ export function StructurePicker({ value, onChange, label = T.structure }: { valu
             accept=".pdb,.ent,.cif,.mmcif"
             label={uploaded && value?.type === "upload" ? <><b>{uploaded.filename}</b> {T.chainsDragAnotherFileTo(uploaded.chains.map((c) => c.chain).join(", "))}</>
               : value?.type === "upload" && value.file ? <><b>{value.file}</b> {T.fromALinkDragAnother}</>
-              : <>{T.dragAFile} <b>.pdb</b> o <b>.cif</b> {T.orClick}</>}
+              : <>{T.dragAFile} <b>.pdb</b> {T.or} <b>.cif</b> {T.orClick}</>}
             onFile={(file) =>
               api.uploadStructure(file)
                 .then((u) => { setUploaded(u); onChange({ ...u.source, chain: value?.chain }); })

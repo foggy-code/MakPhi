@@ -10,8 +10,9 @@ Esce 0 se è tutto pulito, 1 se trova italiano (ed elenca percorso, riga e parol
 **Criterio.** Si cercano parole funzionali italiane che l'inglese non usa: sono frequentissime in qualunque frase
 italiana e assenti dall'inglese, quindi bastano poche voci per riconoscere una frase e il rischio di falso positivo
 resta nullo. Un falso positivo è il difetto peggiore per un controllo che blocca la build, quindi dalla lista sono
-escluse tutte le parole che esistono anche in inglese: `come`, `con` (pros and cons), `solo`, `dove` (l'uccello, e il
-passato di to dive), `lo` (lo and behold), oltre alle monosillabe `a`, `e`, `i`, `o`, `in`, `me`, `no`.
+escluse tutte le parole che esistono anche in inglese: `come`, `solo`, `dove` (l'uccello, e il
+passato di to dive), `lo` (lo and behold), oltre alle monosillabe `a`, `e`, `i`, `o`, `in`, `me`, `no`. `con` invece si
+cerca: in inglese da solo quasi non esiste (*cons* è un'altra parola) e trova le etichette come "X (con Y)".
 
 Il controllo non sa riconoscere l'italiano in generale: riconosce le frasi italiane. Una singola parola tradotta male
 non la vede, e non è il suo compito.
@@ -56,6 +57,7 @@ PERCORSI: tuple[str, ...] = (
     "README.md",
     "SECURITY.md",
     "READ ME.txt",
+    "THIRD_PARTY_NOTICES.md",
     "programma/docker/vendor/README.md",
 )
 # File che contengono parole italiane per mestiere: la conversione dei valori salvati prima della 6.0.0.
@@ -69,7 +71,7 @@ PAROLE = frozenset({
     "senza", "sono", "viene", "vengono", "questo", "questa", "quello", "nessun", "nessuna",
     "ogni", "già", "anche", "oppure", "quindi", "fra", "tra", "quando",
     "di", "del", "un", "una", "nel", "nella", "nei", "nelle", "dal", "dalla", "dalle", "alla", "allo", "alle",
-    "sul", "sulla", "sulle", "è", "cui", "dopo", "almeno", "troppo", "troppi",
+    "con", "sul", "sulla", "sulle", "è", "cui", "dopo", "almeno", "troppo", "troppi",
     # Forme elise: il separatore di parole divide dell'immagine in dell + immagine
     "dell", "nell", "sull", "dall", "quell", "qual",
     # Verbi e forme brevi dei messaggi degli avviatori, che spesso non hanno parole funzionali
@@ -82,13 +84,14 @@ PAROLE = frozenset({
     "residui", "lunghezza", "punteggio", "progetto", "progetti", "ligando", "ligandi",
     # non "immagine", "immagini", "cartella", "cartelle": sono nomi di cartelle dell'installazione
     # (immagini/, makphi.cartella) e di variabili, cioè identificatori, non testo da leggere
-    "chiave", "chiavi", "costruzione", "minuti", "porta",
+    "chiave", "chiavi", "costruzione", "minuti", "porta", "licenza", "licenze", "pacchetto", "pacchetti",
+    "annullato", "annullata", "riavvio", "dati",
 })
 
 # Sequenze di lettere (accentate comprese), senza cifre né trattini bassi
 _PAROLA = re.compile(r"[^\W\d_]+", re.UNICODE)
-# "non-standard", "non-covalent": inglese; le chiavi in snake_case ("cis_non_proline") sono identificatori
-_PREFISSO_NON = re.compile(r"\bnon-(?=\w)|\b\w+_\w+\b", re.IGNORECASE)
+# "non-standard", "non-covalent": inglese; "con|prn": nomi riservati di Windows; le chiavi in snake_case ("cis_non_proline") sono identificatori
+_PREFISSO_NON = re.compile(r"\bnon-(?=\w)|\bcon(?=\|prn)|\b\w+_\w+\b", re.IGNORECASE)
 # Opzioni dei comandi ("id -un", "--no-menu", "ss -ltnp", "show-user -p"): identificatori, non testo
 _OPZIONE = re.compile(r"(?<![\w-])--?[A-Za-z][\w-]*")
 # Destinazione di un collegamento e indirizzi: nome del file e ancora sono identificatori, il testo del
@@ -105,7 +108,8 @@ _BLOCCHI = {
 }
 _RIGA = {
     ".ts": r"//[^\n]*", ".tsx": r"//[^\n]*", ".js": r"//[^\n]*",
-    ".sh": r"#[^\n]*", ".ps1": r"#[^\n]*", ".yml": r"#[^\n]*",
+    # un # attaccato alle virgolette apre una stringa scritta in un file (.env.locale): è testo, non un commento
+    ".sh": r"(?m)(?:^|(?<=\s))#[^\n]*", ".ps1": r"(?m)(?:^|(?<=\s))#[^\n]*", ".yml": r"#[^\n]*",
     # avviatori del desktop: `rem` e `::` nei .bat di Windows, `#` nei .command di macOS (sono script di shell)
     ".bat": r"(?im)^[ \t]*(?:rem\b|::)[^\n]*", ".command": r"#[^\n]*",
 }
@@ -187,7 +191,7 @@ def main(argv: list[str]) -> int:
     sporchi = 0
     for percorso in _file_da_controllare(argv):
         try:
-            testo = percorso.read_text(encoding="utf-8", errors="replace")
+            testo = percorso.read_text(encoding="utf-8-sig", errors="replace")  # i .ps1 hanno il BOM
         except OSError as errore:  # file illeggibile: è un difetto del controllo, non del testo
             print(f"{percorso}: non leggibile ({errore})", file=sys.stderr)
             sporchi += 1

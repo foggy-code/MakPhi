@@ -33,7 +33,7 @@ TOOLS: dict[str, dict] = {
     "procheck": {"names": ["procheck.scr"], "label": "PROCHECK", "use": "stereochemistry (Ramachandran, G-factor)"},
     "prosa": {"names": ["prosa2003"], "label": "ProSA II 2003", "use": "energy z-score of the fold"},
     "fpocket": {"names": ["fpocket"], "label": "fpocket", "use": "pockets and cavities (druggability)"},
-    "pdb2pqr": {"names": ["pdb2pqr", "pdb2pqr30"], "label": "PDB2PQR (con PROPKA)",
+    "pdb2pqr": {"names": ["pdb2pqr", "pdb2pqr30"], "label": "PDB2PQR (with PROPKA)",
                 "use": "charges and radii at pH 7 for the electrostatics"},
     "apbs": {"names": ["apbs"], "label": "APBS", "use": "electrostatic potential (Poisson-Boltzmann)"},
 }

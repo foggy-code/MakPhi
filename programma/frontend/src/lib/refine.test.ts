@@ -59,9 +59,9 @@ describe("job degli strumenti nella pagina Qualità", () => {
   });
 
   it("strumenti mancanti dalle informazioni di sistema", () => {
-    const info = { tools: { fpocket: { label: "fpocket", available: false }, apbs: { label: "APBS", available: true }, pdb2pqr: { label: "PDB2PQR (con PROPKA)", available: false } } } as unknown as SystemInfo;
+    const info = { tools: { fpocket: { label: "fpocket", available: false }, apbs: { label: "APBS", available: true }, pdb2pqr: { label: "PDB2PQR (with PROPKA)", available: false } } } as unknown as SystemInfo;
     expect(missingTools(info, ["fpocket"])).toEqual(["fpocket"]);
-    expect(missingTools(info, ["pdb2pqr", "apbs"])).toEqual(["PDB2PQR (con PROPKA)"]);
+    expect(missingTools(info, ["pdb2pqr", "apbs"])).toEqual(["PDB2PQR (with PROPKA)"]);
     expect(missingTools(info, ["openmm"])).toEqual(["openmm"]); // versione del server senza la voce: manca
     expect(missingTools(null, ["fpocket"])).toEqual([]);
     expect(missingToolsText([], "x")).toBeNull();

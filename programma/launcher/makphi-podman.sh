@@ -341,7 +341,7 @@ find_other() {  # imposta OTHER_DIR: da dove è partito il MakPhi in esecuzione,
     [ "$name" = makphi ] || return 0   # QMEAN senza etichetta: non si sa
     dir="$("$PODMAN" container inspect --format '{{range .Mounts}}{{if eq .Destination "/data"}}{{.Source}}{{end}}{{end}}' makphi 2>/dev/null)"
     data="$(val MAKPHI_DATA_PATH "$BASE/data")"
-    [ -z "$dir" ] || [ "$dir" = "$data" ] || [ "$dir" -ef "$data" ] || OTHER_DIR="$dir (cartella dati)"
+    [ -z "$dir" ] || [ "$dir" = "$data" ] || [ "$dir" -ef "$data" ] || OTHER_DIR="$dir (data folder)"
     return 0
   done
 }
@@ -558,7 +558,7 @@ start() {
     find "$uniclust" -maxdepth 4 -type f \( -name '*_a3m.ffindex' -o -name '*_a3m_db.index' \) -size +0 2>/dev/null \
       | grep -q . || fail "UNICLUST_PATH in server.env holds no UniClust30/UniRef30 database (within 3 levels): $uniclust"
   fi
-  single_instance "Start cancelled"
+  single_instance "Startup canceled"
   check_storage
   check_port "$port" "$bind"
 
@@ -695,7 +695,7 @@ update_all() {  # azione aggiorna: immagini al codice in programma/, poi riavvio
     if [ "$ok" = 1 ]; then say "MakPhi is running and already uses the current images: no restart."
     else say "MakPhi keeps running with the image it had: no restart."; fi
   else
-    single_instance "Riavvio annullato"
+    single_instance "Restart canceled"
     warn "Restarting MakPhi with the updated images (the running computations are interrupted)..."
     start
   fi
