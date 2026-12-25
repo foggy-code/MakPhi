@@ -77,6 +77,9 @@ programma è pensato per ricercatori e studenti anche fuori dall'Italia.
   (CVE-2026-144963, CVE-2026-144966). Cariche, raggi e potenziali per residuo sono identici a quelli della 3.7.1 sulle
   sei strutture confrontate (1AKE, 1CRN, 1HHO, 1UBQ, 3PTB, 4INS).
 - react-router 7.18.8 (prima 7.18.4), senza le vulnerabilità GHSA-2rq8-3rm6-2w8f e GHSA-qhgm-jj2j-75wj.
+- Strumenti di sviluppo dell'interfaccia senza vulnerabilità note: vite 8.4.4 (prima 8.3.4: esecuzione di codice da
+  remoto con il server di sviluppo aperto alla rete), cross-spawn 7.1.2, minimatch 11.0.16, zod, parse5 e semver, con
+  eslint 10.17.0 e typescript-eslint 8.76.0. Non entrano nell'immagine, quindi chi usa MakPhi non era esposto.
 
 ## [5.0.1] - 2026-10-28
 
