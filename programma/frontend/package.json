@@ -16,7 +16,7 @@
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.3.2",
-    "3dmol": "^2.5.0",
+    "3dmol": "^3.0.0",
     "html-to-image": "^1.11.13",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
